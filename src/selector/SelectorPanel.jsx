@@ -24,6 +24,9 @@
 //   SelectorPanel(props): o painel.
 //
 // DECISÕES E ARMADILHAS
+//   - `choiceId` (a escolha do ChoiceList que abriu o painel) vai para `data-choice` nos resultados,
+//     com `data-total` (quantos resultados, antes das levas): a U3 lê a lista inteira e a confere com os
+//     candidatos do motor (testing/ui/guideDriver.js, scripts/ui-check-lists.js, DDL-0349).
 //   - Entrada do SRD 5.1 no pacote embutido (`srd51`, DDL-0107) ganha o badge
 //     "Legacy (SRD 5.1)" no card, aqui, para valer em todo seletor (espécie,
 //     invocação, item) sem cada entity repetir a regra.
@@ -220,6 +223,7 @@ export default function SelectorPanel({
   hint,
   multi,
   defaultView = 'list',
+  choiceId,
 }) {
   const [query, setQuery] = useState('');
   const [filterState, setFilterState] = useState(
@@ -745,7 +749,7 @@ export default function SelectorPanel({
             )}
           </aside>
 
-          <main className={cards ? `${styles.results} ${styles.resultsCards}` : styles.results} ref={resultsRef} data-tour={TUT.SELECTOR_RESULTS}>
+          <main className={cards ? `${styles.results} ${styles.resultsCards}` : styles.results} ref={resultsRef} data-tour={TUT.SELECTOR_RESULTS} data-choice={choiceId} data-total={results.length}>
             {cards && (
               <SelectorCarousel
                 entity={entity}

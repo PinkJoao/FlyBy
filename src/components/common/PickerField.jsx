@@ -15,6 +15,7 @@
 //     escolhido sem abrir nem limpar; o info fica.
 //
 // DECISÕES E ARMADILHAS
+//   - `choiceId` passa ao SelectorPanel (`data-choice`, a U3 confere a lista com o motor, DDL-0349).
 //   - Travado, o X vira um cadeado (DDL-0330): o `lockedHint` é o título no hover e, num
 //     toque no cadeado ou no campo, abre num aviso, porque o celular não tem hover.
 // -----------------------------------------------------------------------------
@@ -59,6 +60,7 @@ export default function PickerField({
   initialFilterState,
   locked = false,
   lockedHint,
+  choiceId,
 }) {
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
@@ -119,6 +121,7 @@ export default function PickerField({
 
       {open && (
         <SelectorPanel
+          choiceId={choiceId}
           entity={entity}
           db={db}
           currentId={current?.id ?? null}

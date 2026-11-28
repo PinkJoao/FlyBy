@@ -85,6 +85,7 @@
 //       nome do que o SRD faz como cura e é redução de dano (Deflect Attacks); ancestryTypes
 //       deixa no Breath Weapon só o tipo que a espécie resiste ("determined by your Draconic
 //       Ancestry", o mesmo da Damage Resistance), em vez dos cinco (DDL-0221).
+//     consumeAmount(value, item, uctx, scaling): quanto um alvo de consumo gasta (a fórmula avaliada).
 //     consumptionOf(a, item, ctx): o que uma activity gasta.
 //     saveDcOf(a, ctx): a CD de uma activity de save.
 //     featureActions(actor, ctx): as ações básicas e das features.
@@ -157,6 +158,15 @@
 //     derivePlayCatalog(character, db, opts): o catálogo.
 //
 // DECISÕES E ARMADILHAS
+//   - O uso da activity que volta a cada TURNO (o Fury of the Small: uma vez por turno, além do pool do item) não
+//     vira pool: o jogo não guarda limite por turno, e o consumo dele fica de fora sem acusar (DDL-0349).
+//   - O rollData traz `details.tier` como o dnd5e (`ceil((nível - 4) / 6) + 1`: o Azerite Surge rola tier d10), e o
+//     `@consumed.hd` só vale numa activity que gasta Dado de Vida (o dnd5e o preenche no uso; aqui a validação
+//     usa "1d8" e o jogo, os dados que o uso gastou: `consumedHitDice` em playUse.js, DDL-0349).
+//   - O consumo em FÓRMULA (consumeAmount, DDL-0349) se avalia no personagem e no item: "-(floor(@classes.sorcerer.levels / 2))"
+//     do Sorcerous Restoration devolve 5 no nível 11. Antes o `parseInt || 1` a lia como "gasta 1" (e o
+//     Persistent Rage, o Uncanny Metabolism, o Chef, o Poisoner e o Restoring Touch do mesmo jeito); o teste
+//     do gasto no Foundry real achou. Com `@scaling`, o `byScale` guarda o valor de 1 a 9 para o resolveCosts.
 //   Channel Divinity sem activity (DDL-0225)
 //   - A opção de Channel Divinity que o texto descreve e nenhuma activity traz (as antigas
 //     que o app oferece, Conquering Presence, Cloak of Shadows, Watcher's Will, e várias de
@@ -949,13 +959,28 @@ function normActivation(a, item = null) {
   };
 }
 
+/** Quanto um alvo de consumo gasta (negativo devolve): o número, ou a fórmula no personagem e no item. */
+export function consumeAmount(value, item, uctx, scaling = 1) {
+  const v = String(value ?? '').trim();
+  if (!v) return 1;
+  if (/^-?\d+$/.test(v)) return Number(v);
+  const max = item?.system?.uses?.max ? evalUses(item.system.uses.max, uctx) ?? 0 : 0;
+  const expr = v
+    .replace(/@item\.uses\.(max|value)/g, String(max))
+    .replace(/@item\.level/g, String(item?.system?.level ?? 0))
+    .replace(/@scaling/g, String(scaling));
+  return evalUses(expr, uctx);
+}
+
 /** O que uma activity gasta, em chaves de pool. */
 function consumptionOf(a, item, ctx) {
   const ident = item.system?.identifier || slug(item.name);
   const ownPool = item.system?.uses?.max ? `pool:${ident}` : a.uses?.max ? `pool:${ident}:${slug(a.name)}` : null;
   const out = [];
+  ctx.usesCtx ??= usesContext(ctx.actor, ctx.derived);
   for (const t of a.consumption?.targets ?? []) {
-    const amount = Number.parseInt(t.value, 10) || 1;
+    const amount = consumeAmount(t.value, item, ctx.usesCtx);
+    const byScale = /@scaling/.test(String(t.value ?? '')) ? [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => consumeAmount(t.value, item, ctx.usesCtx, n)) : null;
     let key = null;
     if (t.type === 'attribute') {
       out.push({ attribute: String(t.target ?? ''), formula: String(t.value ?? '') });
@@ -973,6 +998,8 @@ function consumptionOf(a, item, ctx) {
       else if (other) key = `pool:${other.system?.identifier || slug(other.name)}`;
     } else if (t.type === 'activityUses') {
       key = a.uses?.max ? `pool:${ident}:${slug(a.name)}` : null;
+      const perTurn = (a.uses?.recovery ?? []).length > 0 && a.uses.recovery.every((r) => /^turn/.test(r.period ?? ''));
+      if (key && !ctx.poolKeys.has(key) && perTurn) continue;
     } else {
       ctx.problems.push({ where: item.name, message: `consumption type not handled: ${t.type}` });
       continue;
@@ -982,7 +1009,11 @@ function consumptionOf(a, item, ctx) {
       ctx.problems.push({ where: item.name, message: `consumption target does not resolve: ${t.type} ${shown}`.trim() });
       continue;
     }
-    out.push({ key, amount });
+    if (amount == null) {
+      ctx.problems.push({ where: item.name, message: `consumption formula does not resolve: ${t.value}` });
+      continue;
+    }
+    out.push({ key, amount, ...(byScale ? { byScale } : {}) });
   }
   return out;
 }
@@ -1033,7 +1064,8 @@ function featureActions(actor, ctx) {
       };
       entry.scalable = [entry.heal?.formula, ...entry.damage.map((p) => p.formula)].some((f) => /@scaling\b/.test(f ?? ''));
       if (!attackAbility && ctx.castMod != null) entry.mod = ctx.castMod;
-      const data = attackAbility ? { ...ctx.rollData, mod: mods[attackAbility] ?? 0 } : { ...ctx.rollData, mod: entry.mod ?? 0 };
+      const spendsHd = (a.consumption?.targets ?? []).some((t) => t.type === 'hitDice');
+      const data = { ...ctx.rollData, ...(spendsHd ? { consumed: { hd: '1d8' } } : {}), mod: attackAbility ? mods[attackAbility] ?? 0 : entry.mod ?? 0 };
       for (const f of [entry.heal?.formula, ...entry.damage.map((p) => p.formula)].filter(Boolean)) {
         const error = validateFormula(f, data);
         if (error) ctx.problems.push({ where: `${item.name}: ${entry.name}`, message: `formula: ${f} (${error})` });
@@ -1194,7 +1226,7 @@ function buildRollData(character, derived, actor) {
   return {
     abilities,
     prof: derived.proficiencyBonus ?? 0,
-    details: { level: derived.level ?? 0 },
+    details: { level: derived.level ?? 0, tier: Math.ceil(((derived.level ?? 0) - 4) / 6) + 1 },
     classes,
     attributes: {
       hp: { value: derived.maxHp ?? 0, max: derived.maxHp ?? 0 },

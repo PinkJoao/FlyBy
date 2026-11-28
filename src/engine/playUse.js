@@ -24,6 +24,7 @@
 //     Unnerving Aura e o Hungering Might do Wrath of the Wild somavam outro +2 de CA (TC-0180, DDL-0252).
 //   activityRollData(catalog, state, activity, scaling): os dados das fórmulas da activity (o `@mod` dela), para o
 //     evento e para o rótulo do que rolar (DDL-0251).
+//   consumedHitDice(costs): os Dados de Vida que o uso gastou, como o `@consumed.hd` do dnd5e ("1d10"), ou 0.
 //   activityEvent(args): o evento de usar uma activity; o que ela DEVOLVE para no que foi
 //     gasto (o Magical Cunning com os 3 espaços cheios dizia "2 regained", DDL-0221).
 //     Rola também o `roll` da activity (o dado do Cutting Words). Um dano de vários tipos sai no tipo
@@ -46,6 +47,9 @@
 //   featureLogEvent(args): o "Log to history" de uma feature (nome e custo, sem rolar).
 //
 // DECISÕES E ARMADILHAS
+//   - O `@consumed.hd` (Emergency Fail-Safe, Dispersion, Health Funnel) é o que o dnd5e põe na rolagem: os Dados
+//     de Vida que o PRÓPRIO uso gastou, como dado ("1d10"). O activityEvent o monta dos custos (`consumedHitDice`);
+//     sem ele o "Use" quebrava com "Unknown reference" (DDL-0349).
 //   - A trava de vários descansos (`lockout` do FEATURE_ROLLS, DDL-0275) vale também no caminho da ACTIVITY: o Greater
 //     Divine Intervention tem activity do Foundry, e o "Use" passava pelo activityEvent sem a trava (visto na tela).
 //   - Gift of the Ever-Living Ones (TC-0166, DDL-0238): com um efeito `healMax` ligado (healDiceMaxed em engine/playEffects), os dados da cura que o personagem recebe vão ao máximo: a activity que cura o próprio personagem e o "Use" com `apply: 'heal'`.
@@ -135,7 +139,7 @@ export function resolveCosts(catalog, state, activity, { scaling = 1, slotLevel 
   const n = Math.max(1, Math.floor(Number(scaling) || 1));
   for (const c of activity.consumes ?? []) {
     if (c.key) {
-      out.push({ key: c.key, amount: activity.scalable ? n * c.amount : c.amount });
+      out.push({ key: c.key, amount: c.byScale ? c.byScale[n - 1] ?? c.amount : activity.scalable ? n * c.amount : c.amount });
     } else if (c.spellSlot != null) {
       const v = Number.parseInt(c.formula, 10) || 1;
       const level = slotLevel ?? (Number.parseInt(c.spellSlot, 10) || 1);
@@ -192,6 +196,12 @@ export function activityRollData(catalog, state, activity, scaling = 1) {
   return { ...liveRollData(catalog, state), scaling, ...(ability ? { mod: mods[ability]?.mod ?? 0 } : activity.mod != null ? { mod: activity.mod } : {}) };
 }
 
+/** Os Dados de Vida que o uso gastou, como o `@consumed.hd` do dnd5e ("2d8 + 1d10"); 0 sem nenhum. */
+export function consumedHitDice(costs) {
+  const dice = (costs ?? []).filter((c) => /^hd:d\d+$/.test(c.key) && c.amount > 0).map((c) => `${c.amount}${c.key.slice(3)}`);
+  return dice.length ? dice.join(' + ') : 0;
+}
+
 /**
  * O evento de usar uma activity: gasta, rola e, quando é em si mesmo, cura.
  * @param {{ catalog: object, state: object, action: object, activity: object, options?: object, rng?: Function, now?: Date }} args
@@ -216,7 +226,7 @@ export function activityEvent({ catalog, state, action, activity, options = {}, 
   const short = costs.filter((c) => c.amount > 0 && left(catalog, state, c.key) < c.amount).map((c) => nameOf(catalog, c.key));
 
   const scaling = Math.max(1, Math.floor(Number(options.scaling) || 1));
-  const data = activityRollData(catalog, state, activity, scaling);
+  const data = { ...activityRollData(catalog, state, activity, scaling), consumed: { hd: consumedHitDice(costs) } };
   const r = rngFor(options, rng);
   const parts = [];
   let attack = null;

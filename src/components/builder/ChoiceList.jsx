@@ -290,6 +290,7 @@ function TagChoice({ choice, picks, onChange, db, owned }) {
       )}
       {open && entity && (
         <SelectorPanel
+          choiceId={choice.id}
           entity={entity}
           db={db}
           currentId={null}
@@ -379,6 +380,7 @@ function OptionalFeatureChoice({ choice, entry, picks, onChange, db, owned, char
         )}
         {open && (
           <SelectorPanel
+            choiceId={choice.id}
             entity={entity}
             db={db}
             currentId={null}
@@ -604,6 +606,7 @@ function PlanChoice({ choice, picks, onChange, db }) {
       {picks.length < choice.count && <Chip add onClick={() => setOpen(true)}>Add plan</Chip>}
       {open && (
         <SelectorPanel
+          choiceId={choice.id}
           entity={itemEntity}
           db={db}
           heading="Choose Plan"
@@ -660,6 +663,7 @@ function SpellChoice({ choice, picks, onChange, db, siblingPicks, spellsOwned })
       )}
       {open && (
         <SelectorPanel
+          choiceId={choice.id}
           entity={entity}
           db={db}
           currentId={null}
@@ -711,6 +715,7 @@ function MixedChoice({ choice, picks, onChange, db, owned }) {
         ))}
       {addKind && ADD_ENTITY[addKind] && (
         <SelectorPanel
+          choiceId={choice.id}
           entity={ADD_ENTITY[addKind]}
           db={db}
           currentId={null}
@@ -780,6 +785,7 @@ function FeatChoice({ choice, entry, picks, onChange, db, owned, character, guid
         return (
           <div className={styles.featSlot} key={i}>
             <PickerField
+              choiceId={choice.id}
               entity={featEntity}
               db={db}
               current={featId ? { label: name, source, id: featId } : null}

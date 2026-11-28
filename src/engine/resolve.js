@@ -24,7 +24,8 @@
 //   Talentos
 //   deriveFeatAbilityBoosts(character, db): os aumentos FIXOS de talento.
 //   deriveFeatSaveProficiencies(character, db): os saves de talento (Resilient).
-//   featChoiceBags(character): o choice-bag de cada talento, por id.
+//   featChoiceBags(character): o choice-bag de cada talento, como [id, saco] (uma entrada por vez que o
+//     talento foi tomado: o Magic Initiate repetível, DDL-0349).
 //   featAbilityMax(feat), withAbilityCaps(character, db): o teto dos aumentos.
 //
 //   Conjuração
@@ -56,6 +57,10 @@
 //   ownedFromDb(character, db): tudo que a ficha já possui, para o dedup.
 //
 // DECISÕES E ARMADILHAS
+//   - Um talento repetível tomado duas vezes (o Magic Initiate do talento de origem e o do Versatile, com
+//     listas diferentes) é DUAS instâncias: `featChoiceBags` é uma lista, não um mapa por id (o mapa ficava com
+//     o último saco e as duas origens de magia mostravam a mesma lista). A segunda origem leva a chave
+//     `feat:<id>#2` e o rótulo diz a lista ("Magic Initiate (Druid)"); a primeira fica `feat:<id>` (DDL-0349).
 //   Localização
 //   - A subclasse copiada para a reedição cosmética (Circle of the Land|WoW, classSource
 //     WoW, só um `_copy` da XPHB) não vence a de verdade em resolveSubclassObj: ela não tem
@@ -510,15 +515,15 @@ function grantedOrigin({ key, kind, label, entity, additionalSpells, level, db, 
  * @returns {Map<string, object>}
  */
 function featChoiceBags(character) {
-  const out = new Map();
+  const out = [];
   const of = character.origin?.originFeat;
-  if (of?.id) out.set(`${of.id}|${of.source}`, of.choices ?? {});
+  if (of?.id) out.push([`${of.id}|${of.source}`, of.choices ?? {}]);
 
   const walk = (bag) => {
     for (const choice of Object.values(bag ?? {})) {
       if (!choice || typeof choice !== 'object') continue;
       if (choice.kind === 'feat') {
-        for (const id of choice.picks ?? []) out.set(id, choice.sub?.[id] ?? {});
+        for (const id of choice.picks ?? []) out.push([id, choice.sub?.[id] ?? {}]);
       }
       for (const sub of Object.values(choice.sub ?? {})) walk(sub);
     }
@@ -550,20 +555,20 @@ function featAbilityMax(feat) {
 export function withAbilityCaps(character, db) {
   const bags = featChoiceBags(character);
   const patches = [];
-  for (const [featId, subBag] of bags) {
+  bags.forEach(([featId, subBag], at) => {
     const max = featAbilityMax(resolveFeat(db, featId));
-    if (max == null) continue;
+    if (max == null) return;
     for (const [cid, choice] of Object.entries(subBag ?? {})) {
       if (choice?.kind !== 'ability') continue;
       const needs = (choice.picks ?? []).some((p) => p && typeof p === 'object' && p.max !== max);
-      if (needs) patches.push({ featId, cid, max });
+      if (needs) patches.push({ at, cid, max });
     }
-  }
+  });
   if (!patches.length) return character;
   const clone = structuredClone(character);
   const cloneBags = featChoiceBags(clone);
-  for (const { featId, cid, max } of patches) {
-    for (const pick of cloneBags.get(featId)?.[cid]?.picks ?? []) {
+  for (const { at, cid, max } of patches) {
+    for (const pick of cloneBags[at]?.[1]?.[cid]?.picks ?? []) {
       if (pick && typeof pick === 'object') pick.max = max;
     }
   }
@@ -693,21 +698,30 @@ export function deriveSpellcasting(character, db, { profBonus, modifiers, level 
     if (origin) origins.push(origin);
   }
 
-  for (const id of collectFeatIds(character)) {
+  const bagsOf = new Map();
+  for (const [id, bag] of featBags) bagsOf.set(id, [...(bagsOf.get(id) ?? []), bag]);
+  const featIds = collectFeatIds(character);
+  const seen = new Map();
+  for (const id of featIds) {
     const featObj = resolveFeat(db, id);
     if (!featObj?.additionalSpells) continue;
+    const n = (seen.get(id) ?? 0) + 1;
+    seen.set(id, n);
+    const bag = bagsOf.get(id)?.[n - 1] ?? bagsOf.get(id)?.at(-1);
+    const twice = featIds.filter((x) => x === id).length > 1;
+    const list = Object.values(bag ?? {}).find((c) => c?.kind === 'spellSet')?.picks?.[0];
     const origin = grantedOrigin({
-      key: `feat:${id}`,
+      key: n === 1 ? `feat:${id}` : `feat:${id}#${n}`,
       kind: 'feat',
-      label: featObj.name,
+      label: twice ? `${featObj.name} (${list ? String(list).replace(/ Spells$/, '') : n})` : featObj.name,
       entity: featObj,
       additionalSpells: featObj.additionalSpells,
       level,
       db,
       profBonus,
       modifiers,
-      chosenAbility: spellAbilityPick(featBags.get(id)),
-      bag: featBags.get(id),
+      chosenAbility: spellAbilityPick(bag),
+      bag,
     });
     if (origin) origins.push(origin);
   }

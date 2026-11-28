@@ -35,6 +35,12 @@
 //   boostsFor(db, scores, order, classIds): os aumentos da origem que fazem todo requisito passar.
 //   latestFeatOf(db, categories): o primeiro talento de uma categoria (o Dark Gift).
 //   autoBuild(db, spec): o personagem completo de uma linha da matriz.
+//   candidatesOf(ch, entry, bag, ctx): os candidatos de UMA escolha, como o seletor deve listar (a magia
+//     sem as das escolhas irmãs; `ok` sem as que a ficha já tem, o filtro já marcado da tela); o kind sem
+//     gabarito (a escolha mista, o atributo) volta `unsupported`.
+//   walkChoices(choices, bag, ctx, where, visit): uma lista de escolhas e as sub-escolhas dos picks.
+//   choiceCandidates(db, character, choiceId): os candidatos de toda escolha com esse id (o gabarito da
+//     lista de cada seletor na U3, DDL-0349).
 //
 // DECISÕES E ARMADILHAS
 //   - ADD_ENTITY é o mesmo mapa do ChoiceList: de onde saem as opções de cada kind.
@@ -97,6 +103,7 @@ import { skillCode } from '../../src/engine/classData';
 import { speciesChoices } from '../../src/engine/speciesData';
 import { prereqContext, prereqStatus } from '../../src/engine/prereq';
 import { allSpells, classSpellList, spellChoosePredicate } from '../../src/engine/spells';
+import { preparedElsewhere } from '../../src/engine/spellcasting';
 import { buildClassChoices } from '../../src/components/builder/classChoices';
 import { applyBackground, backgroundFeat, originChoicesFor, resolveBackground } from '../../src/engine/backgrounds';
 import { guidancePendencies } from '../../src/components/wizard/guidancePendencies';
@@ -363,6 +370,90 @@ function fillChoice(ch, entry, bag, ctx) {
     changed = true;
   }
   return changed ? { kind: ch.kind, picks: next } : null;
+}
+
+/** Os candidatos de UMA escolha como o seletor da tela os deve listar (a U3, DDL-0349). */
+function candidatesOf(ch, entry, bag, ctx) {
+  const picks = [...(entry?.picks ?? [])];
+  const pair = (r) => `${r.name}|${r.source}`;
+  if (ch.pool.type === 'feat') {
+    const cats = ch.pool.category ?? ['O'];
+    const granted = cats.some((c) => c.startsWith('FS')) ? ['Fighting Style'] : [];
+    const pctx = prereqContext(ctx.character, { db: ctx.db, grantedFeatures: granted });
+    const entity = makeFeatEntity(cats, 'Feat', pctx, ch.pool.only ?? null);
+    const cands = entity.list(ctx.db).filter((f) => f.repeatable || picks.includes(pair(f)) || !ctx.owned.feats?.has(pair(f)));
+    return { kind: 'feat', ids: cands.map(pair), ok: cands.filter((f) => (prereqStatus(f, pctx) ?? 'ok') === 'ok').map(pair) };
+  }
+  if (ch.pool.type === 'optionalfeature') {
+    const pctx = prereqContext(ctx.character, { db: ctx.db });
+    const entity = makeOptionalFeatureEntity(ch.pool.featureType, ch.label, pctx);
+    const cands = entity.list(ctx.db).filter((f) => !picks.includes(pair(f)));
+    return { kind: 'optionalfeature', ids: cands.map(pair), ok: cands.filter((f) => (prereqStatus(f, pctx) ?? 'ok') === 'ok').map(pair) };
+  }
+  if (ch.pool.type === 'spell') {
+    const eligible = spellChoosePredicate(ch.pool, ctx.db);
+    const siblings = new Set(Object.entries(bag ?? {}).filter(([k, e]) => k !== ch.id && e?.kind === 'spell').flatMap(([, e]) => e.picks ?? []));
+    const ids = allSpells(ctx.db).filter(eligible).map(pair).filter((v) => !picks.includes(v) && !siblings.has(v));
+    const owns = preparedElsewhere(deriveFromDb(ctx.character, ctx.db)?.spellcasting?.origins);
+    return { kind: 'spell', ids, ok: owns?.size ? ids.filter((v) => !owns.has(v.split('|')[0].toLowerCase())) : ids };
+  }
+  if (ch.pool.type === 'featureoption' || ch.pool.type === 'ability' || ch.pool.type === 'size' || ch.pool.type === 'spellAbility' || ch.pool.type === 'spellSet') return { unsupported: true };
+  if (ch.pool.type === 'any' && Array.isArray(ch.pool.of)) return { unsupported: true };
+  const values = tagCandidates(ch, picks, ctx, bag);
+  if (!values) return { unsupported: true };
+  const names = SKILL_LIKE.has(ch.kind)
+    ? values.map((v) => skillEntity.list(ctx.db).find((r) => skillCode(r.name) === v)?.name ?? v)
+    : values;
+  return { kind: ch.kind, ids: names, ok: names };
+}
+
+/** Percorre uma lista de escolhas e as sub-escolhas dos talentos e opções escolhidos. */
+function walkChoices(choices, bag, ctx, where, visit) {
+  for (const ch of choices ?? []) {
+    const entry = bag?.[ch.id];
+    visit(ch, entry, bag, where);
+    if (ch.pool.type === 'feat') {
+      for (const id of entry?.picks ?? []) {
+        const fd = resolveFeat(ctx.db, id);
+        walkChoices(featSubChoices(fd, ctx.level, entry?.sub?.[id] ?? null), entry?.sub?.[id] ?? {}, ctx, `${where} > ${id}`, visit);
+      }
+    }
+    if (ch.pool.type === 'optionalfeature') {
+      (entry?.picks ?? []).forEach((id, i) => {
+        const key = subKeyOf(entry.picks, i);
+        const raw = resolveOptionalFeature(ctx.db, id);
+        const subs = raw ? withTargetOptions(parseChoices(raw, { level: ctx.level, bag: entry?.sub?.[key] ?? null }), { character: ctx.character, db: ctx.db, taken: [] }) : [];
+        walkChoices(subs, entry?.sub?.[key] ?? {}, ctx, `${where} > ${key}`, visit);
+      });
+    }
+  }
+}
+
+/**
+ * Os candidatos de toda escolha com esse id na ficha (espécie, talento de origem, origem, classes e as
+ * sub-escolhas), pela mesma conta que o laço usa para sortear: o gabarito da lista de cada seletor (U3).
+ * @returns {{ where: string, kind: string, ids: string[], ok: string[] }[]}
+ */
+export function choiceCandidates(db, character, choiceId) {
+  const c = character;
+  const total = (c.classes ?? []).reduce((n, x) => n + (x.level ?? 0), 0);
+  const ctx = { db, character: c, rng: () => 0, owned: ownedFromDb(c, db), problems: [], level: total, where: c.id, allow: () => true };
+  const out = [];
+  const visit = (ch, entry, bag, where) => {
+    if (ch.id !== choiceId) return;
+    out.push({ where, ...candidatesOf(ch, entry, bag, ctx) });
+  };
+  const raceObj = c.species?.id ? resolveRaceObj(db, c.species.id, c.species.source, c.species.lineage) : null;
+  if (raceObj) {
+    const baseRace = resolveRaceObj(db, c.species.id, c.species.source);
+    walkChoices(speciesChoices({ db, baseRace, raceObj, lineage: c.species.lineage, level: total, bag: c.species.choices }), c.species.choices, ctx, 'species', visit);
+  }
+  const originFeat = c.origin?.originFeat;
+  const featData = originFeat?.id ? resolveFeat(db, `${originFeat.id}|${originFeat.source}`) : null;
+  if (featData) walkChoices(featSubChoices(featData, total, originFeat.choices), originFeat.choices, ctx, 'origin-feat', visit);
+  if (c.origin) walkChoices(originChoicesFor(c.origin, db), c.origin.choices, ctx, 'origin', visit);
+  for (const cls of c.classes ?? []) walkChoices(buildClassChoices(db, cls, c), cls.choices, ctx, `class ${cls.classId}`, visit);
+  return out;
 }
 
 /**

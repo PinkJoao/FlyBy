@@ -9,6 +9,10 @@
 //
 // FUNÇÕES
 //   ClassTableView(props): a tabela.
+//
+// DECISÕES E ARMADILHAS
+//   - A célula passa pelo `InlineEntry`, como o cabeçalho: a tabela de subclasse traz texto com tag
+//     ("{@dice D10}" no dado do Psi Warrior e do Soulknife) e saía cru (U1 fora do SRD, DDL-0349).
 // -----------------------------------------------------------------------------
 
 import Button from './Button';
@@ -39,7 +43,9 @@ export default function ClassTableView({ classObj, subclass = null, level }) {
         {rows.map((row) => (
           <tr key={row[0]} className={row[0] === String(level) ? styles.rowCurrent : undefined}>
             {row.map((v, i) => (
-              <td key={i}>{v}</td>
+              <td key={i}>
+                <InlineEntry text={v} />
+              </td>
             ))}
           </tr>
         ))}

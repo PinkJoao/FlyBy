@@ -14,6 +14,8 @@
 import { describe, it, expect } from 'vitest';
 import { createCharacter, createClassEntry } from '../schema/character';
 import { deriveSpellcasting } from './resolve';
+import bundle from '../data/srdBundle.json';
+import { prepareDb } from './prepareDb';
 
 const wizardClass = {
   name: 'Wizard', source: 'XPHB', casterProgression: 'full', spellcastingAbility: 'int',
@@ -667,5 +669,28 @@ describe('deriveSpellcasting - escolhas do Pact of the Tome', () => {
   it('não contam nos limites de cantrips e preparadas', () => {
     expect(wl.cantrips).toHaveLength(0);
     expect(wl.prepared).toHaveLength(0);
+  });
+});
+
+describe('talento repetível tomado duas vezes (o Magic Initiate, DDL-0349)', () => {
+  const db = prepareDb(bundle);
+  const mi = (list, ability, cantrips, spell) => ({
+    'spellAbility-0': { kind: 'spellAbility', picks: [ability] },
+    'spellSet-0': { kind: 'spellSet', picks: [`${list} Spells`] },
+    'spell-0': { kind: 'spell', picks: cantrips },
+    'spell-1': { kind: 'spell', picks: [spell] },
+  });
+  const ch = createCharacter();
+  ch.origin.originFeat = { id: 'Magic Initiate', source: 'XPHB', choices: mi('Druid', 'wis', ['Druidcraft|XPHB', 'Guidance|XPHB'], 'Goodberry|XPHB') };
+  ch.classes = [{ ...createClassEntry('fighter', 'XPHB'), level: 4, choices: { 'feat@4': { kind: 'feat', picks: ['Magic Initiate|XPHB'], sub: { 'Magic Initiate|XPHB': mi('Wizard', 'int', ['Mage Hand|XPHB', 'Light|XPHB'], 'Shield|XPHB') } } } }];
+  const sc = deriveSpellcasting(ch, db, { profBonus: 2, modifiers: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 }, level: 4 });
+  const feats = sc.origins.filter((o) => o.kind === 'feat');
+  const names = (o) => [...o.cantrips, ...o.alwaysPrepared, ...(o.known ?? [])].map((s) => s.raw?.name ?? s.name ?? s);
+  it('duas origens, cada uma com a sua lista e o seu atributo', () => {
+    expect(feats.map((o) => o.key)).toEqual(['feat:Magic Initiate|XPHB', 'feat:Magic Initiate|XPHB#2']);
+    expect(feats.map((o) => o.label)).toEqual(['Magic Initiate (Druid)', 'Magic Initiate (Wizard)']);
+    expect(names(feats[0])).toEqual(expect.arrayContaining(['Druidcraft', 'Guidance', 'Goodberry']));
+    expect(names(feats[1])).toEqual(expect.arrayContaining(['Mage Hand', 'Light', 'Shield']));
+    expect(feats.map((o) => o.ability)).toEqual(['wis', 'int']);
   });
 });

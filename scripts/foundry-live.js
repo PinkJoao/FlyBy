@@ -2,7 +2,7 @@
 // foundry-live: o lote do sweep e os premades num mundo Foundry REAL (T2d)
 // =============================================================================
 // O QUE FAZ
-//   O lado do PC do teste ao vivo. Cinco comandos (`npx vite-node
+//   O lado do PC do teste ao vivo. Os comandos (`npx vite-node
 //   scripts/foundry-live.js <comando>`):
 //     feats      um ator por talento com mecânica (o Fighter Champion nível 20 do
 //                sweep mais o item do talento, com o acabamento do export), em
@@ -17,6 +17,9 @@
 //     numbers    o oráculo diferencial (DDL-0274): o ator que o Foundry guardou, lido pelo nosso import e
 //                derivado pelo nosso motor, contra os números que o Foundry calculou para ele (CA, PV,
 //                proficiência, iniciativa, CD de magia, salvaguardas, perícias, espaços, acerto das armas).
+//     spend      as fichas do gasto ao vivo (os modelos do SRD no 11 e os arquétipos) e o gasto que o nosso motor
+//                espera de cada activity de feature; a página roda `FLYBY_LIVE.runSpend()` (U4, DDL-0349).
+//     spend-report  o gasto que o Foundry fez contra o nosso, activity a activity.
 //   No mundo, carregue o harness pelo console:
 //     eval(await (await fetch('http://127.0.0.1:8787/s/foundryLivePage.js',
 //       { targetAddressSpace: 'loopback' })).text())
@@ -32,6 +35,9 @@
 //   ourNumbers(character, db): os mesmos números do `snapshot` da página, pelo nosso motor e pelo catálogo do jogo.
 //   flatEffects(effects, cat): a soma dos efeitos numéricos ligados de uma rolagem (o acerto da arma).
 //   numbers(): o oráculo diferencial, por família de diferença.
+//   spendLabel(catalog, key): a chave de comparação de um gasto (o item, o item::activity, o círculo).
+//   emitSpend(): as fichas do gasto ao vivo e o gasto esperado de cada activity (`_spend.json`).
+//   spendReport(): o gasto do Foundry contra o nosso, activity a activity.
 //
 // DECISÕES E ARMADILHAS
 //   - O lote é o do `npm run sweep -- --strict --emit-actors` (286 atores,
@@ -51,6 +57,12 @@
 //     e a primeira leitura contou isso como diferença em toda a família (DDL-0277).
 //   - A CD só se compara com o ator que tem atributo de conjuração: sem ele (Warrior of Shadow, Path of the
 //     Elements) o Foundry mostra 8 + PB e nenhuma magia usa essa CD.
+//   - O gasto de `spend` parte da ficha descansada: o que DEVOLVE (o Wild Resurgence, o Magical Cunning) não
+//     devolve nada no nosso jogo, então o gabarito só leva o que gasta, e o relatório só o que o Foundry
+//     gastou: ele devolve acima do máximo (o Font of Magic cria um espaço com todos cheios), e o nosso não.
+//   - `spend` (DDL-0349) usa cada activity num ator GRAVADO (usar pede documento), apagado no fim da ficha: só
+//     o ator que a rodada criou, nunca outro do mundo. O gasto se compara pelo nome do item (o id da activity
+//     muda a cada montagem do ator), com a ordem entre as de mesmo tipo (o nome confere quando a activity tem um próprio).
 //   - O Defense dá +1 de CA no Foundry sem armadura: o effect do SRD não tem a condição "while wearing armor" e o
 //     dnd5e não a expressa. Nosso motor segue o texto; a diferença vai para a família "esperado", com o nome.
 // -----------------------------------------------------------------------------
@@ -72,6 +84,7 @@ import { deriveFromDb } from '../src/engine/resolve';
 import { derivePlayCatalog } from '../src/engine/playCatalog';
 import { testBreakdown } from '../src/engine/playChecks';
 import { emptyPlayState } from '../src/engine/playState';
+import { resolveCosts } from '../src/engine/playUse';
 import { rollEffects, attackRollContext } from '../src/engine/playEffects';
 import { rollFormula } from '../src/engine/dice';
 
@@ -118,6 +131,76 @@ async function emitFeats() {
   }
   writeFileSync(join(ACTORS, '_feats.json'), JSON.stringify(list));
   console.log(`feats: ${list.length} talentos com mecânica, um ator cada (base ${FEAT_BASE})`);
+}
+
+/** A chave de comparação de um gasto: o item (e a activity, no pool da activity), o círculo, o pacto. */
+function spendLabel(catalog, key) {
+  if (key === 'pact' || /^slot:\d$/.test(key)) return key;
+  const r = (catalog.resources ?? []).find((x) => x.key === key);
+  if (!r) return key;
+  if (r.kind === 'hitDice') return 'hd';
+  const m = /^pool:[^:]+:(.+)$/.exec(key);
+  return m ? `${r.item}::${m[1]}` : r.item;
+}
+
+/** As fichas do gasto ao vivo e o gasto que o nosso motor espera de cada activity de feature. */
+async function emitSpend() {
+  const db = loadDb();
+  await loadFoundryMechanics();
+  for (const f of readdirSync(ACTORS)) if (f.startsWith('spend_')) rmSync(join(ACTORS, f));
+  const models = JSON.parse(readFileSync(join(ROOT, 'src', 'dev', 'playModels.json'), 'utf8')).filter((c) => /^model-m24-.*-11$/.test(c.id));
+  const arch = JSON.parse(readFileSync(join(ROOT, 'testing', 'feature-audit', 'check-archetypes.json'), 'utf8'));
+  const list = [];
+  for (const c of [...models, ...(Array.isArray(arch) ? arch : Object.values(arch))]) {
+    const actor = assembleFoundryActor(c, db);
+    linkConsumptionTargets(actor.items);
+    modernizeEffectKeys(actor.items);
+    const catalog = derivePlayCatalog(c, db);
+    const state = emptyPlayState();
+    const uses = [];
+    for (const action of catalog.actions ?? []) {
+      if (action.group === 'basic') continue;
+      const seen = new Map();
+      for (const a of action.activities) {
+        const tag = a.type;
+        const nth = seen.get(tag) ?? 0;
+        seen.set(tag, nth + 1);
+        const want = {};
+        for (const cost of resolveCosts(catalog, state, a, {})) {
+          if (cost.amount < 0) continue;
+          const label = spendLabel(catalog, cost.key);
+          want[label] = (want[label] ?? 0) + cost.amount;
+        }
+        uses.push({ item: action.name, type: a.type, name: a.name, nth, want });
+      }
+    }
+    const file = `spend_${c.id}.json`;
+    writeFileSync(join(ACTORS, file), JSON.stringify(actor));
+    list.push({ file, id: c.id, uses });
+  }
+  writeFileSync(join(ACTORS, '_spend.json'), JSON.stringify(list));
+  console.log(`spend: ${list.length} fichas, ${list.reduce((n, x) => n + x.uses.length, 0)} activities`);
+}
+
+/** O gasto ao vivo: o que o Foundry gastou em cada activity contra o que o nosso motor espera. */
+function spendReport() {
+  const back = JSON.parse(readFileSync(join(BACK, '_spend.json'), 'utf8'));
+  const fam = { ok: 0, diff: [], error: [], missing: [], skipped: 0 };
+  for (const sheet of back) {
+    for (const u of sheet.uses ?? []) {
+      const where = `${sheet.id}: ${u.item} > ${u.name || u.type}`;
+      if (u.skipped) { fam.skipped += 1; continue; }
+      if (u.missing) { fam.missing.push(`${where}: ${u.missing}`); continue; }
+      if (u.error) { fam.error.push(`${where}: ${u.error.slice(0, 160)}`); continue; }
+      const got = Object.fromEntries(Object.entries(u.got ?? {}).filter(([, v]) => v > 0));
+      const keys = new Set([...Object.keys(u.want ?? {}), ...Object.keys(got)]);
+      const bad = [...keys].filter((k) => (u.want?.[k] ?? 0) !== (got[k] ?? 0));
+      if (bad.length) fam.diff.push(`${where}: ${bad.map((k) => `${k} nosso ${u.want?.[k] ?? 0}, Foundry ${got[k] ?? 0}`).join('; ')}`);
+      else fam.ok += 1;
+    }
+  }
+  console.log(`spend: ${fam.ok} iguais, ${fam.diff.length} diferentes, ${fam.error.length} com erro, ${fam.missing.length} sem a activity, ${fam.skipped} puladas (escolha na tela)`);
+  for (const k of ['diff', 'error', 'missing']) for (const x of fam[k]) console.log(`${k}: ${x}`);
 }
 
 function serve() {
@@ -287,4 +370,6 @@ else if (cmd === 'serve') serve();
 else if (cmd === 'roundtrip') roundtrip();
 else if (cmd === 'report') report();
 else if (cmd === 'numbers') await numbers();
+else if (cmd === 'spend') await emitSpend();
+else if (cmd === 'spend-report') spendReport();
 else console.log('uso: npx vite-node scripts/foundry-live.js premades|feats|serve|roundtrip|report|numbers');

@@ -16,6 +16,7 @@ import { sequenceRng } from './dice';
 import { emptyPlayState, applyOp, hpView } from './playState';
 import {
   left, slotKey, resolveCosts, activityEvent, featureModifierOps, apotheosisApplies, specialRecovery, slotRecoveryEvent, slotRecoveryShort, fontOfMagicEvent, adjustResourceEvent, setResourceEvent, withResourceMax, featureLogEvent,
+  consumedHitDice,
 } from './playUse';
 
 const seq = (...values) => sequenceRng(values, () => {
@@ -326,5 +327,16 @@ describe('o efeito de uma feature não empilha (TC-0180, DDL-0252)', () => {
     expect(featureModifierOps(st(), m)).toHaveLength(1);
     expect(featureModifierOps(st({ modifiers: [m] }), { ...m, id: 'm2' })).toEqual([]);
     expect(featureModifierOps(st(), null)).toEqual([]);
+  });
+});
+
+describe('consumedHitDice: o @consumed.hd do dnd5e (DDL-0349)', () => {
+  it('os Dados de Vida que o uso gastou, como dado', () => {
+    expect(consumedHitDice([{ key: 'pool:x', amount: 1 }, { key: 'hd:d10', amount: 1 }])).toBe('1d10');
+    expect(consumedHitDice([{ key: 'hd:d8', amount: 2 }, { key: 'hd:d10', amount: 1 }])).toBe('2d8 + 1d10');
+  });
+  it('sem Dado de Vida gasto é 0, como no Foundry', () => {
+    expect(consumedHitDice([{ key: 'pool:x', amount: 1 }])).toBe(0);
+    expect(consumedHitDice([])).toBe(0);
   });
 });

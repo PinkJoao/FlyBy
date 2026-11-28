@@ -23,6 +23,8 @@
 //   importOne(file, opts): um ator do lote, checado e devolvido ao servidor.
 //   run(opts): o lote inteiro, em série (`persist` grava numa pasta).
 //   runPremades(opts): cada premade oficial e a nossa reexportação, lado a lado.
+//   spentState(actor): os usos gastos de item e de activity, os espaços e os dados de vida.
+//   runSpend(opts): cada activity de feature das fichas do `_spend.json`, num ator gravado (DDL-0349).
 //
 // DECISÕES E ARMADILHAS
 //   - Pool cuja fórmula dá 0 no ator (o Split Enchantment com INT 10, que o texto deixa em
@@ -50,6 +52,15 @@
 //     do Foundry 13 exige um documento, não um objeto): cerca de 1.000
 //     atores gravados esgotaram a RAM do servidor do dono (2026-11-08). Usar uma
 //     activity ou subir de nível pede ator gravado (`persist: true`).
+//   - `runSpend` usa a activity de verdade (`activity.use` sem a janela, sem a mensagem e sem o molde de
+//     área), mede o que caiu e volta os usos e os espaços do ator antes da próxima; o ator da rodada (pasta
+//     "FlyBy spend", nome "SPEND <id>") é apagado no fim da ficha, o único caso que apaga.
+//     A activity se acha pelo nome próprio dela e só sem nome pela ordem entre as do mesmo tipo: o Foundry
+//     ordena pelo `sort` (o Cunning Action dá Hide, Dash, Disengage) e o catálogo na ordem de leitura.
+//     `subsequentActions: false`: sem ele a activity de dano abre a janela da rolagem e a rodada espera.
+//     Transform, summon, enchant e cast ficam de fora (`ASKS`): abrem o navegador de compêndio, pedem o alvo
+//     ou a activity da magia lançada (o Divine Smite),
+//     mesmo com `configure: false`, e a rodada parava esperando (medido no Wild Shape do druida).
 //   - Nada é apagado no mundo: o gravado fica na pasta para o dono limpar. Por isso
 //     o ator já importado se procura DENTRO da pasta da rodada: `getName` acha o
 //     de uma rodada velha (aconteceu, e o lado a lado mediu o export de antes).
@@ -239,4 +250,78 @@ async function runPremades({ persist = false, folderName = 'FlyBy live premades'
   return L.preProgress;
 }
 
-window.FLYBY_LIVE = { folder, check, snapshot, tempActor, importText, importOne, run, runPremades };
+/** Os tipos de activity que abrem escolha na tela mesmo sem a janela de uso (a fera, a criatura, o alvo). */
+const ASKS = new Set(['transform', 'summon', 'enchant', 'cast']);
+
+/** Os usos gastos e os espaços do ator, para medir o gasto de uma activity. */
+function spentState(actor) {
+  const out = {};
+  for (const it of actor.items) {
+    const spent = it.system?.uses?.spent;
+    if (it.system?.uses?.max) out[it.name] = Number(spent) || 0;
+    for (const a of it.system?.activities ?? []) {
+      if (!a.uses?.max) continue;
+      const key = `${it.name}::${String(a.name ?? '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+      out[key] = Number(a.uses.spent) || 0;
+    }
+  }
+  const sp = actor.system?.spells ?? {};
+  for (let n = 1; n <= 9; n++) if (sp[`spell${n}`]?.max) out[`slot:${n}`] = -(Number(sp[`spell${n}`].value) || 0);
+  if (sp.pact?.max) out.pact = -(Number(sp.pact.value) || 0);
+  const hd = actor.system?.attributes?.hd;
+  if (hd) out.hd = Number(hd.spent ?? 0) || 0;
+  return out;
+}
+
+/** Cada activity de feature de cada ficha do `_spend.json`, num ator gravado e apagado no fim. */
+async function runSpend({ only = null } = {}) {
+  const list = (await (await fetch(`${BASE}/a/_spend.json`, NET)).json()).filter((x) => !only || only.includes(x.id));
+  const f = await folder('FlyBy spend');
+  const L = window.FLYBY_LIVE;
+  L.spend = [];
+  L.spendProgress = { done: 0, total: list.length };
+  for (const sheet of list) {
+    const row = { id: sheet.id, uses: [] };
+    let actor = null;
+    try {
+      actor = await importText(await (await fetch(`${BASE}/a/${encodeURIComponent(sheet.file)}`, NET)).text(), `SPEND ${sheet.id}`, f.id);
+      const clean = actor.toObject();
+      for (const u of sheet.uses) {
+        const res = { ...u };
+        try {
+          const item = actor.items.find((i) => i.name === u.item);
+          const acts = item ? [...item.system.activities].filter((a) => a.type === u.type) : [];
+          const act = acts.find((a) => a._source?.name && u.name.includes(a._source.name) && (u.name === a._source.name || u.name.endsWith(a._source.name))) ?? acts.find((a) => a._source?.name && u.name.includes(a._source.name)) ?? acts[u.nth];
+          if (act && ASKS.has(act.type)) res.skipped = `a activity ${act.type} pede escolha na tela`;
+          else if (!act) res.missing = item ? `sem a activity ${u.type} #${u.nth}` : 'sem o item';
+          else if (act._source?.name && !u.name.includes(act._source.name)) res.missing = `a activity ${u.type} #${u.nth} é "${act._source.name}"`;
+          else {
+            const before = spentState(actor);
+            const cap = capture();
+            await act.use({ create: { measuredTemplate: false }, subsequentActions: false }, { configure: false }, { create: false });
+            cap.restore();
+            const after = spentState(game.actors.get(actor.id));
+            res.got = {};
+            for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+              const d = (after[k] ?? 0) - (before[k] ?? 0);
+              if (d) res.got[k] = d;
+            }
+            if (cap.logs.some((l) => l.startsWith('E:'))) res.logs = cap.logs.filter((l) => l.startsWith('E:')).slice(0, 3);
+            await actor.update({ system: { spells: clean.system.spells, attributes: { hd: clean.system.attributes?.hd } } });
+            const items = clean.items.map((i) => ({ _id: i._id, 'system.uses': i.system?.uses, 'system.activities': i.system?.activities })).filter((i) => i['system.uses'] || i['system.activities']);
+            await actor.updateEmbeddedDocuments('Item', items, { diff: false, recursive: false });
+          }
+        } catch (e) { res.error = String(e?.stack ?? e).slice(0, 400); }
+        row.uses.push(res);
+      }
+    } catch (e) { row.error = String(e?.stack ?? e).slice(0, 600); }
+    if (actor) await actor.delete();
+    L.spend.push(row);
+    L.spendProgress.done += 1;
+  }
+  await fetch(`${BASE}/save/_spend.json`, { ...NET, method: 'POST', body: JSON.stringify(L.spend) });
+  L.spendProgress.finished = true;
+  return L.spendProgress;
+}
+
+window.FLYBY_LIVE = { folder, check, snapshot, tempActor, importText, importOne, run, runPremades, runSpend };

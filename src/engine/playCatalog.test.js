@@ -21,6 +21,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
+  consumeAmount,
   evalUses, scaleValues, scaleRollData, actorResources, weaponAttacks, unarmedStrike, cantripAttacks,
   spellMechanics, hitDiceByFace, initiativeBonus, derivePlayCatalog, withMartialArts, spendsChannelDivinity, naturalAttacks, spellTypeOptions,
   itemSpellOrigins, spellStores,
@@ -494,5 +495,28 @@ describe('spellMechanics: cura de número fixo (DDL-0271)', () => {
     const cure = { name: 'Cure Wounds', level: 1, miscTags: ['HL'], entries: ['A creature regains a number of Hit Points equal to {@dice 2d8} plus your modifier.'] };
     expect(spellMechanics(cure, 1).heal.dice).toBe('2d8');
     expect(spellMechanics({ name: 'X', level: 1, entries: ['restoring 70 Hit Points'] }, 1).heal).toBe(null);
+  });
+});
+
+describe('consumeAmount (o consumo em fórmula, DDL-0349)', () => {
+  const uctx = { classLevels: { sorcerer: 11, monk: 7 }, prof: 4, mods: { wis: 3 } };
+  it('o número fica como está, vazio é 1', () => {
+    expect(consumeAmount('2', null, uctx)).toBe(2);
+    expect(consumeAmount('-1', null, uctx)).toBe(-1);
+    expect(consumeAmount('', null, uctx)).toBe(1);
+  });
+  it('a fórmula se avalia no personagem: o Sorcerous Restoration devolve metade do nível', () => {
+    expect(consumeAmount('-(floor(@classes.sorcerer.levels / 2))', null, uctx)).toBe(-5);
+    expect(consumeAmount('-@classes.monk.levels', null, uctx)).toBe(-7);
+    expect(consumeAmount('-(@prof)', null, uctx)).toBe(-4);
+  });
+  it('o item e a escala entram na conta', () => {
+    const item = { system: { uses: { max: '@prof' }, level: 3 } };
+    expect(consumeAmount('-@item.uses.max', item, uctx)).toBe(-4);
+    expect(consumeAmount('1 + @scaling + floor(@scaling / 3)', null, uctx, 3)).toBe(5);
+    expect(consumeAmount('min(@abilities.wis.mod, @item.uses.value)', item, uctx)).toBe(3);
+  });
+  it('o que não resolve volta null', () => {
+    expect(consumeAmount('@nada.aqui', null, uctx)).toBe(null);
   });
 });

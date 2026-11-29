@@ -42,6 +42,15 @@ const catalog = {
 const origin = { key: 'class:cleric', label: 'Cleric', attackBonus: 6, saveDc: 14, abilityMod: 3 };
 
 describe('castWays', () => {
+  it('a concedida `resource` gasta N do pool que o resourceName nomeia (DDL-0354)', () => {
+    const cat = { ...catalog, resources: [...catalog.resources, { key: 'pool:monks-focus', kind: 'pool', item: "Monk's Focus", max: 5 }, { key: 'pool:rage', kind: 'pool', item: 'Rage', max: 3 }] };
+    const darkness = castWays(cat, st({ spent: { 'pool:monks-focus': 2 } }), spell({ level: 2, castType: 'resource', resourceName: 'Focus Point', resourceCost: 1 }));
+    expect(darkness[0]).toMatchObject({ id: 'resource:pool:monks-focus', label: '1 Focus Point', key: 'pool:monks-focus', amount: 1, left: 3 });
+    expect(castWays(cat, st(), spell({ level: 3, castType: 'resource', resourceName: 'Rage', resourceCost: 1 }))[0].key).toBe('pool:rage');
+    expect(castWays(cat, st(), spell({ level: 2, castType: 'resource', resourceName: 'Ki', resourceCost: 2 }))[0]).toMatchObject({ label: '2 Ki', amount: 2 });
+    expect(castWays(cat, st(), spell({ level: 2, castType: 'resource', resourceName: 'Focus Point', resourceCost: 2 }))[0].label).toBe('2 Focus Points');
+  });
+
   it('o ritual do grimório pelo Ritual Adept só tem o caminho do ritual (TC-0158)', () => {
     expect(castWays(catalog, st(), spell({ level: 1, ritual: true, ritualOnly: true })).map((w) => w.id)).toEqual(['ritual']);
   });

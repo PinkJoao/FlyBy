@@ -17,6 +17,7 @@
 //   spentDelta(before, after): o que mudou no gasto, por chave.
 //   brokenNumbers(value, path): os caminhos com NaN, infinito ou "NaN"/"undefined" num texto.
 //   inventoryOps(events): as operações de inventário dos eventos.
+//   sameShape(list, ev): entre activities de mesmo nome, a da forma do evento.
 //   expectedSpend(step, events, before, catalog): o gasto esperado pela regra, ou null (sem regra).
 //   sameDecisions(a, b): o inventário e as moedas iguais.
 //
@@ -27,7 +28,10 @@
 //   - Cada passo parte do estado descansado (o robô desfaz depois de cada ação), então o catálogo
 //     de antes é o da ficha gravada, e o de depois é o mesmo catálogo sobre o estado novo.
 //   - Os ids das activities mudam a cada derivação (o export os gera): a activity do evento se acha
-//     pelo id, senão pela única do action, pelo nome da opção ou pelo rótulo do evento.
+//     pelo id, senão pela única do action, pelo nome da opção ou pelo rótulo do evento. Duas de mesmo nome
+//     (o Holy Bolt do Discipline: o ataque gasta Channel Divinity, a cura "Special" vem junto e não gasta) se
+//     separam pela forma do evento (`sameShape`); antes valia a primeira e o conferente cobrava o gasto do
+//     ataque na cura (DDL-0354).
 //   - O Log de uma feature gasta o que o registro curado diz (`featureUseOf`: o Stunning Strike gasta
 //     1 Focus); a chave do `restore` aceita qualquer devolução. Um custo negativo (a recuperação) vale
 //     até o que estava gasto.
@@ -86,6 +90,12 @@ const inventoryOps = (events) => events.flatMap((e) => e.ops ?? []).filter((o) =
 const sameDecisions = (a, b) => deepEqual(a?.inventory ?? [], b?.inventory ?? []) && deepEqual(a?.currency ?? null, b?.currency ?? null);
 
 /** O gasto esperado pela regra, ou null quando a ação não tem regra de gasto. */
+/** Entre activities de mesmo nome, a que tem a forma do evento (com ataque ou sem); senão a primeira. */
+function sameShape(list, ev) {
+  const p = ev.payload ?? {};
+  return list.find((x) => !!x.attack === !!p.attack) ?? list[0] ?? null;
+}
+
 function expectedSpend(step, events, before, catalog) {
   const kind = step.action.kind;
   if (kind === 'attack') return {};
@@ -141,7 +151,7 @@ function expectedSpend(step, events, before, catalog) {
     const action = (catalog.actions ?? []).find((a) => a.key === ev.payload.actionKey);
     const list = action?.activities ?? [];
     const activity = list.find((x) => x.id === ev.payload.activityId)
-      ?? (list.length === 1 ? list[0] : list.find((x) => x.name && x.name === ev.payload.option) ?? list.find((x) => activityLabel(action, x) === ev.label));
+      ?? (list.length === 1 ? list[0] : sameShape(list.filter((x) => x.name && x.name === ev.payload.option), ev) ?? sameShape(list.filter((x) => activityLabel(action, x) === ev.label), ev));
     if (!activity) return { problem: `activity ${ev.payload.activityId} de ${ev.payload.feature} fora do catálogo` };
     if (ev.payload.free || ev.payload.noCost) return { spend: {} };
     const out = {};

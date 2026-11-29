@@ -9,8 +9,12 @@
 //
 // FUNÇÕES
 //   leftOf(catalog, state, key): o que sobra de um recurso, com o máximo.
+//   resourceKeyOf(catalog, name): o pool que o `resourceName` do 5etools nomeia ("Focus Point", "Ki" pelo
+//     CONSUMES_BY_NAME; "Rage" pelo nome do item).
 //   castWays(catalog, state, spell): as formas de lançar, com o que sobra de cada (a magia guardada num item: só
-//     "Stored", no círculo guardado; a do Enspelled: a carga, também na cantrip, DDL-0258).
+//     "Stored", no círculo guardado; a do Enspelled: a carga, também na cantrip, DDL-0258; a concedida
+//     `resource`, o Darkness do Warrior of Shadow e o Daylight do Path of the Elements, gasta N do pool, DDL-0354:
+//     antes não tinha forma nenhuma e o Cast ficava apagado).
 //   slotPoolsFor(catalog, state, level): os espaços que o cabeçalho de um círculo
 //     mostra (o do círculo e o pacto, se ele cabe), com o que sobra.
 //   projectileCount(spell, level, characterLevel), timesFormula(formula, k): quantos projéteis a magia
@@ -93,12 +97,19 @@ import { bonusParts, rngFor, withDiceMax } from './playActions';
 import { endConcentrationOps, spellModifier, spellEffectReplacesRoll, healDiceMaxed, makeModifier } from './playEffects';
 import { isLightSummon } from './playSummons';
 import { withRounds } from './playCombat';
+import { CONSUMES_BY_NAME } from './foundryConsumption';
 
 /** O resto de um recurso do catálogo, com o máximo dele. */
 const leftOf = (catalog, state, key) => {
   const r = (catalog.resources ?? []).find((x) => x.key === key);
   return r ? { left: remainingOf(state, key, r.max), max: r.max } : null;
 };
+
+/** O pool do catálogo que um `resourceName` do 5etools nomeia ("Focus Point", "Ki", "Rage"), ou null. */
+function resourceKeyOf(catalog, name) {
+  const item = CONSUMES_BY_NAME[String(name).trim().toLowerCase()] ?? name;
+  return (catalog.resources ?? []).find((r) => r.kind === 'pool' && String(r.item).toLowerCase() === String(item).toLowerCase())?.key ?? null;
+}
 
 /**
  * As formas de lançar uma magia agora (a magia de item: as cargas, uma forma por carga quando o texto deixa subir o
@@ -118,6 +129,12 @@ export function castWays(catalog, state, spell) {
   if (spell.uses && !spell.slot) {
     const l = leftOf(catalog, state, spell.uses);
     ways.push({ id: 'uses', label: spell.arcanum ? 'Mystic Arcanum' : 'Free use', level: spell.castLevel ?? spell.level, key: spell.uses, left: l?.left ?? 0, max: l?.max ?? 0 });
+  }
+  const byResource = spell.resourceName ? resourceKeyOf(catalog, spell.resourceName) : null;
+  if (byResource) {
+    const l = leftOf(catalog, state, byResource);
+    const n = spell.resourceCost ?? 1;
+    ways.push({ id: `resource:${byResource}`, label: `${n} ${spell.resourceName}${n > 1 && /point$/i.test(spell.resourceName) ? 's' : ''}`, level: spell.castLevel ?? spell.level, key: byResource, amount: n, left: l?.left ?? 0, max: l?.max ?? 0 });
   }
   if (spell.chargeKey) {
     const l = leftOf(catalog, state, spell.chargeKey);

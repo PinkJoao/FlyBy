@@ -253,3 +253,11 @@ describe('Spell Mastery e Signature Spells do mago XPHB (TC-0149)', () => {
     expect(additionalSpellChoices(groups, 20, {}, 'class:').map((c) => c.count)).toEqual([1, 1, 2]);
   });
 });
+
+describe('INNATE_USES - a chave "*" (a magia escolhida, DDL-0354)', () => {
+  it('Vampire Touched: o Spider Climb e a magia escolhida ganham um uso grátis por descanso longo', () => {
+    const spells = [{ name: 'Spider Climb', castType: null }, { name: 'Silvery Barbs', castType: null, chosen: true }];
+    const out = applyUsesOverlay(spells, { name: 'Vampire Touched', source: 'ABH' });
+    expect(out.map((s) => [s.name, s.castType, s.count])).toEqual([['Spider Climb', 'restLong', 1], ['Silvery Barbs', 'restLong', 1]]);
+  });
+});

@@ -20,7 +20,10 @@
 //   wornState(catalog), wornView(character, db): o estado gasto e o que a tela mostra nele.
 //   riderChecks(spec, character, db): os passos `rider` de um roteiro com o que o motor oferece.
 //   doInEngine(catalog, state, step): o estado depois de um passo `do` (usar uma feature, lançar).
-//   u4Case(character, db): o que a U4 precisa de um arquétipo (a ficha, os ataques e o estado gasto).
+//   readList(path): as fichas de um arquivo do repo, ou a lista vazia.
+//   u4Case(character, db): o que a U4 precisa de uma ficha fora do SRD (a ficha, os ataques e o estado gasto): os
+//     arquétipos, os modelos Beyond SRD (o Artificer) e as fichas de cobertura (`testing/ui-sheets.json`, só no
+//     desktop, `desktopOnly`; DDL-0354).
 //   lc(s): o texto em minúsculas.
 //
 // DECISÕES E ARMADILHAS
@@ -204,5 +207,12 @@ const arch = ARCHETYPES.filter((spec) => sheets.has(spec.id))
   .map((spec) => ({ id: spec.id, character: sheets.get(spec.id), checks: riderChecks(spec, sheets.get(spec.id), full) }))
   .filter((a) => a.checks.length);
 fs.writeFileSync(ARCH_OUT, JSON.stringify({ version: snapshotVersion(), archetypes: arch }, null, 1));
-fs.writeFileSync(U4_OUT, JSON.stringify(archetypeSheets.map((c) => u4Case(c, full)), null, 1));
+const readList = (p) => (fs.existsSync(p) ? [].concat(JSON.parse(fs.readFileSync(p, 'utf8'))) : []);
+const beyond = readList('testing/play-models/legacy-characters.json').filter((c) => c.id.startsWith('model-bs-'));
+const coverage = readList('testing/ui-sheets.json');
+fs.writeFileSync(U4_OUT, JSON.stringify([
+  ...archetypeSheets.map((c) => u4Case(c, full)),
+  ...beyond.map((c) => u4Case(c, full)),
+  ...coverage.map((c) => ({ ...u4Case(c, full), desktopOnly: true })),
+], null, 1));
 console.log(`[U2] ${arch.reduce((n, a) => n + a.checks.length, 0)} passos de extra em ${arch.length} arquétipos (5etools ${snapshotVersion()}) em test-results/ui-data/archetypes.json`);

@@ -12,6 +12,10 @@
 // FUNÇÕES
 //   ClassProgression(props): a progressão.
 //   FeatureCard(props): uma feature colapsável.
+//
+// DECISÕES E ARMADILHAS
+//   - O nome da feature é texto do livro: leva `data-entries`, como o EntryContent (a restrição aos anões da
+//     Battlerager do SCAG tem um travessão no nome, que não é texto nosso; o lint da U1 só cobra o nosso, DDL-0354).
 // -----------------------------------------------------------------------------
 
 import SegmentedControl from '../common/SegmentedControl';
@@ -102,7 +106,7 @@ function FeatureCard({ feature, subclassName }) {
   return (
     <div className={sub ? `${styles.feature} ${styles.featureSub}` : styles.feature}>
       <button type="button" className={styles.featureHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className={styles.featureName}>{feature.name}</span>
+        <span className={styles.featureName} data-entries>{feature.name}</span>
         {sub && <Tag tone="accent">{subclassName ?? 'Subclass'}</Tag>}
         {!open && long && <span className={styles.longHint}>Options</span>}
         <span className={open ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}><Icon name="chevron" /></span>

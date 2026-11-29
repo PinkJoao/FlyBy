@@ -57,7 +57,8 @@ function sheets() {
     const raw = JSON.parse(fs.readFileSync(p, 'utf8'));
     return (Array.isArray(raw) ? raw : Object.values(raw)).map((c) => ({ id: c.id, kind, classId: c.classes?.[0]?.classId, subclass: c.classes?.[0]?.subclassId ? `${c.classes[0].subclassId}|${c.classes[0].subclassSource ?? ''}` : null }));
   };
-  const list = [...read('src/dev/playModels.json', 'modelo'), ...read('testing/play-models/legacy-characters.json', 'legado'), ...read('testing/feature-audit/check-archetypes.json', 'arquétipo')];
+  const list = [...read('src/dev/playModels.json', 'modelo'), ...read('testing/play-models/legacy-characters.json', 'legado'), ...read('testing/feature-audit/check-archetypes.json', 'arquétipo'), ...read('testing/ui-sheets.json', 'cobertura')]
+    .map((s) => (s.id.startsWith('model-bs-') ? { ...s, kind: 'beyond SRD' } : s));
   return new Map(list.map((s) => [s.id, s]));
 }
 
@@ -97,7 +98,7 @@ function collect(results) {
 function sheetOf(title, ids) {
   const first = String(title).split(' ')[0];
   if (ids.has(first)) return first;
-  const m = /model-[\w-]+|arch2?-[\w-]+/.exec(title);
+  const m = /model-[\w-]+|arch2?-[\w-]+|sub-[\w-]+/.exec(title);
   return m && ids.has(m[0]) ? m[0] : null;
 }
 

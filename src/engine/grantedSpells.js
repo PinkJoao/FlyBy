@@ -203,7 +203,7 @@ export function grantedSpells(additionalSpells, level, opts = {}) {
     const key = ref.name.toLowerCase();
     const existing = byName.get(key);
     if (!existing) {
-      byName.set(key, { ...ref, castMode, castType: meta.castType, count: meta.count, scale: meta.scale, ...(meta.chosen ? { chosen: true } : {}) });
+      byName.set(key, { ...ref, castMode, castType: meta.castType, count: meta.count, scale: meta.scale, ...(meta.chosen ? { chosen: true } : {}), ...(meta.resourceName ? { resourceName: meta.resourceName } : {}) });
       return;
     }
     if (MODE_RANK[castMode] > MODE_RANK[existing.castMode]) existing.castMode = castMode;
@@ -212,6 +212,7 @@ export function grantedSpells(additionalSpells, level, opts = {}) {
       existing.castType = meta.castType;
       existing.count = meta.count;
       existing.scale = meta.scale;
+      if (meta.resourceName) existing.resourceName = meta.resourceName;
     }
   };
 
@@ -250,7 +251,8 @@ export function grantedSpells(additionalSpells, level, opts = {}) {
 
       for (const [levelKey, value] of Object.entries(bucket)) {
         if (!levelReached(levelKey, level)) continue;
-        walkLevelValue(value, castMode, (leaf, meta) => {
+        walkLevelValue(value, castMode, (leaf, base) => {
+          const meta = base.castType === 'resource' && group.resourceName ? { ...base, resourceName: group.resourceName } : base;
           if (leaf && typeof leaf === 'object') {
             if (!leaf.choose) return;
             const count = leaf.count ?? 1;

@@ -122,7 +122,7 @@ const show = (n) => [n.dice, n.dice && !n.bonus ? '' : String(n.bonus)].filter(B
 /** A ficha do roteiro: autoBuild com as escolhas fixas, as magias, o inventário. */
 function build(db, spec) {
   const built = autoBuild(db, {
-    id: spec.id, name: spec.id, classId: spec.classId, classSource: 'XPHB', subclassId: spec.subclassId, subclassSource: spec.subclassSource,
+    id: spec.id, name: spec.id, classId: spec.classId, classSource: spec.classSource ?? 'XPHB', subclassId: spec.subclassId, subclassSource: spec.subclassSource,
     speciesId: spec.speciesId, speciesSource: 'XPHB', lineage: spec.lineage ?? null, level: spec.level, seed: hashSeed(spec.id, 1), abilityOrder: spec.abilityOrder,
     preset: (c) => {
       c.classes[0].spells = (spec.spells ?? []).map((s) => ({ id: s, source: 'XPHB' }));

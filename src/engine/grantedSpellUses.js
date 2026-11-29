@@ -69,6 +69,11 @@
 //   - Telekinetic Master (Psi Warrior, XPHB): o Telekinesis sem espaço uma vez por descanso longo,
 //     com INT ("your spellcasting ability for it is Intelligence", `ability` no MISSING)
 //     (TC-0162); devolver o uso com um dado de Psionic Energy é ajuste à mão do contador.
+//   - Vampire Touched (ABH): o dado traz o Spider Climb e a magia escolhida só em `prepared`, e a prosa diz "You can
+//     cast each of these spells without expending a spell slot ... must finish a Long Rest before you can cast each
+//     spell in this way again". A chave '*' cobre a escolhida, cujo nome o registro não sabe (DDL-0354). A varredura
+//     de talentos, espécies, opções e classes com só `prepared`/`known` e "without expending a spell slot" no texto
+//     acha só ele.
 //   - Faithful Steed (XPHB): o Find Steed sempre preparado e grátis uma vez por descanso longo
 //     ("You can also cast the spell once without expending a spell slot", TC-0157).
 //   - MISSING: o Channeler do College of Spirits RHW conhece Guidance @3; o dado só
@@ -156,6 +161,9 @@ export const INNATE_USES = {
   'Diviner|XPHB': {
     'see invisibility': { castType: 'rest', count: 1 },
   },
+
+  // ATENÇÃO: '*' vale para a magia ESCOLHIDA (o dado só traz `prepared`; a prosa dá um uso grátis de cada por descanso longo).
+  'Vampire Touched|ABH': { '*': { castType: 'restLong', count: 1 } },
 
   // ATENÇÃO: o dado diz ritual; a prosa diz 'as a Magic action without expending a spell slot' (DDL-0238).
   'Pact of the Chain|XPHB': { 'find familiar': { castType: 'will', overrides: 'ritual' } },
@@ -359,7 +367,7 @@ export function applyUsesOverlay(spells, entity, level = 1) {
   const table = INNATE_USES[overlayKey(entity)];
   if (!table) return spells ?? [];
   return (spells ?? []).map((s) => {
-    const override = table[s.name.toLowerCase()];
+    const override = table[s.name.toLowerCase()] ?? table['*'];
     if (!override) return s;
     if (s.castType && s.castType !== 'innate' && s.castType !== override.overrides) return s;
     const count = override.countColumn ? tableColumnAt(entity, override.countColumn, level) : (override.count ?? null);

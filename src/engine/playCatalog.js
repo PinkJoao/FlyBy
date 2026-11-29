@@ -80,7 +80,9 @@
 //       Relentless Rage, a cura do Land's Aid) vira `type: 'none'`: antes ela sumia, e o "Use"
 //       só gastava o pool da feature (passe ao vivo, DDL-0221). Sem nome, ela leva o do tipo
 //       (TYPE_NAMES). ACTIVITY_ROLLS é o dado que só o texto diz (o Cutting Words subtrai um
-//       dado de Bardic Inspiration); a CD que cresce com os usos (`@item.uses.spent`, a
+//       dado de Bardic Inspiration); a rolagem que lê um flag gravado no uso (NOTED_FLAG: o Life Cocoon do
+//       Enveloping Mist, o único no overlay, um número que o jogador anotou ao curar) não rola, e o Use só
+//       registra a reação (antes lançava "Unknown reference", DDL-0354); a CD que cresce com os usos (`@item.uses.spent`, a
 //       Relentless Rage) vai em `save.dcFormula`, lida no uso (playUse). HEAL_LABELS dá o
 //       nome do que o SRD faz como cura e é redução de dano (Deflect Attacks); ancestryTypes
 //       deixa no Breath Weapon só o tipo que a espécie resiste ("determined by your Draconic
@@ -92,6 +94,9 @@
 //     castingMod(derived): o `@mod` de uma activity que não é ataque (o Empowered Evocation e
 //       o Elemental Affinity do SRD de 2014 somam "@mod"): o modificador da conjuração da
 //       classe, o maior quando há mais de uma (DDL-0222).
+//     castingAbility(derived): o atributo dessa conjuração, o do ataque de feature "spell" sem atributo
+//       (Holy Bolt, Archer) e do `ability: 'spellcasting'` do SRD, como o dnd5e; antes caía em FOR ou DES
+//       e o "spellcasting" valia +0 (DDL-0354).
 //   Catálogo
 //     defensesOf(derived, character): as defesas a dano, com as de item e a redução do Heavy Armor Master.
 //     speedOf(character, db): o deslocamento a pé da espécie.
@@ -137,6 +142,7 @@
 //     featureAttacks(features, derived, character): os ataques que uma feature cria (FEATURE_ATTACKS: as
 //       Psychic Blades do Soulknife, TC-0161, só ladino: o College of Whispers tem outra feature com o
 //       mesmo nome; os espinhos da Battlerager Armor, DDL-0239), no formato dos de arma.
+//     improvedArsenal(character): o +1 do Improved Arsenal (Armorer 9) na arma do modelo da Arcane Armor.
 //     hasClass(character, classId): o personagem tem a classe?
 //     kenseiWeapons(character): as Kensei Weapons escolhidas, que o withMartialArts trata como armas de
 //       monge (inclusive à distância, DDL-0242).
@@ -158,6 +164,9 @@
 //     derivePlayCatalog(character, db, opts): o catálogo.
 //
 // DECISÕES E ARMADILHAS
+//   - A arma do modelo da Arcane Armor do Armorer do EFA (Thunder Pulse, Force Demolisher, Lightning Launcher) é um
+//     ataque de feature (`FEATURE_ATTACKS`, pela opção escolhida "Armor Model: ...") com INT, o alcance do texto e o
+//     +1 do Improved Arsenal no 9 (`improvedArsenal`); antes o Armorer não tinha a arma (DDL-0354).
 //   - O uso da activity que volta a cada TURNO (o Fury of the Small: uma vez por turno, além do pool do item) não
 //     vira pool: o jogo não guarda limite por turno, e o consumo dele fica de fora sem acusar (DDL-0349).
 //   - O rollData traz `details.tier` como o dnd5e (`ceil((nível - 4) / 6) + 1`: o Azerite Surge rola tier d10), e o
@@ -458,7 +467,23 @@ const FEATURE_ATTACKS = {
   'battlerager armor': [
     { key: 'feature:armor-spikes', name: 'Armor Spikes (Bonus Action, while raging)', dice: '1d4', types: ['piercing'], ability: 'str', properties: [], mastery: null, distance: null },
   ],
+  'armor model: guardian': [
+    { key: 'feature:thunder-pulse', name: 'Thunder Pulse (Arcane Armor)', dice: '1d8', types: ['thunder'], ability: 'int', properties: [], mastery: null, distance: null, bonus: improvedArsenal },
+  ],
+  'armor model: dreadnaught': [
+    { key: 'feature:force-demolisher', name: 'Force Demolisher (Arcane Armor, reach)', dice: '1d10', types: ['force'], ability: 'int', properties: ['R'], mastery: null, distance: null, bonus: improvedArsenal },
+  ],
+  'armor model: infiltrator': [
+    { key: 'feature:lightning-launcher', name: 'Lightning Launcher (Arcane Armor)', dice: '1d6', types: ['lightning'], ability: 'int', properties: [], mastery: null, distance: '90/300', range: 'ranged', bonus: improvedArsenal },
+  ],
 };
+
+/** O +1 do Improved Arsenal (Armorer, Artificer 9) na arma do modelo da Arcane Armor. */
+function improvedArsenal(character) {
+  return (character?.classes ?? []).some((c) => c.classId === 'artificer' && c.subclassId === 'Armorer' && c.level >= 9) ? 1 : 0;
+}
+
+const ABILITY_LABEL = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 
 /** O personagem tem a classe? (a Psychic Blades do College of Whispers não é a do Soulknife). */
 const hasClass = (character, classId) => (character?.classes ?? []).some((c) => c.classId === classId);
@@ -551,18 +576,22 @@ function featureAttacks(features, derived, character = null) {
   const ability = dex > str ? 'dex' : 'str';
   const mod = Math.max(dex, str);
   const prof = derived.proficiencyBonus ?? 0;
-  return features.flatMap((name) => (FEATURE_ATTACKS[name] ?? []).filter((a) => !a.has || a.has(character)).map((a) => ({
+  return features.flatMap((name) => (FEATURE_ATTACKS[name] ?? []).filter((a) => !a.has || a.has(character)).map((a) => {
+    const abil = a.ability ?? ability;
+    const m = a.ability ? derived.modifiers?.[a.ability] ?? 0 : mod;
+    const plus = a.bonus ? a.bonus(character) : 0;
+    return {
     key: a.key,
     kind: 'weapon',
     name: a.name,
     uid: null,
-    range: 'melee',
+    range: a.range ?? 'melee',
     category: 'simple',
     equipped: true,
-    ability: a.ability ?? ability,
+    ability: abil,
     proficient: true,
-    toHit: { total: (a.ability ? derived.modifiers?.[a.ability] ?? 0 : mod) + prof, parts: [{ label: (a.ability ?? ability) === 'dex' ? 'Dexterity' : 'Strength', formula: a.ability ? derived.modifiers?.[a.ability] ?? 0 : mod }, { label: 'Proficiency', formula: prof }] },
-    damage: { dice: a.dice, bonus: a.ability ? derived.modifiers?.[a.ability] ?? 0 : mod, types: a.types ?? ['psychic'] },
+    toHit: { total: m + prof + plus, parts: [{ label: ABILITY_LABEL[abil] ?? abil, formula: m }, { label: 'Proficiency', formula: prof }, ...(plus ? [{ label: 'Improved Arsenal', formula: plus }] : [])] },
+    damage: { dice: a.dice, bonus: m + plus, types: a.types ?? ['psychic'] },
     versatile: null,
     properties: a.properties ?? ['F', 'T'],
     mastery: a.mastery === undefined ? 'Vex' : a.mastery,
@@ -570,7 +599,8 @@ function featureAttacks(features, derived, character = null) {
     ammunition: false,
     ammoType: null,
     distance: a.distance === undefined ? '60/120' : a.distance,
-  })));
+    };
+  }));
 }
 
 /** A média de um dado "NdM" (0 sem dado). */
@@ -941,6 +971,9 @@ export function spendsChannelDivinity(feature) {
   return /^channel divinity:/i.test(name) || /^channel divinity$/i.test(feature?.consumes ?? '') || CHANNEL_CUE.test(plainText(feature?.entries ?? []));
 }
 
+/** Uma fórmula que lê um flag que o encantamento da feature grava no uso (o Life Cocoon): um número anotado, não um dado. */
+const NOTED_FLAG = /@(item\.)?flags\./;
+
 const ACTIVITY_ROLLS = {
   'cutting words': { label: 'Bardic Inspiration die (subtract it from the roll)', formula: '@scale.bard.inspiration' },
 };
@@ -1034,6 +1067,12 @@ function castingMod(derived) {
   return mods.length ? Math.max(...mods) : null;
 }
 
+/** O atributo de conjuração da classe (o de maior modificador), ou null: o ataque "spell" sem atributo e o "spellcasting". */
+function castingAbility(derived) {
+  const list = (derived.spellcasting?.origins ?? []).filter((o) => o.kind === 'class' && o.ability && o.abilityMod != null);
+  return list.length ? list.reduce((a, b) => (b.abilityMod > a.abilityMod ? b : a)).ability : null;
+}
+
 /** As ações básicas e das features, com custo, consumo e fórmulas. */
 function featureActions(actor, ctx) {
   const out = [];
@@ -1046,8 +1085,9 @@ function featureActions(actor, ctx) {
       const activation = normActivation(a, item);
       if (!activation) continue;
       const mods = ctx.derived.modifiers ?? {};
+      const spellish = a.attack?.ability === 'spellcasting' || (!a.attack?.ability && a.attack?.type?.classification === 'spell');
       const attackAbility = a.type === 'attack'
-        ? a.attack?.ability || ((mods.dex ?? 0) > (mods.str ?? 0) ? 'dex' : 'str')
+        ? (spellish ? castingAbility(ctx.derived) : a.attack?.ability) || ((mods.dex ?? 0) > (mods.str ?? 0) ? 'dex' : 'str')
         : null;
       const entry = {
         id: a._id ?? slug(a.name),
@@ -1057,7 +1097,7 @@ function featureActions(actor, ctx) {
         consumes: basic ? [] : consumptionOf(a, item, ctx),
         attack: a.type === 'attack' ? { type: a.attack?.type?.value ?? null, ability: attackAbility } : null,
         save: a.type === 'save' ? { abilities: a.save?.ability ?? [], dc: saveDcOf(a, ctx), ...(/@item\.uses\.spent/.test(a.save?.dc?.formula ?? '') ? { dcFormula: a.save.dc.formula } : {}) } : null,
-        roll: a.type === 'utility' && a.roll?.formula ? { label: a.roll.name || 'Roll', formula: a.roll.formula } : ACTIVITY_ROLLS[String(item.name).toLowerCase()] ?? null,
+        roll: a.type === 'utility' && a.roll?.formula && !NOTED_FLAG.test(a.roll.formula) ? { label: a.roll.name || 'Roll', formula: a.roll.formula } : ACTIVITY_ROLLS[String(item.name).toLowerCase()] ?? null,
         heal: a.type === 'heal' && partFormula(a.healing) ? { formula: partFormula(a.healing), types: a.healing?.types ?? [], ...(HEAL_LABELS[String(item.name).toLowerCase()] ? { label: HEAL_LABELS[String(item.name).toLowerCase()] } : {}) } : null,
         damage: (a.damage?.parts ?? []).map((p) => ({ formula: partFormula(p), types: ancestryTypes(item, p.types ?? [], ctx) })).filter((p) => p.formula),
         selfTarget: a.target?.affects?.type === 'self',
@@ -1456,6 +1496,7 @@ function spellOrigins(spellcasting, level, { ritualAdept = false } = {}) {
         castLevel: s.castLevel ?? null,
         uses: GRANTED_RECOVERY[s.castType] && s.uses > 0 ? `granted:${o.key}|${s.raw.name}` : null,
         ...(s.slot ? { slot: true } : {}),
+        ...(s.castType === 'resource' && s.resourceName ? { resourceName: s.resourceName, resourceCost: s.uses ?? 1 } : {}),
       })),
       ...(o.arcanumSpells ?? []).filter((s) => s.raw).map((s) => entry(s, { prepared: true, arcanum: true, castType: null, uses: `granted:${o.key}|${s.raw.name}` })),
     ];

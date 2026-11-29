@@ -17,7 +17,7 @@
 //   - cada feature recebe o veredito do levantamento (scripts/lib/playCoverage.js).
 //   Grava testing/COVERAGE-PLAY.md (o livro, uma linha por feature) e
 //   src/dev/playModels.json (os personagens para o botão "Load test characters") e
-//   testing/play-models/legacy-characters.json (os da leva Legacy, privados, para o passe ao
+//   testing/play-models/legacy-characters.json (os das levas Legacy e Beyond SRD, privados, para o passe ao
 //   vivo no app de dev, carregados pelo console).
 //
 // FUNÇÕES
@@ -31,6 +31,8 @@
 //   bookOf(rows, units): o texto do COVERAGE-PLAY.md.
 //
 // DECISÕES E ARMADILHAS
+//   - A leva "Beyond SRD" (DDL-0354) é o conteúdo oferecido que o SRD não tem e não é legado: o Artificer do EFA
+//     (`classSource`), privado como a Legacy (fora do `src/dev/playModels.json`, que vai no app e no espelho).
 //   - O druida leva as formas conhecidas do Wild Shape (`withWildShapeForms`, as feras do SRD embutido,
 //     sorteadas pela semente do modelo e do nível), como o jogador as escolhe na aba da classe (DDL-0348).
 //   - Os modelos do SRD sorteiam talento, opção de classe e magia só entre o que tem a marca
@@ -99,6 +101,7 @@ const ABILITY_ORDER = {
   sorcerer: ['cha', 'con', 'dex'],
   warlock: ['cha', 'con', 'dex'],
   wizard: ['int', 'con', 'dex'],
+  artificer: ['int', 'con', 'dex'],
 };
 
 /** O personagem do modelo no nível, e os problemas do builder. */
@@ -108,7 +111,7 @@ function build(db, model, level) {
     id: `${model.id}@${level}`,
     name: `${model.name} ${level}`,
     classId: model.classId,
-    classSource: 'XPHB',
+    classSource: model.classSource ?? 'XPHB',
     subclassId: model.subclassId,
     subclassSource: model.subclassSource,
     speciesId: model.speciesId,
@@ -118,7 +121,7 @@ function build(db, model, level) {
     seed: hashSeed(model.id, level),
     originFeat: originFeatOf(model.originFeat),
     abilityOrder: ABILITY_ORDER[model.classId],
-    allow: (raw) => !!(raw?.srd52 || raw?.srd) || (model.batch === 'Legacy' && [model.subclassSource, 'XPHB'].includes(raw?.source)),
+    allow: (raw) => !!(raw?.srd52 || raw?.srd) || (model.batch !== 'SRD 5.2' && [model.subclassSource, model.classSource, 'XPHB'].includes(raw?.source)),
     preset: (c) => {
       for (const [lvl, id] of feats) c.classes[0].choices[`feat@${lvl}`] = { kind: 'feat', picks: [id], sub: {} };
       for (const [id, picks] of Object.entries(model.picks ?? {})) c.classes[0].choices[id] = { kind: id.startsWith('optfeat@') ? 'optionalfeature' : 'feat', picks: [...picks], sub: {} };
@@ -305,7 +308,7 @@ const rows = new Map();
 const characters = [];
 const legacy = [];
 const plan = [
-  ...MODELS.flatMap((m) => LEVELS.map((level) => ({ model: { ...m, name: `${m.batch === 'Legacy' ? 'Model legacy' : 'Model 2024'} ${m.classId[0].toUpperCase()}${m.classId.slice(1)}` }, level }))),
+  ...MODELS.flatMap((m) => LEVELS.map((level) => ({ model: { ...m, name: `${{ Legacy: 'Model legacy', 'Beyond SRD': 'Model beyond' }[m.batch] ?? 'Model 2024'} ${m.classId[0].toUpperCase()}${m.classId.slice(1)}` }, level }))),
   ...LIGHT_COPIES.map((lc) => {
     const base = MODELS.find((m) => m.id === lc.of);
     return { model: { ...base, ...lc, feats: lc.feats ?? base.feats, batch: base.batch, name: `Model copy ${lc.id.replace(/^lc-/, '')}` }, level: LIGHT_LEVEL };
@@ -318,7 +321,7 @@ for (const { model, level } of plan) {
   const result = probe(db, character, unit);
   units.push({ unit, batch: model.batch, problems: [...problems, ...result.problems] });
   // ATENÇÃO: o arquivo do botão vai no app e no espelho público: só ficha do SRD (DDL-0224).
-  (model.batch === 'Legacy' ? legacy : characters).push(character);
+  (model.batch === 'SRD 5.2' ? characters : legacy).push(character);
   for (const f of result.features) {
     const key = `${f.name}|${f.section}`;
     const prev = rows.get(key);

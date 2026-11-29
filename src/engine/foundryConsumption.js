@@ -55,6 +55,7 @@
 
 export const CONSUMES_BY_NAME = {
   'focus point': "Monk's Focus",
+  ki: "Monk's Focus",
   'sorcery point': 'Font of Magic',
   'superiority die': 'Combat Superiority',
   'soul trinket': 'Tokens of the Departed',

@@ -5,8 +5,6 @@
  *   .pageWide: a página alargada no desktop quando a lista está em grade (DDL-0308).
  *   .viewToggle, .viewOpt, .srOnly: o alternador Lista | Grade | Carrossel, só com ícones.
  *   .sideToggle: o alternador Characters | Adventures no lugar do título (DDL-0358).
- *   .adventureHead, .adventureLabel, .adventureGroup, .groupTitle: a seção dos personagens de jogador
- *     das aventuras, com o interruptor Show, e um grupo por aventura (DDL-0359).
  *   .subPlain: a linha de baixo de uma aventura, em frase (o .sub capitaliza os nomes de classe).
  *   .newCard, .newIcon, .newSub: o card de "New Character", o primeiro da lista.
  *   .grid, .carousel: os outros dois jeitos de ver; o card fica em pé, com o retrato
@@ -381,31 +379,3 @@
   text-transform: none;
 }
 
-.adventureHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: var(--space-5) 0 var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-}
-
-.adventureLabel {
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  opacity: 0.75;
-}
-
-.adventureGroup {
-  margin-top: var(--space-3);
-}
-
-.groupTitle {
-  margin: 0 0 var(--space-2);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-h);
-}

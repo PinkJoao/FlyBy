@@ -1,5 +1,5 @@
 // =============================================================================
-// useCharacterImport: o import de personagem, compartilhado pela Home, pelo Builder e pela aventura
+// useCharacterImport: o import de personagem, compartilhado pela Home e pelo Builder
 // =============================================================================
 // O QUE FAZ
 //   O import é sempre um ator Foundry em JSON (DDL-0005): cria um personagem NOVO
@@ -11,11 +11,9 @@
 //     o item de menu chama pickFile, e a página monta
 //     <input ref={inputRef} type="file" accept="application/json,.json" hidden
 //            onChange={onFileChange} />
-//   Com `onImported(character)`, quem chama decide o que fazer depois (a aventura liga
-//   o personagem e fica na página) em vez de navegar até a ficha.
 //
 // FUNÇÕES
-//   useCharacterImport(opts): { inputRef, onFileChange, pickFile }.
+//   useCharacterImport(): { inputRef, onFileChange, pickFile }.
 //   askReplace(existing): pergunta "Replace" ou "Keep both"; devolve a escolha ou null.
 //
 // DECISÕES E ARMADILHAS
@@ -40,7 +38,7 @@ import { builderIdOf } from '../engine/foundryImport';
 async function askReplace(existing) {
   return ask({
     title: 'Character already here',
-    message: `"${existing.meta?.name || 'Unnamed'}" is already on this device. Replace it with this file (adventures keep it), or keep both?`,
+    message: `"${existing.meta?.name || 'Unnamed'}" is already on this device. Replace it with this file, or keep both?`,
     actions: [
       { label: 'Cancel', value: null },
       { label: 'Keep both', value: 'both' },
@@ -50,11 +48,8 @@ async function askReplace(existing) {
   });
 }
 
-/**
- * O import de personagem.
- * @param {{ onImported?: (character: object) => void }} [opts]
- */
-export default function useCharacterImport({ onImported } = {}) {
+/** O import de personagem. */
+export default function useCharacterImport() {
   const navigate = useNavigate();
   const importJson = useCharacterStore((s) => s.importJson);
   const getById = useCharacterStore((s) => s.getById);
@@ -88,8 +83,7 @@ export default function useCharacterImport({ onImported } = {}) {
         if (out.warnings?.length) {
           await alert({ title: 'Imported with notes', message: out.warnings.join('\n\n') });
         }
-        if (onImported) onImported(imported);
-        else navigate(`/build/${imported.id}`);
+        navigate(`/build/${imported.id}`);
       } catch (err) {
         console.error('Failed to import character', err);
         await alert({
@@ -99,7 +93,7 @@ export default function useCharacterImport({ onImported } = {}) {
         });
       }
     },
-    [importJson, getById, db, navigate, onImported],
+    [importJson, getById, db, navigate],
   );
 
   return { inputRef, onFileChange, pickFile };

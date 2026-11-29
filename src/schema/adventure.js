@@ -9,19 +9,15 @@
 // FUNÇÕES
 //   str(v, d), arr(v), now(): a coerção de texto e lista, e a data em ISO.
 //   participantOf(p), sceneItemOf(i): um participante ou item de cena válido, ou null.
-//   createAdventure(opts), migrateAdventure(raw): a aventura (nome, notas, capa,
-//     os ids dos personagens de jogador, datas).
+//   createAdventure(opts), migrateAdventure(raw): a aventura (nome, notas, capa, datas).
 //   createNpc(adventureId, opts), migrateNpc(raw): um NPC da aventura (bloco do
 //     bestiário com patch, ou um personagem do lado Characters).
 //   createScene(adventureId, opts), migrateScene(raw): uma cena (cenário, imagens,
 //     participantes, itens), na ordem da aventura.
-//   adventureCharacterIds(adventures): o conjunto dos personagens que alguma
-//     aventura aponta (a seção à parte do lado Characters, DDL-0357).
 //
 // CAMPOS (as regras que o tipo sozinho não diz)
-//   - Adventure.characterIds: os personagens de jogador são personagens comuns
-//     (tabela `characters`); a aventura só aponta para eles, e o personagem não ganha
-//     campo (DDL-0357: a separação no lado Characters deriva daqui).
+//   - Sem personagens de jogador do aparelho (DDL-0363): o import de fichas na aventura saiu até o
+//     multiplayer (o código guardado em `parked/`); um `characterIds` antigo é descartado no migrate.
 //   - Npc.creature: `{ name, source }` de uma criatura do bestiário; Npc.patch: as
 //     mudanças pontuais sobre ela (M4 do plano), nunca a cópia do bloco. Npc.characterId:
 //     um personagem do builder como NPC (A2); os dois são exclusivos.
@@ -56,7 +52,6 @@ export function createAdventure({ name = '' } = {}) {
     name,
     notes: '',
     cover: null,
-    characterIds: [],
     createdAt: at,
     updatedAt: at,
   };
@@ -66,15 +61,16 @@ export function createAdventure({ name = '' } = {}) {
 export function migrateAdventure(raw) {
   const base = createAdventure();
   const src = raw && typeof raw === 'object' ? raw : {};
+  const rest = { ...src };
+  delete rest.characterIds;
   return {
     ...base,
-    ...src,
+    ...rest,
     schemaVersion: ADVENTURE_SCHEMA_VERSION,
     id: str(src.id) || base.id,
     name: str(src.name),
     notes: str(src.notes),
     cover: str(src.cover) || null,
-    characterIds: [...new Set(arr(src.characterIds).filter((id) => typeof id === 'string' && id))],
     createdAt: str(src.createdAt) || base.createdAt,
     updatedAt: str(src.updatedAt) || str(src.createdAt) || base.updatedAt,
   };
@@ -176,15 +172,4 @@ export function migrateScene(raw) {
     participants: arr(src.participants).map(participantOf).filter(Boolean),
     items: arr(src.items).map(sceneItemOf).filter(Boolean),
   };
-}
-
-/**
- * Os ids dos personagens que alguma aventura aponta.
- * @param {Array<{characterIds?: string[]}>} adventures
- * @returns {Set<string>}
- */
-export function adventureCharacterIds(adventures) {
-  const ids = new Set();
-  for (const a of adventures ?? []) for (const id of a?.characterIds ?? []) ids.add(id);
-  return ids;
 }

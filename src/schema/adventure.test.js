@@ -7,23 +7,22 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, adventureCharacterIds,
+  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene,
 } from './adventure';
 
 describe('adventure schema', () => {
   it('creates an empty adventure with ISO dates', () => {
     const a = createAdventure({ name: 'Lost Mine' });
     expect(a.name).toBe('Lost Mine');
-    expect(a.characterIds).toEqual([]);
     expect(Number.isNaN(Date.parse(a.createdAt))).toBe(false);
   });
 
   it('migrates a partial adventure from another device without breaking', () => {
-    const a = migrateAdventure({ id: 'x', name: 'A', characterIds: ['c1', 'c1', 3, '', 'c2'] });
+    const a = migrateAdventure({ id: 'x', name: 'A', characterIds: ['c1'] });
     expect(a.id).toBe('x');
     expect(a.notes).toBe('');
     expect(a.cover).toBeNull();
-    expect(a.characterIds).toEqual(['c1', 'c2']);
+    expect(a.characterIds).toBeUndefined();
   });
 
   it('migrates garbage into a valid adventure', () => {
@@ -66,8 +65,4 @@ describe('adventure schema', () => {
     expect(createScene('a', { name: 'Ambush', order: 2 })).toMatchObject({ adventureId: 'a', name: 'Ambush', order: 2 });
   });
 
-  it('collects the characters any adventure points at', () => {
-    const ids = adventureCharacterIds([{ characterIds: ['a', 'b'] }, { characterIds: ['b', 'c'] }, {}]);
-    expect([...ids].sort()).toEqual(['a', 'b', 'c']);
-  });
 });

@@ -8,22 +8,17 @@
 // FUNÇÕES
 //   listAdventures(): todas, a mexida por último primeiro, migradas.
 //   getAdventure(id), saveAdventure(adventure): ler e gravar; gravar carimba updatedAt.
-//   removeAdventure(id, opts): apaga a aventura com os NPCs, as cenas e o estado de
-//     jogo delas; com `withCharacters`, também os personagens de jogador dela que
-//     nenhuma outra aventura aponta (e o play deles).
+//   removeAdventure(id): apaga a aventura com os NPCs, as cenas e o estado de jogo delas.
 //   listNpcs(adventureId), saveNpc(npc), removeNpc(id): os NPCs de uma aventura.
 //   listScenes(adventureId), saveScene(scene), removeScene(id): as cenas de uma
 //     aventura, na ordem do campo `order`; remover leva junto o estado de jogo.
 //
 // DECISÕES E ARMADILHAS
-//   - Apagar a aventura PERGUNTA se apaga os personagens dela (DDL-0357): quem chama
-//     decide e passa `withCharacters`; um personagem que outra aventura também aponta
-//     nunca é apagado.
 //   - Tudo numa transação só: uma falha no meio não deixa cena sem aventura.
 // -----------------------------------------------------------------------------
 
 import db from './db';
-import { migrateAdventure, migrateNpc, migrateScene, adventureCharacterIds } from '../schema/adventure';
+import { migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
 
 /** Todas as aventuras, a mexida por último primeiro. */
 export async function listAdventures() {
@@ -47,26 +42,15 @@ export async function saveAdventure(adventure) {
 /**
  * Apaga a aventura e o que é só dela.
  * @param {string} id
- * @param {{ withCharacters?: boolean }} [opts]
- * @returns {Promise<string[]>} os ids dos personagens apagados
  */
-export async function removeAdventure(id, { withCharacters = false } = {}) {
-  let removed = [];
-  await db.transaction('rw', [db.adventures, db.npcs, db.scenes, db.scenePlay, db.characters, db.play], async () => {
-    const adventure = await db.adventures.get(id);
+export async function removeAdventure(id) {
+  await db.transaction('rw', [db.adventures, db.npcs, db.scenes, db.scenePlay], async () => {
     const scenes = await db.scenes.where('adventureId').equals(id).primaryKeys();
     await db.scenePlay.bulkDelete(scenes);
     await db.scenes.bulkDelete(scenes);
     await db.npcs.where('adventureId').equals(id).delete();
     await db.adventures.delete(id);
-    if (withCharacters && adventure) {
-      const others = adventureCharacterIds(await db.adventures.toArray());
-      removed = (adventure.characterIds ?? []).filter((c) => !others.has(c));
-      await db.characters.bulkDelete(removed);
-      await db.play.bulkDelete(removed);
-    }
   });
-  return removed;
 }
 
 /** Os NPCs de uma aventura. */

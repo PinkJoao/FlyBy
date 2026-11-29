@@ -39,6 +39,8 @@
 //     tela perguntou e o padrão foi "Free" (a Arcane Apotheosis: uma metamagia por turno de graça).
 //   - O Transform do Wild Shape (o evento `form`) gasta um uso do pool "Wild Shape", a forma é uma das
 //     conhecidas da ficha e o estado fica nela (DDL-0348).
+//   - O "Spend one" e o item contam só o que GASTOU: o Uncanny Metabolism gasta um uso e devolve Focus, e a soma dos
+//     dois dava 0 (DDL-0352, o botão aceso com o pool vazio).
 //   - A activity que escala (`scalable`) aceita qualquer múltiplo do custo base: o padrão do
 //     painel é 1, mas o máximo muda com o recurso.
 //   - Um passo sem regra (Summon, Transform, Bond, Choose) só passa pelas conferências gerais.
@@ -179,7 +181,7 @@ function checkStep(step, { db }) {
   const exp = expectedSpend(step, events, before, catalog);
   if (exp?.problem) say(exp.problem);
   else if (exp?.one) {
-    const units = Object.values(delta).reduce((s, d) => s + d, 0) + inv.reduce((s, o) => s + Math.max(0, (o.before?.quantity ?? 1) - (o.after?.quantity ?? 0)), 0);
+    const units = Object.values(delta).reduce((s, d) => s + Math.max(0, d), 0) + inv.reduce((s, o) => s + Math.max(0, (o.before?.quantity ?? 1) - (o.after?.quantity ?? 0)), 0);
     if (units !== 1) say(`esperado gastar 1 (uma carga, um uso ou uma unidade), gastou ${units} (${JSON.stringify(delta)})`);
   } else if (exp?.spend) {
     for (const k of new Set([...Object.keys(exp.spend), ...Object.keys(delta)])) {

@@ -21,6 +21,8 @@
 //   FeaturesTab(props): a aba; `poolsOf(f)` são os pools da linha.
 //
 // DECISÕES E ARMADILHAS
+//   - O "Use" do pool sozinho ("Spend one ...") fica aceso com o pool vazio: o `logFeature` do Play.jsx pergunta
+//     "Use it anyway?" e o evento marca o que faltou, como os outros caminhos (DDL-0352).
 //   - A CD de um traço de espécie que o texto deixa o jogador escolher o atributo (`feature.dc`, TC-0159)
 //     vai como etiqueta "Save DC" na linha.
 //   - O "Use" do Pact of the Blade abre o vínculo (vincular uma arma mágica, conjurar uma ou desfazer;
@@ -131,7 +133,6 @@ function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, 
     if (activity) onUse(action, activity);
   };
   const lone = !activities.length && pools.length === 1 ? pools[0] : null;
-  const loneLeft = lone ? remainingOf(state, lone.key, lone.max) : 0;
   const textOnly = !activities.length && !pools.length && (turn.length > 0 || !!feature.trigger || (!!feature.roll && feature.roll !== 'passive')) && !special;
   const rider = feature.roll === 'rider' ? featureRollOf(feature.name) : null;
   const buttons = [
@@ -139,7 +140,7 @@ function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, 
     ...(onTransform && transformRuleOf(feature.name)?.kind === 'wildShape' ? [{ key: 'transform', label: 'Transform', run: () => onTransform(feature), title: 'Assume one of your known forms' }] : []),
     ...(onSummon && isSummonFeature(feature.name) ? [{ key: 'summon', label: 'Summon', run: () => onSummon(feature), title: `Summon with ${feature.name}` }] : []),
     ...(onReplicate && /^replicate magic item$/i.test(feature.name) ? [{ key: 'replicate', label: 'Create', run: onReplicate, title: 'Create magic items from your plans (Long Rest)' }] : []),
-    ...(lone && !weaponUse ? [{ key: 'lone', label: 'Use', run: () => onLog?.(feature, lone.key), disabled: loneLeft <= 0 || !onLog, title: `Spend one ${lone.name}` }] : []),
+    ...(lone && !weaponUse ? [{ key: 'lone', label: 'Use', run: () => onLog?.(feature, lone.key), disabled: !onLog, title: `Spend one ${lone.name}` }] : []),
     ...(textOnly && onLog ? [{ key: 'log', label: 'Use', run: () => onLog(feature), title: `Log ${feature.name} to the history`, logs: true }] : []),
   ];
   const preview = () => {

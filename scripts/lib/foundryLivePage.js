@@ -23,7 +23,8 @@
 //   importOne(file, opts): um ator do lote, checado e devolvido ao servidor.
 //   run(opts): o lote inteiro, em série (`persist` grava numa pasta).
 //   runPremades(opts): cada premade oficial e a nossa reexportação, lado a lado.
-//   spentState(actor): os usos gastos de item e de activity, os espaços e os dados de vida.
+//   spentState(actor): os usos gastos de item e de activity (a activity sem nome próprio pelo nome do item, como o
+//     catálogo; o Foundry mostra um nome padrão que o ator não guarda), os espaços e os dados de vida.
 //   runSpend(opts): cada activity de feature das fichas do `_spend.json`, num ator gravado (DDL-0349).
 //
 // DECISÕES E ARMADILHAS
@@ -57,10 +58,11 @@
 //     "FlyBy spend", nome "SPEND <id>") é apagado no fim da ficha, o único caso que apaga.
 //     A activity se acha pelo nome próprio dela e só sem nome pela ordem entre as do mesmo tipo: o Foundry
 //     ordena pelo `sort` (o Cunning Action dá Hide, Dash, Disengage) e o catálogo na ordem de leitura.
-//     `subsequentActions: false`: sem ele a activity de dano abre a janela da rolagem e a rodada espera.
-//     Transform, summon, enchant e cast ficam de fora (`ASKS`): abrem o navegador de compêndio, pedem o alvo
-//     ou a activity da magia lançada (o Divine Smite),
-//     mesmo com `configure: false`, e a rodada parava esperando (medido no Wild Shape do druida).
+//     O uso vai sem janela nenhuma (`USAGE`, lido do código do dnd5e): `subsequentActions: false` (a activity de dano
+//     abria a janela da rolagem), `create.summons: false` (o summon gasta sem pôr a criatura no mapa), um
+//     `transform.profile` que não existe (a escolha da fera vem DEPOIS do gasto, pelo navegador de compêndio, e a
+//     rodada esperava), e o evento com Shift (o `item.use` da magia que o cast lança pega a primeira activity em
+//     vez de abrir a escolha, o Divine Smite). Assim transform, summon, enchant e cast entram na conta (DDL-0352).
 //   - Nada é apagado no mundo: o gravado fica na pasta para o dono limpar. Por isso
 //     o ator já importado se procura DENTRO da pasta da rodada: `getName` acha o
 //     de uma rodada velha (aconteceu, e o lado a lado mediu o export de antes).
@@ -250,8 +252,13 @@ async function runPremades({ persist = false, folderName = 'FlyBy live premades'
   return L.preProgress;
 }
 
-/** Os tipos de activity que abrem escolha na tela mesmo sem a janela de uso (a fera, a criatura, o alvo). */
-const ASKS = new Set(['transform', 'summon', 'enchant', 'cast']);
+/** O uso sem janela de cada activity: sem molde, sem a criatura no mapa, sem a forma escolhida, a 1a activity da magia. */
+const USAGE = {
+  create: { measuredTemplate: false, summons: false },
+  subsequentActions: false,
+  transform: { profile: 'flyby-none' },
+  event: { shiftKey: true, altKey: false, ctrlKey: false, metaKey: false },
+};
 
 /** Os usos gastos e os espaços do ator, para medir o gasto de uma activity. */
 function spentState(actor) {
@@ -261,7 +268,8 @@ function spentState(actor) {
     if (it.system?.uses?.max) out[it.name] = Number(spent) || 0;
     for (const a of it.system?.activities ?? []) {
       if (!a.uses?.max) continue;
-      const key = `${it.name}::${String(a.name ?? '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+      const own = String(a._source?.name ?? '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const key = own ? `${it.name}::${own}` : it.name;
       out[key] = Number(a.uses.spent) || 0;
     }
   }
@@ -292,14 +300,15 @@ async function runSpend({ only = null } = {}) {
           const item = actor.items.find((i) => i.name === u.item);
           const acts = item ? [...item.system.activities].filter((a) => a.type === u.type) : [];
           const act = acts.find((a) => a._source?.name && u.name.includes(a._source.name) && (u.name === a._source.name || u.name.endsWith(a._source.name))) ?? acts.find((a) => a._source?.name && u.name.includes(a._source.name)) ?? acts[u.nth];
-          if (act && ASKS.has(act.type)) res.skipped = `a activity ${act.type} pede escolha na tela`;
-          else if (!act) res.missing = item ? `sem a activity ${u.type} #${u.nth}` : 'sem o item';
+          if (!act) res.missing = item ? `sem a activity ${u.type} #${u.nth}` : 'sem o item';
           else if (act._source?.name && !u.name.includes(act._source.name)) res.missing = `a activity ${u.type} #${u.nth} é "${act._source.name}"`;
           else {
             const before = spentState(actor);
             const cap = capture();
-            await act.use({ create: { measuredTemplate: false }, subsequentActions: false }, { configure: false }, { create: false });
+            const opened = (window.__closed ?? []).length;
+            await act.use(structuredClone(USAGE), { configure: false }, { create: false });
             cap.restore();
+            if ((window.__closed ?? []).length > opened) res.error = `abriu uma janela: ${window.__closed.slice(opened).join(', ')}`;
             const after = spentState(game.actors.get(actor.id));
             res.got = {};
             for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {

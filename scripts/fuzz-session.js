@@ -206,3 +206,4 @@ for (const f of all) {
 console.log(`fuzz-session: ${list.length} fichas, ${turns} turnos, ${all.length} violações em ${fam.size} famílias`);
 console.log(`  eventos: ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')}`);
 for (const [k, fs2] of [...fam].sort((a, b) => b[1].length - a[1].length)) console.log(`  [${fs2.length}] ${k}  (ex.: ${fs2[0].id} #${fs2[0].turn} ${fs2[0].what})`);
+process.exitCode = all.length ? 1 : 0;

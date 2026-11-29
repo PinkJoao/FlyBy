@@ -14,6 +14,8 @@
 //   unexplainedCues(f, cat, cues): as pistas sem conta e sem motivo de uma feature.
 //
 // DECISÕES E ARMADILHAS
+//   - Uma OPÇÃO de subclasse vira feature com o nome "Mãe: Opção" ("Rage of the Wilds: Wolf"): a explicação da mãe
+//     não a cobre, e cada opção que fala de outra criatura entra com o nome inteiro (DDL-0352).
 //   - Movido do survey-play-coverage sem mudar nada: as regras e os motivos estão nos
 //     DDL-0213 a DDL-0217. Uma feature em `use` não tem pista pendente: o app faz a conta.
 //   - O +1 do Improved Pact Weapon saiu do FEATURE_ROLLS para o ataque da arma de pacto
@@ -54,6 +56,7 @@ const SUP_DIE = 'the fighter level raises the Superiority Die (the scale of the 
 export const EXPLAINED = {
   advantage: {
     'cohort of chaos': OTHER, 'street justice': OTHER, 'team tactics': OTHER, 'adjust density': OTHER, 'potent stone': OTHER,
+    'rage of the wilds: wolf': OTHER,
     'zhentarim ruffian': ONCE, 'vigilant blessing': ONCE, 'tides of chaos': ONCE,
     'insightful fighting': SNEAK, 'rakish audacity': SNEAK,
     'rapid strike': 'trades an Advantage away for an extra attack; nothing to add to the roll',
@@ -62,7 +65,7 @@ export const EXPLAINED = {
     'armor model: guardian': OTHER, guardian: OTHER, 'improved brutal strike': OTHER, 'heightened spell': OTHER,
     'boon of the furious storm': OTHER, 'cohort of chaos': OTHER, 'harper teamwork': OTHER, 'illusion adept': OTHER,
     slasher: OTHER, 'magical ambush': OTHER, 'eldritch strike': OTHER, 'adjust density': OTHER, 'eldritch hex': OTHER,
-    'defensive tactics': OTHER, 'dread lord': OTHER, 'spiritual protectors': OTHER, 'power of the wilds': OTHER,
+    'defensive tactics': OTHER, 'dread lord': OTHER, 'spiritual protectors': OTHER, 'power of the wilds': OTHER, 'power of the wilds: lion': OTHER,
     'beasts of ill omen': OTHER, panache: OTHER, 'focused strike': OTHER,
     'boon of communication': NEGATES, bomber: NEGATES, 'crossbow expert': NEGATES, gunner: NEGATES, sharpshooter: NEGATES,
     'spell sniper': NEGATES, 'street justice': NEGATES, hawkeyed: NEGATES, 'firearms mastery': NEGATES,

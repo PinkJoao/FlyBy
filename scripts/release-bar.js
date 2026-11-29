@@ -28,6 +28,8 @@
 //   tierOfSubclass(sub), tierOfClass(classObj): a camada do registro (a mesma do feature-audit).
 //   featureVerdict(id): 'ok', 'gap' ou 'unreviewed' pelo verdicts.json.
 //   classRow(row): o estado de uma linha de classe { status, reasons, tier, srd }.
+//   uiCell(cs): a coluna UI de um recorte (as classes que passaram na tela, as linhas cuja subclasse tem ficha que
+//     passou), lida de testing/ui-coverage.json (DDL-0351).
 //   speciesRow(row): o estado de uma linha de espécie.
 //   cueReasons(catalog, kinds): as features do catálogo com pista sem conta.
 //   pct(n, d): a porcentagem com uma casa.
@@ -35,6 +37,9 @@
 //   multiclassRows(): o estado de cada par ordenado de classes.
 //
 // DECISÕES E ARMADILHAS
+//   - A coluna UI só LÊ o histórico dos testes de interface (`scripts/ui-coverage.js`): a régua não roda o
+//     navegador. Sem o histórico, "-". A tela cobre as fichas de teste (modelos, legados, arquétipos), não as
+//     25 mil combinações: a coluna diz quantas classes e quantas linhas de subclasse têm ficha que passou (DDL-0351).
 //   - Três estados por linha: `playable`, `gap` (pendência no builder, veredito `gap`, pista
 //     sem conta, erro) e `unreviewed` (alguma feature sem veredito: a camada legado). A
 //     porcentagem CERTIFICADA conta só `playable`; o teto conta `unreviewed` também. A
@@ -162,7 +167,7 @@ function classRow(row) {
   }
   const status = reasons.length ? 'gap' : unreviewed ? 'unreviewed' : 'playable';
   if (unreviewed) reasons.push(`${unreviewed} feature(s) sem veredito no registro`);
-  return { id: row.id, label: `${classObj.name}${sub ? ` / ${sub.name} (${sub.source})` : ''}`, className: classObj.name, status, reasons, tier, srd: tier === 'srd' };
+  return { id: row.id, label: `${classObj.name}${sub ? ` / ${sub.name} (${sub.source})` : ''}`, className: classObj.name, status, reasons, tier, srd: tier === 'srd', classId: row.classId, subclass: row.subclassId ? `${row.subclassId}|${row.subclassSource ?? ''}` : null };
 }
 
 /** O estado de uma linha de espécie. */
@@ -299,6 +304,21 @@ for (let i = 0; i < SAMPLE; i++) {
   }
 }
 
+/** O que os testes de interface disseram (testing/ui-coverage.json, DDL-0351), ou null. */
+const UI = fs.existsSync('testing/ui-coverage.json') ? JSON.parse(fs.readFileSync('testing/ui-coverage.json', 'utf8')) : null;
+
+/** A coluna UI de um recorte: as classes que passaram na tela e as linhas cuja subclasse tem ficha que passou. */
+function uiCell(cs) {
+  if (!UI) return '-';
+  const ids = [...new Set(cs.map((r) => r.classId))];
+  const okClass = ids.filter((id) => {
+    const c = UI.classes?.[id];
+    return c && c.sheets > 0 && !c.failed && c.guide !== 'failed';
+  }).length;
+  const okRows = cs.filter((r) => r.subclass && UI.subclasses?.[`${r.classId}|${r.subclass}`] === true).length;
+  return `${okClass} / ${ids.length} classes, ${okRows} / ${cs.length} linhas`;
+}
+
 /** As contas de um recorte. */
 function bar(cs, ss) {
   const total = cs.length * ss.length;
@@ -330,10 +350,10 @@ const lines = [
   '',
   `Espelho do 5etools: ${SNAPSHOT ?? 'desconhecido'}`,
   '',
-  '| Recorte | Combinações | Certificado | Teto (com as sem veredito) | Linhas de classe ok / sem veredito / total | Espécies ok / total |',
-  '|---|---|---|---|---|---|',
-  ...[['SRD', srd], ['5e.tools inteiro', all], ...tiers.map(([t, b]) => [`camada ${t}`, b])]
-    .map(([name, b]) => `| ${name} | ${b.total} | ${pct(b.certified, b.total)} | ${pct(b.ceiling, b.total)} | ${b.okC} / ${b.upC - b.okC} / ${b.classes} | ${b.okS} / ${b.species} |`),
+  '| Recorte | Combinações | Certificado | Teto (com as sem veredito) | Linhas de classe ok / sem veredito / total | Espécies ok / total | UI (na tela) |',
+  '|---|---|---|---|---|---|---|',
+  ...[['SRD', srd, classes.filter((r) => r.srd)], ['5e.tools inteiro', all, classes], ...tiers.map(([t, b]) => [`camada ${t}`, b, classes.filter((r) => r.tier === t)])]
+    .map(([name, b, cs]) => `| ${name} | ${b.total} | ${pct(b.certified, b.total)} | ${pct(b.ceiling, b.total)} | ${b.okC} / ${b.upC - b.okC} / ${b.classes} | ${b.okS} / ${b.species} | ${uiCell(cs)} |`),
   '',
   `Amostra de ${SAMPLE} combinações reais (classe, subclasse, espécie e nível ao acaso): ${SAMPLE - sampleFails.length} sem problema.`,
   ...sampleFails.map((x) => `- ${x}`),

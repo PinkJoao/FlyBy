@@ -1,0 +1,91 @@
+/* =============================================================================
+ * Adventure.module.css: a página de uma aventura (o FlyBy do mestre)
+ * =============================================================================
+ * CLASSES
+ *   .page: a coluna central, na largura da Home.
+ *   .top, .kicker: o voltar e o rótulo "Adventure".
+ *   .title: o nome, um campo que parece título.
+ *   .field, .label, .notes: as notas, a caixa que cresce com o texto.
+ *   .muted: o aviso do que vem depois.
+ * -------------------------------------------------------------------------- */
+
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 24px 64px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.kicker {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+  opacity: 0.75;
+}
+
+.title {
+  width: 100%;
+  box-sizing: border-box;
+  height: var(--control-h);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+}
+.title:hover,
+.title:focus {
+  border-color: var(--border);
+  background: var(--bg-soft);
+  outline: none;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text);
+  opacity: 0.75;
+}
+
+.notes {
+  min-height: 120px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: var(--radius-field);
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  font-size: var(--fs-field);
+  line-height: 1.5;
+  font-family: inherit;
+  resize: none;
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text);
+  opacity: 0.7;
+}

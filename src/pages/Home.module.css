@@ -4,6 +4,8 @@
  * CLASSES
  *   .pageWide: a página alargada no desktop quando a lista está em grade (DDL-0308).
  *   .viewToggle, .viewOpt, .srOnly: o alternador Lista | Grade | Carrossel, só com ícones.
+ *   .sideToggle: o alternador Characters | Adventures no lugar do título (DDL-0358).
+ *   .subPlain: a linha de baixo de uma aventura, em frase (o .sub capitaliza os nomes de classe).
  *   .newCard, .newIcon, .newSub: o card de "New Character", o primeiro da lista.
  *   .grid, .carousel: os outros dois jeitos de ver; o card fica em pé, com o retrato
  *     grande em cima e Play e o menu embaixo.
@@ -366,4 +368,13 @@
 .carousel .newCard .cardMain {
   flex: 1;
   justify-content: center;
+}
+
+.sideToggle {
+  flex: none;
+  align-self: center;
+}
+
+.subPlain {
+  text-transform: none;
 }

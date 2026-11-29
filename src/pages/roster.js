@@ -9,9 +9,16 @@
 // FUNÇÕES
 //   cap(s), nameOf(c): texto.
 //   primaryClass(c): a classe principal (a original, ou a primeira com id).
+//   stamp(v): uma data salva (ISO, ou número nos testes antigos) em milissegundos.
 //   orderRoster(characters, opts): os grupos; `reverse` inverte a ordenação
 //     escolhida (cada uma tem a sua direção natural: nível e criação, do maior e
 //     do mais recente).
+//   orderAdventures(adventures, opts): a lista do lado Adventures, pela busca no nome
+//     e pela ordem (nome, ou o mais recente mexido primeiro).
+//
+// DECISÕES E ARMADILHAS
+//   - "Recent" comparava subtraindo as datas: com as strings ISO que o app grava dava
+//     NaN e a ordem não mudava (os testes usavam números). Agora passa pelo stamp.
 // -----------------------------------------------------------------------------
 
 import { totalLevel } from '../schema/character';
@@ -26,10 +33,17 @@ export function primaryClass(c) {
   return cls?.classId ? cap(cls.classId) : 'Unclassed';
 }
 
+/** Uma data salva em milissegundos (0 sem data). */
+export function stamp(v) {
+  if (typeof v === 'number') return v;
+  const t = Date.parse(v ?? '');
+  return Number.isNaN(t) ? 0 : t;
+}
+
 const SORTERS = {
   name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
   level: (a, b) => totalLevel(b) - totalLevel(a) || nameOf(a).localeCompare(nameOf(b)),
-  created: (a, b) => (b?.meta?.createdAt ?? 0) - (a?.meta?.createdAt ?? 0),
+  created: (a, b) => stamp(b?.meta?.createdAt) - stamp(a?.meta?.createdAt),
   class: (a, b) => primaryClass(a).localeCompare(primaryClass(b)) || nameOf(a).localeCompare(nameOf(b)),
 };
 
@@ -58,4 +72,22 @@ export function orderRoster(characters, { query = '', sortBy = 'name', reverse =
   return [...map.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([key, items]) => ({ key, items }));
+}
+
+const ADVENTURE_SORTERS = {
+  name: (a, b) => (a?.name || '').localeCompare(b?.name || ''),
+  recent: (a, b) => stamp(b?.updatedAt) - stamp(a?.updatedAt),
+};
+
+/**
+ * As aventuras filtradas pela busca e ordenadas.
+ * @param {object[]} adventures
+ * @param {{ query?: string, sortBy?: string, reverse?: boolean }} opts
+ */
+export function orderAdventures(adventures, { query = '', sortBy = 'recent', reverse = false } = {}) {
+  const q = query.trim().toLowerCase();
+  let list = adventures ?? [];
+  if (q) list = list.filter((a) => (a?.name || 'untitled adventure').toLowerCase().includes(q));
+  const sorter = ADVENTURE_SORTERS[sortBy] ?? ADVENTURE_SORTERS.recent;
+  return [...list].sort(reverse ? (a, b) => sorter(b, a) : sorter);
 }

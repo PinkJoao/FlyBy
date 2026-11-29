@@ -2,7 +2,8 @@
 // Home: o roster de personagens
 // =============================================================================
 // O QUE FAZ
-//   A marca e o menu sanduíche no topo; abaixo, centralizados, o título, a barra
+//   A marca e o menu sanduíche no topo; abaixo, centralizados, o título (ou, com os
+//   recursos em desenvolvimento ligados, o alternador Characters | Adventures), a barra
 //   de busca, agrupamento e ordenação (como no Inventário e nas Magias) com o botão
 //   "Add", e a lista (só ela rola; a página cabe na tela). O menu tem o
 //   glossário, importar, e dois submenus em janelinha (AppMenus): Game data (a
@@ -17,6 +18,10 @@
 //     exportar Foundry e PDF, apagar).
 //
 // DECISÕES E ARMADILHAS
+//   - Characters | Adventures (DDL-0356, DDL-0358): o mesmo SegmentedControl do Build | Play no
+//     lugar do título, lembrado no settingsStore (`homeMode`); o lado Adventures é a
+//     AdventureRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
+//     recursos em desenvolvimento ligados; sem eles, a Home é sempre a de personagens.
 //   - A lista tem três jeitos de ver (DDL-0308, fase U6 do docs/UI-STUDY.md): Lista,
 //     Grade (no desktop a página alarga até 1240 px) e Carrossel (um card grande por
 //     vez, deslizando de lado), lembrados no settingsStore como o modo dos seletores
@@ -72,6 +77,7 @@ import { showPdfExport } from '../components/common/pdfExportDialog';
 import SortButton from '../components/common/SortButton';
 import { NAME_SORT } from '../sorting';
 import { buttonClass } from '../components/common/buttonClass';
+import AdventureRoster from '../components/adventures/AdventureRoster';
 
 const VIEWS = [
   { id: 'list', label: 'List', icon: 'viewList' },
@@ -267,6 +273,21 @@ export default function Home() {
 
   const view = useSettingsStore((s) => s.selectorView?.roster ?? 'list');
   const setView = useSettingsStore((s) => s.setSelectorView);
+  const experimental = useSettingsStore((s) => s.experimental);
+  const homeMode = useSettingsStore((s) => s.homeMode);
+  const setHomeMode = useSettingsStore((s) => s.setHomeMode);
+  const side = experimental ? homeMode : 'characters';
+
+  const viewToggle = (
+    <SegmentedControl
+      size="row"
+      className={styles.viewToggle}
+      ariaLabel={side === 'adventures' ? 'How to show the adventures' : 'How to show the characters'}
+      value={view}
+      onChange={(v) => setView('roster', v)}
+      options={VIEWS.map((v) => [v.id, <span key={v.id} className={styles.viewOpt} title={v.label}><Icon name={v.icon} /><span className={styles.srOnly}>{v.label}</span></span>])}
+    />
+  );
 
   const renderCard = (c) => {
     const summary = classNames(c);
@@ -380,9 +401,21 @@ export default function Home() {
       )}
 
       <main className={styles.main}>
-        <h2 className={`${styles.rosterTitle} ornate-rule ornate-rule-center`}>Characters</h2>
+        {experimental ? (
+          <SegmentedControl
+            className={styles.sideToggle}
+            ariaLabel="Characters or adventures"
+            value={side}
+            onChange={setHomeMode}
+            options={[['characters', 'Characters'], ['adventures', 'Adventures']]}
+          />
+        ) : (
+          <h2 className={`${styles.rosterTitle} ornate-rule ornate-rule-center`}>Characters</h2>
+        )}
 
-        {!loaded ? (
+        {side === 'adventures' ? (
+          <AdventureRoster view={view} viewToggle={viewToggle} />
+        ) : !loaded ? (
           <p className={styles.muted}>Loading…</p>
         ) : total === 0 ? (
           <div className={styles.empty}>
@@ -404,14 +437,7 @@ export default function Home() {
                   setSortDir(dir);
                 }}
               />
-              <SegmentedControl
-                size="row"
-                className={styles.viewToggle}
-                ariaLabel="How to show the characters"
-                value={view}
-                onChange={(v) => setView('roster', v)}
-                options={VIEWS.map((v) => [v.id, <span key={v.id} className={styles.viewOpt} title={v.label}><Icon name={v.icon} /><span className={styles.srOnly}>{v.label}</span></span>])}
-              />
+              {viewToggle}
             </div>
 
             <div className={styles.listScroll}>

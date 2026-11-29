@@ -2,7 +2,7 @@
 // db: o banco local (Dexie e IndexedDB)
 // =============================================================================
 // O QUE FAZ
-//   Uma única instância Dexie com quatro tabelas:
+//   Uma única instância Dexie com estas tabelas:
 //     kv: pares chave-valor de controle (o timestamp do cache, por exemplo).
 //     compendium: o dataset do 5etools POR ARQUIVO ({ key: 'races', data }). Em
 //       linhas, e não num blob único, para deixar aberta a leitura parcial no
@@ -10,12 +10,15 @@
 //     characters: os personagens, indexados por id e por updatedAt.
 //     play: o documento de jogo de cada personagem (engine/playState), pela
 //       chave characterId; desde a versão 2.
+//     adventures, npcs, scenes, scenePlay: o lado do mestre (schema/adventure.js,
+//       DDL-0358); NPCs e cenas pela aventura (índice adventureId), o estado de jogo
+//       de uma cena pela chave sceneId; desde a versão 3.
 //
 // DECISÕES E ARMADILHAS
 //   - O estado de jogo mora FORA do personagem (docs/PLAY-MODE-PLAN.md 3.3): o
 //     personagem segue só com decisões, o builder não regrava o log a cada
 //     edição e o export não precisa filtrar nada.
-//   - A versão 2 só DECLARA a tabela nova; o Dexie mantém as da versão 1, e um
+//   - As versões 2 e 3 só DECLARAM as tabelas novas; o Dexie mantém as da versão 1, e um
 //     banco antigo sobe sem migração de dados.
 //   - Dexie, e não localforage, pela robustez e compatibilidade mobile de longo
 //     prazo: queries indexadas e leitura seletiva.
@@ -36,6 +39,13 @@ db.version(1).stores({
 
 db.version(2).stores({
   play: 'characterId',
+});
+
+db.version(3).stores({
+  adventures: 'id, updatedAt',
+  npcs: 'id, adventureId',
+  scenes: 'id, adventureId',
+  scenePlay: 'sceneId',
 });
 
 export default db;

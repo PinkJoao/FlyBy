@@ -21,7 +21,7 @@ import Icon from './Icon';
 import Button from './Button';
 
 /** Textarea que cresce e encolhe com o texto. */
-function AutoTextarea({ value, ...props }) {
+export function AutoTextarea({ value, ...props }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const el = ref.current;

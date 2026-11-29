@@ -9,7 +9,8 @@
 //   Pronto, expõe o db pelo DataProvider e monta as rotas (Home, Builder, Wizard)
 //   mais as camadas globais (glossário, diálogos, imagem, tutorial).
 //   Rotas: Home, Character (a ficha em /build/:id e o jogo em /play/:id, a mesma
-//   página nos dois modos, DDL-0117), Wizard e About (os créditos).
+//   página nos dois modos, DDL-0117), Wizard, About (os créditos) e Adventure (a página de uma
+//   aventura, o FlyBy do mestre, DDL-0358).
 //
 // FUNÇÕES
 //   App(): o componente raiz.
@@ -29,6 +30,7 @@ import Home from './pages/Home';
 import Character from './pages/Character';
 import WizardPage from './pages/WizardPage';
 import About from './pages/About';
+import Adventure from './pages/Adventure';
 import styles from './App.module.css';
 
 export default function App() {
@@ -54,6 +56,7 @@ export default function App() {
             <Route path="/build/:id/wizard" element={<WizardPage />} />
             <Route path="/play/:id" element={<Character />} />
             <Route path="/about" element={<About />} />
+            <Route path="/adventure/:id" element={<Adventure />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

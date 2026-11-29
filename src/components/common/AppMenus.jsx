@@ -151,7 +151,7 @@ export function SettingsMenu({ onReplayTutorials }) {
         { heading: 'Experimental' },
         {
           label: 'Features in development',
-          sub: 'Tools that are still being built; today, the SRD test characters',
+          sub: 'Tools that are still being built; today, the SRD test characters and Adventures (the game master side)',
           checked: experimental,
           toggle: true,
           keepOpen: true,

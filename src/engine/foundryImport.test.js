@@ -17,7 +17,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import { isFoundryActor, foundryToCharacter, featSpellBag } from './foundryImport';
+import { isFoundryActor, foundryToCharacter, featSpellBag, builderIdOf } from './foundryImport';
 import { assembleFoundryActor } from './foundryActor';
 import { createCharacter } from '../schema/character';
 
@@ -638,5 +638,14 @@ describe('escolhas de subclasse que viajam no item de SUBCLASSE', () => {
     const bag = char.classes[0].choices;
     const key = Object.keys(bag).find((k) => k.includes('additional fighting style'));
     expect(bag[key]?.picks?.[0]).toMatch(/^Great Weapon Fighting/);
+  });
+});
+
+describe('the character id in the export (DDL-0359)', () => {
+  it('reads the id an exported actor carries, and a backup id', () => {
+    expect(builderIdOf({ type: 'character', system: {}, items: [], flags: { builder5e: { id: 'abc' } } })).toBe('abc');
+    expect(builderIdOf({ type: 'character', system: {}, items: [] })).toBeNull();
+    expect(builderIdOf({ id: 'old', schemaVersion: 1 })).toBe('old');
+    expect(builderIdOf(null)).toBeNull();
   });
 });

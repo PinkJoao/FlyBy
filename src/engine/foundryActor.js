@@ -22,6 +22,8 @@
 //     `flags.builder5e.portraitCredit`: o Foundry não tem campo para o artista.
 //     `flags.builder5e.wildShapeForms`: as formas conhecidas do Wild Shape (DDL-0195),
 //     decisão sem campo no dnd5e.
+//     `flags.builder5e.id`: o id do personagem no app (DDL-0359, A1), para o import
+//     reconhecer a mesma ficha (o jogador que subiu de nível) e perguntar se substitui.
 //   - O retrato vai no `img` do ator E no token (`prototypeToken.texture.src`), por
 //     `toFoundryImage`: URL sem extensão reprovava o ator inteiro (foundryImage.js).
 //   - A ORDEM de montagem importa: os itens de magia e os itens de escolha de
@@ -276,7 +278,7 @@ export function assembleFoundryActor(character, db) {
     system,
     items,
     effects: [],
-    flags: { builder5e: { schemaVersion: character.schemaVersion ?? 1, scores: { ...character.scores } } },
+    flags: { builder5e: { schemaVersion: character.schemaVersion ?? 1, ...(character.id ? { id: character.id } : {}), scores: { ...character.scores } } },
     prototypeToken: { name: character.meta?.name ?? 'Unnamed', actorLink: true },
   };
   const portrait = toFoundryImage(character.meta?.portrait);

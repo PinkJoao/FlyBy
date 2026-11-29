@@ -67,6 +67,8 @@
 //     sub-feature e o talento de subclasse.
 //   parseClassEntry(...): uma classe inteira.
 //   foundryToCharacter(rawActor, db, out): o ponto de entrada.
+//   builderIdOf(raw): o id do personagem que um arquivo carrega (`flags.builder5e.id` de um
+//     ator nosso, `id` de um backup antigo), ou null (DDL-0359).
 //
 // DECISÕES E ARMADILHAS
 //   - parseSpecies: no casamento exato de uma LINHAGEM, a fonte é a da raça-mãe que a contém (o personagem guarda
@@ -240,6 +242,13 @@ import { fromFoundryImage } from './foundryImage';
 import { applyBackground, backgroundFixedTool, backgroundSkills, readyBackgrounds, resolveBackground } from './backgrounds';
 
 const norm = (s) => (s ?? '').toString().trim().toLowerCase();
+
+/** O id do personagem que o arquivo carrega, ou null. */
+export function builderIdOf(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = isFoundryActor(raw) ? raw.flags?.builder5e?.id : raw.id;
+  return typeof id === 'string' && id ? id : null;
+}
 
 /** É um ator do Foundry (e não um personagem do builder)? */
 export function isFoundryActor(raw) {

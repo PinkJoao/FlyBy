@@ -4,9 +4,11 @@
  * CLASSES
  *   .page: a coluna central, na largura da Home.
  *   .top, .kicker: o voltar e o rótulo "Adventure".
+ *   .head, .cover: a capa (um botão quadrado que abre o escolhedor de imagem) e o nome ao lado.
  *   .title: o nome, um campo que parece título.
+ *   .actions: os botões de pôr personagens de jogador.
  *   .field, .label, .notes: as notas, a caixa que cresce com o texto.
- *   .muted: o aviso do que vem depois.
+ *   .muted: o aviso do que vem depois e a dica sem personagens.
  * -------------------------------------------------------------------------- */
 
 .page {
@@ -88,4 +90,40 @@
   font-size: var(--fs-meta);
   color: var(--text);
   opacity: 0.7;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cover {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--accent);
+  font-size: 22px;
+  cursor: pointer;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover:has(img) {
+  border-style: solid;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

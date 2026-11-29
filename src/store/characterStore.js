@@ -9,7 +9,7 @@
 //   useCharacterStore: o store. Ações:
 //     load(): carrega a lista do IndexedDB (idempotente).
 //     create(opts), save(character), remove(id), duplicate(id): o CRUD.
-//     importJson(raw, db5e, out): importa um ator Foundry (foundryImport), com os
+//     importJson(raw, db5e, out, opts): importa um ator Foundry (foundryImport), com os
 //       avisos da conversão em `out.warnings`.
 //     getById(id): um personagem da lista.
 // -----------------------------------------------------------------------------
@@ -76,10 +76,11 @@ const useCharacterStore = create((set, get) => ({
    * @param {unknown} raw
    * @param {object} [db5e]
    * @param {{warnings?: string[]}} [out]
+   * @param {{ replaceId?: string }} [opts]
    */
-  importJson: async (raw, db5e, out) => {
-    const imported = await repo.importCharacter(raw, db5e, out);
-    set({ characters: [imported, ...get().characters] });
+  importJson: async (raw, db5e, out, opts) => {
+    const imported = await repo.importCharacter(raw, db5e, out, opts);
+    set({ characters: [imported, ...get().characters.filter((c) => c.id !== imported.id)] });
     return imported;
   },
 

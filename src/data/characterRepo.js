@@ -10,13 +10,16 @@
 //   getCharacter(id), saveCharacter(character), removeCharacter(id): o CRUD;
 //     salvar carimba updatedAt; remover apaga junto o documento de jogo (play).
 //   duplicateCharacter(id): cópia com id novo, "(cópia)" no nome e datas novas.
-//   importCharacter(raw, db5e, out): importa um JSON com id novo.
+//   importCharacter(raw, db5e, out, opts): importa um JSON com id novo, ou SUBSTITUI o
+//     personagem `opts.replaceId` (mesmo id e data de criação; o documento de jogo fica).
 //
 // DECISÕES E ARMADILHAS
 //   - O formato de troca é o ATOR do Foundry (DDL-0005), convertido por
 //     foundryToCharacter (foundryImport). Um `.builder.json` antigo ainda entra,
 //     via migrate, para backups. Os avisos da conversão (o que o ator trazia e o
 //     nosso modelo não guarda) saem em `out.warnings` para o chamador mostrar.
+//   - Substituir (DDL-0359, A1) mantém o id: as aventuras que apontam para o personagem
+//     continuam apontando, e o histórico de jogo dele segue.
 // -----------------------------------------------------------------------------
 
 import db from './db';
@@ -95,20 +98,22 @@ export async function duplicateCharacter(id) {
  * @param {unknown} raw
  * @param {object} [db5e]
  * @param {{warnings?: string[]}} [out]
+ * @param {{ replaceId?: string }} [opts]
  * @returns {Promise<import('../schema/character').Character>}
  */
-export async function importCharacter(raw, db5e, out = null) {
+export async function importCharacter(raw, db5e, out = null, { replaceId = null } = {}) {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid character file.');
   const source = isFoundryActor(raw) ? foundryToCharacter(raw, db5e, out) : raw;
   const migrated = migrate(source);
   const now = new Date().toISOString();
+  const previous = replaceId ? await db.characters.get(replaceId) : null;
   const imported = {
     ...migrated,
-    id: makeId(),
+    id: previous ? replaceId : makeId(),
     meta: {
       ...createCharacter().meta,
       ...migrated.meta,
-      createdAt: now,
+      createdAt: previous?.meta?.createdAt ?? now,
       updatedAt: now,
     },
   };

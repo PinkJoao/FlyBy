@@ -22,6 +22,10 @@
 //     lugar do título, lembrado no settingsStore (`homeMode`); o lado Adventures é a
 //     AdventureRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
 //     recursos em desenvolvimento ligados; sem eles, a Home é sempre a de personagens.
+//   - Os personagens de jogador de uma aventura (DDL-0357, DDL-0359) ficam numa seção à parte,
+//     agrupados pela aventura, com o interruptor Show (`showAdventureCharacters`); a separação
+//     deriva das aventuras (`adventureCharacterIds`), sem campo no personagem. Apagar um
+//     personagem tira ele das aventuras (`forgetCharacter`).
 //   - A lista tem três jeitos de ver (DDL-0308, fase U6 do docs/UI-STUDY.md): Lista,
 //     Grade (no desktop a página alarga até 1240 px) e Carrossel (um card grande por
 //     vez, deslizando de lado), lembrados no settingsStore como o modo dos seletores
@@ -78,6 +82,9 @@ import SortButton from '../components/common/SortButton';
 import { NAME_SORT } from '../sorting';
 import { buttonClass } from '../components/common/buttonClass';
 import AdventureRoster from '../components/adventures/AdventureRoster';
+import Toggle from '../components/common/Toggle';
+import useAdventureStore from '../store/adventureStore';
+import { adventureCharacterIds } from '../schema/adventure';
 
 const VIEWS = [
   { id: 'list', label: 'List', icon: 'viewList' },
@@ -258,7 +265,10 @@ export default function Home() {
       confirmLabel: 'Delete',
       danger: true,
     });
-    if (ok) remove(character.id);
+    if (ok) {
+      await remove(character.id);
+      useAdventureStore.getState().forgetCharacter(character.id);
+    }
   };
 
   const items = useMemo(
@@ -277,6 +287,25 @@ export default function Home() {
   const homeMode = useSettingsStore((s) => s.homeMode);
   const setHomeMode = useSettingsStore((s) => s.setHomeMode);
   const side = experimental ? homeMode : 'characters';
+  const adventures = useAdventureStore((s) => s.adventures);
+  const adventuresLoaded = useAdventureStore((s) => s.loaded);
+  const loadAdventures = useAdventureStore((s) => s.load);
+  const showAdventureCharacters = useSettingsStore((s) => s.showAdventureCharacters);
+  const setShowAdventureCharacters = useSettingsStore((s) => s.setShowAdventureCharacters);
+
+  useEffect(() => {
+    if (experimental && !adventuresLoaded) loadAdventures();
+  }, [experimental, adventuresLoaded, loadAdventures]);
+
+  const { own, byAdventure } = useMemo(() => {
+    if (!experimental) return { own: items, byAdventure: [] };
+    const linked = adventureCharacterIds(adventures);
+    const groups = [...adventures]
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+      .map((a) => ({ adventure: a, items: items.filter((c) => a.characterIds.includes(c.id)) }))
+      .filter((g) => g.items.length > 0);
+    return { own: items.filter((c) => !linked.has(c.id)), byAdventure: groups };
+  }, [experimental, adventures, items]);
 
   const viewToggle = (
     <SegmentedControl
@@ -455,8 +484,22 @@ export default function Home() {
                     </button>
                   </li>
                 )}
-                {items.map(renderCard)}
+                {own.map(renderCard)}
               </ul>
+              {byAdventure.length > 0 && (
+                <div className={styles.adventureHead}>
+                  <span className={styles.adventureLabel}>In your adventures</span>
+                  <Toggle size="sm" label="Show" checked={showAdventureCharacters} onChange={setShowAdventureCharacters} />
+                </div>
+              )}
+              {showAdventureCharacters && byAdventure.map((g) => (
+                <section key={g.adventure.id} className={styles.adventureGroup} aria-label={g.adventure.name || 'Untitled adventure'}>
+                  <h3 className={styles.groupTitle}>{g.adventure.name || 'Untitled adventure'}</h3>
+                  <ul className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
+                    {g.items.map(renderCard)}
+                  </ul>
+                </section>
+              ))}
               {items.length === 0 && query && <p className={styles.muted}>No characters match your search.</p>}
             </div>
           </>

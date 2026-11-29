@@ -24,6 +24,8 @@
 //   - Um teste pulado (o `test.skip` do projeto que não se aplica) não conta para a ficha.
 //   - A classe passa na tela quando toda ficha dela que tem teste passou em tudo; o guia de criação da U3 (um teste
 //     por classe, pelo nome) conta para a classe também.
+//   - `fullRunAt` é a data da última rodada COMPLETA (a que passa `--prune`, o night): o manual pede uma por semana, à
+//     mão, e a sessão que começa confere essa linha do relatório (DDL-0353).
 //   - O histórico e o relatório entram no repositório (privado: os legados e os arquétipos são de fora do SRD).
 // -----------------------------------------------------------------------------
 
@@ -156,6 +158,8 @@ function render(sum, ids, store) {
     '',
     `Espelho do 5etools: ${store.version ?? '?'}`,
     '',
+    `Última rodada completa (\`npm run test:ui:night\`): ${store.fullRunAt ? day(store.fullRunAt) : 'nunca'}. O manual pede uma por semana (AGENTS.md §2 regra 1).`,
+    '',
     '## Por fase',
     '',
     '| Fase | O que prova | Passaram | Falharam | Pulados | Tempo somado | Última rodada |',
@@ -197,6 +201,7 @@ if (fs.existsSync(RESULTS)) {
   for (const t of run) store.tests[t.key] = t;
   store.version = snapshotVersion();
   store.updatedAt = new Date().toISOString();
+  if (args.prune) store.fullRunAt = store.updatedAt;
 }
 const sum = summary(store, ids);
 store.classes = Object.fromEntries([...sum.byClass].map(([k, c]) => [k, c]));

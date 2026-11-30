@@ -25,6 +25,8 @@
 //     (DDL-0376); o dano, os efeitos que somam ao dano. `current` é a UNIDADE da vez (o grupo ou um membro separado).
 //   - O card de dano (e o do jogador que aplicou dano) com um membro concentrado ganha "Concentration save" (DDL-0378),
 //     até o membro rolar depois dele ou deixar de se concentrar naquilo.
+//   - Uma magia do monstro tem a chave `membro|spell-<grupo>:<i>` (DDL-0379): o onDamage a acha no creatureSpells (com o
+//     db), e o card do Cast de uma magia de dano sem ataque ganha "Roll damage".
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
@@ -37,6 +39,8 @@ import {
   playerInitiativeEvent, playerNoteEvent, rejoinEvent, splitEvent, startCombatEvent, testEvent,
 } from '../engine/sceneState';
 import { applyEffects } from '../engine/playEffects';
+import { creatureSpells } from '../engine/creatureSpells';
+import { useData } from '../data/dataContext';
 import { confirm } from '../components/common/dialog';
 import { d20Show, shouldAnimate, shouldTray, trayShow } from '../dice3d/rollShow';
 import { reducedMotion } from '../motion';
@@ -58,6 +62,7 @@ export function splitKey(attackKey) {
  */
 export default function useSceneActions({ play, cast }) {
   const state = play.state;
+  const { db } = useData();
   const [rollShow, setRollShow] = useState(null);
   const diceAnimation = useSettingsStore((s) => s.diceAnimation);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
@@ -127,7 +132,10 @@ export default function useSceneActions({ play, cast }) {
   const onDamage = async (attackKey, { critical = false, quick = false } = {}) => {
     const k = splitKey(attackKey);
     const group = cast.byId.get(k.group);
-    const action = group?.stats?.[k.section]?.[k.index];
+    const spellGroup = /^spell-\d+$/.test(k.section) ? Number(k.section.slice(6)) : null;
+    const action = spellGroup != null
+      ? creatureSpells(group?.stats, db)[spellGroup]?.rows[k.index]?.action
+      : group?.stats?.[k.section]?.[k.index];
     if (!action?.damage?.length) return;
     const name = `${cast.memberName(group, k.member)}: ${action.name} damage`;
     const modifiers = memberView(state, k.member, group.max).modifiers;
@@ -211,6 +219,7 @@ export default function useSceneActions({ play, cast }) {
 
   const actionsOf = (event) => [
     ...(event.kind === 'damageRoll' && event.rolls?.total > 0 && targets.length ? [{ label: 'Apply to', primary: true, onClick: () => applyTo(event) }] : []),
+    ...(event.kind === 'cast' && event.payload?.spellDamage && event.payload.attackKey ? [{ label: 'Roll damage', primary: true, onClick: (e) => onDamage(event.payload.attackKey, { quick: !!e?.shiftKey }) }] : []),
     ...(event.kind === 'damage' || event.kind === 'note' ? pendingChecks(event).map((c) => ({
       label: `Concentration save: ${c.name} (DC ${c.dc})`,
       primary: true,

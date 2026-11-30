@@ -10,8 +10,8 @@
 //   - o último card do log logo abaixo, com os botões dele ("Roll damage", "Apply to");
 //   - as ações lendárias em pips; os seis atributos com Check e Save;
 //   - Proficiencies; Conditions e Effects (os seletores do play mode);
-//   - as abas Actions (por custo, com Attack, o dano e Use; recarga e usos por dia), Features,
-//     Spells, Lore e Log.
+//   - as abas Actions (por custo, com Attack, o dano e Use; recarga e usos por dia), Features (os traços, com os
+//     usos por dia), Spells (cada grupo de conjuração com as magias, DDL-0379), Lore e Log.
 //   Desde a M4 a ficha é CONTROLADA: o estado vem do documento de jogo (engine/sceneState) e cada
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
@@ -20,6 +20,8 @@
 //     IdentityBlock (a imagem e o nome editável do NPC). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
 //     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf.
 //   ActionRow(props): uma ação do bloco, com as rolagens.
+//   SpellRow(props), TraitRow(props), levelLabel(level): uma magia de um grupo de conjuração, um traço, o círculo.
+//   Por dentro da ficha também: spellLeft(use) (quantos usos sobram de uma magia) e spendTrait(trait, i).
 //   profsOf(stats, saveOf): o `derived` do ProficienciesCard montado do bloco.
 //   signed(n), clean(name), plain(s), numberOf(val), costOf(section): textos.
 //
@@ -37,6 +39,10 @@
 //     próprio do jogador (askModifier), e o membro guarda o modificador; a CA, o deslocamento e as defesas do Hurt vêm do
 //     memberEffective, as rolagens os somam, e a Exhaustion tem nível (o stepper do card). Uma magia que pede escolha
 //     (spellEffectChoice) vai ao efeito próprio, preenchido com o nome.
+//   - As magias (DDL-0379) vêm do creatureSpells: um painel por grupo com o custo, a CD, o ataque, o pool do dia em
+//     pips e a recarga; cada magia com Attack e o dano quando a mecânica do play mode os acha, e Cast, que gasta o uso
+//     e começa a concentração (castSpellEvent). O traço com usos por dia (Legendary Resistance) ganha pips e "Use", e
+//     a Legendary Resistance também fica ao lado das ações lendárias.
 //   - A concentração (DDL-0378) é a linha do ConditionsCard do jogador: "Concentration" no seletor de condições pergunta
 //     no quê, o card tem o save (pergunta a CD) e o fim. Um efeito posto depois com o MESMO nome da magia em que algum
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
@@ -77,13 +83,16 @@ import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
 import effectSourceEntity from '../../selector/entities/effectSource';
 import { statBlockEntries, traitList } from '../../selector/entities/creature';
+import spellEntity from '../../selector/entities/spell';
+import { creatureSpells } from '../../engine/creatureSpells';
+import { parseAction } from '../../engine/creature';
 import { creatureXp } from '../../engine/encounterXp';
 import { SKILL_NAME_TO_CODE } from '../../engine/classData';
 import { SKILL_ABILITY } from '../../engine/proficiency';
 import { conditionId, sourceModifier, spellEffectChoice } from '../../engine/playEffects';
 import { roundsOf, withRounds } from '../../engine/playCombat';
 import {
-  concentratingOn, concentrationEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective, memberPlayState,
+  castSpellEvent, concentratingOn, concentrationEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective, memberPlayState,
   memberView, rechargeEvent, spendEvent,
 } from '../../engine/sceneState';
 import { ask } from '../common/dialog';
@@ -171,6 +180,75 @@ function ActionRow({ action, section, sectionLabel, source, spent, used, onAttac
           </Button>
         ))}
       </div>
+    </li>
+  );
+}
+
+/** O rótulo do círculo de uma magia ("Cantrip", "Level 3"). */
+const levelLabel = (level) => (level === 0 ? 'Cantrip' : level != null ? `Level ${level}` : null);
+
+/** Uma magia de um grupo de conjuração, na linha das ações: nome e Tags, a magia na prévia, Attack, o dano e Cast. */
+function SpellRow({ row, group, db, left, onCast, onAttack, onDamage }) {
+  const action = row.action;
+  const blocked = left === 0;
+  const damage = (action?.damage ?? []).map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
+  const buttons = [
+    ...(action?.attack ? [{ key: 'attack', label: `Attack ${signed(action.attack.bonus)}`, run: onAttack }] : []),
+    ...(damage ? [{ key: 'damage', label: damage, run: onDamage, title: `Roll ${damage}` }] : []),
+    { key: 'cast', label: 'Cast', run: onCast, disabled: blocked, primary: true },
+  ];
+  const preview = () => {
+    const acts = buttons.filter((b) => !b.disabled).map((b) => ({ label: b.label, value: b.key, tone: b.primary ? 'primary' : undefined }));
+    const open = row.raw
+      ? showDetailPopup({ entity: spellEntity, raw: row.raw, db, actions: acts })
+      : showFeatureText({ name: row.name, section: group.name, entries: [row.tag] }, null, buttons.filter((b) => !b.disabled));
+    if (row.raw) open.then((v) => buttons.find((b) => b.key === v)?.run?.());
+  };
+  return (
+    <li className={rows.row}>
+      <button type="button" className={rows.rowHit} onClick={preview} title={`About ${row.name}`}>
+        <span className={rows.rowText}>
+          <span className={rows.rowName}>{row.name}{row.version ? ` (level ${row.version})` : ''}</span>
+          <span className={rows.rowSub}>
+            {levelLabel(row.level) && <Tag>{levelLabel(row.level)}</Tag>}
+            {!row.use && <Tag tone="info">At will</Tag>}
+            {row.concentration && <Tag>Concentration</Tag>}
+            {action?.save && <Tag>{`DC ${action.save.dc} ${action.save.ability.toUpperCase()} save`}</Tag>}
+          </span>
+        </span>
+      </button>
+      <div className={rows.rowSide}>
+        {row.use?.max && !row.use.pool && <Pips left={Math.max(0, left ?? row.use.max)} max={row.use.max} label={`${row.name}: uses per day`} />}
+        {buttons.map((b) => (
+          <Button key={b.key} size="sm" variant={b.primary ? 'primary' : 'default'} onClick={b.run} disabled={b.disabled} title={b.title}>
+            {b.label}
+          </Button>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+/** Um traço do bloco na linha das ações: o texto na prévia e, com usos por dia, os pips e "Use". */
+function TraitRow({ trait, source, used, onUse }) {
+  const name = clean(trait.name);
+  const perDay = parseAction(trait).perDay ?? 0;
+  const blocked = perDay > 0 && used >= perDay;
+  const preview = () => showFeatureText({ name, section: 'Trait', source, entries: trait.entries }, null, perDay && !blocked ? [{ label: 'Use', run: onUse }] : []);
+  return (
+    <li className={rows.row}>
+      <button type="button" className={rows.rowHit} onClick={preview} title={`About ${name}`}>
+        <span className={rows.rowText}>
+          <span className={rows.rowName}>{name}</span>
+          {perDay > 0 && <span className={rows.rowSub}><Tag>{`${perDay}/Day`}</Tag></span>}
+        </span>
+      </button>
+      {perDay > 0 && (
+        <div className={rows.rowSide}>
+          <Pips left={Math.max(0, perDay - used)} max={perDay} label={`${name}: uses per day`} />
+          <Button size="sm" variant="primary" onClick={onUse} disabled={blocked}>Use</Button>
+        </div>
+      )}
     </li>
   );
 }
@@ -278,11 +356,17 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const doc = play.doc;
   const latest = doc && doc.cursor > 0 ? { ...doc, events: [doc.events[doc.cursor - 1]], cursor: 1 } : null;
   const profs = profsOf(stats, saveOf);
-  const spellEntries = stats.spellcasting.flatMap((sc) => [
-    { type: 'entries', name: sc.name, entries: sc.headerEntries ?? [] },
-    ...(sc.will?.length ? [`At will: ${sc.will.join(', ')}`] : []),
-    ...Object.entries(sc.daily ?? {}).map(([k, list]) => `${k.replace('e', '')}/day each: ${list.join(', ')}`),
-  ]);
+  const spellGroups = creatureSpells(stats, db);
+  /** Quantos usos sobram de uma magia (null à vontade): o pool, a magia, a recarga ou as ações lendárias. */
+  const spellLeft = (use) => {
+    if (!use) return null;
+    if (use.legendary) return legendaryLeft >= use.legendary ? 1 : 0;
+    if (use.recharge) return v.spent[use.key] ? 0 : 1;
+    return Math.max(0, use.max - (v.spent[use.key] ?? 0));
+  };
+  const spendTrait = (trait, i) => play.record(spendEvent({ member, name: who, action: { name: clean(trait.name), perDay: parseAction(trait).perDay }, section: 'traits', index: i }));
+  const resistIndex = stats.traits.findIndex((t) => /^Legendary Resistance/i.test(t.name) && parseAction(t).perDay);
+  const resist = resistIndex >= 0 ? { trait: stats.traits[resistIndex], max: parseAction(stats.traits[resistIndex]).perDay, used: v.spent[`day:traits:${resistIndex}`] ?? 0 } : null;
   const legendaryLeft = Math.max(0, stats.legendaryActions - (v.spent.legendary ?? 0));
   const initiative = ownInitiative;
 
@@ -365,6 +449,13 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           <Button size="sm" disabled={legendaryLeft === stats.legendaryActions} onClick={() => play.record(legendaryEvent({ member, name: who, mode: 'refill' }))}>Refill</Button>
         </div>
       )}
+      {resist && (
+        <div className={styles.legendary}>
+          <span className={styles.tileLabel}>Legendary resistance</span>
+          <Pips left={Math.max(0, resist.max - resist.used)} max={resist.max} />
+          <Button size="sm" disabled={resist.used >= resist.max} onClick={() => spendTrait(resist.trait, resistIndex)} title="Turn a failed saving throw into a success">Use</Button>
+        </div>
+      )}
 
       <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)} />
 
@@ -438,10 +529,56 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           )) : <p className={styles.muted}>This creature has no actions.</p>
         )}
         {tab === 'Features' && (
-          stats.traits.length ? <EntryContent entries={stats.traits.map((t) => ({ type: 'entries', name: t.name, entries: t.entries }))} /> : <p className={styles.muted}>No traits.</p>
+          stats.traits.length ? (
+            <section className={rows.panel}>
+              <ul className={rows.list}>
+                {stats.traits.map((t, i) => (
+                  <TraitRow key={`${t.name}-${i}`} trait={t} source={stats.source} used={v.spent[`day:traits:${i}`] ?? 0} onUse={() => spendTrait(t, i)} />
+                ))}
+              </ul>
+            </section>
+          ) : <p className={styles.muted}>No traits.</p>
         )}
         {tab === 'Spells' && (
-          spellEntries.length ? <EntryContent entries={spellEntries} /> : <p className={styles.muted}>This creature casts no spells.</p>
+          spellGroups.length ? spellGroups.map((g) => {
+            const [costLabel, tone] = costOf(g.cost === 'action' ? 'actions' : g.cost === 'reaction' ? 'reactions' : g.cost);
+            const poolLeft = g.pool ? Math.max(0, g.pool.max - (v.spent[g.pool.key] ?? 0)) : null;
+            const rechargeSpent = g.recharge && !!v.spent[g.recharge.key];
+            return (
+              <section key={g.index} className={rows.panel}>
+                <div className={`${rows.panelHead} ${styles.spellHead}`}>
+                  <span className={rows.panelTitle}>{g.name}</span>
+                  <Tag tone={tone}>{g.legendary ? `${costLabel} ${g.legendary}` : costLabel}</Tag>
+                  {g.dc != null && <Tag>{`DC ${g.dc}`}</Tag>}
+                  {g.attack != null && <Tag>{`${signed(g.attack)} to hit`}</Tag>}
+                  {g.pool && <Pips left={poolLeft} max={g.pool.max} label={`${g.name}: uses${g.pool.rest ? ' per long rest' : ' per day'}`} />}
+                  {g.recharge && <Tag tone={rechargeSpent ? 'danger' : undefined}>{rechargeSpent ? 'Spent' : g.recharge.value === 6 ? 'Recharge 6' : `Recharge ${g.recharge.value}-6`}</Tag>}
+                  {rechargeSpent && (
+                    <Button size="xs" onClick={() => play.record(rechargeEvent({ member, name: who, action: { name: g.name, recharge: g.recharge.value }, key: g.recharge.key }))}>Roll recharge</Button>
+                  )}
+                </div>
+                {g.rows.length ? (
+                  <ul className={rows.list}>
+                    {g.rows.map((row, si) => {
+                      const attackKey = `${member}|spell-${g.index}:${si}`;
+                      return (
+                        <SpellRow
+                          key={`${row.name}-${si}`}
+                          row={row}
+                          group={g}
+                          db={db}
+                          left={spellLeft(row.use)}
+                          onCast={() => play.record(castSpellEvent({ state, member, name: who, group: g, row, index: si }))}
+                          onAttack={(e) => roll('attack', row.name, row.action.attack.bonus, { payload: { attackKey, name: row.name } }, !!e?.shiftKey)}
+                          onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
+                        />
+                      );
+                    })}
+                  </ul>
+                ) : <div className={styles.spellText}><EntryContent entries={g.header} /></div>}
+              </section>
+            );
+          }) : <p className={styles.muted}>This creature casts no spells.</p>
         )}
         {tab === 'Lore' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
         {tab === 'Log' && history}

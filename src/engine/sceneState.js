@@ -28,7 +28,7 @@
 //       do bloco; memberEffective(stats, view): a CA, os deslocamentos e as defesas com os efeitos.
 //     conditionRoll(conditions, roll): a vantagem, a desvantagem e a falha automática das condições.
 //     memberRollEffects(conditions, roll): as mesmas condições como efeitos do diálogo de rolagem do jogador.
-//     rechargeKeys(stats): as ações com recarga, pela chave do gasto.
+//     rechargeKeys(stats): as ações e os grupos de conjuração com recarga, pela chave do gasto.
 //   Eventos (o que a tela grava)
 //     testEvent(opts): um teste de d20 (ataque, teste, salvaguarda, iniciativa) de um membro.
 //     damageRollEvent(opts): a rolagem de dano de uma ação.
@@ -40,6 +40,7 @@
 //     exhaustionEvent(opts): o nível da exaustão.
 //     splitEvent(opts), rejoinEvent(opts): um membro sai do grupo na iniciativa, ou volta a ele.
 //     spendEvent(opts), rechargeEvent(opts), legendaryEvent(opts): gastar e recuperar.
+//     castSpellEvent(opts): uma magia lançada (o uso, a concentração; DDL-0379).
 //     startCombatEvent(opts), nextTurnEvent(opts), endCombatEvent(opts): o combate.
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre.
@@ -52,7 +53,7 @@
 //   - `combat` com `on: false` esquece a iniciativa de todos (o número dos jogadores só vale no combate).
 //   - Operação desconhecida é ignorada e o evento fica (carga, §6.3), como no playState.
 //   - Os cards usam os tipos de evento do PlayHistory do jogador (check, attack, damageRoll, damage,
-//     heal, tempHp, condition, modifier, use, combat) e três novos (recharge, legendary, note).
+//     heal, tempHp, condition, modifier, use, cast, combat) e três novos (recharge, legendary, note).
 //   - O começo do turno de um grupo (E5): o nextTurnEvent rola a recarga de cada ação gasta e devolve as
 //     ações lendárias de cada membro vivo, no mesmo evento (um desfazer desfaz tudo).
 //   - As condições mudam a rolagem pelas CONDITIONS do play mode (engine/playEffects): o `includes`
@@ -65,6 +66,8 @@
 //     effectiveSpeeds e effectiveDefenses com um catálogo feito do bloco (o hurtEvent já usa a resistência de um efeito).
 //     O efeito por rodadas sai no começo da rodada em que acaba (o nextTurnEvent), como no jogo. O evento antigo só
 //     com o nome continua sendo um marcador sem conta.
+//   - A magia lançada (castSpellEvent, DDL-0379) gasta o pool do grupo, o uso da magia, a recarga ou as ações lendárias,
+//     e o card diz a CD; a magia de dano sem ataque leva a chave do dano no card, que oferece "Roll damage".
 //   - A concentração de um monstro ou NPC (DDL-0378): `concentration` { name } no membro; um efeito posto em
 //     QUALQUER membro pode depender dela (`concentrationOf` no modificador, a chave de quem se concentra), e o fim dela
 //     tira esses efeitos no mesmo evento (endMemberConcentrationOps). Ela termina pelo botão, por uma nova, pelo save
@@ -87,6 +90,7 @@ import {
   CONDITIONS, applyEffects, conditionEffects, conditionId, effectiveAc, effectiveDefenses, effectiveSpeeds, modifierEffects,
 } from './playEffects';
 import { makeEvent } from './playState';
+import { spellRecharges } from './creatureSpells';
 import { bonusParts, d20Options, rngFor } from './playActions';
 
 const PART_LABEL = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
@@ -350,7 +354,7 @@ export function rechargeKeys(stats) {
       if (a.recharge) out.push({ key: `recharge:${section}:${i}`, name: a.name, recharge: a.recharge });
     });
   }
-  return out;
+  return [...out, ...spellRecharges(stats)];
 }
 
 /**
@@ -608,6 +612,43 @@ export function spendEvent({ member, name, action, section, index, now = new Dat
       lines: [action.recharge ? 'Spent until it recharges' : action.perDay ? `${action.perDay} per day` : 'Used'].filter(Boolean),
       member,
       actionKey: `${section}:${index}`,
+    },
+  }, now);
+}
+
+/**
+ * Uma magia lançada por um membro (um grupo de creatureSpells e uma linha dele): gasta o uso e, se a magia pede
+ * concentração, começa a concentração nela (a antiga termina com o que dependia dela).
+ * @param {{ state: object, member: string, name: string, group: object, row: object, index: number, now?: Date }} opts
+ */
+export function castSpellEvent({ state, member, name, group, row, index, now = new Date() }) {
+  const ops = [];
+  const use = row.use;
+  if (use?.legendary) ops.push({ op: 'spend', member, key: 'legendary', amount: use.legendary });
+  else if (use?.key) ops.push({ op: 'spend', member, key: use.key });
+  const lines = [];
+  if (use?.max) lines.push(`${Math.max(0, use.max - num(memberOf(state, member).spent[use.key]) - 1)} of ${use.max} left${use.pool ? ` for ${group.name.replace(/ *[(][^)]*[)]$/, '')}` : ''}`);
+  if (use?.recharge) lines.push('Spent until it recharges');
+  if (use?.legendary) lines.push(`${use.legendary} legendary action${use.legendary === 1 ? '' : 's'}`);
+  if (row.concentration) {
+    const was = memberOf(state, member).concentration;
+    ops.push(...endMemberConcentrationOps(state, member).filter((o) => o.op !== 'concentration'), { op: 'concentration', member, value: { name: row.name } });
+    if (was) lines.push(`Concentration on ${was.name} ends`);
+  }
+  const action = row.action;
+  const way = use?.legendary ? 'Legendary action' : use?.recharge ? `Recharge ${use.recharge === 6 ? '6' : `${use.recharge}-6`}` : use?.max ? `${use.max}/Day${use.pool ? '' : ' each'}` : 'At will';
+  return makeEvent('cast', {
+    label: `${name} casts ${row.name}${row.version ? ` (level ${row.version})` : ''}`,
+    ops,
+    payload: {
+      way,
+      ...(row.concentration ? { concentration: true } : {}),
+      ...(action?.save ? { save: { dc: action.save.dc, ability: action.save.ability } } : {}),
+      types: action?.damage?.map((d) => d.type).filter(Boolean) ?? [],
+      lines,
+      member,
+      spell: { name: row.name, source: row.source },
+      ...(action?.damage?.length && !action.attack ? { attackKey: `${member}|spell-${group.index}:${index}`, spellDamage: true } : {}),
     },
   }, now);
 }

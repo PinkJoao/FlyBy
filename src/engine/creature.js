@@ -17,7 +17,8 @@
 //   damageFormula(expr, tail, ctx): a fórmula do dano, com `summonSpellLevel`, `PB`
 //     e o "plus your Intelligence modifier" resolvidos.
 //   parseAction(entry, ctx): uma ação com o ataque, os danos, a salvaguarda, a recarga ("{@recharge 5}" no nome
-//     vira `recharge: 5`) e os usos por dia ("(3/Day)" vira `perDay: 3`). Um dano na frase que começa por
+//     vira `recharge: 5`) e os usos por dia ("(3/Day)" vira `perDay: 3`; "(3/Day, or 4/Day in Lair)" vira 3, o
+//     número fora do covil, DDL-0379). Um dano na frase que começa por
 //     "If"/"When" (e não é o primeiro) leva `condition`; "A, B, or C damage (your choice" leva `typeOptions`
 //     (TC-0181, DDL-0252).
 //   objectSummons(objects): os objetos que uma feature cria (Eldritch Cannon) como bloco.
@@ -196,7 +197,7 @@ export function parseAction(entry, ctx = {}) {
   else if (inline) save = { ability: ABILITY_WORD[inline[2].toLowerCase()], dc: Number(inline[1]) };
   else if (prose && spellDc != null) save = { ability: ABILITY_WORD[prose[1].toLowerCase()], dc: spellDc };
   const recharge = String(entry?.name ?? '').match(/[{]@recharge ?([0-9])?[}]/);
-  const perDay = String(entry?.name ?? '').match(/[(]([0-9]+)[/]Day(?: Each)?[)]/i);
+  const perDay = String(entry?.name ?? '').match(/[(]([0-9]+)[/]Day\b/i);
   return {
     name: entry?.name ?? '',
     attack,

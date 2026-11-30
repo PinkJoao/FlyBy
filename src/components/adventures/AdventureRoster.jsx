@@ -10,8 +10,8 @@
 // FUNÇÕES
 //   nameOf(a): o nome, ou "Untitled adventure".
 //   askName(title, current): pergunta o nome; null se cancelou.
-//   AdventureRoster({ view, viewToggle }): a lista. Por dentro: createNew (pergunta o
-//     nome e abre a aventura), rename, askDelete e renderCard.
+//   AdventureRoster({ view, viewToggle }): a lista. Por dentro: createNew (cria sem perguntar e
+//     abre a aventura, como o personagem, DDL-0367), rename, askDelete e renderCard.
 //
 // DECISÕES E ARMADILHAS
 //   - Usa o CSS da Home (§6.4: o que parece a lista de personagens usa o CSS dela).
@@ -79,11 +79,7 @@ export default function AdventureRoster({ view, viewToggle }) {
 
   const open = (a) => navigate(`/adventure/${a.id}`);
 
-  const createNew = async () => {
-    const name = await askName('New adventure');
-    if (name == null) return;
-    open(await create({ name }));
-  };
+  const createNew = async () => open(await create({ name: '' }));
 
   const rename = async (a) => {
     const name = await askName('Rename adventure', a.name);

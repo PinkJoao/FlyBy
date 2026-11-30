@@ -10,13 +10,14 @@
 //
 // FUNÇÕES
 //   Scene(): a página. Por dentro: update (texto, gravação adiada), saveNow (listas, na hora),
-//     flush (grava o que esperava) e switchMode.
+//     askDelete e switchMode.
 //
 // DECISÕES E ARMADILHAS
 //   - A cena só é editada aqui, então o estado local é a verdade e o banco recebe a cena inteira:
 //     o texto espera 400 ms parado (como a aventura), o resto grava na hora, e sair grava o que esperava.
 //   - O modo vem do endereço e viaja: o voltar leva à aventura no mesmo modo (DDL-0361).
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
+//   - O menu sanduíche (AdventureMenu, DDL-0367) traz o apagar da cena e os itens de sempre.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
@@ -25,8 +26,10 @@ import BackButton from '../components/common/BackButton';
 import ImageCarousel from '../components/common/ImageCarousel';
 import ModeSwitch from '../components/common/ModeSwitch';
 import TabBar from '../components/common/TabBar';
+import { confirm } from '../components/common/dialog';
+import AdventureMenu from '../components/adventures/AdventureMenu';
 import { CastTab, SettingTab, TreasureTab } from '../components/adventures/SceneTabs';
-import { getScene, listNpcs, saveScene } from '../data/adventureRepo';
+import { getScene, listNpcs, removeScene, saveScene } from '../data/adventureRepo';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import styles from './Adventure.module.css';
@@ -91,6 +94,20 @@ export default function Scene() {
     saveScene(next);
   };
 
+  const askDelete = async () => {
+    const ok = await confirm({
+      title: 'Delete scene',
+      message: `Delete "${scene.name || 'Untitled scene'}"? This cannot be undone.`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    clearTimeout(timer.current);
+    pending.current = null;
+    await removeScene(sid);
+    navigate(`/adventure/${id}${play ? '/play' : ''}`, { replace: true });
+  };
+
   const switchMode = (next) =>
     navigate(`/adventure/${id}${next === 'play' ? '/play' : ''}/scene/${sid}`, { replace: true });
 
@@ -101,7 +118,7 @@ export default function Scene() {
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
         </div>
-        <span className={styles.topSpacer} aria-hidden="true" />
+        <AdventureMenu items={[{ label: 'Delete scene', danger: true, onClick: askDelete }]} />
       </header>
 
       <div className={styles.identity}>

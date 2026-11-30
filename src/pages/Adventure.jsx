@@ -10,7 +10,7 @@
 //
 // FUNÇÕES
 //   Adventure(): a página. Por dentro: update (muda campos de texto e agenda a gravação),
-//     saveNow (grava na hora: capa, imagens, monstros), setCover, openCover, switchMode.
+//     saveNow (grava na hora: capa, imagens, monstros), setCover, openCover, askDelete, switchMode.
 //
 // DECISÕES E ARMADILHAS
 //   - O rascunho guarda SÓ os campos que mudaram (o patch), e a gravação junta-os à aventura
@@ -21,6 +21,8 @@
 //   - O modo vem do endereço e trocar usa `replace`, como a página do personagem: o voltar do
 //     celular sai da aventura, não passeia entre Build e Play. A aba aberta fica ao trocar.
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0358, DDL-0359).
+//   - O menu sanduíche (AdventureMenu, DDL-0367) traz o export e o apagar da aventura e os itens de
+//     sempre (glossário, Settings com a fonte de dados, About, feedback).
 //   - Os personagens de jogador saíram (DDL-0363): do jogador o Party guarda só nome e nível
 //     (DDL-0364); o import de fichas volta com o multiplayer (o código está em `parked/`).
 // -----------------------------------------------------------------------------
@@ -31,6 +33,9 @@ import BackButton from '../components/common/BackButton';
 import Icon from '../components/common/Icon';
 import ModeSwitch from '../components/common/ModeSwitch';
 import TabBar from '../components/common/TabBar';
+import { confirm } from '../components/common/dialog';
+import AdventureMenu from '../components/adventures/AdventureMenu';
+import { downloadAdventure } from '../hooks/useAdventureImport';
 import { fileToPortrait } from '../components/common/imageFile';
 import { showImageSource } from '../components/common/imageSourceDialog';
 import { portraitFromText } from '../components/common/portraitChoice';
@@ -53,6 +58,7 @@ export default function Adventure() {
   const load = useAdventureStore((s) => s.load);
   const stored = useAdventureStore((s) => s.adventures.find((a) => a.id === id) ?? null);
   const save = useAdventureStore((s) => s.save);
+  const remove = useAdventureStore((s) => s.remove);
 
   const [fields, setFields] = useState(null);
   const [tab, setTab] = useState('Scenes');
@@ -113,6 +119,20 @@ export default function Adventure() {
       ...(adventure.cover ? { onRemove: () => setCover(null) } : {}),
     });
 
+  const askDelete = async () => {
+    const ok = await confirm({
+      title: 'Delete adventure',
+      message: `Delete "${adventure.name || 'Untitled adventure'}" with its scenes and NPCs? This cannot be undone.`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    clearTimeout(timer.current);
+    pending.current = null;
+    await remove(id);
+    navigate('/', { replace: true });
+  };
+
   const switchMode = (next) => navigate(`/adventure/${id}${next === 'play' ? '/play' : ''}`, { replace: true });
 
   const players = adventure.party.length;
@@ -128,7 +148,12 @@ export default function Adventure() {
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
         </div>
-        <span className={styles.topSpacer} aria-hidden="true" />
+        <AdventureMenu
+          items={[
+            { label: 'Export adventure', sub: 'FlyBy adventure file, with scenes, NPCs and images', onClick: () => downloadAdventure(id) },
+            { label: 'Delete adventure', danger: true, onClick: askDelete },
+          ]}
+        />
       </header>
 
       <div className={styles.identity}>

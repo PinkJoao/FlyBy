@@ -111,7 +111,7 @@ export default function CharacterMenu({ character, db, derived, save, mode, tour
           { label: 'Glossary', sub: 'Search every rule, spell, item and feature', onClick: openGlossary },
           { label: 'Export & import', sub: 'Foundry VTT, PDF, or open another character', onClick: openFiles },
           { label: 'Character guide', sub: 'Re-run the creation guide, guide on or off', onClick: openGuideMenu },
-          { label: 'Settings', sub: 'Theme, creation guide, tutorials and play history', onClick: openSettings },
+          { label: 'Settings', sub: 'Game data, theme, creation guide, tutorials and play history', onClick: openSettings },
           { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
           { label: 'Feedback / report a bug', sub: 'Sends an e-mail', href: FEEDBACK_URL },
         ]}

@@ -6,15 +6,13 @@
 //   recursos em desenvolvimento ligados, o alternador Characters | Adventures), a barra
 //   de busca, agrupamento e ordenação (como no Inventário e nas Magias) com o botão
 //   "Add", e a lista (só ela rola; a página cabe na tela). O menu tem o
-//   glossário, importar, e dois submenus em janelinha (AppMenus): Game data (a
-//   fonte, atualizar, o link da mesa) e Settings (tema, guia, tutoriais); mais o
-//   feedback. No Samsung Internet, um aviso dispensável sob o topo manda instalar
+//   glossário, importar, o submenu Settings em janelinha (AppMenus: a fonte de dados,
+//   o tema, o guia, os tutoriais) e o feedback. No Samsung Internet, um aviso dispensável sob o topo manda instalar
 //   pelo Chrome (installHint, DDL-0095).
 //
 // FUNÇÕES
-//   Home(): a página. Por dentro: startNew, createNew, updateData, chooseSource
-//     (a fonte de dados, DDL-0091), copySetupLink (o link da mesa), openSettings
-//     e openGameData (os submenus) e as ações por card (abrir, jogar, duplicar,
+//   Home(): a página. Por dentro: startNew, createNew, openSettings (o submenu) e as
+//     ações por card (abrir, jogar, duplicar,
 //     exportar Foundry e PDF, apagar).
 //
 // DECISÕES E ARMADILHAS
@@ -41,11 +39,8 @@
 //     o Chrome tem armazenamento próprio, então exportar antes evita a surpresa.
 //   - O menu agrupa em submenus porque passava de dez itens, três deles títulos
 //     desabilitados; as escolhas de Settings aplicam na hora (MenuList, keepOpen).
-//   - chooseSource: trocar de fonte não toca nos personagens; a fonte nova vale a
-//     partir do recarregamento do compêndio. "Update game data" só existe para
-//     fonte por URL (o SRD embutido não tem o que re-baixar). O campo aceita o
-//     endereço, um link do GitHub ou um link de configuração colado, e o testa
-//     antes de gravar (resolveSourceInput); a falha pergunta, não bloqueia.
+//   - A fonte de dados (trocar, atualizar, o link da mesa) mora em Settings desde o DDL-0367
+//     (useGameData), igual em todas as telas.
 // -----------------------------------------------------------------------------
 
 import Button from '../components/common/Button';
@@ -56,9 +51,6 @@ import { useNavigate } from 'react-router-dom';
 import useCharacterStore from '../store/characterStore';
 import useSettingsStore from '../store/settingsStore';
 import { useData } from '../data/dataContext';
-import { describeSource, sameSource, SRD_SOURCE, SOURCE_PLACEHOLDER } from '../data/dataSource';
-import { buildSetupLink, resolveSourceInput } from '../data/setupLink';
-import { describeProblem } from '../data/sourceAddress';
 import useCharacterImport from '../hooks/useCharacterImport';
 import { assembleFoundryActor } from '../engine/foundryActor';
 import { loadFoundryMechanics } from '../engine/foundryMechanicsData';
@@ -69,9 +61,9 @@ import MenuButton from '../components/common/MenuButton';
 import { openGlossary } from '../store/glossaryStore';
 import { FEEDBACK_URL } from '../feedback';
 import useTutorialStore, { seedTutorials } from '../store/tutorialStore';
-import { alert, confirm, ask, menu } from '../components/common/dialog';
+import { confirm, ask, menu } from '../components/common/dialog';
 import { isSamsungInternet, isStandalone, chromeIntentUrl } from '../installHint';
-import { SettingsMenu, GameDataMenu } from '../components/common/AppMenus';
+import { SettingsMenu } from '../components/common/AppMenus';
 import styles from './Home.module.css';
 import Icon from '../components/common/Icon';
 import { showPdfExport } from '../components/common/pdfExportDialog';
@@ -116,7 +108,7 @@ export default function Home() {
     setTutEnabled(true);
     resetTutorials();
   };
-  const { db, forceCacheUpdate, source, missing, changeSource } = useData();
+  const { db, source } = useData();
 
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('name');
@@ -158,82 +150,9 @@ export default function Home() {
     startNew(guided);
   };
 
-  /** Força re-baixar da fonte configurada; os personagens não são tocados. */
-  const updateData = async () => {
-    const ok = await confirm({
-      title: 'Update game data',
-      message: `Re-download the game data from ${describeSource(source)} now? The app will refresh while it downloads. Your characters are not affected.`,
-      confirmLabel: 'Update',
-    });
-    if (ok) forceCacheUpdate();
-  };
-
-  /** Copia o link de configuração da fonte atual, para mandar à mesa. */
-  const copySetupLink = async () => {
-    const link = buildSetupLink(window.location.origin, source.base);
-    const copied = await navigator.clipboard.writeText(link).then(() => true, () => false);
-    await alert({
-      title: copied ? 'Setup link copied' : 'Setup link',
-      message:
-        `${link}\n\n` +
-        'Send it to your players. Opening it the first time sets FlyBy to this game data; opening it again changes nothing, so they can keep using it as the site link.',
-    });
-  };
-
-  /** Escolhe a fonte de dados: o SRD embutido ou um endereço do usuário. */
-  const chooseSource = async () => {
-    const current = describeSource(source);
-    const gaps = missing?.length
-      ? `\n\nThis source is missing ${missing.length} of the files the app reads; that content is unavailable.`
-      : '';
-    const res = await ask({
-      title: 'Game data source',
-      message:
-        `Currently using: ${current}.${gaps}\n\n` +
-        'The built-in SRD 5.2 content works offline and needs no download. To use other content, paste a GitHub repository or release link, or the address of a folder of game data in the 5etools format. Your characters are not affected.',
-      fields: [{
-        type: 'text',
-        name: 'url',
-        label: 'Data address',
-        placeholder: SOURCE_PLACEHOLDER,
-        default: source?.kind === 'url' ? source.base : '',
-      }],
-      actions: [
-        { label: 'Cancel', value: null },
-        { label: 'Use SRD 5.2', value: 'srd' },
-        { label: 'Use this address', value: 'url', tone: 'primary' },
-      ],
-    });
-    if (!res || res.action == null) return;
-    if (res.action === 'srd') {
-      if (source?.kind !== 'srd') changeSource(SRD_SOURCE);
-      return;
-    }
-    const result = await resolveSourceInput(res.values.url);
-    if (!result.ok && !result.base) {
-      const title = result.reason === 'no-repo' ? 'Repository not found' : 'Invalid address';
-      await alert({ title, message: describeProblem(result) });
-      return;
-    }
-    if (!result.ok) {
-      const anyway = await confirm({ title: 'No game data found', message: describeProblem(result), confirmLabel: 'Use anyway' });
-      if (!anyway) return;
-    }
-    if (sameSource(source, { kind: 'url', base: result.base })) return;
-    changeSource({ kind: 'url', base: result.base });
-  };
-
   /** O submenu Settings: tema, guia e tutoriais (AppMenus). */
   const openSettings = () => menu({ title: 'Settings', content: <SettingsMenu onReplayTutorials={replayTutorials} /> });
 
-  /** O submenu Game data: a fonte, a atualização e o link da mesa (AppMenus). */
-  const openGameData = () =>
-    menu({
-      title: 'Game data',
-      content: (
-        <GameDataMenu source={source} onChooseSource={chooseSource} onUpdate={updateData} onCopyLink={copySetupLink} />
-      ),
-    });
 
   const handleExport = async (character) => {
     await loadFoundryMechanics();
@@ -379,8 +298,7 @@ export default function Home() {
             side === 'adventures'
               ? { label: 'Import adventure', sub: 'FlyBy adventure file', onClick: pickAdventureFile }
               : { label: 'Import character', sub: 'Foundry actor JSON', onClick: pickFile },
-            { label: 'Game data', sub: describeSource(source), onClick: openGameData },
-            { label: 'Settings', sub: 'Theme, creation guide and tutorials', onClick: openSettings },
+            { label: 'Settings', sub: 'Game data, theme, creation guide and tutorials', onClick: openSettings },
             { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
             { label: 'Feedback / report a bug', sub: 'Sends an e-mail', href: FEEDBACK_URL },
           ]}

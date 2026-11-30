@@ -5,11 +5,10 @@
 //   O conteúdo das janelinhas que os menus abrem (dialog.js, `menu()`), montado
 //   com o MenuList. É o PADRÃO de menu do app (DDL-0098): o dropdown fica curto
 //   (glossário, os grupos, feedback) e cada grupo abre uma janelinha.
-//     Settings (Home, ficha e play mode): o tema (src/theme.js), a Character
-//       Guidance padrão, os tutoriais, o play mode (dados, sons, munição, a janela do histórico) e os recursos
-//       experimentais (DDL-0111).
-//     Game data (Home): a fonte de dados (DDL-0091): trocar, atualizar e copiar o
-//       link da mesa.
+//     Settings (Home, ficha, play mode, aventura e cena): a fonte de dados (DDL-0091: trocar,
+//       atualizar e copiar o link da mesa, por useGameData; dentro de Settings desde o DDL-0367),
+//       o tema (src/theme.js), a Character Guidance padrão, os tutoriais, o play mode (dados, sons,
+//       munição, a janela do histórico) e os recursos experimentais (DDL-0111).
 //     Export & import (ficha): Foundry, PDF e importar outro personagem.
 //     Character guide (ficha): refazer o guia de criação e ligar o guia DESTE
 //       personagem.
@@ -18,7 +17,6 @@
 //   SettingsMenu({ onReplayTutorials }): as preferências, vivas (lê os stores).
 //   onLoadTestCharacters(), onRemoveTestCharacters(): carregar e tirar os personagens
 //     modelo, perguntando antes (DDL-0218).
-//   GameDataMenu({ source, onChooseSource, onUpdate, onCopyLink }): a fonte.
 //   SheetFilesMenu({ onExportFoundry, onExportPdf, onImport }): exportar e
 //     importar.
 //   SheetGuideMenu({ characterId, onRerun, onSetGuided }): o guia do
@@ -46,6 +44,7 @@ import useTutorialStore from '../../store/tutorialStore';
 import useCharacterStore from '../../store/characterStore';
 import { guidanceActive } from '../wizard/guidancePendencies';
 import { describeSource } from '../../data/dataSource';
+import useGameData from '../../hooks/useGameData';
 import { THEME_CHOICES } from '../../theme';
 import { confirm, alert } from './dialog';
 import { loadTestCharacters, removeTestCharacters } from '../../dev/testCharacters';
@@ -77,6 +76,7 @@ async function onRemoveTestCharacters() {
 export function SettingsMenu({ onReplayTutorials }) {
   const theme = useSettingsStore((s) => s.theme);
   const setTheme = useSettingsStore((s) => s.setTheme);
+  const { source, chooseSource, updateData, copySetupLink } = useGameData();
   const guidance = useSettingsStore((s) => s.guidance);
   const setGuidance = useSettingsStore((s) => s.setGuidance);
   const tutEnabled = useTutorialStore((s) => s.enabled);
@@ -97,6 +97,14 @@ export function SettingsMenu({ onReplayTutorials }) {
   return (
     <MenuList
       items={[
+        { heading: 'Game data' },
+        { label: 'Game data source', sub: describeSource(source), onClick: chooseSource },
+        ...(source?.kind === 'url'
+          ? [
+              { label: 'Update game data', sub: 'Re-download from the data source', onClick: updateData },
+              { label: 'Copy setup link', sub: 'A link that sets up the same data for your players', onClick: copySetupLink },
+            ]
+          : []),
         { heading: 'Theme' },
         ...THEME_CHOICES.map((t) => ({
           label: t.label,
@@ -161,24 +169,6 @@ export function SettingsMenu({ onReplayTutorials }) {
           ? [
               { label: 'Load test characters', sub: 'The SRD model characters of every class, at levels 3, 11 and 20', onClick: onLoadTestCharacters },
               { label: 'Remove test characters', sub: 'Deletes only the model characters from this device', onClick: onRemoveTestCharacters },
-            ]
-          : []),
-      ]}
-    />
-  );
-}
-
-/** A fonte de dados: trocar, atualizar e o link da mesa. */
-export function GameDataMenu({ source, onChooseSource, onUpdate, onCopyLink }) {
-  const byUrl = source?.kind === 'url';
-  return (
-    <MenuList
-      items={[
-        { label: 'Game data source', sub: describeSource(source), onClick: onChooseSource },
-        ...(byUrl
-          ? [
-              { label: 'Update game data', sub: 'Re-download from the data source', onClick: onUpdate },
-              { label: 'Copy setup link', sub: 'A link that sets up the same data for your players', onClick: onCopyLink },
             ]
           : []),
       ]}

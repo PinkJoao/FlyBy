@@ -68,7 +68,7 @@ Export a character as a file that Foundry VTT (with its D&amp;D 5e system) opens
 
 FlyBy comes with the **System Reference Document 5.2** (SRD), the free rules content published by Wizards of the Coast under an open license: all 12 classes (each with one subclass), 9 species, 4 backgrounds, 17 feats, over 300 spells and over 500 items. From the older **SRD 5.1** it adds, marked as legacy, only what the 2024 SRD left out (the Half-Elf and Half-Orc, 13 Eldritch Invocations, some classic gear).
 
-Everything else (other books' subclasses, species, feats, spells and items) FlyBy reads from a **game data source you provide**, in the JSON format of the open-source [5e.tools](https://5e.tools) project. Open a **setup link** if someone in your group gave you one, or go to **☰ > Game data > Game data source** and paste the address of the data. FlyBy checks it, downloads the content once and keeps a copy on your device; **Copy setup link** in the same menu shares that source with your group. You can switch back to the built-in SRD at any time, and your characters are not affected.
+Everything else (other books' subclasses, species, feats, spells and items) FlyBy reads from a **game data source you provide**, in the JSON format of the open-source [5e.tools](https://5e.tools) project. Open a **setup link** if someone in your group gave you one, or go to **☰ > Settings > Game data source** and paste the address of the data. FlyBy checks it, downloads the content once and keeps a copy on your device; **Copy setup link** in the same menu shares that source with your group. You can switch back to the built-in SRD at any time, and your characters are not affected.
 
 <details>
 <summary>Which addresses work, and which files FlyBy reads</summary>

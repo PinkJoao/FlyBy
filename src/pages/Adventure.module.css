@@ -3,8 +3,7 @@
  * =============================================================================
  * CLASSES
  *   .page: a coluna central, na largura da ficha (760 px).
- *   .top, .mode, .topSpacer: o voltar, o Build | Play no centro (como na ficha) e o espaço do
- *     lado direito, do tamanho do voltar, para o alternador ficar no meio.
+ *   .top, .mode: o voltar, o Build | Play no centro (como na ficha) e o menu sanduíche à direita.
  *   .identity: a capa, o nome e o resumo, centrados como a identidade da ficha.
  *   .cover, .coverImg: a capa (o botão que abre o escolhedor de imagem em Build; a imagem em Play).
  *   .title, .name: o nome, um campo que parece título (Build) ou o título (Play).
@@ -36,10 +35,6 @@
   justify-content: center;
 }
 
-.topSpacer {
-  width: var(--control-h);
-  flex: none;
-}
 
 .identity {
   display: flex;

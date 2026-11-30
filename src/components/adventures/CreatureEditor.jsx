@@ -28,7 +28,7 @@
 //     texto digitado, e o Reset e o "Reset all" (`epoch` na key) o devolvem ao do bloco.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../common/Button';
 import EntryContent from '../common/EntryContent';
 import Stepper from '../common/Stepper';
@@ -37,6 +37,8 @@ import {
   PATCH_FIELDS, SCORES, SPEEDS, applyCreaturePatch, cleanName, isEmptyPatch, patchSet, slotsOf, tagValue,
 } from '../../engine/creaturePatch';
 import { validateFormula } from '../../engine/dice';
+import { TUT } from '../../tutorial/anchors';
+import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './CreatureEditor.module.css';
 
 const SCORE_LABEL = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
@@ -148,6 +150,10 @@ function ItemRow({ slot, original, patched, edit, onSet, onRemove, onRestore, on
  */
 export default function CreatureEditor({ raw, patch, onChange }) {
   const [epoch, setEpoch] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => maybeStartTutorial('creature-edit'), 400);
+    return () => clearTimeout(t);
+  }, []);
   const set = (path, value) => onChange(patchSet(patch, path, value));
   const shown = applyCreaturePatch(raw, patch);
   const patchedOf = (field) => {
@@ -160,7 +166,7 @@ export default function CreatureEditor({ raw, patch, onChange }) {
   };
 
   return (
-    <div className={styles.editor}>
+    <div className={styles.editor} data-tour={TUT.CREATURE_EDIT}>
       <div className={styles.top}>
         <p className={styles.note}>Your changes are kept apart from the stat block of the game data, so an update of the data still reaches this creature.</p>
         {!isEmptyPatch(patch) && <Button size="sm" variant="danger" onClick={() => { setEpoch(epoch + 1); onChange({}); }}>Reset all</Button>}

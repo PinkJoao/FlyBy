@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Uso: node scripts/ui-run.js quick|night   (ou `npm run test:ui:quick`, `npm run test:ui:night`)
-//   quick: U0, U2 e a comparação por imagem (U6), sobre o build que já existe: minutos, para antes de um push
+//   quick: U0 (com a aventura modelo do mestre, DDL-0371), U2 e a comparação por imagem (U6), sobre o build que já existe:
+//     minutos, para antes de um push
 //          que muda a tela.
 //   night: o build e todas as fases (U0 a U6) nos dois tamanhos, e o fuzz de sessão no motor
 //          (`scripts/fuzz-session.js`): horas, para a rodada noturna.
@@ -26,7 +27,7 @@ import process from 'node:process';
 
 const MODE = process.argv[2];
 const SETS = {
-  quick: { files: ['u0.spec.js', 'u2.spec.js', 'u2-riders.spec.js', 'u6-visual.spec.js'], build: false, fuzz: false },
+  quick: { files: ['u0.spec.js', 'u0-adventure.spec.js', 'u2.spec.js', 'u2-riders.spec.js', 'u6-visual.spec.js'], build: false, fuzz: false },
   night: { files: [], build: true, fuzz: true },
 };
 

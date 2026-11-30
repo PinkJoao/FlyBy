@@ -27,6 +27,7 @@
 //   - Os cards usam o CSS da lista da Home e das abas da aventura (§6.4 do manual).
 // -----------------------------------------------------------------------------
 
+import { TUT } from '../../tutorial/anchors';
 import { useMemo, useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
@@ -73,7 +74,7 @@ export function XpStrip({ total, budget, hasTable }) {
     : [{ key: 'scene', value: total == null ? '…' : fmt(total), label: 'XP in this scene' }];
   return (
     <div className={tabs.stack}>
-      <StatStrip cells={cells} />
+      <div data-tour={TUT.SCENE_XP}><StatStrip cells={cells} /></div>
       {!budget && (
         <p className={tabs.muted}>
           {hasTable ? 'Add players with their levels in the Party tab to see the budget.' : 'The XP budget per character comes from the DMG data; with the built-in SRD only the total shows.'}

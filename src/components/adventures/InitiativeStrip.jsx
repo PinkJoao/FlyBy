@@ -8,7 +8,7 @@
 //   ficha da criatura enquanto o combate dura.
 //
 // FUNÇÕES
-//   InitiativeStrip({ order, state, turn, selected, isDown, onPick }): a faixa.
+//   InitiativeStrip({ order, state, turn, selected, isDown, onPick, tour }): a faixa (`tour`: a chave do tutorial).
 //
 // DECISÕES E ARMADILHAS
 //   - `data-wheel-x` (DDL-0130): a roda do mouse rola a faixa de lado, com o esmaecido das bordas.
@@ -21,10 +21,10 @@ import styles from './ScenePlay.module.css';
  * A faixa de iniciativa.
  * @param {{ order: object[], state: object, turn: string|null, selected?: string|null, isDown?: (group: object) => boolean, onPick: (group: object) => void }} props
  */
-export default function InitiativeStrip({ order, state, turn, selected = null, isDown = () => false, onPick }) {
+export default function InitiativeStrip({ order, state, turn, selected = null, isDown = () => false, onPick, tour }) {
   if (!order.length) return null;
   return (
-    <nav className={styles.strip} aria-label="Initiative order" data-wheel-x>
+    <nav className={styles.strip} aria-label="Initiative order" data-wheel-x data-tour={tour}>
       {order.map((g) => (
         <button
           key={g.id}

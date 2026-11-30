@@ -33,7 +33,7 @@
 //   - O PV de um membro não passa do máximo nem fica abaixo de 0: o evento já sai preso (hurtEvent).
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
@@ -52,6 +52,8 @@ import {
   healEvent, hurtEvent, legendaryEvent, markEvent, memberView, rechargeEvent, testEvent, spendEvent,
 } from '../../engine/sceneState';
 import { useData } from '../../data/dataContext';
+import { TUT } from '../../tutorial/anchors';
+import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './CreatureSheet.module.css';
 
 const ABILITIES = [
@@ -119,6 +121,10 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const [memberIdx, setMemberIdx] = useState(0);
   const [tab, setTab] = useState('Actions');
   const [picker, setPicker] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(() => maybeStartTutorial('creature-play'), 400);
+    return () => clearTimeout(t);
+  }, []);
   const member = group.members[Math.min(memberIdx, group.members.length - 1)];
   const state = play.state;
   const v = memberView(state, member, group.max);
@@ -196,7 +202,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         )}
       </div>
 
-      <div className={styles.tiles}>
+      <div className={styles.tiles} data-tour={TUT.CREATURE_TILES}>
         <div className={styles.tile}>
           <span className={styles.big}>{v.current}<span className={styles.small}>/{v.max}</span>{v.temp > 0 && <span className={styles.temp}> +{v.temp}</span>}</span>
           <span className={styles.tileLabel}>Hit points{v.down ? ' · down' : ''}</span>
@@ -272,7 +278,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
 
       <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Creature sections" stick dock />
 
-      <div className={styles.panel}>
+      <div className={styles.panel} data-tour={TUT.CREATURE_ACTIONS}>
         {tab === 'Actions' && (
           sections.length ? sections.map(([key, label]) => (
             <section key={key} className={styles.section}>

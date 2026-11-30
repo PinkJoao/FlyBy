@@ -21,9 +21,10 @@
 //   - O estado é o do documento de jogo da cena (useScenePlay); nada aqui muda a cena em Build.
 //   - Antes do combate a lista segue o elenco; durante, a ordem de iniciativa (o empate pelo bônus).
 //   - Um grupo sem bloco na fonte atual aparece com o aviso, sem PV.
+//   - Os tours `scene-play` (com o log e o elenco carregados) e `scene-combat` (no primeiro combate) começam aqui.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../common/Button';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
@@ -34,6 +35,8 @@ import { TreasureTab } from './SceneTabs';
 import { memberView } from '../../engine/sceneState';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { WIDE_QUERY } from '../../breakpoints';
+import { TUT } from '../../tutorial/anchors';
+import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './ScenePlay.module.css';
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
@@ -64,6 +67,18 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const wide = useMediaQuery(WIDE_QUERY);
   const [tab, setTab] = useState('Combatants');
   const { state } = play;
+  const combatOn = !!state?.combat.on;
+  const ready = !!state && !cast.loading;
+  useEffect(() => {
+    if (!ready) return undefined;
+    const t = setTimeout(() => maybeStartTutorial('scene-play'), 400);
+    return () => clearTimeout(t);
+  }, [ready]);
+  useEffect(() => {
+    if (!combatOn) return undefined;
+    const t = setTimeout(() => maybeStartTutorial('scene-combat'), 400);
+    return () => clearTimeout(t);
+  }, [combatOn]);
   if (!state) return <p className={styles.muted}>Loading…</p>;
 
   const creatures = cast.groups.filter((g) => g.kind !== 'player');
@@ -81,7 +96,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
 
   const main = (
     <div className={styles.main}>
-      <div className={styles.tiles}>
+      <div className={styles.tiles} data-tour={TUT.SCENE_TILES}>
         <div className={styles.tile}>
           <span className={styles.big}>{players.length}</span>
           <span className={styles.tileLabel}>Players</span>
@@ -108,7 +123,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
       </div>
 
       {combat && (
-        <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} isDown={isDown} onPick={pick} />
+        <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} isDown={isDown} onPick={pick} tour={TUT.SCENE_STRIP} />
       )}
 
       {(scene.setting || scene.notes) && (
@@ -119,12 +134,12 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         </div>
       )}
 
-      <TabBar items={tabs.map((t) => ({ id: t, label: t }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock />
+      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'Log' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock />
 
       <div className={styles.panel}>
         {shown === 'Combatants' && (
           list.length ? (
-            <ul className={styles.combatants}>
+            <ul className={styles.combatants} data-tour={TUT.SCENE_COMBATANTS}>
               {list.map((g) => (
                 <li key={g.id}>
                   <button
@@ -165,7 +180,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   return (
     <div className={styles.columns}>
       {main}
-      <aside className={styles.side}>
+      <aside className={styles.side} data-tour={TUT.SCENE_LOG}>
         <SceneLog play={play} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} /> : null} />
       </aside>
     </div>

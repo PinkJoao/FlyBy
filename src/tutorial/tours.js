@@ -25,6 +25,9 @@
 //     DDL-0282, para quem já o viu ver o novo), um por aba como na ficha (`play-tab-actions`, `play-tab-features`,
 //     `play-tab-spells`, `play-tab-inventory`, na 1a abertura de cada aba), `play-combat` (no 1o combate, sobre a
 //     barra que só existe então), `play-summons` (na 1a abertura da aba Summons) e `play-form` (na 1a forma), DDL-0196.
+//   - O FlyBy do mestre (DDL-0371): `adventure` (na 1a aventura aberta), `scene-build` e `scene-play` (na 1a cena em
+//     cada modo), `scene-combat` (no 1o combate de uma cena), `creature-play` e `creature-edit` (na 1a ficha de criatura
+//     em cada modo). Ficam atrás de "Features in development" com o módulo.
 //   - No mobile o tour do seletor ABRE a gaveta e a tela de detalhe
 //     (`mobileAction`) e as fecha ao avançar e terminar; por isso a âncora é o
 //     painel, não o botão "Filters" (que some com a gaveta aberta).
@@ -507,6 +510,118 @@ const playForm = {
   ],
 };
 
+const adventure = {
+  id: 'adventure',
+  steps: [
+    {
+      title: 'Your adventure',
+      body: 'This is the DM side of FlyBy: a screen for running the game at the table. Each player keeps their own sheet; here you keep the world, the scenes, the monsters and NPCs, and what happened.',
+    },
+    {
+      anchor: TUT.MODE_SWITCH,
+      title: 'Build and Play',
+      body: 'Build is where you prepare: write, add scenes, pick monsters, edit a stat block. Play is what you use at the table. The mode follows you into scenes and creatures.',
+      placement: 'bottom',
+    },
+    {
+      anchor: TUT.ADV_TABS,
+      title: 'The parts of the adventure',
+      body: 'Scenes in the order you plan to play them; the Monsters and NPCs of the adventure; the Party, only names and levels for the XP budget; and the World, with your DM notes.',
+      placement: 'top',
+    },
+  ],
+};
+
+const sceneBuild = {
+  id: 'scene-build',
+  steps: [
+    {
+      anchor: TUT.SCENE_TABS,
+      title: 'Preparing a scene',
+      body: 'Setting is the text to read aloud, the images to show and your notes; Cast is who is in it; Treasure is what can be found.',
+      placement: 'top',
+    },
+    {
+      anchor: TUT.SCENE_XP,
+      title: 'How hard it is',
+      body: 'The XP of the monsters and NPCs against the budget of your party, from the levels in the Party tab.',
+      placement: 'bottom',
+      optional: true,
+    },
+  ],
+};
+
+const scenePlay = {
+  id: 'scene-play',
+  steps: [
+    {
+      anchor: TUT.SCENE_TILES,
+      title: 'Running the scene',
+      body: 'Who is at the table, the foes still standing and their XP, the treasure, and Roll initiative to start a fight.',
+      placement: 'bottom',
+    },
+    {
+      anchor: TUT.SCENE_COMBATANTS,
+      title: 'Combatants',
+      body: 'Tap a monster or NPC to open its sheet. Tap a player to log what they did, like an attack and its damage, or to set their initiative.',
+      placement: 'top',
+    },
+    {
+      anchor: TUT.SCENE_LOG,
+      title: 'The log',
+      body: { desktop: 'Every roll and change goes here, saved with the scene, and you can undo it. A damage card has Apply to.', mobile: 'Every roll and change goes to the Log tab, saved with the scene, and you can undo it. A damage card has Apply to.' },
+      placement: 'left',
+      optional: true,
+    },
+  ],
+};
+
+const sceneCombat = {
+  id: 'scene-combat',
+  steps: [
+    {
+      anchor: TUT.SCENE_STRIP,
+      title: 'Initiative',
+      body: 'The order of the fight. The one whose turn it is stands out; tap anyone to open them.',
+      placement: 'bottom',
+    },
+    {
+      title: 'Next turn',
+      body: 'Press Next turn to pass to the next one. When a monster\'s turn starts, its recharges roll and its legendary actions come back by themselves. End combat forgets the initiative; hit points and conditions stay.',
+    },
+  ],
+};
+
+const creaturePlay = {
+  id: 'creature-play',
+  steps: [
+    {
+      anchor: TUT.CREATURE_TILES,
+      title: 'A monster in play',
+      body: 'Hurt and Heal, the armor class, speed and initiative. A group shows each member above; what you do goes to the one you picked.',
+      placement: 'bottom',
+    },
+    {
+      anchor: TUT.CREATURE_ACTIONS,
+      title: 'Actions',
+      body: 'Attack rolls to hit, and its card has Roll damage; the damage card has Apply to, which takes the hit points of the targets. Use spends a recharge or a use per day. Conditions on the monster change its rolls.',
+      placement: 'top',
+    },
+  ],
+};
+
+const creatureEdit = {
+  id: 'creature-edit',
+  steps: [
+    {
+      anchor: TUT.CREATURE_EDIT,
+      title: 'Editing a stat block',
+      body: 'Change the numbers, rename an attack, change its bonus or damage, edit a trait, duplicate or remove an action. Your changes stay apart from the game data, each with its own Reset; a monster\'s changes apply in every scene of the adventure.',
+      placement: 'bottom',
+    },
+  ],
+};
+
 export const TOURS = {
   selector,
   'selector-view': selectorView,
@@ -525,6 +640,12 @@ export const TOURS = {
   'play-combat': playCombat,
   'play-summons': playSummons,
   'play-form': playForm,
+  adventure,
+  'scene-build': sceneBuild,
+  'scene-play': scenePlay,
+  'scene-combat': sceneCombat,
+  'creature-play': creaturePlay,
+  'creature-edit': creatureEdit,
 };
 
 export const ALL_TOUR_IDS = Object.keys(TOURS);

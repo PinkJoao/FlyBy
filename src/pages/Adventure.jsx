@@ -6,7 +6,7 @@
 //   Adventures da Home. A M2a do docs/FUTURE-DM-AND-MULTIPLAYER.md, no desenho do
 //   docs/DM-DESIGN-PROPOSAL.md: o topo com o voltar e o Build | Play da ficha, a identidade
 //   (capa, nome, "4 players · level 5 · 3 scenes") e as cinco abas (AdventureTabs):
-//   Scenes, World, Party, NPCs, Monsters. Build edita, Play mostra para a mesa.
+//   Scenes, Monsters, NPCs, Party, World (a ordem do dono, DDL-0371). Build edita, Play mostra para a mesa.
 //
 // FUNÇÕES
 //   Adventure(): a página. Por dentro: update (muda campos de texto e agenda a gravação),
@@ -43,10 +43,12 @@ import { MonstersTab, NpcsTab, PartyTab, ScenesTab, WorldTab } from '../componen
 import { partyLevels } from '../schema/adventure';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
+import { TUT } from '../tutorial/anchors';
+import { maybeStartTutorial } from '../store/tutorialStore';
 import styles from './Adventure.module.css';
 
 const SAVE_DELAY = 400;
-const TABS = ['Scenes', 'World', 'Party', 'NPCs', 'Monsters'];
+const TABS = ['Scenes', 'Monsters', 'NPCs', 'Party', 'World'];
 
 export default function Adventure() {
   const { id } = useParams();
@@ -65,6 +67,12 @@ export default function Adventure() {
   const timer = useRef(null);
   const pending = useRef(null);
   const coverInput = useRef(null);
+
+  useEffect(() => {
+    if (!experimental || !loaded) return undefined;
+    const t = setTimeout(() => maybeStartTutorial('adventure'), 400);
+    return () => clearTimeout(t);
+  }, [experimental, loaded]);
 
   useEffect(() => {
     if (!loaded) load();
@@ -146,7 +154,7 @@ export default function Adventure() {
       <header className={styles.top}>
         <BackButton to="/" label="adventures" />
         <div className={styles.mode}>
-          <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
+          <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} dataTour={TUT.MODE_SWITCH} />
         </div>
         <AdventureMenu
           items={[
@@ -178,7 +186,7 @@ export default function Adventure() {
         <span className={styles.summary}>{summary}</span>
       </div>
 
-      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Adventure sections" stick dock />
+      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Adventure sections" stick dock data-tour={TUT.ADV_TABS} />
 
       <div className={styles.panel}>
         {tab === 'Scenes' && <ScenesTab adventureId={id} play={play} />}

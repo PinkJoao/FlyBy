@@ -16,6 +16,9 @@
 //   de condições e efeitos, a faixa de estado, as abas, as rolagens, o histórico e a barra de combate; e, por aba
 //   do jogo, os controles e a lista das Features, os espaços e o interruptor das Spells, os grupos do
 //   Inventory, DDL-0282). O seletor Build | Play é MODE_SWITCH.
+//   O FlyBy do mestre (DDL-0371): as abas da aventura e da cena, o XP do Cast, os tiles, os combatentes, o log e a
+//   faixa de iniciativa da cena em Play, os tiles e as ações da ficha da criatura, e o editor da criatura em Build;
+//   o Build | Play delas reusa o MODE_SWITCH.
 //   O histórico tem a MESMA chave na coluna (desktop) e no botão da gaveta
 //   (celular): o overlay acende o que está visível.
 // -----------------------------------------------------------------------------
@@ -73,4 +76,14 @@ export const TUT = {
   PLAY_SPELLS_SLOTS: 'play-spells-slots',
   PLAY_SPELLS_TOGGLE: 'play-spells-toggle',
   PLAY_INV_GROUPS: 'play-inv-groups',
+  ADV_TABS: 'adv-tabs',
+  SCENE_TABS: 'scene-tabs',
+  SCENE_XP: 'scene-xp',
+  SCENE_TILES: 'scene-tiles',
+  SCENE_COMBATANTS: 'scene-combatants',
+  SCENE_LOG: 'scene-log',
+  SCENE_STRIP: 'scene-strip',
+  CREATURE_TILES: 'creature-tiles',
+  CREATURE_ACTIONS: 'creature-actions',
+  CREATURE_EDIT: 'creature-edit',
 };

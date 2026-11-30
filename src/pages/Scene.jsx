@@ -18,6 +18,8 @@
 //     o texto espera 400 ms parado (como a aventura), o resto grava na hora, e sair grava o que esperava.
 //   - O modo vem do endereço e viaja: o voltar leva à aventura no mesmo modo (DDL-0361).
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
+//   - O tour `scene-build` começa aqui; o `scene-play` no ScenePlayView, só com o log e o elenco carregados (antes,
+//     o tour media os tiles ainda sem a página de jogo e acendia o lugar errado, DDL-0371).
 //   - O menu sanduíche (AdventureMenu, DDL-0367) traz o apagar da cena e os itens de sempre.
 //   - Os hooks do jogo (useScenePlay, useSceneCast, useSceneActions) rodam também em Build, antes dos
 //     retornos antecipados: a ordem dos hooks não pode mudar com o modo.
@@ -41,6 +43,8 @@ import useScenePlay from '../hooks/useScenePlay';
 import { WIDE_QUERY } from '../breakpoints';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
+import { TUT } from '../tutorial/anchors';
+import { maybeStartTutorial } from '../store/tutorialStore';
 import styles from './Adventure.module.css';
 
 const SAVE_DELAY = 400;
@@ -79,6 +83,13 @@ export default function Scene() {
     clearTimeout(timer.current);
     if (pending.current) saveScene(pending.current);
   }, []);
+
+  const ready = loaded && !!scene;
+  useEffect(() => {
+    if (!experimental || !ready || play) return undefined;
+    const t = setTimeout(() => maybeStartTutorial('scene-build'), 400);
+    return () => clearTimeout(t);
+  }, [experimental, ready, play]);
 
   const doc = useScenePlay(sid);
   const cast = useSceneCast(scene ?? null, adventure, npcs);
@@ -130,7 +141,7 @@ export default function Scene() {
       <header className={styles.top}>
         <BackButton to={`/adventure/${id}${play ? '/play' : ''}`} label="adventure" />
         <div className={styles.mode}>
-          <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
+          <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} dataTour={TUT.MODE_SWITCH} />
         </div>
         <AdventureMenu items={[{ label: 'Delete scene', danger: true, onClick: askDelete }]} />
       </header>
@@ -165,7 +176,7 @@ export default function Scene() {
         />
       ) : (
         <>
-          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Scene sections" stick dock />
+          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Scene sections" stick dock data-tour={TUT.SCENE_TABS} />
           <div className={styles.panel}>
             {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}
             {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} saveNow={saveNow} />}

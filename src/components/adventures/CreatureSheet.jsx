@@ -19,9 +19,14 @@
 //   CreatureSheet({ group, play, actions, history, top, identity }): a ficha; `identity` vai para o IdentityBlock (a
 //     imagem e o nome editável do NPC). Por dentro: target, roll, hurt, heal, mark, saveOf.
 //   ActionRow(props): uma ação do bloco, com as rolagens.
-//   signed(n), clean(name), defenseLine(stats), costOf(section): textos.
+//   profsOf(stats, saveOf): o `derived` do ProficienciesCard montado do bloco.
+//   signed(n), clean(name), plain(s), numberOf(val), costOf(section): textos.
 //
 // DECISÕES E ARMADILHAS
+//   - Proficiencies, Conditions e Effects são os cards do jogador (DDL-0373): o ProficienciesCard com o `derived` do
+//     bloco (a perícia com o dobro do PB vira Expertise; tocar rola), o ConditionsCard sem níveis (a cena guarda a
+//     condição pelo nome) e o EffectsCard sem o efeito próprio. Uma ação é a linha da aba Features do jogador (as
+//     classes do SpellbookTab): nome e Tags, o texto na prévia (showFeatureText), os botões e os usos por dia ao lado.
 //   - A identidade é o IdentityBlock da ficha do personagem (DDL-0372); os membros de um grupo vêm logo abaixo.
 //   - Os tiles são os do jogador (ExpandTile, RollTile, ActButton do PlayTiles, com o CSS da ficha) e os atributos o
 //     AbilityCards do jogador (o card abre Check e Save; o Check da criatura rola o teste puro, sem a escolha de perícia).
@@ -39,10 +44,16 @@
 import { useEffect, useState } from 'react';
 import Button from '../common/Button';
 import AbilityCards from '../play/AbilityCards';
+import ConditionsCard from '../play/ConditionsCard';
+import EffectsCard from '../play/EffectsCard';
+import ProficienciesCard from '../builder/ProficienciesCard';
 import { ActButton, ExpandTile, RollTile } from '../play/PlayTiles';
-import { ABILITY_FULL } from '../builder/labels';
+import { showFeatureText } from '../play/featureText';
+import { showDetailPopup } from '../common/detailPopup';
+import { ABILITY_FULL, SKILL_LABEL } from '../builder/labels';
 import sheet from '../builder/StatsHeader.module.css';
 import tiles from '../play/PlayTiles.module.css';
+import rows from '../builder/SpellbookTab.module.css';
 import IdentityBlock from '../builder/IdentityBlock';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
@@ -56,6 +67,9 @@ import conditionEntity from '../../selector/entities/condition';
 import effectSourceEntity from '../../selector/entities/effectSource';
 import { statBlockEntries, traitList } from '../../selector/entities/creature';
 import { creatureXp } from '../../engine/encounterXp';
+import { SKILL_NAME_TO_CODE } from '../../engine/classData';
+import { SKILL_ABILITY } from '../../engine/proficiency';
+import { conditionId } from '../../engine/playEffects';
 import {
   healEvent, hurtEvent, legendaryEvent, markEvent, memberView, rechargeEvent, testEvent, spendEvent,
 } from '../../engine/sceneState';
@@ -72,46 +86,76 @@ const TABS = ['Actions', 'Features', 'Spells', 'Lore', 'Log'];
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 /** O nome sem as marcas do 5etools ("Poison Breath {@recharge 5}" vira "Poison Breath"). */
 const clean = (name) => String(name ?? '').replace(/\s*[{]@recharge[^}]*[}]/g, '').replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1').trim();
-/** As defesas numa linha. */
-function defenseLine(stats) {
+/** Um número do bloco ("+5") como número. */
+const numberOf = (val) => Number(String(val).replace(/[^-\d]/g, '')) || 0;
+/** Sem as marcas do 5etools num texto solto ("darkvision 60 ft." fica, "{@sense blindsight}" vira "blindsight"). */
+const plain = (s) => String(s ?? '').replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1');
+
+/** O `derived` que o ProficienciesCard do jogador lê, montado do bloco (DDL-0373). */
+function profsOf(stats, saveOf) {
+  const skills = {};
+  for (const [name, val] of Object.entries(stats.skills ?? {})) {
+    const code = SKILL_NAME_TO_CODE[name.toLowerCase()];
+    if (!code) continue;
+    const bonus = numberOf(val);
+    const pb = stats.pb ?? 0;
+    skills[code] = { bonus, proficiency: pb > 0 && bonus - stats.mods[SKILL_ABILITY[code]] >= 2 * pb ? 2 : 1 };
+  }
   const d = stats.defenses;
-  return [
-    d.resist.length && `Resistances: ${traitList(d.resist, 'resist')}`,
-    d.immune.length && `Immunities: ${traitList(d.immune, 'immune')}`,
-    d.vulnerable.length && `Vulnerabilities: ${traitList(d.vulnerable, 'vulnerable')}`,
-    d.conditionImmune.length && `Condition immunities: ${traitList(d.conditionImmune, 'conditionImmune')}`,
-  ].filter(Boolean);
+  const each = (key) => (d[key] ?? []).map((x) => traitList([x], key)).filter(Boolean);
+  return {
+    proficiencyBonus: stats.pb ?? 0,
+    proficientSaves: Object.keys(stats.saves ?? {}).filter((a) => ABILITIES.includes(a)),
+    saves: Object.fromEntries(ABILITIES.map((a) => [a, saveOf(a)])),
+    skills,
+    languages: stats.languages.map(plain),
+    senseNotes: [
+      ...stats.senses.map((s) => plain(s).replace(/^./, (c) => c.toUpperCase())),
+      ...(stats.passive != null ? [`Passive Perception ${stats.passive}`] : []),
+    ],
+    damageTraits: { resist: each('resist'), immune: each('immune'), vulnerable: each('vulnerable') },
+    conditionImmunities: each('conditionImmune'),
+  };
 }
 /** A Tag do custo de cada seção. */
 const costOf = (section) => ({ actions: ['Action', 'action'], bonus: ['Bonus Action', 'bonus'], reactions: ['Reaction', 'reaction'], legendary: ['Legendary', 'accent'] })[section];
 
-/** Uma ação do bloco, com as rolagens. */
-function ActionRow({ action, section, spent, used, onAttack, onDamage, onUse, onRecharge }) {
+/** Uma ação do bloco na linha da aba Features do jogador: nome e Tags, o texto na prévia, os botões ao lado. */
+function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onUse, onRecharge }) {
   const [label, tone] = costOf(section);
+  const name = clean(action.name);
   const blocked = (action.recharge && spent) || (action.perDay && used >= action.perDay);
+  const damage = action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
+  const buttons = [
+    ...(action.attack && action.attack.bonus != null ? [{ key: 'attack', label: `Attack ${signed(action.attack.bonus)}`, run: onAttack, primary: true }] : []),
+    ...(action.damage.length ? [{ key: 'damage', label: damage, run: onDamage, title: `Roll ${damage}` }] : []),
+    ...((action.recharge || action.perDay) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
+    ...(action.recharge && spent ? [{ key: 'recharge', label: 'Roll recharge', run: onRecharge }] : []),
+  ];
+  const preview = () => showFeatureText(
+    { name, section: sectionLabel, source, entries: action.text },
+    null,
+    buttons.filter((b) => !b.disabled).map((b) => ({ label: b.label, run: b.run })),
+  );
   return (
-    <li className={styles.action}>
-      <div className={styles.actionHead}>
-        <span className={styles.actionName}>{clean(action.name)}</span>
-        {action.recharge && <Tag tone={spent ? 'danger' : 'neutral'}>{spent ? 'Spent' : action.recharge === 6 ? 'Recharge 6' : `Recharge ${action.recharge}-6`}</Tag>}
-        {action.perDay && <Tag>{`${action.perDay - (used ?? 0)}/${action.perDay} per day`}</Tag>}
-        <Tag tone={tone}>{label}</Tag>
-      </div>
-      {action.save && <span className={styles.muted}>DC {action.save.dc ?? '?'} {action.save.ability.toUpperCase()} save</span>}
-      <div className={styles.actionText}><EntryContent entries={action.text} /></div>
-      <div className={styles.actionButtons}>
-        {action.attack && action.attack.bonus != null && (
-          <Button size="sm" variant="primary" onClick={onAttack}>Attack {signed(action.attack.bonus)}</Button>
-        )}
-        {action.damage.length > 0 && (
-          <Button size="sm" onClick={onDamage}>
-            {action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ')}
+    <li className={rows.row}>
+      <button type="button" className={rows.rowHit} onClick={preview} title={`About ${name}`}>
+        <span className={rows.rowText}>
+          <span className={rows.rowName}>{name}</span>
+          <span className={rows.rowSub}>
+            <Tag tone={tone}>{label}</Tag>
+            {action.recharge && <Tag tone={spent ? 'danger' : undefined}>{spent ? 'Spent' : action.recharge === 6 ? 'Recharge 6' : `Recharge ${action.recharge}-6`}</Tag>}
+            {action.save && <Tag>{`DC ${action.save.dc ?? '?'} ${action.save.ability.toUpperCase()} save`}</Tag>}
+          </span>
+        </span>
+      </button>
+      <div className={rows.rowSide}>
+        {action.perDay > 0 && <Pips left={Math.max(0, action.perDay - (used ?? 0))} max={action.perDay} label={`${name}: uses per day`} />}
+        {buttons.map((b) => (
+          <Button key={b.key} size="sm" variant={b.primary ? 'primary' : 'default'} onClick={b.run} disabled={b.disabled} title={b.title}>
+            {b.label}
           </Button>
-        )}
-        {(action.recharge || action.perDay) && (
-          <Button size="sm" disabled={blocked} onClick={onUse}>Use</Button>
-        )}
-        {action.recharge && spent && <Button size="sm" onClick={onRecharge}>Roll recharge</Button>}
+        ))}
       </div>
     </li>
   );
@@ -156,16 +200,14 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
     if (res) play.record(healEvent({ state, member, name: who, max: group.max, kind: res.kind, amount: res.amount, replace: res.replace }));
   };
   const mark = (what, name, on) => play.record(markEvent({ member, name: who, what, mark: name, on }));
-  const saveOf = (ab) => (stats.saves?.[ab] != null ? Number(String(stats.saves[ab]).replace(/[^-\d]/g, '')) : stats.mods[ab]);
+  const saveOf = (ab) => (stats.saves?.[ab] != null ? numberOf(stats.saves[ab]) : stats.mods[ab]);
   const abilityRows = ABILITIES.map((ab) => ({ ability: ab, score: stats.scores[ab], mod: stats.mods[ab], save: saveOf(ab), saveProf: stats.saves?.[ab] != null }));
 
   const sections = [['actions', 'Actions'], ['bonus', 'Bonus Actions'], ['reactions', 'Reactions'], ['legendary', 'Legendary Actions']]
     .filter(([k]) => stats[k]?.length);
   const doc = play.doc;
   const latest = doc && doc.cursor > 0 ? { ...doc, events: [doc.events[doc.cursor - 1]], cursor: 1 } : null;
-  const defenses = defenseLine(stats);
-  const skills = Object.entries(stats.skills ?? {}).map(([k, val]) => `${k.replace(/^./, (c) => c.toUpperCase())} ${val}`).join(', ');
-  const saves = Object.entries(stats.saves ?? {}).map(([k, val]) => `${k.toUpperCase()} ${val}`).join(', ');
+  const profs = profsOf(stats, saveOf);
   const spellEntries = stats.spellcasting.flatMap((sc) => [
     { type: 'entries', name: sc.name, entries: sc.headerEntries ?? [] },
     ...(sc.will?.length ? [`At will: ${sc.will.join(', ')}`] : []),
@@ -243,30 +285,37 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
 
       <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab })} />
 
-      <div className={styles.card}>
-        <span className={styles.cardTitle}>Proficiencies</span>
-        {saves && <span>Saves: {saves}</span>}
-        {skills && <span>Skills: {skills}</span>}
-        <span>Senses: {[...stats.senses, stats.passive != null && `Passive Perception ${stats.passive}`].filter(Boolean).join(', ') || 'None'}</span>
-        <span>Languages: {stats.languages.length ? stats.languages.join(', ') : 'None'}</span>
-        {defenses.map((d) => <span key={d}>{d}</span>)}
-      </div>
+      <ProficienciesCard
+        derived={profs}
+        onSave={(ab) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab })}
+        onSkill={(code) => roll('check', `${SKILL_LABEL[code]} check`, profs.skills[code].bonus, { ability: SKILL_ABILITY[code] })}
+        empty="The stat block lists no proficiencies."
+      />
 
       <div className={styles.pair}>
-        <div className={styles.card}>
-          <span className={styles.cardTitle}>Conditions{many ? ` · ${who}` : ''}</span>
-          <div className={styles.chips}>
-            {v.conditions.map((c) => <Chip key={c} onRemove={() => mark('condition', c, false)}>{c}</Chip>)}
-            <Chip add onClick={() => setPicker('condition')}>Condition</Chip>
-          </div>
-        </div>
-        <div className={styles.card}>
-          <span className={styles.cardTitle}>Effects{many ? ` · ${who}` : ''}</span>
-          <div className={styles.chips}>
-            {v.effects.map((e) => <Chip key={e} onRemove={() => mark('effect', e, false)}>{e}</Chip>)}
-            <Chip add onClick={() => setPicker('effect')}>Effect</Chip>
-          </div>
-        </div>
+        <ConditionsCard
+          title={many ? `Conditions · ${who}` : 'Conditions'}
+          levels={false}
+          conditions={Object.fromEntries(v.conditions.map((c) => [conditionId(c), 1]))}
+          concentration={null}
+          combat={null}
+          onAdd={() => setPicker('condition')}
+          onSet={(id, level) => {
+            const name = v.conditions.find((c) => conditionId(c) === id);
+            if (name && !level) mark('condition', name, false);
+          }}
+          onInfo={(id) => {
+            const c = conditionEntity.list(db).find((x) => conditionId(x.name) === id);
+            if (c) showDetailPopup({ entity: conditionEntity, raw: c, db });
+          }}
+        />
+        <EffectsCard
+          title={many ? `Effects · ${who}` : 'Effects'}
+          modifiers={v.effects.map((e) => ({ id: e, label: e }))}
+          combat={null}
+          onAdd={() => setPicker('effect')}
+          onRemove={(e) => mark('effect', e, false)}
+        />
       </div>
 
       <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Creature sections" stick dock />
@@ -274,9 +323,11 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
       <div className={styles.panel} data-tour={TUT.CREATURE_ACTIONS}>
         {tab === 'Actions' && (
           sections.length ? sections.map(([key, label]) => (
-            <section key={key} className={styles.section}>
-              <span className={styles.sectionTitle}>{label}</span>
-              <ul className={styles.actions}>
+            <section key={key} className={rows.panel}>
+              <div className={rows.panelHead}>
+                <span className={rows.panelTitle}>{label}</span>
+              </div>
+              <ul className={rows.list}>
                 {stats[key].map((a, i) => {
                   const attackKey = `${member}|${key}:${i}`;
                   const named = { ...a, name: clean(a.name) };
@@ -285,6 +336,8 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                       key={`${key}-${a.name}-${i}`}
                       action={a}
                       section={key}
+                      sectionLabel={label}
+                      source={stats.source}
                       spent={!!v.spent[`recharge:${key}:${i}`]}
                       used={v.spent[`day:${key}:${i}`] ?? 0}
                       onAttack={() => roll('attack', named.name, a.attack.bonus, { payload: { attackKey, name: named.name } })}

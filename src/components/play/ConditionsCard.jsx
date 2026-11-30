@@ -13,9 +13,12 @@
 //
 // FUNÇÕES
 //   ConditionsCard(props): o card.
-//   effectLines(condition, level): as linhas do que a condição faz.
+//   effectLines(condition, level, levels): as linhas do que a condição faz.
 //
 // DECISÕES E ARMADILHAS
+//   - A criatura do mestre usa o mesmo card (DDL-0373) com `title` ("Conditions · Goblin 2") e `levels={false}`:
+//     a cena guarda a condição só pelo nome, sem nível, então a exaustão ali não tem stepper nem a linha do
+//     redutor (o card não promete o que a cena não aplica).
 //   - O texto do que a condição faz sai dos MESMOS campos que as rolagens usam
 //     (attack, check, speedZero, autoFail...): o card promete o que o engine aplica.
 //   - Uma condição fora do registro (Surprised, Sewer Plague) só tem o nome e a
@@ -39,10 +42,10 @@ const MODE = { adv: 'Advantage', dis: 'Disadvantage' };
 const ABILITY_SHORT = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
 
 /** As linhas do que uma condição faz, dos campos que o engine aplica. */
-function effectLines(c, level) {
+function effectLines(c, level, levels = true) {
   if (!c) return [];
   const lines = [];
-  if (c.levels) lines.push(`-${2 * level} to d20 tests, -${5 * level} ft speed`);
+  if (c.levels && levels) lines.push(`-${2 * level} to d20 tests, -${5 * level} ft speed`);
   if (c.attack) lines.push(`${MODE[c.attack]} on attack rolls`);
   if (c.check) lines.push(`${MODE[c.check]} on ability checks`);
   if (c.initiative) lines.push(`${MODE[c.initiative]} on Initiative`);
@@ -58,14 +61,14 @@ function effectLines(c, level) {
  * @param {{ conditions: object, concentration: object|null, combat: object|null, onAdd: Function, onSet: Function,
  *   onInfo: Function, onConcentrationSave: Function, onConcentrationEnd: Function }} props
  */
-export default function ConditionsCard({ conditions, concentration, combat, inspiration = false, onInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd }) {
+export default function ConditionsCard({ conditions, concentration, combat, inspiration = false, onInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, title = 'Conditions', levels = true }) {
   const [open, setOpen] = useState(false);
   const active = Object.entries(conditions ?? {}).filter(([, level]) => level > 0);
   const count = active.length + (concentration ? 1 : 0) + (inspiration ? 1 : 0);
   const names = [
     ...(inspiration ? ['Heroic Inspiration'] : []),
     ...(concentration ? [`Concentration (${concentration.name})`] : []),
-    ...active.map(([id, level]) => `${conditionName(id)}${CONDITIONS[id]?.levels ? ` ${level}` : ''}`),
+    ...active.map(([id, level]) => `${conditionName(id)}${levels && CONDITIONS[id]?.levels ? ` ${level}` : ''}`),
   ];
   const roundsLeft = combat && concentration?.expiresRound ? concentration.expiresRound - combat.round : null;
   const dead = (conditions?.exhaustion ?? 0) >= 6;
@@ -74,7 +77,7 @@ export default function ConditionsCard({ conditions, concentration, combat, insp
     <div className={open ? `${card.card} ${card.open}` : card.card} data-flip="conditions" data-flip-scale="" data-flip-after="">
       <button type="button" className={card.head} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={card.icon}><Icon name="condition" /></span>
-        <span className={card.title}>Conditions</span>
+        <span className={card.title}>{title}</span>
         <span className={card.bonusWrap}>
           <span className={card.bonusLabel}>{count ? 'Active' : 'None'}</span>
           {count > 0 && <span className={card.bonus}>{count}</span>}
@@ -112,10 +115,10 @@ export default function ConditionsCard({ conditions, concentration, combat, insp
                 <li key={id} className={styles.row}>
                   <div className={styles.rowMain}>
                     <button type="button" className={styles.rowName} onClick={() => onInfo(id)}>{conditionName(id)}</button>
-                    {effectLines(c, level).map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
+                    {effectLines(c, level, levels).map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
                   </div>
                   <div className={styles.rowCtrl}>
-                    {c?.levels ? (
+                    {levels && c?.levels ? (
                       <>
                         <Stepper value={level} min={0} max={c.levels} editable={false} buttonSize={26} onChange={(n) => onSet(id, n)} ariaLabel={`${conditionName(id)} level`} />
                       </>

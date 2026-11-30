@@ -3,12 +3,13 @@
  * =============================================================================
  * CLASSES
  *   .sheet: a coluna da ficha.
- *   .identity: a coluna centrada dos membros de um grupo (a identidade é o IdentityBlock, DDL-0372).
- *   (Os tiles e os atributos são os do jogador: PlayTiles e AbilityCards, DDL-0372.)
+ *   .identity, .chips: a coluna centrada dos membros de um grupo, em Chips (a identidade é o IdentityBlock,
+ *     DDL-0372).
+ *   (Os tiles, os atributos e os cards Proficiencies, Conditions e Effects são os do jogador, e as ações a
+ *   linha da aba Features: DDL-0372, DDL-0373.)
  *   .legendary, .tileLabel: as ações lendárias em pips e o rótulo delas.
- *   .card, .cardTitle, .pair, .chips: Proficiencies, Conditions e Effects (e os membros de um grupo).
- *   .panel, .section, .sectionTitle: o conteúdo das abas.
- *   .actions, .action, .actionHead, .actionName, .actionText, .actionButtons: uma ação do bloco.
+ *   .pair: Conditions e Effects lado a lado no desktop, como o .cardPair do jogo.
+ *   .panel: o conteúdo das abas.
  *   .muted: as linhas de apoio.
  * -------------------------------------------------------------------------- */
 
@@ -26,6 +27,13 @@
   text-align: center;
 }
 
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 .tileLabel {
   font-size: var(--fs-label);
   font-weight: 600;
@@ -41,26 +49,11 @@
   gap: var(--space-2);
 }
 
-.card {
-  composes: card from '../common/Card.module.css';
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  color: var(--text);
-  font-size: var(--fs-meta);
-}
-
-.cardTitle {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-h);
-}
-
 .pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
+  align-items: start;
 }
 @media (min-width: 761px) {
   .pair {
@@ -68,71 +61,8 @@
   }
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-
 .panel {
   min-height: 240px;
-}
-
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.sectionTitle {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.actions {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.action {
-  composes: card from '../common/Card.module.css';
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-}
-
-.actionHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.actionName {
-  flex: 1;
-  font-weight: 600;
-  color: var(--text-h);
-}
-
-.actionText {
-  font-size: var(--fs-meta);
-  color: var(--text);
-}
-
-.actionButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 .muted {
@@ -140,4 +70,3 @@
   font-size: var(--fs-meta);
   color: var(--text);
 }
-

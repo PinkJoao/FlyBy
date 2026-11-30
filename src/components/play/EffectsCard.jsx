@@ -25,6 +25,8 @@
 //   - Os alvos por atributo dizem o nome ("Dexterity saving throws", não "save:dex"), e os campos dos autobuffs têm
 //     linha própria: o piso da CA (Barkskin), o dobro do deslocamento (Haste), o máximo de PV (Aid) e a cura no
 //     máximo (Beacon of Hope) (DDL-0260).
+//   - A criatura do mestre usa o mesmo card (DDL-0373) com `title` e sem `onAddCustom` (a cena guarda o efeito só
+//     pelo nome do causador): sem ele, o "Add custom effect" não aparece.
 //   - O efeito ligado por concentração diz que acaba com ela: tirar a concentração
 //     o tira junto (engine/playEffects).
 // -----------------------------------------------------------------------------
@@ -88,7 +90,7 @@ function effectLines(m, combat) {
  * O card dos efeitos.
  * @param {{ modifiers: object[], combat: object|null, onAdd: Function, onAddCustom: Function, onRemove: Function }} props
  */
-export default function EffectsCard({ modifiers, combat, onAdd, onAddCustom, onRemove }) {
+export default function EffectsCard({ modifiers, combat, onAdd, onAddCustom = null, onRemove, title = 'Effects' }) {
   const [open, setOpen] = useState(false);
   const list = modifiers ?? [];
 
@@ -96,7 +98,7 @@ export default function EffectsCard({ modifiers, combat, onAdd, onAddCustom, onR
     <div className={open ? `${card.card} ${card.open}` : card.card} data-flip="effects" data-flip-scale="" data-flip-after="">
       <button type="button" className={card.head} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={card.icon}><Icon name="effect" /></span>
-        <span className={card.title}>Effects</span>
+        <span className={card.title}>{title}</span>
         <span className={card.bonusWrap}>
           <span className={card.bonusLabel}>{list.length ? 'Active' : 'None'}</span>
           {list.length > 0 && <span className={card.bonus}>{list.length}</span>}
@@ -107,7 +109,7 @@ export default function EffectsCard({ modifiers, combat, onAdd, onAddCustom, onR
 
       <Collapse open={open}>
         <div className={card.body}>
-          {list.length === 0 && <p className={card.empty}>No effects. Can't find one in Add effect? Create a custom effect.</p>}
+          {list.length === 0 && <p className={card.empty}>{onAddCustom ? "No effects. Can't find one in Add effect? Create a custom effect." : 'No effects.'}</p>}
           <ul className={styles.list}>
             {list.map((m) => (
               <li key={m.id} className={styles.row}>
@@ -125,7 +127,7 @@ export default function EffectsCard({ modifiers, combat, onAdd, onAddCustom, onR
           </ul>
           <div className={styles.adds}>
             <Chip add onCard onClick={onAdd} title="Find the spell or feature that caused it">Add effect</Chip>
-            <Chip add onCard onClick={onAddCustom} title="A bonus or penalty of your own, like one from the DM">Add custom effect</Chip>
+            {onAddCustom && <Chip add onCard onClick={onAddCustom} title="A bonus or penalty of your own, like one from the DM">Add custom effect</Chip>}
           </div>
         </div>
       </Collapse>

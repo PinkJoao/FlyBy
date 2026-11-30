@@ -14,6 +14,10 @@
 //   ligado e fixo (a Aura of Protection nas salvaguardas, DDL-0247): a lista mostrava +4 e o
 //   paladino rolava +7.
 //
+//   A criatura do mestre usa o mesmo card (DDL-0373) com um `derived` montado do bloco: `senseNotes` são
+//   sentidos escritos como o bloco os traz ("Blindsight 60 ft.", "Passive Perception 14"),
+//   `conditionImmunities` a seção das imunidades a condição, e `empty` o texto do card vazio.
+//
 // FUNÇÕES
 //   ProficienciesCard(props): o card.
 //   Section(props): um grupo; o item com `onRoll` vira botão de rolar.
@@ -29,9 +33,9 @@ import Collapse from '../common/Collapse';
 
 /**
  * O card de proficiências; com os callbacks, os itens roláveis viram botões.
- * @param {{ derived: object, onSave?: Function, onSkill?: Function, onTool?: Function, extra?: { saves?: object, skills?: object } }} props
+ * @param {{ derived: object, onSave?: Function, onSkill?: Function, onTool?: Function, extra?: { saves?: object, skills?: object }, empty?: string }} props
  */
-export default function ProficienciesCard({ derived, onSave, onSkill, onTool, extra = null }) {
+export default function ProficienciesCard({ derived, onSave, onSkill, onTool, extra = null, empty = 'No proficiencies yet. Pick a species, background and class to gain them.' }) {
   const [open, setOpen] = useState(false);
 
   const saves = ABILITIES.filter((a) => derived.proficientSaves.includes(a)).map((a) => ({
@@ -52,7 +56,10 @@ export default function ProficienciesCard({ derived, onSave, onSkill, onTool, ex
   const weapons = (derived.weapons ?? []).map((w) => ({ name: w }));
   const tools = (derived.tools ?? []).map((t) => ({ name: t, onRoll: onTool ? () => onTool(t) : null }));
   const languages = (derived.languages ?? []).map((l) => ({ name: l }));
-  const senses = Object.entries(derived.senses ?? {}).map(([k, ft]) => ({ name: `${k.charAt(0).toUpperCase()}${k.slice(1)} ${ft} ft.` }));
+  const senses = [
+    ...Object.entries(derived.senses ?? {}).map(([k, ft]) => ({ name: `${k.charAt(0).toUpperCase()}${k.slice(1)} ${ft} ft.` })),
+    ...(derived.senseNotes ?? []).map((s) => ({ name: s })),
+  ];
 
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const dt = derived.damageTraits ?? {};
@@ -61,6 +68,7 @@ export default function ProficienciesCard({ derived, onSave, onSkill, onTool, ex
   const resistances = damageTrait('resist');
   const immunities = damageTrait('immune');
   const vulnerabilities = damageTrait('vulnerable');
+  const conditionImmunities = (derived.conditionImmunities ?? []).map((c) => ({ name: cap(c) }));
 
   const isEmpty =
     !saves.length &&
@@ -73,7 +81,8 @@ export default function ProficienciesCard({ derived, onSave, onSkill, onTool, ex
     !senses.length &&
     !resistances.length &&
     !immunities.length &&
-    !vulnerabilities.length;
+    !vulnerabilities.length &&
+    !conditionImmunities.length;
 
   return (
     <div className={open ? `${styles.card} ${styles.open}` : styles.card}>
@@ -91,7 +100,7 @@ export default function ProficienciesCard({ derived, onSave, onSkill, onTool, ex
         <div className={styles.body}>
           {isEmpty ? (
             <p className={styles.empty}>
-              No proficiencies yet. Pick a species, background and class to gain them.
+              {empty}
             </p>
           ) : (
             <>
@@ -106,6 +115,7 @@ export default function ProficienciesCard({ derived, onSave, onSkill, onTool, ex
               <Section title="Damage Resistances" items={resistances} />
               <Section title="Damage Immunities" items={immunities} />
               <Section title="Damage Vulnerabilities" items={vulnerabilities} />
+              <Section title="Condition Immunities" items={conditionImmunities} />
             </>
           )}
         </div>

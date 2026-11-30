@@ -23,12 +23,14 @@
 //   - Os cards usam o CSS da lista da Home (§6.4 do manual: o que parece a lista usa o CSS dela).
 //   - A prévia de um NPC ou monstro é o bloco do bestiário (`showDetailPopup` com a entity
 //     `creature`); a ficha de play mode da criatura é a M3.
-//   - Tocar numa cena ainda não abre nada: a página da cena é a M2b do plano.
+//   - Tocar numa cena abre a página dela no mesmo modo (Scene.jsx, DDL-0366).
+//   - Monsters mostra também os monstros das cenas ("In: <cena>"), que só saem tirando-os da cena.
 //   - As cenas e os NPCs moram nas próprias tabelas e são lidos pelo repositório aqui, sem store:
 //     só esta página os mostra.
 // -----------------------------------------------------------------------------
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
 import Icon from '../common/Icon';
@@ -69,6 +71,7 @@ async function askText(title, label, current = '') {
 
 /** As cenas da aventura, em ordem. */
 export function ScenesTab({ adventureId, play }) {
+  const navigate = useNavigate();
   const [scenes, setScenes] = useState(null);
   const reload = useCallback(() => listScenes(adventureId).then(setScenes), [adventureId]);
   useEffect(() => {
@@ -127,7 +130,7 @@ export function ScenesTab({ adventureId, play }) {
           const isNext = s === next;
           return (
             <li key={s.id} className={`${roster.card} ${s.played ? styles.played : ''} ${isNext ? styles.next : ''}`}>
-              <div className={roster.cardMain}>
+              <button type="button" className={roster.cardMain} onClick={() => navigate(`/adventure/${adventureId}${play ? '/play' : ''}/scene/${s.id}`)}>
                 <span className={roster.info}>
                   <span className={styles.titleRow}>
                     <span className={roster.name}>{i + 1}. {s.name || 'Untitled scene'}</span>
@@ -136,7 +139,7 @@ export function ScenesTab({ adventureId, play }) {
                   </span>
                   <span className={`${roster.sub} ${roster.subPlain}`}>{line || 'No setting written yet'}</span>
                 </span>
-              </div>
+              </button>
               {!play && (
                 <div className={roster.cardActions}>
                   <MenuButton
@@ -384,11 +387,26 @@ export function NpcsTab({ adventureId, play }) {
 /** Os monstros que o mestre separou para a aventura. */
 export function MonstersTab({ adventure, play, saveNow }) {
   const [picking, setPicking] = useState(false);
+  const [scenes, setScenes] = useState([]);
+  useEffect(() => {
+    listScenes(adventure.id).then(setScenes);
+  }, [adventure.id]);
   const { bestiary, creatureDb, openBlock, want } = useCreatures();
   const monsters = adventure.monsters;
   const keyOf = (m) => `${m.name}|${m.source}`;
   const chosen = new Set(monsters.map(keyOf));
   const remove = (key) => saveNow({ monsters: monsters.filter((m) => keyOf(m) !== key) });
+  const inScenes = new Map();
+  for (const sc of scenes) {
+    for (const p of sc.participants) {
+      if (p.kind !== 'monster') continue;
+      const k = keyOf(p.ref);
+      if (!inScenes.has(k)) inScenes.set(k, { ref: p.ref, scenes: [] });
+      inScenes.get(k).scenes.push(sc.name || 'Untitled scene');
+    }
+  }
+  const fromScenes = [...inScenes.entries()].filter(([k]) => !chosen.has(k));
+  const where = (k) => (inScenes.has(k) ? ` · In: ${inScenes.get(k).scenes.join(', ')}` : '');
 
   return (
     <div className={styles.stack}>
@@ -398,10 +416,13 @@ export function MonstersTab({ adventure, play, saveNow }) {
           <CreatureRow
             key={keyOf(m)}
             name={m.name}
-            sub={m.source}
+            sub={`${m.source}${where(keyOf(m))}`}
             onOpen={() => openBlock(m)}
             menu={play ? null : [{ label: 'Remove', danger: true, onClick: () => remove(keyOf(m)) }]}
           />
+        ))}
+        {fromScenes.map(([k, v]) => (
+          <CreatureRow key={k} name={v.ref.name} sub={`${v.ref.source}${where(k)}`} onOpen={() => openBlock(v.ref)} />
         ))}
       </ul>
       {!play && (

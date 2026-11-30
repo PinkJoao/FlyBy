@@ -4,8 +4,8 @@
 // O QUE FAZ
 //   A lista de aventuras com a mesma cara da lista de personagens: busca, ordenar,
 //   os três jeitos de ver (o alternador vem da Home), o card "New Adventure" primeiro
-//   e um card por aventura (capa ou inicial, nome, quantos personagens), que abre a
-//   página da aventura; o menu do card renomeia e apaga.
+//   e um card por aventura (capa ou inicial, nome, a primeira linha das notas), que abre a
+//   página da aventura; o menu do card renomeia, exporta o arquivo da aventura e apaga.
 //
 // FUNÇÕES
 //   nameOf(a): o nome, ou "Untitled adventure".
@@ -30,6 +30,7 @@ import SearchField from '../common/SearchField';
 import SortButton from '../common/SortButton';
 import { buttonClass } from '../common/buttonClass';
 import { NAME_SORT } from '../../sorting';
+import { downloadAdventure } from '../../hooks/useAdventureImport';
 import styles from '../../pages/Home.module.css';
 
 const SORT_OPTIONS = [
@@ -122,6 +123,7 @@ export default function AdventureRoster({ view, viewToggle }) {
             buttonTitle="Adventure options"
             items={[
               { label: 'Rename', onClick: () => rename(a) },
+              { label: 'Export', sub: 'FlyBy adventure file, with scenes, NPCs and images', onClick: () => downloadAdventure(a.id) },
               { label: 'Delete', danger: true, onClick: () => askDelete(a) },
             ]}
           >

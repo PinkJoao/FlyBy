@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels,
+  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels, adventureFile, copyAdventureFile,
 } from './adventure';
 
 describe('adventure schema', () => {
@@ -88,5 +88,21 @@ describe('adventure schema', () => {
   it('marks a scene as played only with true', () => {
     expect(migrateScene({ played: 'yes' }).played).toBe(false);
     expect(migrateScene({ played: true }).played).toBe(true);
+  });
+
+  it('copies an adventure file with new ids and remapped NPCs', () => {
+    const adv = createAdventure({ name: 'Keep' });
+    const npc = createNpc(adv.id, { name: 'Sildar' });
+    const scene = { ...createScene(adv.id, { name: 'Cave' }), participants: [{ kind: 'npc', ref: npc.id }, { kind: 'npc', ref: 'gone' }, { kind: 'monster', ref: { name: 'Ogre', source: 'XMM' }, count: 2 }] };
+    const copy = copyAdventureFile(adventureFile(adv, [scene], [npc]));
+    expect(copy.adventure.id).not.toBe(adv.id);
+    expect(copy.adventure.name).toBe('Keep');
+    expect(copy.npcs[0].adventureId).toBe(copy.adventure.id);
+    expect(copy.scenes[0].adventureId).toBe(copy.adventure.id);
+    expect(copy.scenes[0].participants).toEqual([{ kind: 'npc', ref: copy.npcs[0].id }, { kind: 'monster', ref: { name: 'Ogre', source: 'XMM' }, count: 2 }]);
+  });
+
+  it('refuses a file that is not an adventure', () => {
+    expect(() => copyAdventureFile({ type: 'character' })).toThrow();
   });
 });

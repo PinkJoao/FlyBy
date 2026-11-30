@@ -13,10 +13,13 @@
 //     notas do mestre, o grupo, os monstros separados, datas).
 //   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364).
 //   partyLevels(party): "level 5" ou "levels 4-6", a linha da identidade; vazio sem grupo.
+//   adventureFile(adventure, scenes, npcs): o arquivo da aventura (A5, DDL-0366).
+//   copyAdventureFile(file): a cópia que o import grava, com ids novos e as referências aos NPCs
+//     trocadas; lança erro se não for um arquivo de aventura do FlyBy.
 //   createNpc(adventureId, opts), migrateNpc(raw): um NPC da aventura (bloco do
 //     bestiário com patch, ou um personagem do lado Characters).
 //   createScene(adventureId, opts), migrateScene(raw): uma cena (cenário, imagens,
-//     participantes, itens, se já foi jogada), na ordem da aventura.
+//     participantes, itens, se já foi jogada, as DM notes da cena), na ordem da aventura.
 //
 // CAMPOS (as regras que o tipo sozinho não diz)
 //   - Adventure.notes são as DM notes, mostradas dentro da aba World (E1, DDL-0362); Adventure.world é o
@@ -191,6 +194,7 @@ export function createScene(adventureId, { name = '', order = 0 } = {}) {
     name,
     played: false,
     setting: '',
+    notes: '',
     images: [],
     participants: [],
     items: [],
@@ -209,8 +213,39 @@ export function migrateScene(raw) {
     name: str(src.name),
     played: src.played === true,
     setting: str(src.setting),
+    notes: str(src.notes),
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
     participants: arr(src.participants).map(participantOf).filter(Boolean),
     items: arr(src.items).map(sceneItemOf).filter(Boolean),
   };
+}
+
+export const ADVENTURE_FILE = 'flyby-adventure';
+
+/** O arquivo da aventura: ela, as cenas e os NPCs (as imagens já vão dentro, como texto). */
+export function adventureFile(adventure, scenes, npcs) {
+  return { kind: ADVENTURE_FILE, version: 1, adventure, scenes, npcs };
+}
+
+/** A cópia do arquivo com ids novos, pronta para gravar. */
+export function copyAdventureFile(file) {
+  if (!file || file.kind !== ADVENTURE_FILE || !file.adventure) throw new Error('Not a FlyBy adventure file.');
+  const base = migrateAdventure(file.adventure);
+  const at = now();
+  const adventure = { ...base, id: makeId(), createdAt: at, updatedAt: at };
+  const npcIds = new Map();
+  const npcs = arr(file.npcs).map((raw) => {
+    const n = migrateNpc(raw);
+    const id = makeId();
+    npcIds.set(n.id, id);
+    return { ...n, id, adventureId: adventure.id };
+  });
+  const scenes = arr(file.scenes).map((raw) => {
+    const sc = migrateScene(raw);
+    const participants = sc.participants
+      .map((p) => (p.kind === 'npc' ? (npcIds.has(p.ref) ? { ...p, ref: npcIds.get(p.ref) } : null) : p))
+      .filter(Boolean);
+    return { ...sc, id: makeId(), adventureId: adventure.id, participants };
+  });
+  return { adventure, scenes, npcs };
 }

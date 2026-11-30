@@ -21,7 +21,8 @@
 //   - Characters | Adventures (DDL-0356, DDL-0358): o mesmo SegmentedControl do Build | Play no
 //     lugar do título, lembrado no settingsStore (`homeMode`); o lado Adventures é a
 //     AdventureRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
-//     recursos em desenvolvimento ligados; sem eles, a Home é sempre a de personagens.
+//     recursos em desenvolvimento ligados; sem eles, a Home é sempre a de personagens. No lado
+//     Adventures o menu troca "Import character" por "Import adventure" (useAdventureImport).
 //   - A lista tem três jeitos de ver (DDL-0308, fase U6 do docs/UI-STUDY.md): Lista,
 //     Grade (no desktop a página alarga até 1240 px) e Carrossel (um card grande por
 //     vez, deslizando de lado), lembrados no settingsStore como o modo dos seletores
@@ -78,6 +79,7 @@ import SortButton from '../components/common/SortButton';
 import { NAME_SORT } from '../sorting';
 import { buttonClass } from '../components/common/buttonClass';
 import AdventureRoster from '../components/adventures/AdventureRoster';
+import useAdventureImport from '../hooks/useAdventureImport';
 
 const VIEWS = [
   { id: 'list', label: 'List', icon: 'viewList' },
@@ -95,6 +97,7 @@ const SORT_OPTIONS = [
 export default function Home() {
   const navigate = useNavigate();
   const { inputRef, onFileChange, pickFile } = useCharacterImport();
+  const { inputRef: adventureInputRef, onFileChange: onAdventureFile, pickFile: pickAdventureFile } = useAdventureImport();
 
   const characters = useCharacterStore((s) => s.characters);
   const loaded = useCharacterStore((s) => s.loaded);
@@ -373,7 +376,9 @@ export default function Home() {
           buttonTitle="Settings"
           items={[
             { label: 'Glossary', sub: 'Search every rule, spell, item and feature', onClick: openGlossary },
-            { label: 'Import character', sub: 'Foundry actor JSON', onClick: pickFile },
+            side === 'adventures'
+              ? { label: 'Import adventure', sub: 'FlyBy adventure file', onClick: pickAdventureFile }
+              : { label: 'Import character', sub: 'Foundry actor JSON', onClick: pickFile },
             { label: 'Game data', sub: describeSource(source), onClick: openGameData },
             { label: 'Settings', sub: 'Theme, creation guide and tutorials', onClick: openSettings },
             { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
@@ -466,6 +471,7 @@ export default function Home() {
 
 
       <input ref={inputRef} type="file" accept="application/json,.json" hidden onChange={onFileChange} />
+      <input ref={adventureInputRef} type="file" accept="application/json,.json" hidden onChange={onAdventureFile} />
     </div>
   );
 }

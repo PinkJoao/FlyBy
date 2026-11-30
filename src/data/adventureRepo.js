@@ -10,6 +10,9 @@
 //   getAdventure(id), saveAdventure(adventure): ler e gravar; gravar carimba updatedAt.
 //   removeAdventure(id): apaga a aventura com os NPCs, as cenas e o estado de jogo delas.
 //   listNpcs(adventureId), saveNpc(npc), removeNpc(id): os NPCs de uma aventura.
+//   getScene(id): uma cena, migrada, ou null.
+//   exportAdventure(id): o arquivo da aventura (com as cenas e os NPCs), ou null.
+//   importAdventure(file): grava a cópia de um arquivo de aventura e devolve a aventura nova.
 //   listScenes(adventureId), saveScene(scene), removeScene(id): as cenas de uma
 //     aventura, na ordem do campo `order`; remover leva junto o estado de jogo.
 //
@@ -18,7 +21,7 @@
 // -----------------------------------------------------------------------------
 
 import db from './db';
-import { migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
+import { adventureFile, copyAdventureFile, migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
 
 /** Todas as aventuras, a mexida por último primeiro. */
 export async function listAdventures() {
@@ -71,6 +74,12 @@ export async function removeNpc(id) {
   await db.npcs.delete(id);
 }
 
+/** Uma cena pelo id, ou null. */
+export async function getScene(id) {
+  const raw = await db.scenes.get(id);
+  return raw ? migrateScene(raw) : null;
+}
+
 /** As cenas de uma aventura, na ordem. */
 export async function listScenes(adventureId) {
   const rows = await db.scenes.where('adventureId').equals(adventureId).toArray();
@@ -90,4 +99,22 @@ export async function removeScene(id) {
     await db.scenes.delete(id);
     await db.scenePlay.delete(id);
   });
+}
+
+/** O arquivo de uma aventura, ou null. */
+export async function exportAdventure(id) {
+  const adventure = await getAdventure(id);
+  if (!adventure) return null;
+  return adventureFile(adventure, await listScenes(id), await listNpcs(id));
+}
+
+/** Grava a cópia de um arquivo de aventura (ids novos) e devolve a aventura. */
+export async function importAdventure(file) {
+  const { adventure, scenes, npcs } = copyAdventureFile(file);
+  await db.transaction('rw', [db.adventures, db.npcs, db.scenes], async () => {
+    await db.adventures.put(adventure);
+    await db.npcs.bulkPut(npcs);
+    await db.scenes.bulkPut(scenes);
+  });
+  return adventure;
 }

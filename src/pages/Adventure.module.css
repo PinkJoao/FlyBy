@@ -1,5 +1,5 @@
 /* =============================================================================
- * Adventure.module.css: a página de uma aventura (o FlyBy do mestre)
+ * Adventure.module.css: as páginas da aventura e da cena (o FlyBy do mestre)
  * =============================================================================
  * CLASSES
  *   .page: a coluna central, na largura da ficha (760 px).
@@ -8,7 +8,8 @@
  *   .identity: a capa, o nome e o resumo, centrados como a identidade da ficha.
  *   .cover, .coverImg: a capa (o botão que abre o escolhedor de imagem em Build; a imagem em Play).
  *   .title, .name: o nome, um campo que parece título (Build) ou o título (Play).
- *   .summary: "4 players · level 5".
+ *   .summary: "4 players · level 5" (na cena, o nome da aventura).
+ *   .sceneArt: o carrossel de imagens da cena (Scene.jsx usa este CSS), na largura da coluna.
  *   .panel: o conteúdo da aba aberta.
  *   .muted: o "Loading…".
  * -------------------------------------------------------------------------- */
@@ -123,4 +124,11 @@
   font-size: var(--fs-meta);
   color: var(--text);
   opacity: 0.7;
+}
+
+.sceneArt {
+  width: 100%;
+  max-width: 520px;
+  border-radius: var(--radius-layer);
+  overflow: hidden;
 }

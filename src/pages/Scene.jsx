@@ -5,8 +5,9 @@
 //   Rotas `/adventure/:id/scene/:sid` (Build) e `/adventure/:id/play/scene/:sid` (Play), abertas
 //   pela aba Scenes da aventura. A M2b do docs/FUTURE-DM-AND-MULTIPLAYER.md: o topo com o voltar e
 //   o Build | Play, a identidade (o carrossel de imagens das espécies, o nome, a aventura) e as abas
-//   Setting, Cast e Treasure (SceneTabs). Em Play, por ora, a cena para ler na mesa; o jogo da cena
-//   (iniciativa, combatentes, o log) é a M4.
+//   Setting, Cast e Treasure (SceneTabs). Em Play, a página de jogo da cena (ScenePlayView, a M4):
+//   os tiles, a iniciativa, os combatentes, o log com desfazer e o tesouro, sobre o documento de jogo
+//   da cena (useScenePlay), que fica salvo com ela.
 //
 // FUNÇÕES
 //   Scene(): a página. Por dentro: update (texto, gravação adiada), saveNow (listas, na hora),
@@ -18,6 +19,8 @@
 //   - O modo vem do endereço e viaja: o voltar leva à aventura no mesmo modo (DDL-0361).
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 //   - O menu sanduíche (AdventureMenu, DDL-0367) traz o apagar da cena e os itens de sempre.
+//   - Os hooks do jogo (useScenePlay, useSceneCast, useSceneActions) rodam também em Build, antes dos
+//     retornos antecipados: a ordem dos hooks não pode mudar com o modo.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
@@ -29,7 +32,13 @@ import TabBar from '../components/common/TabBar';
 import { confirm } from '../components/common/dialog';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import { CastTab, SettingTab, TreasureTab } from '../components/adventures/SceneTabs';
+import ScenePlayView from '../components/adventures/ScenePlayView';
 import { getScene, listNpcs, removeScene, saveScene } from '../data/adventureRepo';
+import useMediaQuery from '../hooks/useMediaQuery';
+import useSceneActions from '../hooks/useSceneActions';
+import useSceneCast from '../hooks/useSceneCast';
+import useScenePlay from '../hooks/useScenePlay';
+import { WIDE_QUERY } from '../breakpoints';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import styles from './Adventure.module.css';
@@ -70,6 +79,11 @@ export default function Scene() {
     clearTimeout(timer.current);
     if (pending.current) saveScene(pending.current);
   }, []);
+
+  const doc = useScenePlay(sid);
+  const cast = useSceneCast(scene ?? null, adventure, npcs);
+  const actions = useSceneActions({ play: doc, cast });
+  const wide = useMediaQuery(WIDE_QUERY);
 
   if (!experimental) return <Navigate to="/" replace />;
   if (!loaded || scene === undefined) return <div className={styles.page}><p className={styles.muted}>Loading…</p></div>;
@@ -112,7 +126,7 @@ export default function Scene() {
     navigate(`/adventure/${id}${next === 'play' ? '/play' : ''}/scene/${sid}`, { replace: true });
 
   return (
-    <div className={`${styles.page} motion-page`}>
+    <div className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`}>
       <header className={styles.top}>
         <BackButton to={`/adventure/${id}${play ? '/play' : ''}`} label="adventure" />
         <div className={styles.mode}>
@@ -141,14 +155,24 @@ export default function Scene() {
         <span className={styles.summary}>{adventure.name || 'Untitled adventure'}</span>
       </div>
 
-      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Scene sections" stick dock />
-
-      <div className={styles.panel}>
-        {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}
-        {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} saveNow={saveNow} />}
-        {tab === 'Treasure' && <TreasureTab scene={scene} play={play} saveNow={saveNow} />}
-        {play && <p className={styles.muted}>Running the scene at the table (initiative, the combatants, the log) comes next.</p>}
-      </div>
+      {play ? (
+        <ScenePlayView
+          scene={scene}
+          play={doc}
+          cast={cast}
+          actions={actions}
+          onOpen={(g) => navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`)}
+        />
+      ) : (
+        <>
+          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Scene sections" stick dock />
+          <div className={styles.panel}>
+            {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}
+            {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} saveNow={saveNow} />}
+            {tab === 'Treasure' && <TreasureTab scene={scene} play={play} saveNow={saveNow} />}
+          </div>
+        </>
+      )}
     </div>
   );
 }

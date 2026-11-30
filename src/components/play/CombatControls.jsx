@@ -15,6 +15,8 @@
 //
 // FUNÇÕES
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
+//   TurnFloat(props), TurnDock(props): só os comandos de turno, para a cena do mestre (DDL-0369): fixos
+//     no celular, na base da coluna do log no desktop.
 //   TurnButtons(props): Next turn e End combat, nos dois lugares.
 //   SummonsLine(props): "Then: ..." com os summons ativos e a regra de turno de cada um.
 //   SLOTS: os três gastos, com o rótulo e o ícone; `available` diz quais ainda dão.
@@ -102,6 +104,36 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
       {summons.length > 0 && <SummonsLine summons={summons} className={`${styles.float} ${styles.summonsFloat} motion-page`} />}
     </>,
     document.body,
+  );
+}
+
+/**
+ * Só a coluna da direita (a rodada, a próxima vez e encerrar), fixa na tela: a cena do mestre (DDL-0369),
+ * que não tem gastos de turno próprios.
+ * @param {{ round: number, onNextTurn: Function, onEndCombat: Function }} props
+ */
+export function TurnFloat({ round, onNextTurn, onEndCombat }) {
+  return createPortal(
+    <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
+      <RoundBadge round={round} compact />
+      <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * No desktop, na cena do mestre: só o painel de turno, na base da coluna do log (DDL-0369).
+ * @param {{ onNextTurn: Function, onEndCombat: Function }} props
+ */
+export function TurnDock({ onNextTurn, onEndCombat }) {
+  return (
+    <div className={styles.dock}>
+      <span />
+      <span className={styles.pod}>
+        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
+      </span>
+    </div>
   );
 }
 

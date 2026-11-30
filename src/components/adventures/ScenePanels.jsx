@@ -1,0 +1,182 @@
+// =============================================================================
+// ScenePanels: os painéis da cena em jogo (o FlyBy do mestre, M4)
+// =============================================================================
+// O QUE FAZ
+//   Os painéis que a cena abre num diálogo do app (sceneDialogs.jsx), no desenho dos painéis do
+//   play mode (PlayPanels.module.css, AmountStepper, PanelFoot):
+//   - StartCombatPanel: a iniciativa de cada jogador antes do combate (o número que ele disse, ou
+//     vazio para "Roll for them", um d20 puro); os monstros e NPCs rolam sozinhos. Fecha com
+//     { players: { [grupo]: número|null } }.
+//   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o
+//     combate, e "Log what they did" (o que, um texto, os alvos, o dano e o tipo; com dano num
+//     monstro ou NPC, "Apply" tira os PV). Fecha com { initiative } ou { log }.
+//   - ApplyPanel: o "Apply to" do dano de um monstro: os alvos, o número (o da rolagem), o tipo e a
+//     salvaguarda de metade. Fecha com { members, amount, type, save }.
+//
+// FUNÇÕES
+//   StartCombatPanel(props), PlayerPanel(props), ApplyPanel(props): os painéis.
+//   TargetChips(props): os alvos em chips (os membros vivos, e os jogadores quando `players`).
+//
+// DECISÕES E ARMADILHAS
+//   - Do jogador nada é guardado além da iniciativa durante o combate (DDL-0364): o que ele fez vira
+//     só um card no log, e um jogador alvo só entra no texto do card.
+//   - O AmountStepper sem foco automático: vários campos no mesmo painel.
+// -----------------------------------------------------------------------------
+
+import { useState } from 'react';
+import Button from '../common/Button';
+import Chip from '../common/Chip';
+import PanelFoot from '../common/PanelFoot';
+import SegmentedControl from '../common/SegmentedControl';
+import Toggle from '../common/Toggle';
+import { useDialogClose } from '../common/dialogContext';
+import AmountStepper from '../play/AmountStepper';
+import DamageTypePicker from '../play/DamageTypePicker';
+import { DAMAGE_TYPES } from '../../engine/playEffects';
+import panel from '../play/PlayPanels.module.css';
+
+const WHAT = [['Attack', 'Attack'], ['Spell', 'Spell'], ['Other', 'Other']];
+const SAVES = [['none', 'No save'], ['saved', 'Saved'], ['failed', 'Failed']];
+
+/** Os alvos em chips: cada um liga e desliga. */
+function TargetChips({ targets, chosen, onToggle }) {
+  return (
+    <div className={panel.chips}>
+      {targets.map((t) => (
+        <Chip key={t.key} active={chosen.includes(t.key)} onClick={() => onToggle(t.key)}>
+          {t.name}{t.hp ? ` · ${t.hp}` : ''}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A iniciativa dos jogadores antes do combate.
+ * @param {{ players: { id: string, name: string }[] }} props
+ */
+export function StartCombatPanel({ players }) {
+  const close = useDialogClose();
+  const [values, setValues] = useState(() => Object.fromEntries(players.map((p) => [p.id, ''])));
+  const set = (id, v) => setValues((cur) => ({ ...cur, [id]: v }));
+  return (
+    <form
+      className={panel.form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        close({ players: Object.fromEntries(Object.entries(values).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])) });
+      }}
+    >
+      <p className={panel.note}>Monsters and NPCs roll their own, one roll per group. Leave a player empty to roll a d20 for them.</p>
+      {players.map((p) => (
+        <div key={p.id} className={panel.field}>
+          <span className={panel.label}>{p.name}</span>
+          <AmountStepper value={values[p.id]} onChange={(v) => set(p.id, v)} label={`${p.name} initiative`} min={null} autoFocus={false} />
+        </div>
+      ))}
+      {!players.length && <p className={panel.note}>No players in the Party tab: only the creatures roll.</p>}
+      <PanelFoot>
+        <Button type="submit" variant="primary">Roll initiative</Button>
+      </PanelFoot>
+    </form>
+  );
+}
+
+/**
+ * O painel curto do jogador: a iniciativa no combate e o que ele fez.
+ * @param {{ name: string, combat: boolean, initiative: number|null, targets: object[] }} props
+ */
+export function PlayerPanel({ name, combat, initiative, targets }) {
+  const close = useDialogClose();
+  const [init, setInit] = useState(initiative == null ? '' : String(initiative));
+  const [what, setWhat] = useState('Attack');
+  const [text, setText] = useState('');
+  const [chosen, setChosen] = useState([]);
+  const [amount, setAmount] = useState('');
+  const [type, setType] = useState('');
+  const [apply, setApply] = useState(true);
+  const n = Math.max(0, Math.trunc(Number(amount) || 0));
+  const toggle = (key) => setChosen((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
+  const hitsCreature = chosen.some((k) => targets.find((t) => t.key === k)?.member);
+  const initChanged = combat && init !== '' && Math.trunc(Number(init)) !== initiative;
+  const hasLog = text.trim() || chosen.length || n > 0;
+
+  return (
+    <form
+      className={panel.form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!hasLog && !initChanged) return;
+        close({
+          ...(initChanged ? { initiative: Math.trunc(Number(init)) } : {}),
+          ...(hasLog ? { log: { what, text: text.trim(), targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, apply: apply && hitsCreature } } : {}),
+        });
+      }}
+    >
+      {combat && (
+        <div className={panel.field}>
+          <span className={panel.label}>Initiative</span>
+          <AmountStepper value={init} onChange={setInit} label={`${name} initiative`} min={null} autoFocus={false} />
+        </div>
+      )}
+      <div className={panel.field}>
+        <span className={panel.label}>Log what they did</span>
+        <SegmentedControl block ariaLabel="What they did" value={what} onChange={setWhat} options={WHAT} />
+        <input className={panel.input} value={text} placeholder="Longsword, Fireball, hid behind the cart..." aria-label="What they did, in words" onChange={(e) => setText(e.target.value)} />
+      </div>
+      {targets.length > 0 && (
+        <div className={panel.field}>
+          <span className={panel.label}>Targets</span>
+          <TargetChips targets={targets} chosen={chosen} onToggle={toggle} />
+        </div>
+      )}
+      <div className={panel.field}>
+        <span className={panel.label}>Damage (optional)</span>
+        <AmountStepper value={amount} onChange={setAmount} jumps={[5, 10]} label="Damage" autoFocus={false} />
+        {n > 0 && <DamageTypePicker types={DAMAGE_TYPES} value={type} onChange={(t) => setType(t === type ? '' : t)} />}
+        {n > 0 && hitsCreature && <Toggle checked={apply} onChange={setApply} label="Take it from the creatures' hit points" />}
+      </div>
+      <PanelFoot>
+        <Button type="submit" variant="primary" disabled={!hasLog && !initChanged}>{hasLog ? 'Log' : 'Save'}</Button>
+      </PanelFoot>
+    </form>
+  );
+}
+
+/**
+ * O "Apply to" do dano de um monstro.
+ * @param {{ amount: number, types: string[], targets: object[] }} props
+ */
+export function ApplyPanel({ amount, types, targets }) {
+  const close = useDialogClose();
+  const [chosen, setChosen] = useState([]);
+  const [value, setValue] = useState(String(amount ?? ''));
+  const [type, setType] = useState(types[0] ?? '');
+  const [save, setSave] = useState('none');
+  const n = Math.max(0, Math.trunc(Number(value) || 0));
+  const toggle = (key) => setChosen((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
+  return (
+    <form
+      className={panel.form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (chosen.length && n > 0) close({ targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, save: save === 'none' ? null : save });
+      }}
+    >
+      <div className={panel.field}>
+        <span className={panel.label}>Targets</span>
+        <TargetChips targets={targets} chosen={chosen} onToggle={toggle} />
+        <span className={panel.note}>A player only goes into the log: they take the damage on their own sheet.</span>
+      </div>
+      <AmountStepper value={value} onChange={setValue} jumps={[5, 10]} label="Damage" autoFocus={false} />
+      {types.length > 1 && <DamageTypePicker types={types} value={type} onChange={setType} />}
+      <div className={panel.field}>
+        <span className={panel.label}>Save for half damage</span>
+        <SegmentedControl block ariaLabel="Save for half damage" value={save} onChange={setSave} options={SAVES} />
+      </div>
+      <PanelFoot>
+        <Button type="submit" variant="danger" disabled={!chosen.length || n <= 0}>Apply</Button>
+      </PanelFoot>
+    </form>
+  );
+}

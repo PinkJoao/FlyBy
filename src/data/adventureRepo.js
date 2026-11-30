@@ -15,6 +15,8 @@
 //   importAdventure(file): grava a cópia de um arquivo de aventura e devolve a aventura nova.
 //   listScenes(adventureId), saveScene(scene), removeScene(id): as cenas de uma
 //     aventura, na ordem do campo `order`; remover leva junto o estado de jogo.
+//   getScenePlay(sceneId), saveScenePlay(doc): o documento de jogo de uma cena (engine/sceneState),
+//     normalizado na leitura; sem nada salvo, um documento novo.
 //
 // DECISÕES E ARMADILHAS
 //   - Tudo numa transação só: uma falha no meio não deixa cena sem aventura.
@@ -22,6 +24,7 @@
 
 import db from './db';
 import { adventureFile, copyAdventureFile, migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
+import { normalizeSceneDoc } from '../engine/sceneState';
 
 /** Todas as aventuras, a mexida por último primeiro. */
 export async function listAdventures() {
@@ -99,6 +102,17 @@ export async function removeScene(id) {
     await db.scenes.delete(id);
     await db.scenePlay.delete(id);
   });
+}
+
+/** O documento de jogo de uma cena (um novo se nada foi jogado). */
+export async function getScenePlay(sceneId) {
+  return normalizeSceneDoc(await db.scenePlay.get(sceneId), sceneId);
+}
+
+/** Grava o documento de jogo de uma cena. */
+export async function saveScenePlay(doc) {
+  await db.scenePlay.put(doc);
+  return doc;
 }
 
 /** O arquivo de uma aventura, ou null. */

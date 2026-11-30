@@ -2,34 +2,38 @@
 // CreatureSheet: a ficha de play mode de um monstro ou NPC (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   A M3 do docs/FUTURE-DM-AND-MULTIPLAYER.md, no desenho do docs/DM-DESIGN-PROPOSAL.md (§4.4):
-//   o bloco do bestiário lido pelo núcleo da criatura (creatureStats) e mostrado como a ficha do
-//   play mode do jogador:
-//   - a identidade (nome, tamanho e tipo, ND com o XP, PB, fonte);
-//   - os tiles PV (Hurt, Heal, Temp), CA, deslocamento e iniciativa (tocar rola);
-//   - os seis atributos com Check e Save (a salvaguarda do bloco quando ele a dá);
-//   - Proficiencies (salvaguardas, perícias, sentidos, idiomas, defesas);
-//   - Conditions e Effects (os seletores do play mode);
-//   - as ações lendárias em pips, quando o bloco as tem;
-//   - as abas Actions (por custo, com Attack, Damage e Use; recarga e usos por dia), Features,
-//     Spells, Lore e Log; a última rolagem fica à vista sob os tiles.
+//   A ficha da criatura (DM-DESIGN-PROPOSAL §4.4), o bloco lido pelo núcleo da criatura
+//   (creatureStats) e mostrado como a ficha do play mode do jogador:
+//   - a identidade (nome, tamanho e tipo, ND com o XP, PB, fonte) e, num grupo, os membros em chips
+//     (o escolhido recebe o PV, as condições, os efeitos e os gastos);
+//   - os tiles PV (Hurt e Heal, os painéis do jogador), CA, deslocamento e iniciativa (tocar rola);
+//   - o último card do log logo abaixo, com os botões dele ("Roll damage", "Apply to");
+//   - as ações lendárias em pips; os seis atributos com Check e Save;
+//   - Proficiencies; Conditions e Effects (os seletores do play mode);
+//   - as abas Actions (por custo, com Attack, o dano e Use; recarga e usos por dia), Features,
+//     Spells, Lore e Log.
+//   Desde a M4 a ficha é CONTROLADA: o estado vem do documento de jogo (engine/sceneState) e cada
+//   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ raw, name }): a ficha. Por dentro: log (acrescenta ao registro), rollD20,
-//     rollDamage, hurt, heal, setTemp, spendAction, rollRecharge, abilityTest, ActionRow.
+//   CreatureSheet({ group, play, actions, history, top }): a ficha. Por dentro: target, roll,
+//     hurt, heal, mark, abilityTest.
+//   ActionRow(props): uma ação do bloco, com as rolagens.
 //   signed(n), clean(name), defenseLine(stats), costOf(section): textos.
 //
 // DECISÕES E ARMADILHAS
-//   - O estado (PV, condições, efeitos, recargas, usos, o registro) vive só enquanto a página está aberta:
-//     o estado salvo e o log de verdade (o PlayHistory, com desfazer) chegam com a cena em Play (M4), que
-//     guarda os combatentes no `scenePlay`. Aqui o mestre testa o monstro.
-//   - As rolagens são as do motor do app (d20Test e rollFormula); o diálogo de rolagem, os dados 3D e os
-//     efeitos que mudam a rolagem entram com a M4.
-//   - Condições e efeitos são marcadores (o nome); o efeito mecânico deles numa criatura vem com a M4.
-//   - "Use" numa ação com recarga a gasta; "Roll recharge" rola 1d6 e ela volta com o número do bloco.
+//   - Fora de uma cena (as abas NPCs e Monsters da aventura) o documento vive só na memória: o mestre
+//     testa o monstro; dentro da cena ele fica salvo com ela (useScenePlay).
+//   - As condições mudam a rolagem pelas CONDITIONS do play mode (conditionRoll): Poisoned dá
+//     desvantagem no ataque e no teste, Paralyzed falha a salvaguarda de FOR e DES; o card diz quais.
+//   - O ataque grava a chave "membro|seção:i" (`attackKey`): o "Roll damage" do card rola o dano da
+//     mesma ação, e o "Apply to" do dano tira os PV dos alvos (useSceneActions).
+//   - "Use" numa ação com recarga a gasta; no começo do turno do grupo a recarga rola sozinha
+//     (nextTurnEvent), e "Roll recharge" fica para rolar fora do combate.
+//   - O PV de um membro não passa do máximo nem fica abaixo de 0: o evento já sai preso (hurtEvent).
 // -----------------------------------------------------------------------------
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
@@ -37,13 +41,16 @@ import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
 import { ask } from '../common/dialog';
+import PlayHistory from '../play/PlayHistory';
+import { askHeal, askHurt } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
 import effectSourceEntity from '../../selector/entities/effectSource';
 import { statBlockEntries, traitList } from '../../selector/entities/creature';
-import { creatureStats } from '../../engine/creature';
 import { creatureXp } from '../../engine/encounterXp';
-import { d20Test, rollFormula } from '../../engine/dice';
+import {
+  healEvent, hurtEvent, legendaryEvent, markEvent, memberView, rechargeEvent, testEvent, spendEvent,
+} from '../../engine/sceneState';
 import { useData } from '../../data/dataContext';
 import styles from './CreatureSheet.module.css';
 
@@ -78,7 +85,7 @@ function ActionRow({ action, section, spent, used, onAttack, onDamage, onUse, on
     <li className={styles.action}>
       <div className={styles.actionHead}>
         <span className={styles.actionName}>{clean(action.name)}</span>
-        {action.recharge && <Tag>{action.recharge === 6 ? 'Recharge 6' : `Recharge ${action.recharge}-6`}</Tag>}
+        {action.recharge && <Tag tone={spent ? 'danger' : 'neutral'}>{spent ? 'Spent' : action.recharge === 6 ? 'Recharge 6' : `Recharge ${action.recharge}-6`}</Tag>}
         {action.perDay && <Tag>{`${action.perDay - (used ?? 0)}/${action.perDay} per day`}</Tag>}
         <Tag tone={tone}>{label}</Tag>
       </div>
@@ -88,41 +95,36 @@ function ActionRow({ action, section, spent, used, onAttack, onDamage, onUse, on
         {action.attack && action.attack.bonus != null && (
           <Button size="sm" variant="primary" onClick={onAttack}>Attack {signed(action.attack.bonus)}</Button>
         )}
-        {action.damage.map((d, i) => (
-          <Button key={`${d.formula}-${i}`} size="sm" onClick={() => onDamage(d)}>
-            {d.formula}{d.type ? ` ${d.type}` : ''}
+        {action.damage.length > 0 && (
+          <Button size="sm" onClick={onDamage}>
+            {action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ')}
           </Button>
-        ))}
+        )}
         {(action.recharge || action.perDay) && (
           <Button size="sm" disabled={blocked} onClick={onUse}>Use</Button>
         )}
         {action.recharge && spent && <Button size="sm" onClick={onRecharge}>Roll recharge</Button>}
       </div>
-      {action.recharge && spent && <span className={styles.warn}>Spent. Roll to recharge at the start of its turn.</span>}
     </li>
   );
 }
 
 /**
- * A ficha de play mode de uma criatura.
- * @param {{ raw: object, name?: string }} props
+ * A ficha de play mode de uma criatura (ou de um grupo delas).
+ * @param {{ group: object, play: object, actions: object, history: any, top?: any }} props
  */
-export default function CreatureSheet({ raw, name }) {
+export default function CreatureSheet({ group, play, actions, history, top = null }) {
   const { db } = useData();
-  const stats = useMemo(() => creatureStats(raw), [raw]);
-  const max = stats.hp.value ?? 0;
-  const [hp, setHp] = useState(max);
-  const [temp, setTemp] = useState(0);
-  const [conditions, setConditions] = useState([]);
-  const [effects, setEffects] = useState([]);
-  const [spent, setSpent] = useState({});
-  const [used, setUsed] = useState({});
-  const [legendary, setLegendary] = useState(stats.legendaryActions);
-  const [entries, setEntries] = useState([]);
+  const { stats, raw } = group;
+  const [memberIdx, setMemberIdx] = useState(0);
   const [tab, setTab] = useState('Actions');
   const [picker, setPicker] = useState(null);
+  const member = group.members[Math.min(memberIdx, group.members.length - 1)];
+  const state = play.state;
+  const v = memberView(state, member, group.max);
+  const many = group.members.length > 1;
+  const who = many ? `${group.name} ${memberIdx + 1}` : group.name;
 
-  const title = name || stats.name;
   const xp = creatureXp(raw);
   const line = [
     [stats.size.join(' or '), stats.type ? String(stats.type).replace(/^./, (c) => c.toUpperCase()) : ''].filter(Boolean).join(' '),
@@ -131,104 +133,76 @@ export default function CreatureSheet({ raw, name }) {
     stats.source,
   ].filter(Boolean).join(' · ');
 
-  const log = (entry) => setEntries((list) => [{ id: `${Date.now()}-${list.length}`, at: new Date(), ...entry }, ...list]);
-  const rollD20 = (label, bonus) => {
-    const r = d20Test({ parts: [{ label: 'Bonus', formula: bonus }] });
-    log({ kind: 'd20', label, total: r.total, detail: `d20 ${r.natural} ${signed(bonus)}`, crit: r.isCritical, fumble: r.isFumble });
-  };
-  const rollDamage = (label, d) => {
-    const r = rollFormula(d.formula);
-    log({ kind: 'damage', label, total: r.total, detail: `${d.formula}${d.type ? ` ${d.type}` : ''}` });
-  };
-  const askAmount = async (titleText) => {
-    const res = await ask({
-      title: titleText,
-      fields: [{ type: 'number', name: 'n', label: 'Amount', default: '' }],
-      actions: [{ label: 'Cancel', value: null }, { label: 'Apply', value: 'ok', tone: 'primary' }],
-      dismissValue: null,
-    });
-    if (!res || res.action !== 'ok') return null;
-    const n = Math.floor(Number(res.values.n));
-    return Number.isFinite(n) && n > 0 ? n : null;
-  };
+  const target = () => ({ member, name: who, max: group.max, defenses: group.defenses });
+  const roll = (kind, label, bonus, extra = {}) => play.record(testEvent({ label: `${who}: ${label}`, bonus, kind, conditions: v.conditions, ...extra }));
   const hurt = async () => {
-    const n = await askAmount(`Hurt ${title}`);
-    if (n == null) return;
-    const fromTemp = Math.min(temp, n);
-    setTemp(temp - fromTemp);
-    const next = Math.max(0, hp - (n - fromTemp));
-    setHp(next);
-    log({ kind: 'hp', label: `${title} takes ${n} damage`, total: next, detail: `HP ${next}/${max}${next === 0 ? ', down' : ''}` });
+    const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: group.defenses });
+    if (res) play.record(hurtEvent({ state, targets: [target()], amount: res.amount, type: res.type, save: res.save, affectMax: res.affectMax }));
   };
   const heal = async () => {
-    const n = await askAmount(`Heal ${title}`);
-    if (n == null) return;
-    const next = Math.min(max, hp + n);
-    setHp(next);
-    log({ kind: 'hp', label: `${title} heals ${n}`, total: next, detail: `HP ${next}/${max}` });
+    const res = await askHeal({ title: `Heal ${who}`, vitals: v, maxNote: 'Raises the maximum for this scene.' });
+    if (res) play.record(healEvent({ state, member, name: who, max: group.max, kind: res.kind, amount: res.amount, replace: res.replace }));
   };
-  const setTempHp = async () => {
-    const n = await askAmount(`Temporary HP for ${title}`);
-    if (n != null) setTemp(Math.max(temp, n));
-  };
-  const keyOf = (section, i) => `${section}:${i}`;
-  const spendAction = (section, i, action) => {
-    const key = keyOf(section, i);
-    if (action.recharge) setSpent((s) => ({ ...s, [key]: true }));
-    if (action.perDay) setUsed((u) => ({ ...u, [key]: (u[key] ?? 0) + 1 }));
-    log({ kind: 'use', label: `${title} uses ${clean(action.name)}`, detail: action.save ? `DC ${action.save.dc ?? '?'} ${action.save.ability.toUpperCase()} save` : '' });
-  };
-  const rollRecharge = (section, i, action) => {
-    const r = rollFormula('1d6');
-    const back = r.total >= action.recharge;
-    if (back) setSpent((s) => ({ ...s, [keyOf(section, i)]: false }));
-    log({ kind: 'recharge', label: `${clean(action.name)} recharge`, total: r.total, detail: back ? 'Ready again' : `Needs ${action.recharge}-6: still spent` });
-  };
-  const abilityTest = (ab, label) => {
+  const mark = (what, name, on) => play.record(markEvent({ member, name: who, what, mark: name, on }));
+  const abilityTest = async (ab, label) => {
     const saveBonus = stats.saves?.[ab];
     const check = stats.mods[ab];
     const save = saveBonus != null ? Number(String(saveBonus).replace(/[^-\d]/g, '')) : check;
-    ask({
-      title: `${label}`,
+    const picked = await ask({
+      title: `${who}: ${label}`,
       actions: [
         { label: 'Cancel', value: null },
         { label: `Check ${signed(check)}`, value: 'check' },
         { label: `Save ${signed(save)}`, value: 'save', tone: 'primary' },
       ],
       dismissValue: null,
-    }).then((v) => {
-      if (v === 'check') rollD20(`${title}: ${label} check`, check);
-      if (v === 'save') rollD20(`${title}: ${label} save`, save);
     });
+    if (picked === 'check') roll('check', `${label} check`, check, { ability: ab });
+    if (picked === 'save') roll('save', `${label} save`, save, { ability: ab });
   };
 
   const sections = [['actions', 'Actions'], ['bonus', 'Bonus Actions'], ['reactions', 'Reactions'], ['legendary', 'Legendary Actions']]
     .filter(([k]) => stats[k]?.length);
-  const latest = entries[0];
+  const doc = play.doc;
+  const latest = doc && doc.cursor > 0 ? { ...doc, events: [doc.events[doc.cursor - 1]], cursor: 1 } : null;
   const defenses = defenseLine(stats);
-  const skills = Object.entries(stats.skills ?? {}).map(([k, v]) => `${k.replace(/^./, (c) => c.toUpperCase())} ${v}`).join(', ');
-  const saves = Object.entries(stats.saves ?? {}).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(', ');
+  const skills = Object.entries(stats.skills ?? {}).map(([k, val]) => `${k.replace(/^./, (c) => c.toUpperCase())} ${val}`).join(', ');
+  const saves = Object.entries(stats.saves ?? {}).map(([k, val]) => `${k.toUpperCase()} ${val}`).join(', ');
   const spellEntries = stats.spellcasting.flatMap((sc) => [
     { type: 'entries', name: sc.name, entries: sc.headerEntries ?? [] },
     ...(sc.will?.length ? [`At will: ${sc.will.join(', ')}`] : []),
     ...Object.entries(sc.daily ?? {}).map(([k, list]) => `${k.replace('e', '')}/day each: ${list.join(', ')}`),
   ]);
+  const legendaryLeft = Math.max(0, stats.legendaryActions - (v.spent.legendary ?? 0));
+  const initiative = state.combat.on ? state.initiative[group.id] : null;
 
   return (
     <div className={styles.sheet}>
+      {top}
       <div className={styles.identity}>
-        <h1 className={`${styles.name} ornate-rule ornate-rule-center`}>{title}</h1>
+        <h1 className={`${styles.name} ornate-rule ornate-rule-center`}>{group.name}</h1>
         <span className={styles.muted}>{line}</span>
+        {many && (
+          <div className={styles.chips} role="group" aria-label="Members">
+            {group.members.map((m, i) => {
+              const mv = memberView(state, m, group.max);
+              return (
+                <Chip key={m} active={i === memberIdx} struck={mv.down} onClick={() => setMemberIdx(i)}>
+                  {i + 1} · {mv.down ? 'down' : `${mv.current}/${mv.max}`}
+                </Chip>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className={styles.tiles}>
         <div className={styles.tile}>
-          <span className={styles.big}>{hp}<span className={styles.small}>/{max}</span>{temp > 0 && <span className={styles.temp}> +{temp}</span>}</span>
-          <span className={styles.tileLabel}>Hit points</span>
+          <span className={styles.big}>{v.current}<span className={styles.small}>/{v.max}</span>{v.temp > 0 && <span className={styles.temp}> +{v.temp}</span>}</span>
+          <span className={styles.tileLabel}>Hit points{v.down ? ' · down' : ''}</span>
           <div className={styles.tileButtons}>
             <Button size="sm" variant="danger" onClick={hurt}>Hurt</Button>
             <Button size="sm" onClick={heal}>Heal</Button>
-            <Button size="sm" onClick={setTempHp}>Temp</Button>
           </div>
         </div>
         <div className={styles.tile}>
@@ -239,26 +213,24 @@ export default function CreatureSheet({ raw, name }) {
           <span className={styles.big}>{stats.speed.walk ?? 0} ft</span>
           <span className={styles.tileLabel}>Speed{Object.keys(stats.speed).filter((k) => k !== 'walk' && k !== 'canHover').map((k) => ` · ${k}`).join('')}</span>
         </div>
-        <button type="button" className={`${styles.tile} ${styles.tileButton}`} onClick={() => rollD20(`${title}: initiative`, stats.initiative)}>
-          <span className={styles.big}>{signed(stats.initiative)}</span>
-          <span className={styles.tileLabel}>Initiative · tap to roll</span>
+        <button type="button" className={`${styles.tile} ${styles.tileButton}`} onClick={() => roll('initiative', 'initiative', stats.initiative)}>
+          <span className={styles.big}>{initiative ?? signed(stats.initiative)}</span>
+          <span className={styles.tileLabel}>{initiative != null ? `Initiative · ${signed(stats.initiative)}` : 'Initiative · tap to roll'}</span>
         </button>
       </div>
 
       {latest && (
-        <div className={styles.latest} aria-live="polite">
-          <span className={styles.latestLabel}>{latest.label}</span>
-          {latest.total != null && <span className={styles.latestTotal}>{latest.total}</span>}
-          <span className={styles.muted}>{latest.detail}{latest.crit ? ' · critical' : ''}{latest.fumble ? ' · natural 1' : ''}</span>
+        <div aria-live="polite">
+          <PlayHistory doc={latest} onDamage={actions.onDamage} live={{ actionsOf: actions.actionsOf }} days={false} />
         </div>
       )}
 
       {stats.legendaryActions > 0 && (
         <div className={styles.legendary}>
           <span className={styles.tileLabel}>Legendary actions</span>
-          <Pips left={legendary} max={stats.legendaryActions} />
-          <Button size="sm" disabled={legendary === 0} onClick={() => setLegendary(legendary - 1)}>Spend</Button>
-          <Button size="sm" onClick={() => setLegendary(stats.legendaryActions)}>Refill</Button>
+          <Pips left={legendaryLeft} max={stats.legendaryActions} />
+          <Button size="sm" disabled={legendaryLeft === 0} onClick={() => play.record(legendaryEvent({ member, name: who, mode: 'spend' }))}>Spend</Button>
+          <Button size="sm" disabled={legendaryLeft === stats.legendaryActions} onClick={() => play.record(legendaryEvent({ member, name: who, mode: 'refill' }))}>Refill</Button>
         </div>
       )}
 
@@ -283,16 +255,16 @@ export default function CreatureSheet({ raw, name }) {
 
       <div className={styles.pair}>
         <div className={styles.card}>
-          <span className={styles.cardTitle}>Conditions</span>
+          <span className={styles.cardTitle}>Conditions{many ? ` · ${who}` : ''}</span>
           <div className={styles.chips}>
-            {conditions.map((c) => <Chip key={c} onRemove={() => setConditions(conditions.filter((x) => x !== c))}>{c}</Chip>)}
+            {v.conditions.map((c) => <Chip key={c} onRemove={() => mark('condition', c, false)}>{c}</Chip>)}
             <Chip add onClick={() => setPicker('condition')}>Condition</Chip>
           </div>
         </div>
         <div className={styles.card}>
-          <span className={styles.cardTitle}>Effects</span>
+          <span className={styles.cardTitle}>Effects{many ? ` · ${who}` : ''}</span>
           <div className={styles.chips}>
-            {effects.map((e) => <Chip key={e} onRemove={() => setEffects(effects.filter((x) => x !== e))}>{e}</Chip>)}
+            {v.effects.map((e) => <Chip key={e} onRemove={() => mark('effect', e, false)}>{e}</Chip>)}
             <Chip add onClick={() => setPicker('effect')}>Effect</Chip>
           </div>
         </div>
@@ -306,19 +278,23 @@ export default function CreatureSheet({ raw, name }) {
             <section key={key} className={styles.section}>
               <span className={styles.sectionTitle}>{label}</span>
               <ul className={styles.actions}>
-                {stats[key].map((a, i) => (
-                  <ActionRow
-                    key={`${key}-${a.name}-${i}`}
-                    action={a}
-                    section={key}
-                    spent={!!spent[keyOf(key, i)]}
-                    used={used[keyOf(key, i)] ?? 0}
-                    onAttack={() => rollD20(`${title}: ${clean(a.name)} attack`, a.attack.bonus)}
-                    onDamage={(d) => rollDamage(`${title}: ${clean(a.name)} damage`, d)}
-                    onUse={() => spendAction(key, i, a)}
-                    onRecharge={() => rollRecharge(key, i, a)}
-                  />
-                ))}
+                {stats[key].map((a, i) => {
+                  const attackKey = `${member}|${key}:${i}`;
+                  const named = { ...a, name: clean(a.name) };
+                  return (
+                    <ActionRow
+                      key={`${key}-${a.name}-${i}`}
+                      action={a}
+                      section={key}
+                      spent={!!v.spent[`recharge:${key}:${i}`]}
+                      used={v.spent[`day:${key}:${i}`] ?? 0}
+                      onAttack={() => roll('attack', named.name, a.attack.bonus, { payload: { attackKey, name: named.name } })}
+                      onDamage={() => actions.onDamage(attackKey)}
+                      onUse={() => play.record(spendEvent({ member, name: who, action: named, section: key, index: i }))}
+                      onRecharge={() => play.record(rechargeEvent({ member, name: who, action: named, key: `recharge:${key}:${i}` }))}
+                    />
+                  );
+                })}
               </ul>
             </section>
           )) : <p className={styles.muted}>This creature has no actions.</p>
@@ -330,19 +306,7 @@ export default function CreatureSheet({ raw, name }) {
           spellEntries.length ? <EntryContent entries={spellEntries} /> : <p className={styles.muted}>This creature casts no spells.</p>
         )}
         {tab === 'Lore' && <EntryContent entries={statBlockEntries(raw)} />}
-        {tab === 'Log' && (
-          entries.length ? (
-            <ul className={styles.log}>
-              {entries.map((e) => (
-                <li key={e.id} className={styles.logEntry}>
-                  <span className={styles.latestLabel}>{e.label}</span>
-                  {e.total != null && <span className={styles.latestTotal}>{e.total}</span>}
-                  <span className={styles.muted}>{e.detail} · {e.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className={styles.muted}>Rolls and uses show here while this page is open.</p>
-        )}
+        {tab === 'Log' && history}
       </div>
 
       {picker === 'condition' && (
@@ -350,12 +314,11 @@ export default function CreatureSheet({ raw, name }) {
           entity={conditionEntity}
           db={db}
           currentId={null}
-          heading={`Add a condition to ${title}`}
-          exclude={(c) => conditions.includes(c.name)}
+          heading={`Add a condition to ${who}`}
+          exclude={(c) => v.conditions.includes(c.name)}
           onSelect={(c) => {
             setPicker(null);
-            setConditions([...conditions, c.name]);
-            log({ kind: 'condition', label: `${title} is ${c.name}`, detail: 'Condition added' });
+            mark('condition', c.name, true);
           }}
           onClose={() => setPicker(null)}
         />
@@ -365,11 +328,10 @@ export default function CreatureSheet({ raw, name }) {
           entity={effectSourceEntity}
           db={db}
           currentId={null}
-          heading={`What caused the effect on ${title}?`}
+          heading={`What caused the effect on ${who}?`}
           onSelect={(s) => {
             setPicker(null);
-            if (!effects.includes(s.name)) setEffects([...effects, s.name]);
-            log({ kind: 'effect', label: `${title}: ${s.name}`, detail: 'Effect added' });
+            if (!v.effects.includes(s.name)) mark('effect', s.name, true);
           }}
           onClose={() => setPicker(null)}
         />

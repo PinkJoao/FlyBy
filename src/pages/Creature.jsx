@@ -1,76 +1,138 @@
 // =============================================================================
-// Creature: a página de um monstro ou NPC da aventura (o FlyBy do mestre)
+// Creature: a página de um monstro ou NPC (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   Rotas `/adventure/:id/creature/:kind/:ref` (Build) e `/adventure/:id/play/creature/:kind/:ref`
-//   (Play), abertas pelas abas NPCs e Monsters da aventura. `kind` é `npc` (o `ref` é o id do NPC)
-//   ou `monster` (o `ref` é "Nome|Fonte"). Em Play, a ficha de play mode da criatura (CreatureSheet,
-//   a M3); em Build, o bloco inteiro para ler e, no NPC, o nome. A edição do bloco é a M5.
+//   Duas portas para a mesma ficha (CreatureSheet):
+//   - FORA de uma cena: `/adventure/:id/creature/:kind/:ref` (Build) e `/adventure/:id/play/creature/:kind/:ref`
+//     (Play), abertas pelas abas NPCs e Monsters. `kind` é `npc` (o `ref` é o id do NPC) ou `monster`
+//     (o `ref` é "Nome|Fonte"). Em Build, o bloco inteiro e, no NPC, o nome; em Play, a ficha com o log
+//     só na memória (o mestre testa o monstro).
+//   - DENTRO de uma cena (M4): `/adventure/:id/play/scene/:sid/c/:gid`, aberta pelos combatentes da cena.
+//     O grupo `gid` (engine/sceneState) com o estado salvo da cena, a faixa de iniciativa em cima e o
+//     pod de turno; o Build leva ao bloco da criatura.
+//   A partir de 1140 px o log fica numa coluna ao lado, como o histórico da ficha.
 //
 // FUNÇÕES
-//   Creature(): a página. Por dentro: rename (o nome do NPC) e switchMode.
+//   Creature(): a página. Por dentro: rename (o nome do NPC), switchMode, pickGroup (a faixa).
 //
 // DECISÕES E ARMADILHAS
 //   - O bloco vem do bestiário da fonte configurada (useBestiary): com o SRD embutido só as criaturas do
 //     SRD existem; uma criatura que a fonte não tem mostra o aviso, nunca uma ficha vazia.
-//   - O modo vem do endereço e viaja, como na aventura e na cena (DDL-0361); o voltar leva à aventura.
+//   - O modo vem do endereço e viaja, como na aventura e na cena (DDL-0361); o voltar sobe um nível.
+//   - Os hooks rodam sempre (cena ou não): sem `sid`, o useScenePlay vive na memória e o elenco é o
+//     de uma criatura só (soloCast).
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import EntryContent from '../components/common/EntryContent';
 import ModeSwitch from '../components/common/ModeSwitch';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import CreatureSheet from '../components/adventures/CreatureSheet';
+import InitiativeStrip from '../components/adventures/InitiativeStrip';
+import SceneLog from '../components/adventures/SceneLog';
+import { TurnDock, TurnFloat } from '../components/play/CombatControls';
 import { pickCreature, statBlockEntries } from '../selector/entities/creature';
-import { listNpcs, saveNpc } from '../data/adventureRepo';
+import { getScene, listNpcs, saveNpc } from '../data/adventureRepo';
+import { memberView } from '../engine/sceneState';
 import useBestiary from '../hooks/useBestiary';
+import useMediaQuery from '../hooks/useMediaQuery';
+import useSceneActions from '../hooks/useSceneActions';
+import useSceneCast, { soloCast } from '../hooks/useSceneCast';
+import useScenePlay from '../hooks/useScenePlay';
+import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
+import { WIDE_QUERY } from '../breakpoints';
 import styles from './Adventure.module.css';
+import scenePlay from '../components/adventures/ScenePlay.module.css';
 
 export default function Creature() {
-  const { id, kind, ref } = useParams();
+  const { id, kind, ref, sid, gid } = useParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const play = pathname.includes('/play/');
+  const inScene = !!sid;
+  const play = inScene || pathname.includes('/play/');
   const experimental = useSettingsStore((s) => s.experimental);
+  const loaded = useAdventureStore((s) => s.loaded);
+  const load = useAdventureStore((s) => s.load);
+  const adventure = useAdventureStore((s) => s.adventures.find((a) => a.id === id) ?? null);
   const bestiary = useBestiary(true);
-  const [npc, setNpc] = useState(undefined);
+  const wide = useMediaQuery(WIDE_QUERY);
+  const [npcs, setNpcs] = useState(undefined);
+  const [scene, setScene] = useState(inScene ? undefined : null);
+
+  useEffect(() => {
+    if (!loaded) load();
+  }, [loaded, load]);
 
   useEffect(() => {
     let live = true;
-    if (kind === 'npc') listNpcs(id).then((list) => live && setNpc(list.find((n) => n.id === ref) ?? null));
+    listNpcs(id).then((list) => live && setNpcs(list));
+    if (sid) getScene(sid).then((s) => live && setScene(s));
     return () => {
       live = false;
     };
-  }, [id, kind, ref]);
+  }, [id, sid]);
+
+  const npc = kind === 'npc' && npcs ? npcs.find((n) => n.id === ref) ?? null : undefined;
+  const target = kind === 'npc' ? npc?.creature : kind === 'monster' ? (() => {
+    const [name, source] = decodeURIComponent(ref ?? '').split('|');
+    return { name, source };
+  })() : null;
+  const raw = !inScene && target && !bestiary.loading ? pickCreature(bestiary.list, target.name, target.source) : null;
+  const name = kind === 'npc' ? npc?.name : target?.name;
+
+  const sceneCast = useSceneCast(inScene ? scene : null, inScene ? adventure : null, npcs ?? []);
+  const solo = useMemo(() => soloCast(raw, name), [raw, name]);
+  const cast = inScene ? sceneCast : solo;
+  const doc = useScenePlay(inScene ? sid : null);
+  const actions = useSceneActions({ play: doc, cast });
 
   if (!experimental) return <Navigate to="/" replace />;
   if (kind === 'npc' && npc === null) return <Navigate to={`/adventure/${id}`} replace />;
+  if (inScene && scene === null) return <Navigate to={`/adventure/${id}/play`} replace />;
 
-  const target = kind === 'npc' ? npc?.creature : (() => {
-    const [name, source] = decodeURIComponent(ref ?? '').split('|');
-    return { name, source };
-  })();
-  const raw = target && !bestiary.loading ? pickCreature(bestiary.list, target.name, target.source) : null;
-  const waiting = bestiary.loading || (kind === 'npc' && npc === undefined);
-  const name = kind === 'npc' ? npc?.name : target?.name;
+  const groupId = inScene ? decodeURIComponent(gid ?? '') : 'solo';
+  const group = cast.byId.get(groupId) ?? null;
+  const waiting = bestiary.loading || npcs === undefined || (inScene && (scene === undefined || !loaded || !doc.state));
 
   const rename = async (value) => {
     const next = { ...npc, name: value };
-    setNpc(next);
+    setNpcs(npcs.map((n) => (n.id === next.id ? next : n)));
     await saveNpc(next);
   };
 
-  const switchMode = (next) =>
-    navigate(`/adventure/${id}${next === 'play' ? '/play' : ''}/creature/${kind}/${ref}`, { replace: true });
+  const buildPath = () => {
+    if (!inScene) return `/adventure/${id}/creature/${kind}/${ref}`;
+    if (group?.kind === 'npc') return `/adventure/${id}/creature/npc/${group.npcId}`;
+    return `/adventure/${id}/creature/monster/${encodeURIComponent(`${group?.ref?.name}|${group?.ref?.source}`)}`;
+  };
+  const switchMode = (next) => {
+    if (next === 'play' && !inScene) navigate(`/adventure/${id}/play/creature/${kind}/${ref}`, { replace: true });
+    if (next !== 'play') navigate(buildPath(), { replace: !inScene });
+  };
+  const pickGroup = (g) => {
+    if (g.kind === 'player') actions.openPlayer(g);
+    else if (g.id !== groupId) navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`, { replace: true });
+  };
+  const back = inScene ? `/adventure/${id}/play/scene/${sid}` : `/adventure/${id}${play ? '/play' : ''}`;
+
+  const state = doc.state;
+  const combat = inScene && state?.combat.on;
+  const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
+  const strip = combat ? (
+    <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} selected={groupId} isDown={isDown} onPick={pickGroup} />
+  ) : null;
+  const sheet = group?.stats && state ? (
+    <CreatureSheet key={groupId} group={group} play={doc} actions={actions} top={strip} history={<SceneLog play={doc} actions={actions} />} />
+  ) : null;
 
   return (
-    <div className={`${styles.page} motion-page`}>
+    <div className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`}>
       <header className={styles.top}>
-        <BackButton to={`/adventure/${id}${play ? '/play' : ''}`} label="adventure" />
+        <BackButton to={back} label={inScene ? 'scene' : 'adventure'} />
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
         </div>
@@ -78,11 +140,19 @@ export default function Creature() {
       </header>
 
       {waiting && <p className={styles.muted}>Loading the creature…</p>}
-      {!waiting && !raw && (
+      {!waiting && !group?.stats && !(!play && raw) && (
         <p className={styles.muted}>This creature is not in the current game data. Change the source in Settings, or pick another stat block.</p>
       )}
 
-      {!waiting && raw && play && <CreatureSheet raw={raw} name={name} />}
+      {!waiting && play && sheet && (wide ? (
+        <div className={scenePlay.columns}>
+          <div className={scenePlay.main}>{sheet}</div>
+          <aside className={scenePlay.side}>
+            <SceneLog play={doc} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} /> : null} />
+          </aside>
+        </div>
+      ) : sheet)}
+      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} />}
 
       {!waiting && raw && !play && (
         <>

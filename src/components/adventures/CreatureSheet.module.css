@@ -6,14 +6,12 @@
  *   .identity, .name: o nome centrado com o filete, como a ficha do jogador.
  *   .tiles, .tile, .tileButton, .tileButtons, .tileLabel, .big, .small, .temp: os tiles (PV, CA,
  *     deslocamento, iniciativa), no desenho dos tiles do play mode.
- *   .latest, .latestLabel, .latestTotal: a última rolagem, à vista sob os tiles (e cada linha do Log).
  *   .legendary: as ações lendárias em pips.
  *   .abilities, .ability, .mod: os seis atributos.
- *   .card, .cardTitle, .pair, .chips: Proficiencies, Conditions e Effects.
+ *   .card, .cardTitle, .pair, .chips: Proficiencies, Conditions e Effects (e os membros de um grupo).
  *   .panel, .section, .sectionTitle: o conteúdo das abas.
  *   .actions, .action, .actionHead, .actionName, .actionText, .actionButtons: uma ação do bloco.
- *   .log, .logEntry: o registro da sessão.
- *   .muted, .warn: as linhas de apoio.
+ *   .muted: as linhas de apoio.
  * -------------------------------------------------------------------------- */
 
 .sheet {
@@ -96,31 +94,6 @@
 .temp {
   font-size: 14px;
   color: var(--accent);
-}
-
-.latest {
-  composes: card from '../common/Card.module.css';
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-color: var(--accent-border);
-}
-
-.latestLabel {
-  flex: 1 1 100%;
-  font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.latestTotal {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-h);
 }
 
 .legendary {
@@ -215,8 +188,7 @@
   color: var(--text);
 }
 
-.actions,
-.log {
+.actions {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -225,20 +197,12 @@
   gap: var(--space-2);
 }
 
-.action,
-.logEntry {
+.action {
   composes: card from '../common/Card.module.css';
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-}
-
-.logEntry {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
 }
 
 .actionHead {
@@ -271,7 +235,3 @@
   color: var(--text);
 }
 
-.warn {
-  font-size: var(--fs-meta);
-  color: var(--warning, var(--accent));
-}

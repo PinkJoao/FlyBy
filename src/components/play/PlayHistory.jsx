@@ -50,6 +50,10 @@
 //     desfeito os botões somem.
 //   - O card da MAGIA lançada tem o botão do que uma feature dá depois de lançar (Blessed
 //     Healer, Abjuration Adept), por `live.castTriggersOf` e `live.onCastTrigger` (DDL-0215).
+//   - `days={false}` tira o separador de dia (o último card sob os tiles da ficha da criatura, DDL-0369).
+//   - `live.actionsOf(event)` dá botões a mais por card ({ label, onClick, primary }): o "Apply to" do dano
+//     de um monstro na cena do mestre (DDL-0369). Os cards da cena usam as linhas do `payload.lines` no dano
+//     e no combate, e três tipos novos: recharge, legendary e note (o que o mestre anotou de um jogador).
 //   - O card do DANO e da CURA tem "Reroll dice" quando há o que rolar de novo
 //     (`live.canRerollDice`, `live.onRerollDice`, DDL-0215).
 //   - O card do TESTE e do ATAQUE tem "Reroll" (DDL-0214): rola de novo pela regra de uma
@@ -103,6 +107,9 @@ const KIND_LABEL = {
   combat: 'Combat',
   summon: 'Summon',
   form: 'Form',
+  recharge: 'Recharge',
+  legendary: 'Legendary',
+  note: 'Player',
 };
 
 const CRIT_KINDS = new Set(['attack', 'damageRoll', 'use']);
@@ -131,6 +138,7 @@ function detailOf(event) {
       if (p.toTemp) lines.push(`${p.toTemp} from temporary hit points`);
       if (p.maxCut) lines.push(`Hit point maximum -${p.maxCut} (now ${p.maxTo})`);
       for (const n of p.notes ?? []) lines.push(n);
+      for (const l of p.lines ?? []) lines.push(l);
       break;
     case 'heal':
       total = p.healed;
@@ -191,6 +199,13 @@ function detailOf(event) {
       for (const n of p.ended ?? []) lines.push(`${n} ended`);
       if (p.after?.length) lines.push(`Your summons act: ${p.after.join(', ')}`);
       for (const t of p.effects ?? []) tags.push({ text: t });
+      for (const l of p.lines ?? []) lines.push(l);
+      break;
+    case 'recharge':
+    case 'legendary':
+    case 'note':
+      for (const l of p.lines ?? []) lines.push(l);
+      if (p.logged) tags.push({ text: 'Logged by you' });
       break;
     case 'use':
       total = p.attack ? p.attack.total : rolls.total ?? null;
@@ -344,13 +359,14 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
   const groups = undone || !live?.onDismiss ? [] : (event.ops ?? []).filter((o) => o.op === 'summon' && o.add && live.summons?.has(o.add.id)).map((o) => o.add);
   const formLive = !undone && live?.form && live.formEventId === event.id && live.onRevert;
   const castTriggers = event.kind === 'cast' && !undone && onSpell ? (live?.castTriggersOf?.(event) ?? []) : [];
+  const extra = undone ? [] : (live?.actionsOf?.(event) ?? []);
   const hasButtons = !undone && (
     (event.kind === 'attack' && !!onDamage)
     || ((event.kind === 'damageRoll' || event.kind === 'healRoll') && !!live?.canRerollDice?.(event))
     || ((event.kind === 'attack' || event.kind === 'check') && !!event.rolls && !!onReroll)
     || (event.kind === 'use' && event.payload?.only === 'attack' && !!onFeatureEffect)
     || (event.kind === 'cast' && !!onSpell && (event.payload?.attack != null || !!event.payload?.damage || !!event.payload?.heal || castTriggers.length > 0))
-    || groups.length > 0 || !!formLive
+    || groups.length > 0 || !!formLive || extra.length > 0
     || (!!dc && concentrating && !!onConcentration)
   );
   const whole = readable && !hasButtons;
@@ -460,6 +476,13 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
           ))}
         </span>
       )}
+      {extra.length > 0 && (
+        <span className={styles.actionRow}>
+          {extra.map((a) => (
+            <Button key={a.label} size="sm" variant={a.primary ? 'primary' : 'default'} className={styles.action} onClick={a.onClick}>{a.label}</Button>
+          ))}
+        </span>
+      )}
       {dc && !undone && concentrating && onConcentration && (
         <Button size="sm" variant="primary" className={styles.action} onClick={() => onConcentration(dc)}>
           Concentration save (DC {dc})
@@ -473,7 +496,7 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
  * O histórico: do mais novo para o mais velho, separado por dia.
  * @param {{ doc: object|null, onDamage?: Function, onConcentration?: Function, concentrating?: boolean, onSpell?: Function, onFeatureEffect?: Function, onReroll?: Function, live?: object }} props
  */
-export default function PlayHistory({ doc, onDamage, onConcentration, concentrating = false, onSpell, onFeatureEffect, onReroll, onRead, canRead, live }) {
+export default function PlayHistory({ doc, onDamage, onConcentration, concentrating = false, onSpell, onFeatureEffect, onReroll, onRead, canRead, live, days = true }) {
   const events = doc?.events ?? [];
   if (!events.length) {
     return <p className={styles.empty}>Nothing rolled yet. Your rolls and actions show up here, and you can undo them.</p>;
@@ -483,7 +506,7 @@ export default function PlayHistory({ doc, onDamage, onConcentration, concentrat
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];
     const day = dayLabel(e.at);
-    if (day !== lastDay) {
+    if (days && day !== lastDay) {
       items.push(<li key={`day-${day}`} className={styles.day}>{day}</li>);
       lastDay = day;
     }

@@ -1,0 +1,282 @@
+/* =============================================================================
+ * ScenePlay.module.css: a cena em Play do mestre (M4)
+ * =============================================================================
+ * CLASSES
+ *   .columns, .main, .side: uma coluna; a partir de 1140 px, a página e o log ao lado (sticky).
+ *   .tiles, .tile, .tileButton, .tileCall, .big, .tileLabel: os tiles da cena, no desenho dos tiles
+ *     do play mode.
+ *   .strip, .stripItem, .stripTurn, .stripSelected, .stripDown, .stripInit, .stripName: a faixa de
+ *     iniciativa (InitiativeStrip).
+ *   .card, .cardTitle, .reading, .notes: o card Setting.
+ *   .panel: o conteúdo das abas.
+ *   .combatants, .combatant, .combatantTurn, .combatantDown, .initBadge, .combatantInfo,
+ *     .combatantName, .ac: a lista dos combatentes.
+ *   .hpLine, .hp, .hpDown: o PV de cada membro.
+ *   .log: o log (SceneLog). .muted: as linhas de apoio.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O log ao lado só a partir do WIDE (1140 px, src/breakpoints.js), como o histórico da ficha.
+ *   - A vez leva o fundo do accent; o caído fica riscado e apagado, sem sumir.
+ *   - A faixa rola de lado sem barra (DDL-0131: as faixas laterais escondem a barra).
+ * -------------------------------------------------------------------------- */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) minmax(300px, 380px);
+  gap: var(--space-5, 24px);
+  align-items: start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.side {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(100vh - 2 * var(--space-4));
+  overflow-y: auto;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+@media (min-width: 761px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+}
+
+.tileButton {
+  cursor: pointer;
+}
+.tileButton:hover:not(:disabled) {
+  border-color: var(--accent-border);
+}
+.tileButton:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.tileCall {
+  border-color: var(--accent-border);
+}
+
+.big {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.tileLabel {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.strip {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+
+.stripItem {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+.stripItem:hover {
+  border-color: var(--accent-border);
+}
+
+.stripTurn {
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  border-color: var(--accent-border);
+}
+
+.stripSelected {
+  box-shadow: 0 0 0 2px var(--accent-border);
+}
+
+.stripDown {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.stripInit {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.stripName {
+  white-space: nowrap;
+}
+
+.card {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+}
+
+.cardTitle {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.reading {
+  margin: 0;
+  white-space: pre-line;
+  color: var(--text-h);
+  line-height: 1.6;
+}
+
+.notes {
+  margin: 0;
+  white-space: pre-line;
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 240px;
+}
+
+.combatants {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.combatant {
+  composes: card from '../common/Card.module.css';
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.combatant:hover {
+  border-color: var(--accent-border);
+}
+
+.combatantTurn {
+  border-color: var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-card, var(--bg)));
+}
+
+.combatantDown {
+  opacity: 0.6;
+}
+
+.initBadge {
+  flex: none;
+  min-width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--border);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.combatantInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.combatantName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.ac {
+  flex: none;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hpLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  font-size: var(--fs-meta);
+}
+
+.hp {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.hpDown {
+  color: var(--danger-text);
+  text-decoration: line-through;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text);
+  opacity: 0.75;
+}

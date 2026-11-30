@@ -64,6 +64,7 @@ export const GLOBAL_FILES = [
   'backgrounds.json',
   'fluff-backgrounds.json',
   'conditionsdiseases.json',
+  'trapshazards.json',
   'actions.json',
   'magicvariants.json',
   'foundry-feats.json',

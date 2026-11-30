@@ -8,7 +8,9 @@
 //   - `members`: um por monstro ou NPC em jogo, com o dano, o temporário, o ajuste do máximo,
 //     as condições, os efeitos, a concentração e o gasto (`recharge:<seção>:<i>`, `day:<seção>:<i>`, `legendary`);
 //   - `initiative`: a iniciativa de cada grupo, só enquanto o combate dura (DDL-0364);
-//   - `combat`: `{ on, round, turn }`, o turno pelo id do grupo.
+//   - `combat`: `{ on, round, turn }`, o turno pelo id do grupo;
+//   - `scene`: as condições da própria cena pela chave (`{ name, source }`: luz, visão, terreno, um perigo do
+//     ambiente) e os efeitos dela (`{ label, rounds?, startRound?, notes? }`: uma área de magia, um fenômeno), DDL-0381.
 //   Os GRUPOS vêm do elenco da cena (sceneGroups): um grupo por monstro (com um membro por
 //   cópia), um por NPC e um por jogador (sem membro: do jogador nada é guardado além da iniciativa).
 //
@@ -43,6 +45,7 @@
 //     castSpellEvent(opts): uma magia lançada (o uso, a concentração; DDL-0379).
 //     startCombatEvent(opts), nextTurnEvent(opts), endCombatEvent(opts): o combate.
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
+//     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano e um efeito nos monstros e NPCs alvo).
 //
 // DECISÕES E ARMADILHAS
@@ -66,6 +69,9 @@
 //     effectiveSpeeds e effectiveDefenses com um catálogo feito do bloco (o hurtEvent já usa a resistência de um efeito).
 //     O efeito por rodadas sai no começo da rodada em que acaba (o nextTurnEvent), como no jogo. O evento antigo só
 //     com o nome continua sendo um marcador sem conta.
+//   - As condições e os efeitos da cena (DDL-0381) são marcas da cena inteira, sem conta nas rolagens: quem está dentro
+//     da escuridão ou da área é posição, e posição o app não guarda; o mestre põe o efeito no membro quando vale. O efeito
+//     com rodadas acaba no começo da rodada, como o de um membro. Um documento antigo sem `scene` lê o vazio (sceneOf).
 //   - A magia lançada (castSpellEvent, DDL-0379) gasta o pool do grupo, o uso da magia, a recarga ou as ações lendárias,
 //     e o card diz a CD; a magia de dano sem ataque leva a chave do dano no card, que oferece "Roll damage".
 //   - A concentração de um monstro ou NPC (DDL-0378): `concentration` { name } no membro; um efeito posto em
@@ -104,7 +110,7 @@ const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 
 /** O estado de uma cena sem nada jogado. */
 export function emptySceneState() {
-  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null } };
+  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] } };
 }
 
 /** Um membro sem dano, sem marcas e sem gasto. */
@@ -173,6 +179,18 @@ export function applySceneOp(state, op) {
       else initiative[op.group] = num(op.value);
       return { ...state, initiative };
     }
+    case 'sceneCondition': {
+      const conditions = { ...(state.scene?.conditions ?? {}) };
+      const id = conditionId(op.name);
+      if (op.on) conditions[id] = { name: String(op.name), source: op.source ?? null };
+      else delete conditions[id];
+      return { ...state, scene: { ...sceneOf(state), conditions } };
+    }
+    case 'sceneEffect': {
+      const rest = sceneOf(state).effects.filter((e) => e.label !== op.name);
+      const effects = op.on ? [...rest, { ...(op.effect ?? {}), label: String(op.name) }] : rest;
+      return { ...state, scene: { ...sceneOf(state), effects } };
+    }
     case 'combat': {
       const combat = { ...state.combat };
       for (const k of ['on', 'round', 'turn']) if (k in op) combat[k] = op[k];
@@ -181,6 +199,33 @@ export function applySceneOp(state, op) {
     default:
       return state;
   }
+}
+
+/** As condições e os efeitos da própria cena (o vazio num documento antigo). */
+export function sceneOf(state) {
+  return { conditions: { ...(state?.scene?.conditions ?? {}) }, effects: [...(state?.scene?.effects ?? [])] };
+}
+
+/** Uma condição da cena (luz, visão, terreno, um perigo do ambiente) posta (`on`) ou tirada. */
+export function sceneConditionEvent({ name, source = null, on, now = new Date() }) {
+  return makeEvent('condition', {
+    label: on ? `Scene: ${name}` : `Scene: ${name} ended`,
+    ops: [{ op: 'sceneCondition', name, source, on }],
+    payload: { lines: [on ? 'Added to the scene' : 'Removed from the scene'], scene: true },
+  }, now);
+}
+
+/**
+ * Um efeito da cena (uma área de magia, um fenômeno) posto ou tirado; com `rounds` em combate, acaba sozinho.
+ * @param {{ name: string, on: boolean, rounds?: number|null, notes?: string[], combat?: object|null, now?: Date }} opts
+ */
+export function sceneEffectEvent({ name, on, rounds = null, notes = [], combat = null, now = new Date() }) {
+  const timed = on && rounds && combat?.on ? { rounds, startRound: combat.round } : {};
+  return makeEvent('modifier', {
+    label: on ? `Scene: ${name}` : `Scene: ${name} ended`,
+    ops: [{ op: 'sceneEffect', name, on, ...(on ? { effect: { ...timed, ...(notes.length ? { notes } : {}) } } : {}) }],
+    payload: { lines: [on ? (rounds ? `${rounds} round${rounds === 1 ? '' : 's'}` : 'Added to the scene') : 'Removed from the scene'], scene: true },
+  }, now);
 }
 
 /** Aplica todas as operações de um evento. */
@@ -202,6 +247,7 @@ export function normalizeSceneDoc(raw, sceneId) {
     members: b.members && typeof b.members === 'object' ? { ...b.members } : {},
     initiative: b.initiative && typeof b.initiative === 'object' ? { ...b.initiative } : {},
     combat: { ...base.combat, ...(b.combat && typeof b.combat === 'object' ? b.combat : {}) },
+    scene: sceneOf(b),
   };
   const events = Array.isArray(raw.events) ? raw.events.filter((e) => e && typeof e === 'object') : [];
   const cursor = clamp(Number.isInteger(raw.cursor) ? raw.cursor : events.length, 0, events.length);
@@ -759,6 +805,12 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
           ops.push({ op: 'effect', member, name: mod.label, on: false });
           lines.push(`${memberName(groups, member)}: ${mod.label} ended`);
         }
+      }
+    }
+    for (const e of sceneOf(state).effects) {
+      if (e.rounds && e.startRound != null && round >= e.startRound + e.rounds) {
+        ops.push({ op: 'sceneEffect', name: e.label, on: false });
+        lines.push(`Scene: ${e.label} ended`);
       }
     }
   }

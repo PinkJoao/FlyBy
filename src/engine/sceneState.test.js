@@ -20,7 +20,7 @@ import {
   healEvent, hurtEvent, initiativeOrder, markEvent, memberView, nextTurnEvent, normalizeSceneDoc, playerNoteEvent,
   rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent, damageRollEvent, memberRollEffects,
   exhaustionEvent, memberEffective, splitEvent, rejoinEvent, concentrationEvent, concentrationSaveEvent, concentratingOn,
-  incapacitates,
+  incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -298,6 +298,29 @@ describe('the document', () => {
     const back = normalizeSceneDoc({ events: doc.events, cursor: 99 }, 's1');
     expect(back.cursor).toBe(1);
     expect(normalizeSceneDoc(null, 's2')).toEqual(createSceneDoc('s2'));
+  });
+});
+
+describe('the conditions and effects of the scene itself (DDL-0381)', () => {
+  it('adds and removes a scene condition by its name, and an old document reads empty', () => {
+    expect(sceneOf({ members: {} })).toEqual({ conditions: {}, effects: [] });
+    let st = apply(emptySceneState(), sceneConditionEvent({ name: 'Darkness', source: 'XPHB', on: true }));
+    st = apply(st, sceneConditionEvent({ name: 'Strong Wind', source: 'XDMG', on: true }));
+    expect(sceneOf(st).conditions).toEqual({ darkness: { name: 'Darkness', source: 'XPHB' }, 'strong wind': { name: 'Strong Wind', source: 'XDMG' } });
+    st = apply(st, sceneConditionEvent({ name: 'Darkness', on: false }));
+    expect(Object.keys(sceneOf(st).conditions)).toEqual(['strong wind']);
+    expect(normalizeSceneDoc({ baseline: { members: {} }, events: [] }, 's').baseline.scene).toEqual({ conditions: {}, effects: [] });
+  });
+
+  it('times a scene effect in combat and ends it at the start of its last round', () => {
+    const groups = sceneGroups(scene, adventure, npcs);
+    let st = apply(emptySceneState(), { ops: [{ op: 'initiative', group: 'p:a', value: 15 }, { op: 'combat', on: true, round: 1, turn: 'p:a' }] });
+    st = apply(st, sceneEffectEvent({ name: 'Fog Cloud', on: true, rounds: 1, combat: st.combat }));
+    st = apply(st, sceneEffectEvent({ name: 'Thick smoke', on: true }));
+    expect(sceneOf(st).effects).toEqual([{ label: 'Fog Cloud', rounds: 1, startRound: 1 }, { label: 'Thick smoke' }]);
+    const next = nextTurnEvent({ state: st, groups, statsOf: () => null, maxOf: () => 0 });
+    expect(next.payload.lines).toContain('Scene: Fog Cloud ended');
+    expect(sceneOf(apply(st, next)).effects.map((e) => e.label)).toEqual(['Thick smoke']);
   });
 });
 

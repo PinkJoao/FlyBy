@@ -8,6 +8,8 @@
 //     antes; a vez e a rodada durante);
 //   - a faixa de iniciativa durante o combate;
 //   - o card Setting (o texto para ler e as DM notes);
+//   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
+//     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
 //   - as abas Combatants | Log | Treasure; a partir de 1140 px o log sai das abas e vira a coluna ao
 //     lado, como o histórico da ficha;
 //   - o pod de turno (Next turn, End combat, a rodada) enquanto o combate dura: fixo no celular, na base
@@ -15,7 +17,8 @@
 //   Tocar num monstro ou NPC abre a ficha da criatura dentro da cena; num jogador, o painel curto.
 //
 // FUNÇÕES
-//   ScenePlayView(props): o corpo. HpLine(props): o PV de cada membro de um grupo. fmt(n): o número com vírgulas.
+//   ScenePlayView(props): o corpo; por dentro, addEffect(name, rounds) e addCustomEffect() (os efeitos da cena).
+//   HpLine(props): o PV de cada membro de um grupo. fmt(n): o número com vírgulas.
 //
 // DECISÕES E ARMADILHAS
 //   - O estado é o do documento de jogo da cena (useScenePlay); nada aqui muda a cena em Build.
@@ -23,6 +26,8 @@
 //   - Um grupo sem bloco na fonte atual aparece com o aviso, sem PV.
 //   - Os tiles são os do jogador (ExpandTile e RollTile do PlayTiles, com o CSS da ficha, DDL-0372): cada um abre a lista
 //     do que conta (os jogadores, os inimigos, o tesouro) ou os comandos do turno.
+//   - As condições e os efeitos da cena são marcas sem conta (quem está dentro é posição); o efeito na criatura é o
+//     "Add effect" da ficha dela. Os dois cards ficam lado a lado no desktop (o `.pair` da ficha da criatura).
 //   - Os tours `scene-play` (com o log e o elenco carregados) e `scene-combat` (no primeiro combate) começam aqui.
 // -----------------------------------------------------------------------------
 
@@ -37,7 +42,17 @@ import tiles from '../play/PlayTiles.module.css';
 import InitiativeStrip from './InitiativeStrip';
 import SceneLog from './SceneLog';
 import { TreasureTab } from './SceneTabs';
-import { memberView } from '../../engine/sceneState';
+import { memberView, sceneConditionEvent, sceneEffectEvent, sceneOf } from '../../engine/sceneState';
+import { roundsOf } from '../../engine/playCombat';
+import ConditionsCard from '../play/ConditionsCard';
+import EffectsCard from '../play/EffectsCard';
+import SelectorPanel from '../../selector/SelectorPanel';
+import environmentEntity, { noteOf } from '../../selector/entities/environment';
+import effectSourceEntity from '../../selector/entities/effectSource';
+import { showDetailPopup } from '../common/detailPopup';
+import { ask } from '../common/dialog';
+import { useData } from '../../data/dataContext';
+import sheetStyles from './CreatureSheet.module.css';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { WIDE_QUERY } from '../../breakpoints';
 import { TUT } from '../../tutorial/anchors';
@@ -70,7 +85,9 @@ function HpLine({ group, state }) {
  */
 export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const wide = useMediaQuery(WIDE_QUERY);
+  const { db } = useData();
   const [tab, setTab] = useState('Combatants');
+  const [picker, setPicker] = useState(null);
   const { state } = play;
   const combatOn = !!state?.combat.on;
   const ready = !!state && !cast.loading;
@@ -97,6 +114,24 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
   const tabs = wide ? ['Combatants', 'Treasure'] : ['Combatants', 'History', 'Treasure'];
+  const marks = sceneOf(state);
+  const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
+  /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
+  const addEffect = (name, rounds = null) => play.record(sceneEffectEvent({ name, on: true, rounds, combat: state.combat }));
+  const addCustomEffect = async () => {
+    const r = await ask({
+      title: 'Scene effect',
+      message: 'Something on the whole scene or an area of it, like a fog, a spell zone or a collapsing ceiling.',
+      fields: [
+        { type: 'text', name: 'name', label: 'Name', placeholder: 'e.g. Thick fog' },
+        { type: 'text', name: 'rounds', label: 'Rounds (optional, in combat)', placeholder: 'e.g. 10' },
+      ],
+      actions: [{ label: 'Cancel', value: false }, { label: 'Add', value: true, tone: 'primary' }],
+    });
+    const name = String(r?.values?.name ?? '').trim();
+    const rounds = Number.parseInt(r?.values?.rounds, 10);
+    if (r?.action && name) addEffect(name, Number.isFinite(rounds) && rounds > 0 ? rounds : null);
+  };
   const shown = wide && tab === 'History' ? 'Combatants' : tab;
 
   const main = (
@@ -150,6 +185,32 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         </div>
       )}
 
+      <div className={sheetStyles.pair} data-tour={TUT.SCENE_MARKS}>
+        <ConditionsCard
+          title="Scene conditions"
+          conditions={conditionIds}
+          concentration={null}
+          combat={null}
+          levels={false}
+          nameOf={(id) => marks.conditions[id]?.name ?? id}
+          noteOf={(id) => noteOf(marks.conditions[id]?.name)}
+          onAdd={() => setPicker('condition')}
+          onSet={(id, level) => !level && play.record(sceneConditionEvent({ name: marks.conditions[id]?.name ?? id, on: false }))}
+          onInfo={(id) => {
+            const c = environmentEntity.list(db).find((x) => x.name === marks.conditions[id]?.name);
+            if (c) showDetailPopup({ entity: environmentEntity, raw: c, db });
+          }}
+        />
+        <EffectsCard
+          title="Scene effects"
+          modifiers={marks.effects.map((e) => ({ ...e, id: e.label }))}
+          combat={state.combat.on ? state.combat : null}
+          onAdd={() => setPicker('effect')}
+          onAddCustom={addCustomEffect}
+          onRemove={(name) => play.record(sceneEffectEvent({ name, on: false }))}
+        />
+      </div>
+
       <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock />
 
       <div className={styles.panel}>
@@ -189,6 +250,34 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
       </div>
 
       {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} />}
+
+      {picker === 'condition' && (
+        <SelectorPanel
+          entity={environmentEntity}
+          db={db}
+          currentId={null}
+          heading="Add a condition to the scene"
+          exclude={(c) => !!marks.conditions[c.name.toLowerCase()]}
+          onSelect={(c) => {
+            setPicker(null);
+            play.record(sceneConditionEvent({ name: c.name, source: c.source, on: true }));
+          }}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {picker === 'effect' && (
+        <SelectorPanel
+          entity={effectSourceEntity}
+          db={db}
+          currentId={null}
+          heading="What is on the scene?"
+          onSelect={(source) => {
+            setPicker(null);
+            addEffect(source.name, source.kind === 'entity' ? roundsOf(source.raw?.duration) : null);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      )}
     </div>
   );
 

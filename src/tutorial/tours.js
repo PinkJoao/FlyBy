@@ -561,6 +561,12 @@ const scenePlay = {
       placement: 'bottom',
     },
     {
+      anchor: TUT.SCENE_MARKS,
+      title: 'The scene itself',
+      body: 'Darkness, difficult terrain, a strong wind or a spell zone on the whole scene. A timed effect ends by itself in combat.',
+      placement: 'top',
+    },
+    {
       anchor: TUT.SCENE_COMBATANTS,
       title: 'Combatants',
       body: 'Tap a monster or NPC to open its sheet. Tap a player to log what they did, like an attack and its damage, or to set their initiative.',

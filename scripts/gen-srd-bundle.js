@@ -108,6 +108,9 @@ const TEXT_FIXES = {
   'Experience Points|XPHB': [{ replace: [" The {@book Dungeon Master's Guide|XDMG} provides guidance on awarding XP.", ''] }],
   'Orb of Dragonkind|XDMG': [{ dropString: 'Dragonlance setting' }],
   'Deck of Illusions|XDMG': [{ replace: ['{@creature Beholder|XMM}', '{@creature Basilisk|XMM}'] }],
+  'Falling Net|XDMG': [{ replace: [" (see the {@book Player's Handbook|XPHB} for the {@item Net|XPHB|Net's} statistics)", ''] }],
+  'Magic Item Values by Rarity; Magic Item Rarities and Values|XDMG': [{ replace: [" (as specified in the {@book Player's Handbook|XPHB})", ''] }],
+  'Magic Item Crafting Time and Cost|XDMG': [{ replace: [", whose {@table Scribing Spell Scrolls; Spell Scroll Costs|XPHB|crafting time and cost} are given in the {@book Player's Handbook|XPHB}", ''] }],
 };
 
 const EXTRA_RENAMES = {

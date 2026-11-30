@@ -22,7 +22,9 @@
 //   - O texto do que a condição faz sai dos MESMOS campos que as rolagens usam
 //     (attack, check, speedZero, autoFail...): o card promete o que o engine aplica.
 //   - Uma condição fora do registro (Surprised, Sewer Plague) só tem o nome e a
-//     regra: não mexe em rolagem, então o card não promete efeito nenhum.
+//     regra: não mexe em rolagem, então o card não promete efeito nenhum. A cena do mestre (DDL-0381) põe no card
+//     as condições do lugar (Darkness, Difficult Terrain, um perigo do ambiente) e dá a linha curta de cada uma por
+//     `noteOf(id)` e o nome escrito por `nameOf(id)`.
 //   - A exaustão 6 mata: o aviso fica no card, aberto ou não, porque é o fim do
 //     personagem e não um detalhe.
 // -----------------------------------------------------------------------------
@@ -61,14 +63,14 @@ function effectLines(c, level, levels = true) {
  * @param {{ conditions: object, concentration: object|null, combat: object|null, onAdd: Function, onSet: Function,
  *   onInfo: Function, onConcentrationSave: Function, onConcentrationEnd: Function }} props
  */
-export default function ConditionsCard({ conditions, concentration, combat, inspiration = false, onInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, title = 'Conditions', levels = true }) {
+export default function ConditionsCard({ conditions, concentration, combat, inspiration = false, onInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, title = 'Conditions', levels = true, noteOf = null, nameOf = conditionName }) {
   const [open, setOpen] = useState(false);
   const active = Object.entries(conditions ?? {}).filter(([, level]) => level > 0);
   const count = active.length + (concentration ? 1 : 0) + (inspiration ? 1 : 0);
   const names = [
     ...(inspiration ? ['Heroic Inspiration'] : []),
     ...(concentration ? [`Concentration (${concentration.name})`] : []),
-    ...active.map(([id, level]) => `${conditionName(id)}${levels && CONDITIONS[id]?.levels ? ` ${level}` : ''}`),
+    ...active.map(([id, level]) => `${nameOf(id)}${levels && CONDITIONS[id]?.levels ? ` ${level}` : ''}`),
   ];
   const roundsLeft = combat && concentration?.expiresRound ? concentration.expiresRound - combat.round : null;
   const dead = (conditions?.exhaustion ?? 0) >= 6;
@@ -114,16 +116,16 @@ export default function ConditionsCard({ conditions, concentration, combat, insp
               return (
                 <li key={id} className={styles.row}>
                   <div className={styles.rowMain}>
-                    <button type="button" className={styles.rowName} onClick={() => onInfo(id)}>{conditionName(id)}</button>
-                    {effectLines(c, level, levels).map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
+                    <button type="button" className={styles.rowName} onClick={() => onInfo(id)}>{nameOf(id)}</button>
+                    {[...effectLines(c, level, levels), ...(noteOf?.(id) ? [noteOf(id)] : [])].map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
                   </div>
                   <div className={styles.rowCtrl}>
                     {levels && c?.levels ? (
                       <>
-                        <Stepper value={level} min={0} max={c.levels} editable={false} buttonSize={26} onChange={(n) => onSet(id, n)} ariaLabel={`${conditionName(id)} level`} />
+                        <Stepper value={level} min={0} max={c.levels} editable={false} buttonSize={26} onChange={(n) => onSet(id, n)} ariaLabel={`${nameOf(id)} level`} />
                       </>
                     ) : (
-                      <Button icon size="xs" onClick={() => onSet(id, 0)} aria-label={`End ${conditionName(id)}`} title="End it">
+                      <Button icon size="xs" onClick={() => onSet(id, 0)} aria-label={`End ${nameOf(id)}`} title="End it">
                         <Icon name="close" />
                       </Button>
                     )}

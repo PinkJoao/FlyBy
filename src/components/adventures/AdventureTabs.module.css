@@ -1,0 +1,118 @@
+/* =============================================================================
+ * AdventureTabs.module.css: as abas da página da aventura
+ * =============================================================================
+ * CLASSES
+ *   .stack: a coluna de cada aba.
+ *   .muted: as dicas e os vazios.
+ *   .titleRow: o nome da cena com as Tags (Played, Next).
+ *   .played, .next: a cena jogada (apagada) e a próxima (com a borda do accent).
+ *   .chips: as imagens do mundo em Chips, com "+ Image".
+ *   .field, .label, .text, .reading: um campo de texto (Build) ou o texto lido (Play).
+ *   .party, .player, .playerName, .input: a lista do grupo (nome e nível).
+ * -------------------------------------------------------------------------- */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text);
+  opacity: 0.75;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.played {
+  opacity: 0.6;
+}
+
+.next {
+  border-color: var(--accent-border);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text);
+  opacity: 0.75;
+}
+
+.text {
+  min-height: 96px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: var(--radius-field);
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  font-size: var(--fs-field);
+  line-height: 1.5;
+  font-family: inherit;
+  resize: none;
+}
+
+.reading {
+  margin: 0;
+  white-space: pre-line;
+  color: var(--text-h);
+  line-height: 1.6;
+}
+
+.party {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+}
+
+.playerName {
+  flex: 1;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: var(--control-h);
+  padding: 0 12px;
+  border-radius: var(--radius-field);
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-field);
+}

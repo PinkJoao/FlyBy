@@ -7,15 +7,22 @@
 //   e §8 do docs/FUTURE-DM-AND-MULTIPLAYER.md (DDL-0356, DDL-0357).
 //
 // FUNÇÕES
-//   str(v, d), arr(v), now(): a coerção de texto e lista, e a data em ISO.
+//   str(v, d), arr(v), now(), clampLevel(n): a coerção de texto, lista e nível (1 a 20), e a data em ISO.
 //   participantOf(p), sceneItemOf(i): um participante ou item de cena válido, ou null.
-//   createAdventure(opts), migrateAdventure(raw): a aventura (nome, notas, capa, datas).
+//   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, o mundo e as imagens dele, as
+//     notas do mestre, o grupo, os monstros separados, datas).
+//   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364).
+//   partyLevels(party): "level 5" ou "levels 4-6", a linha da identidade; vazio sem grupo.
 //   createNpc(adventureId, opts), migrateNpc(raw): um NPC da aventura (bloco do
 //     bestiário com patch, ou um personagem do lado Characters).
 //   createScene(adventureId, opts), migrateScene(raw): uma cena (cenário, imagens,
-//     participantes, itens), na ordem da aventura.
+//     participantes, itens, se já foi jogada), na ordem da aventura.
 //
 // CAMPOS (as regras que o tipo sozinho não diz)
+//   - Adventure.notes são as DM notes, mostradas dentro da aba World (E1, DDL-0362); Adventure.world é o
+//     texto do cenário da campanha e Adventure.images as imagens dele.
+//   - Adventure.party: do jogador só o nome e o nível (DDL-0364); a iniciativa vive no combate da cena.
+//   - Adventure.monsters: `{ name, source }` dos monstros que o mestre separou antes de pôr nas cenas.
 //   - Sem personagens de jogador do aparelho (DDL-0363): o import de fichas na aventura saiu até o
 //     multiplayer (o código guardado em `parked/`); um `characterIds` antigo é descartado no migrate.
 //   - Npc.creature: `{ name, source }` de uma criatura do bestiário; Npc.patch: as
@@ -39,6 +46,7 @@ export const ADVENTURE_SCHEMA_VERSION = 1;
 const str = (v, d = '') => (typeof v === 'string' ? v : d);
 const arr = (v) => (Array.isArray(v) ? v : []);
 const now = () => new Date().toISOString();
+const clampLevel = (n) => Math.min(20, Math.max(1, Math.floor(Number(n) || 1)));
 
 /**
  * Uma aventura nova.
@@ -52,6 +60,10 @@ export function createAdventure({ name = '' } = {}) {
     name,
     notes: '',
     cover: null,
+    world: '',
+    images: [],
+    party: [],
+    monsters: [],
     createdAt: at,
     updatedAt: at,
   };
@@ -71,9 +83,36 @@ export function migrateAdventure(raw) {
     name: str(src.name),
     notes: str(src.notes),
     cover: str(src.cover) || null,
+    world: str(src.world),
+    images: arr(src.images).filter((u) => typeof u === 'string' && u),
+    party: arr(src.party).map(playerOf).filter(Boolean),
+    monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source) })),
     createdAt: str(src.createdAt) || base.createdAt,
     updatedAt: str(src.updatedAt) || str(src.createdAt) || base.updatedAt,
   };
+}
+
+/**
+ * Um jogador novo do grupo.
+ * @param {{ name?: string, level?: number }} [opts]
+ */
+export function createPlayer({ name = '', level = 1 } = {}) {
+  return { id: makeId(), name, level: clampLevel(level) };
+}
+
+/** Um jogador válido (só id, nome e nível), ou null. */
+export function playerOf(p) {
+  if (!p || typeof p !== 'object') return null;
+  return { id: str(p.id) || makeId(), name: str(p.name), level: clampLevel(p.level) };
+}
+
+/** "level 5", "levels 4-6", ou vazio sem grupo. */
+export function partyLevels(party) {
+  const levels = (party ?? []).map((p) => p.level);
+  if (!levels.length) return '';
+  const lo = Math.min(...levels);
+  const hi = Math.max(...levels);
+  return lo === hi ? `level ${lo}` : `levels ${lo}-${hi}`;
 }
 
 /**
@@ -150,6 +189,7 @@ export function createScene(adventureId, { name = '', order = 0 } = {}) {
     adventureId,
     order,
     name,
+    played: false,
     setting: '',
     images: [],
     participants: [],
@@ -167,6 +207,7 @@ export function migrateScene(raw) {
     id: str(src.id) || base.id,
     order: Number.isFinite(src.order) ? src.order : 0,
     name: str(src.name),
+    played: src.played === true,
     setting: str(src.setting),
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
     participants: arr(src.participants).map(participantOf).filter(Boolean),

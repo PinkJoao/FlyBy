@@ -2,12 +2,15 @@
  * Adventure.module.css: a página de uma aventura (o FlyBy do mestre)
  * =============================================================================
  * CLASSES
- *   .page: a coluna central, na largura da Home.
- *   .top, .kicker: o voltar e o rótulo "Adventure".
- *   .head, .cover: a capa (um botão quadrado que abre o escolhedor de imagem) e o nome ao lado.
- *   .title: o nome, um campo que parece título.
- *   .field, .label, .notes: as notas, a caixa que cresce com o texto.
- *   .muted: o aviso do que vem depois.
+ *   .page: a coluna central, na largura da ficha (760 px).
+ *   .top, .mode, .topSpacer: o voltar, o Build | Play no centro (como na ficha) e o espaço do
+ *     lado direito, do tamanho do voltar, para o alternador ficar no meio.
+ *   .identity: a capa, o nome e o resumo, centrados como a identidade da ficha.
+ *   .cover, .coverImg: a capa (o botão que abre o escolhedor de imagem em Build; a imagem em Play).
+ *   .title, .name: o nome, um campo que parece título (Build) ou o título (Play).
+ *   .summary: "4 players · level 5".
+ *   .panel: o conteúdo da aba aberta.
+ *   .muted: o "Loading…".
  * -------------------------------------------------------------------------- */
 
 .page {
@@ -26,90 +29,41 @@
   gap: var(--space-3);
 }
 
-.kicker {
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text);
-  opacity: 0.75;
+.mode {
+  flex: 1;
+  display: flex;
+  justify-content: center;
 }
 
-.title {
-  width: 100%;
-  box-sizing: border-box;
-  height: var(--control-h);
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-field);
-  background: transparent;
-  color: var(--text-h);
-  font: inherit;
-  font-size: 22px;
-  font-weight: 700;
-}
-.title:hover,
-.title:focus {
-  border-color: var(--border);
-  background: var(--bg-soft);
-  outline: none;
+.topSpacer {
+  width: var(--control-h);
+  flex: none;
 }
 
-.field {
+.identity {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-}
-
-.label {
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text);
-  opacity: 0.75;
-}
-
-.notes {
-  min-height: 120px;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border-radius: var(--radius-field);
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
-  color: var(--text-h);
-  font-size: var(--fs-field);
-  line-height: 1.5;
-  font-family: inherit;
-  resize: none;
-}
-
-.muted {
-  margin: 0;
-  font-size: var(--fs-meta);
-  color: var(--text);
-  opacity: 0.7;
-}
-
-.head {
-  display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.cover,
+.coverImg {
+  width: 128px;
+  height: 128px;
+  border-radius: var(--radius-layer);
 }
 
 .cover {
-  flex: none;
-  width: 64px;
-  height: 64px;
   padding: 0;
   display: grid;
   place-items: center;
   overflow: hidden;
   border: 1px dashed var(--border);
-  border-radius: var(--radius-field);
   background: var(--bg-soft);
   color: var(--accent);
-  font-size: 22px;
+  font-size: 28px;
   cursor: pointer;
 }
 .cover img {
@@ -119,4 +73,54 @@
 }
 .cover:has(img) {
   border-style: solid;
+}
+
+.coverImg {
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.title {
+  width: 100%;
+  max-width: 520px;
+  box-sizing: border-box;
+  height: var(--control-h);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+}
+.title:hover,
+.title:focus {
+  border-color: var(--border);
+  background: var(--bg-soft);
+  outline: none;
+}
+
+.name {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.summary {
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.panel {
+  min-height: 240px;
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text);
+  opacity: 0.7;
 }

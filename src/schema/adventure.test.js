@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene,
+  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels,
 } from './adventure';
 
 describe('adventure schema', () => {
@@ -65,4 +65,28 @@ describe('adventure schema', () => {
     expect(createScene('a', { name: 'Ambush', order: 2 })).toMatchObject({ adventureId: 'a', name: 'Ambush', order: 2 });
   });
 
+
+  it('keeps only the name and level of a player', () => {
+    const a = migrateAdventure({ party: [{ id: 'p', name: 'Kira', level: 25, ac: 16, notes: 'x' }, null, { name: 'Bo', level: '0' }] });
+    expect(a.party).toEqual([{ id: 'p', name: 'Kira', level: 20 }, { id: a.party[1].id, name: 'Bo', level: 1 }]);
+    expect(createPlayer({ name: 'Theren', level: 5 })).toMatchObject({ name: 'Theren', level: 5 });
+  });
+
+  it('describes the party levels', () => {
+    expect(partyLevels([])).toBe('');
+    expect(partyLevels([{ level: 5 }, { level: 5 }])).toBe('level 5');
+    expect(partyLevels([{ level: 4 }, { level: 6 }])).toBe('levels 4-6');
+  });
+
+  it('keeps the world, images and chosen monsters', () => {
+    const a = migrateAdventure({ world: 'A coast', images: ['u', 3], monsters: [{ name: 'Ogre', source: 'XMM' }, { source: 'X' }] });
+    expect(a.world).toBe('A coast');
+    expect(a.images).toEqual(['u']);
+    expect(a.monsters).toEqual([{ name: 'Ogre', source: 'XMM' }]);
+  });
+
+  it('marks a scene as played only with true', () => {
+    expect(migrateScene({ played: 'yes' }).played).toBe(false);
+    expect(migrateScene({ played: true }).played).toBe(true);
+  });
 });

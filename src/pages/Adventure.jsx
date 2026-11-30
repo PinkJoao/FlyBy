@@ -2,41 +2,52 @@
 // Adventure: a página de uma aventura (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   Rota `/adventure/:id`, aberta pelo lado Adventures da Home: a capa, o nome e as notas.
-//   O resto da aventura (Build | Play, as abas Scenes, World, Party, NPCs, Monsters) é a M2
-//   do docs/FUTURE-DM-AND-MULTIPLAYER.md, no desenho do docs/DM-DESIGN-PROPOSAL.md.
+//   Rotas `/adventure/:id` (Build) e `/adventure/:id/play` (Play), abertas pelo lado
+//   Adventures da Home. A M2a do docs/FUTURE-DM-AND-MULTIPLAYER.md, no desenho do
+//   docs/DM-DESIGN-PROPOSAL.md: o topo com o voltar e o Build | Play da ficha, a identidade
+//   (capa, nome, "4 players · level 5 · 3 scenes") e as cinco abas (AdventureTabs):
+//   Scenes, World, Party, NPCs, Monsters. Build edita, Play mostra para a mesa.
 //
 // FUNÇÕES
-//   Adventure(): a página. Por dentro: update (muda nome ou notas e agenda a gravação),
-//     setCover e openCover (o escolhedor de imagem).
+//   Adventure(): a página. Por dentro: update (muda campos de texto e agenda a gravação),
+//     saveNow (grava na hora: capa, imagens, monstros), setCover, openCover, switchMode.
 //
 // DECISÕES E ARMADILHAS
-//   - O rascunho guarda SÓ o nome e as notas, e a gravação junta-os à aventura mais nova
-//     do store: com a aventura inteira no rascunho, uma mudança feita por outro caminho (a
-//     capa) enquanto a gravação esperava voltaria atrás.
+//   - O rascunho guarda SÓ os campos que mudaram (o patch), e a gravação junta-os à aventura
+//     mais nova do store: com a aventura inteira no rascunho, uma mudança feita por outro
+//     caminho (a capa, um monstro) enquanto a gravação esperava voltaria atrás.
 //   - A gravação espera 400 ms parada (e grava ao sair): gravar a cada tecla subiria a
 //     aventura ao topo da lista e refaria o carimbo a cada letra.
+//   - O modo vem do endereço e trocar usa `replace`, como a página do personagem: o voltar do
+//     celular sai da aventura, não passeia entre Build e Play. A aba aberta fica ao trocar.
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0358, DDL-0359).
-//   - Os personagens de jogador saíram (DDL-0363): o FlyBy do mestre é um escudo do mestre, e o
-//     import de fichas na aventura volta com o multiplayer (o código está em `parked/`).
+//   - Os personagens de jogador saíram (DDL-0363): do jogador o Party guarda só nome e nível
+//     (DDL-0364); o import de fichas volta com o multiplayer (o código está em `parked/`).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import Icon from '../components/common/Icon';
-import { AutoTextarea } from '../components/common/RoleplayField';
+import ModeSwitch from '../components/common/ModeSwitch';
+import TabBar from '../components/common/TabBar';
 import { fileToPortrait } from '../components/common/imageFile';
 import { showImageSource } from '../components/common/imageSourceDialog';
 import { portraitFromText } from '../components/common/portraitChoice';
+import { MonstersTab, NpcsTab, PartyTab, ScenesTab, WorldTab } from '../components/adventures/AdventureTabs';
+import { partyLevels } from '../schema/adventure';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import styles from './Adventure.module.css';
 
 const SAVE_DELAY = 400;
+const TABS = ['Scenes', 'World', 'Party', 'NPCs', 'Monsters'];
 
 export default function Adventure() {
   const { id } = useParams();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const play = pathname.endsWith('/play');
   const experimental = useSettingsStore((s) => s.experimental);
   const loaded = useAdventureStore((s) => s.loaded);
   const load = useAdventureStore((s) => s.load);
@@ -44,6 +55,7 @@ export default function Adventure() {
   const save = useAdventureStore((s) => s.save);
 
   const [fields, setFields] = useState(null);
+  const [tab, setTab] = useState('Scenes');
   const timer = useRef(null);
   const pending = useRef(null);
   const coverInput = useRef(null);
@@ -77,10 +89,12 @@ export default function Adventure() {
     }, SAVE_DELAY);
   };
 
-  const setCover = (cover) => {
+  const saveNow = (change) => {
     const latest = useAdventureStore.getState().getById(id);
-    if (latest) save({ ...latest, cover });
+    if (latest) save({ ...latest, ...change });
   };
+
+  const setCover = (cover) => saveNow({ cover });
 
   const onCoverFile = async (file) => {
     try {
@@ -99,37 +113,55 @@ export default function Adventure() {
       ...(adventure.cover ? { onRemove: () => setCover(null) } : {}),
     });
 
+  const switchMode = (next) => navigate(`/adventure/${id}${next === 'play' ? '/play' : ''}`, { replace: true });
+
+  const players = adventure.party.length;
+  const summary = [
+    players ? `${players} player${players === 1 ? '' : 's'}` : 'No players yet',
+    partyLevels(adventure.party),
+  ].filter(Boolean).join(' · ');
+
   return (
     <div className={`${styles.page} motion-page`}>
       <header className={styles.top}>
         <BackButton to="/" label="adventures" />
-        <span className={styles.kicker}>Adventure</span>
+        <div className={styles.mode}>
+          <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
+        </div>
+        <span className={styles.topSpacer} aria-hidden="true" />
       </header>
 
-      <div className={styles.head}>
-        <button type="button" className={styles.cover} onClick={openCover} title={adventure.cover ? 'Change cover' : 'Add cover'} aria-label={adventure.cover ? 'Change cover' : 'Add cover'}>
-          {adventure.cover ? <img src={adventure.cover} alt="" /> : <Icon name="addImage" />}
-        </button>
-        <input
-          className={styles.title}
-          value={adventure.name}
-          placeholder="Untitled adventure"
-          aria-label="Adventure name"
-          onChange={(e) => update({ name: e.target.value })}
-        />
+      <div className={styles.identity}>
+        {play ? (
+          adventure.cover && <img className={styles.coverImg} src={adventure.cover} alt="" />
+        ) : (
+          <button type="button" className={styles.cover} onClick={openCover} title={adventure.cover ? 'Change cover' : 'Add cover'} aria-label={adventure.cover ? 'Change cover' : 'Add cover'}>
+            {adventure.cover ? <img src={adventure.cover} alt="" /> : <Icon name="addImage" />}
+          </button>
+        )}
+        {play ? (
+          <h1 className={`${styles.name} ornate-rule ornate-rule-center`}>{adventure.name || 'Untitled adventure'}</h1>
+        ) : (
+          <input
+            className={styles.title}
+            value={adventure.name}
+            placeholder="Untitled adventure"
+            aria-label="Adventure name"
+            onChange={(e) => update({ name: e.target.value })}
+          />
+        )}
+        <span className={styles.summary}>{summary}</span>
       </div>
 
-      <label className={styles.field}>
-        <span className={styles.label}>Notes</span>
-        <AutoTextarea
-          className={styles.notes}
-          value={adventure.notes}
-          placeholder="The premise, the hooks, what the party knows…"
-          onChange={(e) => update({ notes: e.target.value })}
-        />
-      </label>
+      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Adventure sections" stick dock />
 
-      <p className={styles.muted}>Scenes, the world, NPCs and monsters come next.</p>
+      <div className={styles.panel}>
+        {tab === 'Scenes' && <ScenesTab adventureId={id} play={play} />}
+        {tab === 'World' && <WorldTab adventure={adventure} play={play} update={update} saveNow={saveNow} />}
+        {tab === 'Party' && <PartyTab adventure={adventure} play={play} update={update} />}
+        {tab === 'NPCs' && <NpcsTab adventureId={id} play={play} />}
+        {tab === 'Monsters' && <MonstersTab adventure={adventure} play={play} saveNow={saveNow} />}
+      </div>
 
       <input
         ref={coverInput}

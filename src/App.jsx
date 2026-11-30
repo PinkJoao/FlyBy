@@ -10,7 +10,7 @@
 //   mais as camadas globais (glossário, diálogos, imagem, tutorial).
 //   Rotas: Home, Character (a ficha em /build/:id e o jogo em /play/:id, a mesma
 //   página nos dois modos, DDL-0117), Wizard, About (os créditos) e Adventure (a página de uma
-//   aventura, o FlyBy do mestre, DDL-0358).
+//   aventura em Build e em Play, o FlyBy do mestre, DDL-0358, DDL-0365).
 //
 // FUNÇÕES
 //   App(): o componente raiz.
@@ -57,6 +57,7 @@ export default function App() {
             <Route path="/play/:id" element={<Character />} />
             <Route path="/about" element={<About />} />
             <Route path="/adventure/:id" element={<Adventure />} />
+            <Route path="/adventure/:id/play" element={<Adventure />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

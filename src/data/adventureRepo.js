@@ -11,8 +11,9 @@
 //   removeAdventure(id): apaga a aventura com os NPCs, as cenas e o estado de jogo delas.
 //   listNpcs(adventureId), saveNpc(npc), removeNpc(id): os NPCs de uma aventura.
 //   getScene(id): uma cena, migrada, ou null.
-//   exportAdventure(id): o arquivo da aventura (com as cenas e os NPCs), ou null.
-//   importAdventure(file): grava a cópia de um arquivo de aventura e devolve a aventura nova.
+//   exportAdventure(id, { history }): o arquivo da aventura (com as cenas, os NPCs e, com `history`, o histórico das
+//     cenas, DDL-0380), ou null; adventureHasHistory(id), scenePlays(id): se há e qual é o histórico guardado.
+//   importAdventure(file): grava a cópia de um arquivo de aventura (com o histórico, se veio) e devolve a aventura nova.
 //   listScenes(adventureId), saveScene(scene), removeScene(id): as cenas de uma
 //     aventura, na ordem do campo `order`; remover leva junto o estado de jogo.
 //   getScenePlay(sceneId), saveScenePlay(doc): o documento de jogo de uma cena (engine/sceneState),
@@ -115,20 +116,32 @@ export async function saveScenePlay(doc) {
   return doc;
 }
 
-/** O arquivo de uma aventura, ou null. */
-export async function exportAdventure(id) {
+/** O histórico guardado das cenas de uma aventura (só os que têm algo). */
+async function scenePlays(id) {
+  const scenes = await listScenes(id);
+  return (await db.scenePlay.bulkGet(scenes.map((s) => s.id))).filter((d) => d?.events?.length);
+}
+
+/** A aventura tem alguma cena com histórico? */
+export async function adventureHasHistory(id) {
+  return (await scenePlays(id)).length > 0;
+}
+
+/** O arquivo de uma aventura (com o histórico das cenas, se `history`), ou null. */
+export async function exportAdventure(id, { history = true } = {}) {
   const adventure = await getAdventure(id);
   if (!adventure) return null;
-  return adventureFile(adventure, await listScenes(id), await listNpcs(id));
+  return adventureFile(adventure, await listScenes(id), await listNpcs(id), history ? await scenePlays(id) : []);
 }
 
 /** Grava a cópia de um arquivo de aventura (ids novos) e devolve a aventura. */
 export async function importAdventure(file) {
-  const { adventure, scenes, npcs } = copyAdventureFile(file);
-  await db.transaction('rw', [db.adventures, db.npcs, db.scenes], async () => {
+  const { adventure, scenes, npcs, plays } = copyAdventureFile(file);
+  await db.transaction('rw', [db.adventures, db.npcs, db.scenes, db.scenePlay], async () => {
     await db.adventures.put(adventure);
     await db.npcs.bulkPut(npcs);
     await db.scenes.bulkPut(scenes);
+    await db.scenePlay.bulkPut(plays.map((p) => normalizeSceneDoc(p, p.sceneId)));
   });
   return adventure;
 }

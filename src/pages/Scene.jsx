@@ -47,7 +47,7 @@ import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import { TUT } from '../tutorial/anchors';
 import { maybeStartTutorial } from '../store/tutorialStore';
-import SceneRollOverlay from '../components/adventures/SceneRollOverlay';
+import SceneOverlays from '../components/adventures/SceneOverlays';
 import styles from './Adventure.module.css';
 
 const SAVE_DELAY = 400;
@@ -180,7 +180,7 @@ export default function Scene() {
           </div>
         </>
       )}
-      <SceneRollOverlay actions={actions} />
+      <SceneOverlays actions={actions} />
     </div>
   );
 }

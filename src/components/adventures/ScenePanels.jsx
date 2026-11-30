@@ -9,7 +9,8 @@
 //     { players: { [grupo]: número|null } }.
 //   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o
 //     combate, e "Log what they did" (o que, um texto, os alvos, o dano e o tipo; com dano num
-//     monstro ou NPC, "Apply" tira os PV). Fecha com { initiative } ou { log }.
+//     monstro ou NPC, "Apply" tira os PV; um efeito, posto nos monstros e NPCs alvo, DDL-0380). Fecha com
+//     { initiative } ou { log } (o log leva `effect`, o causador escolhido), ou { pickEffect, draft } para escolher o efeito.
 //   - ApplyPanel: o "Apply to" do dano de um monstro: os alvos, o número (o da rolagem), o tipo e a
 //     salvaguarda de metade. Fecha com { members, amount, type, save }.
 //
@@ -21,6 +22,10 @@
 //   - Do jogador nada é guardado além da iniciativa durante o combate (DDL-0364): o que ele fez vira
 //     só um card no log, e um jogador alvo só entra no texto do card.
 //   - O AmountStepper sem foco automático: vários campos no mesmo painel.
+//   - O efeito se escolhe no mesmo seletor do "Add effect" da ficha (effectSource): o chip fecha o painel com o que já
+//     foi preenchido (`{ pickEffect, draft }`), a página abre o seletor (SceneOverlays) e o painel volta com o rascunho
+//     (`draft`) e o causador; quem grava (useSceneActions.openPlayer) acha o efeito curado ou abre o efeito próprio,
+//     como a ficha da criatura. O efeito que um jogador põe não acaba com a concentração dele: a cena não a conhece.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -84,22 +89,23 @@ export function StartCombatPanel({ players }) {
 
 /**
  * O painel curto do jogador: a iniciativa no combate e o que ele fez.
- * @param {{ name: string, combat: boolean, initiative: number|null, targets: object[] }} props
+ * @param {{ name: string, combat: boolean, initiative: number|null, targets: object[], draft?: object|null }} props
  */
-export function PlayerPanel({ name, combat, initiative, targets }) {
+export function PlayerPanel({ name, combat, initiative, targets, draft = null }) {
   const close = useDialogClose();
-  const [init, setInit] = useState(initiative == null ? '' : String(initiative));
-  const [what, setWhat] = useState('Attack');
-  const [text, setText] = useState('');
-  const [chosen, setChosen] = useState([]);
-  const [amount, setAmount] = useState('');
-  const [type, setType] = useState('');
-  const [apply, setApply] = useState(true);
+  const [init, setInit] = useState(draft?.init ?? (initiative == null ? '' : String(initiative)));
+  const [what, setWhat] = useState(draft?.what ?? 'Attack');
+  const [text, setText] = useState(draft?.text ?? '');
+  const [chosen, setChosen] = useState(draft?.chosen ?? []);
+  const [amount, setAmount] = useState(draft?.amount ?? '');
+  const [type, setType] = useState(draft?.type ?? '');
+  const [apply, setApply] = useState(draft?.apply ?? true);
+  const [effect, setEffect] = useState(draft?.effect ?? null);
   const n = Math.max(0, Math.trunc(Number(amount) || 0));
   const toggle = (key) => setChosen((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   const hitsCreature = chosen.some((k) => targets.find((t) => t.key === k)?.member);
   const initChanged = combat && init !== '' && Math.trunc(Number(init)) !== initiative;
-  const hasLog = text.trim() || chosen.length || n > 0;
+  const hasLog = text.trim() || chosen.length || n > 0 || effect;
 
   return (
     <form
@@ -109,7 +115,7 @@ export function PlayerPanel({ name, combat, initiative, targets }) {
         if (!hasLog && !initChanged) return;
         close({
           ...(initChanged ? { initiative: Math.trunc(Number(init)) } : {}),
-          ...(hasLog ? { log: { what, text: text.trim(), targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, apply: apply && hitsCreature } } : {}),
+          ...(hasLog ? { log: { what, text: text.trim(), targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, apply: apply && hitsCreature, ...(effect && hitsCreature ? { effect } : {}) } } : {}),
         });
       }}
     >
@@ -136,8 +142,17 @@ export function PlayerPanel({ name, combat, initiative, targets }) {
         {n > 0 && <DamageTypePicker types={DAMAGE_TYPES} value={type} onChange={(t) => setType(t === type ? '' : t)} />}
         {n > 0 && hitsCreature && <Toggle checked={apply} onChange={setApply} label="Take it from the creatures' hit points" />}
       </div>
+      <div className={panel.field}>
+        <span className={panel.label}>Effect (optional)</span>
+        <div className={panel.chips}>
+          {effect
+            ? <Chip onRemove={() => setEffect(null)}>{effect.name}</Chip>
+            : <Chip add onClick={() => close({ pickEffect: true, draft: { init, what, text, chosen, amount, type, apply, effect } })}>Effect</Chip>}
+        </div>
+        {effect && !hitsCreature && <span className={panel.note}>Pick a monster or NPC as a target to put the effect on it.</span>}
+      </div>
       <PanelFoot>
-        <Button type="submit" variant="primary" disabled={!hasLog && !initChanged}>{hasLog ? 'Log' : 'Save'}</Button>
+        <Button type="submit" variant="primary" disabled={!hasLog && !initChanged}>{hasLog ? 'Add to history' : 'Save'}</Button>
       </PanelFoot>
     </form>
   );

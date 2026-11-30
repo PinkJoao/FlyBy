@@ -43,7 +43,7 @@
 //     castSpellEvent(opts): uma magia lançada (o uso, a concentração; DDL-0379).
 //     startCombatEvent(opts), nextTurnEvent(opts), endCombatEvent(opts): o combate.
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
-//     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre.
+//     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano e um efeito nos monstros e NPCs alvo).
 //
 // DECISÕES E ARMADILHAS
 //   - O redutor só aplica as operações que o evento leva; quem cria o evento lê o bloco (o máximo,
@@ -791,21 +791,24 @@ export function playerInitiativeEvent({ group, name, value, now = new Date() }) 
 /**
  * O que um jogador fez, anotado pelo mestre: o que, um texto, os alvos e o dano. Com `apply`, o
  * dano tira os PV dos monstros e NPCs alvo (os jogadores alvo só entram no texto).
- * @param {{ state: object, player: string, what: string, text?: string, targets?: object[], amount?: number, type?: string, apply?: boolean, now?: Date }} opts
+ * @param {{ state: object, player: string, what: string, text?: string, targets?: object[], amount?: number, type?: string, apply?: boolean, effect?: object|null, now?: Date }} opts
  */
-export function playerNoteEvent({ state, player, what, text = '', targets = [], amount = 0, type = '', apply = false, now = new Date() }) {
+export function playerNoteEvent({ state, player, what, text = '', targets = [], amount = 0, type = '', apply = false, effect = null, now = new Date() }) {
   const n = Math.max(0, Math.floor(num(amount)));
-  const hits = apply && n > 0 ? hurtEvent({ state, targets: targets.filter((t) => t.member), amount: n, type }) : null;
+  const creatures = targets.filter((t) => t.member);
+  const hits = apply && n > 0 ? hurtEvent({ state, targets: creatures, amount: n, type }) : null;
+  const marks = effect && creatures.length ? creatures.map((t) => ({ op: 'effect', member: t.member, name: effect.label, on: true, modifier: effect })) : [];
   const names = targets.map((t) => t.name);
   const lines = [
     text,
     names.length ? `Target${names.length === 1 ? '' : 's'}: ${names.join(', ')}` : '',
     n > 0 ? `${n}${type ? ` ${type}` : ''} damage` : '',
     ...(hits?.payload.lines ?? []),
+    marks.length ? `${effect.label} on ${creatures.map((t) => t.name).join(', ')}` : '',
   ].filter(Boolean);
   return makeEvent('note', {
     label: `${player}: ${what}`,
-    ops: hits?.ops ?? [],
-    payload: { lines, logged: true, player },
+    ops: [...(hits?.ops ?? []), ...marks],
+    payload: { lines, logged: true, player, ...(hits?.payload.concentration ? { concentration: hits.payload.concentration } : {}) },
   }, now);
 }

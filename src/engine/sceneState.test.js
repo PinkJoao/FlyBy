@@ -301,6 +301,28 @@ describe('the document', () => {
   });
 });
 
+describe('a player note with an effect (DDL-0380)', () => {
+  it('puts the effect on the creature targets only, and the damage asks for the concentration save', () => {
+    const bane = { label: 'Bane', effects: [{ formula: '-1d4', targets: ['attack', 'save'] }] };
+    let s = apply(emptySceneState(), { ops: [{ op: 'concentration', member: 'm:Ogre|XMM#1', value: { name: 'Shield of Faith' } }] });
+    const e = playerNoteEvent({
+      state: s,
+      player: 'Aria',
+      what: 'Spell',
+      text: 'Bane',
+      targets: [{ member: 'm:Ogre|XMM#1', name: 'Ogre 1', max: 68 }, { member: 'm:Ogre|XMM#2', name: 'Ogre 2', max: 68 }, { key: 'p:b', name: 'Bram' }],
+      amount: 4,
+      apply: true,
+      effect: bane,
+    });
+    s = apply(s, e);
+    expect(memberView(s, 'm:Ogre|XMM#1', 68).effects).toEqual(['Bane']);
+    expect(memberView(s, 'm:Ogre|XMM#2', 68).modifiers[0]).toMatchObject({ label: 'Bane' });
+    expect(e.payload.lines).toContain('Bane on Ogre 1, Ogre 2');
+    expect(e.payload.concentration).toEqual([{ member: 'm:Ogre|XMM#1', name: 'Ogre 1', spell: 'Shield of Faith', dc: 10 }]);
+  });
+});
+
 describe('the concentration of a monster (DDL-0378)', () => {
   const caster = 'm:Ogre|XMM#1';
   const ally = 'm:Ogre|XMM#2';

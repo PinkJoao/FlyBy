@@ -13,7 +13,8 @@
 //     notas do mestre, o grupo, os monstros separados, datas).
 //   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364).
 //   partyLevels(party): "level 5" ou "levels 4-6", a linha da identidade; vazio sem grupo.
-//   adventureFile(adventure, scenes, npcs): o arquivo da aventura (A5, DDL-0366).
+//   adventureFile(adventure, scenes, npcs, plays): o arquivo da aventura (A5, DDL-0366), com o histórico das cenas
+//     (DDL-0380); remapPlay(doc, sceneId, npcIds): o histórico de uma cena com os ids novos.
 //   copyAdventureFile(file): a cópia que o import grava, com ids novos e as referências aos NPCs
 //     trocadas; lança erro se não for um arquivo de aventura do FlyBy.
 //   createNpc(adventureId, opts), migrateNpc(raw): um NPC da aventura (bloco do
@@ -40,6 +41,8 @@
 //     Scene.items: `{ name, source, quantity, givenTo }` (o tesouro, A3).
 //
 // DECISÕES E ARMADILHAS
+//   - O arquivo pode levar o histórico das cenas (`plays`, DDL-0380): a cópia troca o id da cena e as chaves dos NPCs
+//     ("n:<id>") pelos ids novos no documento inteiro; o histórico de uma cena que não veio fica de fora.
 //   - Datas em ISO (como o personagem): ordenar compara pelo Date.parse, nunca pela
 //     subtração das strings (pages/roster.js).
 //   - O migrate coage cada campo: um arquivo de aventura de outro aparelho (A5) pode
@@ -254,9 +257,16 @@ export function migrateScene(raw) {
 
 export const ADVENTURE_FILE = 'flyby-adventure';
 
-/** O arquivo da aventura: ela, as cenas e os NPCs (as imagens já vão dentro, como texto). */
-export function adventureFile(adventure, scenes, npcs) {
-  return { kind: ADVENTURE_FILE, version: 1, adventure, scenes, npcs };
+/** O arquivo da aventura: ela, as cenas, os NPCs e, se vier, o histórico de cada cena (as imagens já vão dentro, como texto). */
+export function adventureFile(adventure, scenes, npcs, plays = []) {
+  return { kind: ADVENTURE_FILE, version: 1, adventure, scenes, npcs, ...(plays.length ? { plays } : {}) };
+}
+
+/** O histórico de uma cena com o id novo dela e os NPCs trocados pelos ids novos (as chaves "n:<id>" do documento). */
+function remapPlay(doc, sceneId, npcIds) {
+  let text = JSON.stringify(doc);
+  for (const [from, to] of npcIds) text = text.split(`n:${from}`).join(`n:${to}`);
+  return { ...JSON.parse(text), sceneId };
 }
 
 /** A cópia do arquivo com ids novos, pronta para gravar. */
@@ -272,12 +282,18 @@ export function copyAdventureFile(file) {
     npcIds.set(n.id, id);
     return { ...n, id, adventureId: adventure.id };
   });
+  const sceneIds = new Map();
   const scenes = arr(file.scenes).map((raw) => {
     const sc = migrateScene(raw);
     const participants = sc.participants
       .map((p) => (p.kind === 'npc' ? (npcIds.has(p.ref) ? { ...p, ref: npcIds.get(p.ref) } : null) : p))
       .filter(Boolean);
-    return { ...sc, id: makeId(), adventureId: adventure.id, participants };
+    const id = makeId();
+    sceneIds.set(sc.id, id);
+    return { ...sc, id, adventureId: adventure.id, participants };
   });
-  return { adventure, scenes, npcs };
+  const plays = arr(file.plays)
+    .filter((p) => p && typeof p === 'object' && sceneIds.has(p.sceneId) && Array.isArray(p.events))
+    .map((p) => remapPlay(p, sceneIds.get(p.sceneId), npcIds));
+  return { adventure, scenes, npcs, plays };
 }

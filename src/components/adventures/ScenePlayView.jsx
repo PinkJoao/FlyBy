@@ -96,8 +96,8 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const list = combat ? [...actions.order, ...cast.groups.filter((g) => state.initiative[g.id] == null)] : cast.groups;
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
-  const tabs = wide ? ['Combatants', 'Treasure'] : ['Combatants', 'Log', 'Treasure'];
-  const shown = wide && tab === 'Log' ? 'Combatants' : tab;
+  const tabs = wide ? ['Combatants', 'Treasure'] : ['Combatants', 'History', 'Treasure'];
+  const shown = wide && tab === 'History' ? 'Combatants' : tab;
 
   const main = (
     <div className={styles.main}>
@@ -150,7 +150,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         </div>
       )}
 
-      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'Log' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock />
+      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock />
 
       <div className={styles.panel}>
         {shown === 'Combatants' && (
@@ -181,7 +181,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
             </ul>
           ) : <p className={styles.muted}>Nobody in this scene yet. Add players in the Party tab and creatures in the Cast of the scene (Build).</p>
         )}
-        {shown === 'Log' && <SceneLog play={play} actions={actions} />}
+        {shown === 'History' && <SceneLog play={play} actions={actions} />}
         {shown === 'Treasure' && <TreasureTab scene={scene} play />}
         {!combat && shown === 'Combatants' && list.length > 0 && (
           <Button onPage variant="primary" onClick={actions.startCombat} disabled={cast.loading}>Roll initiative</Button>

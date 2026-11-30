@@ -8,24 +8,36 @@
 //
 // FUNÇÕES
 //   useAdventureImport(): { inputRef, onFileChange, pickFile }.
-//   downloadAdventure(id): baixa o arquivo de uma aventura (o "Export" do card).
+//   downloadAdventure(id): baixa o arquivo de uma aventura (o "Export" do card); com histórico nas cenas, pergunta se
+//     ele vai junto (DDL-0380).
 //
 // DECISÕES E ARMADILHAS
 //   - O import sempre cria uma aventura nova (ids novos): importar o mesmo arquivo duas vezes dá
 //     duas cópias, nunca sobrescreve a que o mestre já tem no aparelho.
 //   - O arquivo leva as imagens dentro (como texto), então pode ser grande; os jogadores vão só
-//     com nome e nível (DDL-0364).
+//     com nome e nível (DDL-0364). O histórico das cenas vai se o mestre quiser (sem ele, uma cópia limpa para
+//     outra mesa), e o import o traz para as cenas novas.
 // -----------------------------------------------------------------------------
 
 import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { alert } from '../components/common/dialog';
-import { exportAdventure, importAdventure } from '../data/adventureRepo';
+import { alert, ask } from '../components/common/dialog';
+import { adventureHasHistory, exportAdventure, importAdventure } from '../data/adventureRepo';
 import useAdventureStore from '../store/adventureStore';
 
-/** Baixa o arquivo de uma aventura. */
+/** Baixa o arquivo de uma aventura; com histórico nas cenas, pergunta se ele vai junto. */
 export async function downloadAdventure(id) {
-  const file = await exportAdventure(id);
+  let history = false;
+  if (await adventureHasHistory(id)) {
+    const choice = await ask({
+      title: 'Export adventure',
+      message: 'Some scenes have a history (what happened in play). Take it in the file too? Leave it out to share a clean copy of the adventure.',
+      actions: [{ label: 'Without it', value: 'no' }, { label: 'With the history', value: 'yes', tone: 'primary' }],
+    });
+    if (!choice) return;
+    history = choice === 'yes';
+  }
+  const file = await exportAdventure(id, { history });
   if (!file) return;
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

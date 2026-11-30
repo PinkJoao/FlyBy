@@ -1,0 +1,52 @@
+// =============================================================================
+// SceneOverlays: o que a cena desenha por cima a pedido do useSceneActions
+// =============================================================================
+// O QUE FAZ
+//   - Os dados do jogador: o d20 em destaque (D20Overlay) ou a bandeja (DiceTrayOverlay) da última rolagem que o
+//     useSceneActions gravou (`actions.rollShow`), fechados pelo `actions.closeRoll`; o mesmo par de overlays que o
+//     play mode do jogador abre no `record` do Play.jsx (DDL-0375).
+//   - O seletor de efeitos que o painel do jogador pede (`actions.effectPick`, DDL-0380), resolvido pelo
+//     `actions.closeEffectPick` com o causador escolhido (ou null).
+//
+// FUNÇÕES
+//   SceneOverlays({ actions }): os overlays, ou nada quando não há o que mostrar.
+//   sourceOf(source): o causador escolhido só com o que o efeito precisa (nome, tipo, categoria, duração).
+//
+// DECISÕES E ARMADILHAS
+//   - A chave dos dados é o id do evento: duas rolagens seguidas remontam a animação, como no jogo.
+//   - O seletor fica na PÁGINA, não dentro do painel do jogador: o seletor vai num portal em z-index 150 e os diálogos em
+//     1000, e a prévia dele no celular também é um diálogo; o painel fecha, o seletor abre, e o painel volta preenchido.
+// -----------------------------------------------------------------------------
+
+import D20Overlay from '../../dice3d/D20Overlay';
+import DiceTrayOverlay from '../../dice3d/DiceTrayOverlay';
+import SelectorPanel from '../../selector/SelectorPanel';
+import effectSourceEntity from '../../selector/entities/effectSource';
+import { useData } from '../../data/dataContext';
+
+/** O causador escolhido só com o que o efeito precisa. */
+const sourceOf = (source) => ({ name: source.name, kind: source.kind, categoryLabel: source.categoryLabel, duration: source.raw?.duration ?? null });
+
+/** Os dados da última rolagem e o seletor de efeitos pedido pelo painel do jogador. */
+export default function SceneOverlays({ actions }) {
+  const { db } = useData();
+  const r = actions.rollShow;
+  const pick = actions.effectPick;
+  return (
+    <>
+      {r && (r.kind === 'd20'
+        ? <D20Overlay key={r.event.id} show={r.show} onDone={actions.closeRoll} />
+        : <DiceTrayOverlay key={r.event.id} show={r.show} onDone={actions.closeRoll} />)}
+      {pick && (
+        <SelectorPanel
+          entity={effectSourceEntity}
+          db={db}
+          currentId={null}
+          heading={pick.heading}
+          onSelect={(source) => actions.closeEffectPick(sourceOf(source))}
+          onClose={() => actions.closeEffectPick(null)}
+        />
+      )}
+    </>
+  );
+}

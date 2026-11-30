@@ -56,7 +56,7 @@ import { applyCreaturePatch, patchFor, withMonsterPatch } from '../engine/creatu
 import useBestiary from '../hooks/useBestiary';
 import useMediaQuery from '../hooks/useMediaQuery';
 import useSceneActions from '../hooks/useSceneActions';
-import SceneRollOverlay from '../components/adventures/SceneRollOverlay';
+import SceneOverlays from '../components/adventures/SceneOverlays';
 import useSceneCast, { soloCast } from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
 import useAdventureStore from '../store/adventureStore';
@@ -273,7 +273,7 @@ export default function Creature() {
           </div>
         </>
       )}
-      <SceneRollOverlay actions={actions} />
+      <SceneOverlays actions={actions} />
     </div>
   );
 }

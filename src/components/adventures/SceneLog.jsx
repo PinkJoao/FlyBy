@@ -24,7 +24,7 @@ import scene from './ScenePlay.module.css';
  * O log da cena, com desfazer e refazer.
  * @param {{ play: object, actions: object, title?: string, foot?: any }} props
  */
-export default function SceneLog({ play, actions, title = 'Log', foot = null }) {
+export default function SceneLog({ play, actions, title = 'History', foot = null }) {
   const { doc, state } = play;
   if (!doc) return null;
   const last = doc.events[doc.cursor - 1];

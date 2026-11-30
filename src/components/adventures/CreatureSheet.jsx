@@ -103,7 +103,7 @@ import styles from './CreatureSheet.module.css';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SPEEDS = ['walk', 'fly', 'swim', 'climb', 'burrow'];
-const TABS = ['Actions', 'Features', 'Spells', 'Lore', 'Log'];
+const TABS = ['Actions', 'Features', 'Spells', 'Lore', 'History'];
 
 /** "+3" ou "-1". */
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
@@ -581,7 +581,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           }) : <p className={styles.muted}>This creature casts no spells.</p>
         )}
         {tab === 'Lore' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
-        {tab === 'Log' && history}
+        {tab === 'History' && history}
       </div>
 
       {picker === 'condition' && (

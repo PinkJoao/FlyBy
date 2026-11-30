@@ -10,8 +10,8 @@
 // FUNÇÕES
 //   useSceneActions({ play, cast }): { order, current, targets, startCombat, nextTurn, endCombat,
 //     openPlayer(group), rollTest(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
-//     actionsOf(event), rollShow, closeRoll, split(group, member), rejoin(group, member) }.
-//     Por dentro: recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
+//     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member) }.
+//     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
 //     concentração que um card de dano ainda pede.
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i".
 //
@@ -27,6 +27,10 @@
 //     até o membro rolar depois dele ou deixar de se concentrar naquilo.
 //   - Uma magia do monstro tem a chave `membro|spell-<grupo>:<i>` (DDL-0379): o onDamage a acha no creatureSpells (com o
 //     db), e o card do Cast de uma magia de dano sem ataque ganha "Roll damage".
+//   - O painel do jogador fecha para escolher o efeito ({ pickEffect, draft }): o openPlayer abre o seletor da página
+//     (`effectPick`, desenhado pelo SceneOverlays) e reabre o painel com o rascunho e o causador.
+//   - O efeito do "Log what they did" (DDL-0380) vira o modificador do jogo pelo mesmo caminho do "Add effect" da ficha
+//     (effectModifier: o curado da magia, ou o efeito próprio preenchido com o nome e as rodadas).
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
@@ -38,7 +42,9 @@ import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, memberRollEffects, memberView, nextTurnEvent,
   playerInitiativeEvent, playerNoteEvent, rejoinEvent, splitEvent, startCombatEvent, testEvent,
 } from '../engine/sceneState';
-import { applyEffects } from '../engine/playEffects';
+import { applyEffects, sourceModifier, spellEffectChoice } from '../engine/playEffects';
+import { roundsOf, withRounds } from '../engine/playCombat';
+import { askModifier } from '../components/play/playDialogs';
 import { creatureSpells } from '../engine/creatureSpells';
 import { useData } from '../data/dataContext';
 import { confirm } from '../components/common/dialog';
@@ -64,6 +70,7 @@ export default function useSceneActions({ play, cast }) {
   const state = play.state;
   const { db } = useData();
   const [rollShow, setRollShow] = useState(null);
+  const [effectPick, setEffectPick] = useState(null);
   const diceAnimation = useSettingsStore((s) => s.diceAnimation);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
   const current = state?.combat.on ? order.find((u) => u.id === state.combat.turn) ?? null : null;
@@ -91,16 +98,42 @@ export default function useSceneActions({ play, cast }) {
     if (ok) play.record(endCombatEvent({ state }));
   };
 
+  /** O seletor de efeitos na página (SceneOverlays); resolve com o causador escolhido, ou null. */
+  const pickEffectSource = (heading) => new Promise((resolve) => setEffectPick({ heading, resolve }));
+  const closeEffectPick = (source) => {
+    effectPick?.resolve(source);
+    setEffectPick(null);
+  };
+
   const openPlayer = async (group) => {
-    const res = await askPlayer({
-      name: group.name,
-      combat: state.combat.on,
-      initiative: state.initiative[group.id] ?? null,
-      targets: targets.filter((t) => t.key !== group.id),
-    });
+    let draft = null;
+    let res;
+    for (;;) {
+      res = await askPlayer({
+        name: group.name,
+        combat: state.combat.on,
+        initiative: state.initiative[group.id] ?? null,
+        targets: targets.filter((t) => t.key !== group.id),
+        draft,
+      });
+      if (!res?.pickEffect) break;
+      const source = await pickEffectSource(`What did ${group.name} put on the targets?`);
+      draft = { ...res.draft, effect: source ?? res.draft.effect, text: res.draft.text || source?.name || '' };
+    }
     if (!res) return;
     if (res.initiative != null) play.record(playerInitiativeEvent({ group: group.id, name: group.name, value: res.initiative }));
-    if (res.log) play.record(playerNoteEvent({ state: play.state, player: group.name, ...res.log }));
+    if (!res.log) return;
+    const effect = res.log.effect ? await effectModifier(res.log.effect) : null;
+    play.record(playerNoteEvent({ state: play.state, player: group.name, ...res.log, effect }));
+  };
+
+  /** O modificador de um causador de efeito: o curado da magia, ou o efeito próprio preenchido (null se o mestre desistir). */
+  const effectModifier = async (source) => {
+    const combat = state.combat.on ? state.combat : null;
+    const rounds = source.kind === 'entity' ? roundsOf(source.duration) : null;
+    const curated = source.categoryLabel === 'Spell' && !spellEffectChoice({ name: source.name }) ? sourceModifier(source.name) : null;
+    const modifier = curated ?? await askModifier({ rollData: {}, inCombat: !!combat, initialLabel: source.name, initialRounds: rounds });
+    return modifier ? withRounds(modifier, { combat }, curated ? rounds : modifier.rounds) : null;
   };
 
   /** Grava uma rolagem e mostra o d20 em destaque ou a bandeja, como o play mode do jogador. */
@@ -240,5 +273,5 @@ export default function useSceneActions({ play, cast }) {
     return group ? cast.memberName(group, member) : member;
   };
 
-  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, split, rejoin };
+  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin };
 }

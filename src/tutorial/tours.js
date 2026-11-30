@@ -568,8 +568,8 @@ const scenePlay = {
     },
     {
       anchor: TUT.SCENE_LOG,
-      title: 'The log',
-      body: { desktop: 'Every roll and change goes here, saved with the scene, and you can undo it. A damage card has Apply to.', mobile: 'Every roll and change goes to the Log tab, saved with the scene, and you can undo it. A damage card has Apply to.' },
+      title: 'The history',
+      body: { desktop: 'Every roll and change goes here, saved with the scene, and you can undo it. A damage card has Apply to.', mobile: 'Every roll and change goes to the History tab, saved with the scene, and you can undo it. A damage card has Apply to.' },
       placement: 'left',
       optional: true,
     },

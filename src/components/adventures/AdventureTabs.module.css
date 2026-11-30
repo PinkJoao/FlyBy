@@ -4,6 +4,7 @@
  * CLASSES
  *   .stack: a coluna de cada aba.
  *   .muted: as dicas e os vazios.
+ *   .buttons: os botões de acrescentar lado a lado (+ NPC e + Blank NPC, DDL-0377).
  *   .titleRow: o nome da cena com as Tags (Played, Next).
  *   .played, .next: a cena jogada (apagada) e a próxima (com a borda do accent).
  *   .chips: as imagens do mundo em Chips, com "+ Image".
@@ -94,4 +95,10 @@
   composes: input from '../builder/BiographyTab.module.css';
   flex: 1;
   min-width: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

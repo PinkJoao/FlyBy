@@ -210,7 +210,7 @@ export function sceneGroups(scene, adventure, npcs = []) {
       const npc = npcs.find((n) => n.id === p.ref);
       if (!npc) continue;
       const id = `n:${npc.id}`;
-      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, npcId: npc.id, members: [`${id}#1`] });
+      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, members: [`${id}#1`] });
     } else if (p.kind === 'monster') {
       const id = `m:${p.ref.name}|${p.ref.source}`;
       const count = Math.max(1, num(p.count) || 1);

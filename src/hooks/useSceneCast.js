@@ -17,7 +17,9 @@
 //   - Um grupo cujo bloco a fonte atual não tem fica com `raw` null: aparece com o nome, sem PV,
 //     e a tela avisa, em vez de sumir.
 //   - O nome de um membro leva o número só quando o grupo tem mais de um ("Ogre 2").
-//   - O bloco de cada grupo já vem com o patch da aventura (o do NPC ou o do monstro, M5, DDL-0370).
+//   - O bloco de cada grupo já vem com o patch da aventura (o do NPC ou o do monstro, M5, DDL-0370). O NPC feito em
+//     branco traz o bloco próprio (`block`, DDL-0377), com o nome do NPC.
+//   - `statsOf` e `maxOf` aceitam uma unidade da iniciativa (um membro separado, DDL-0376) pelo `groupId`.
 // -----------------------------------------------------------------------------
 
 import { useMemo } from 'react';
@@ -77,7 +79,7 @@ export default function useSceneCast(scene, adventure, npcs) {
     if (!scene || !adventure) return [];
     return sceneGroups(scene, adventure, npcs).map((g) => {
       if (g.kind === 'player' || bestiary.loading) return { ...g, raw: null, stats: null };
-      const raw = g.ref ? pickCreature(bestiary.list, g.ref.name, g.ref.source) : null;
+      const raw = g.block ? { ...g.block, name: g.name } : g.ref ? pickCreature(bestiary.list, g.ref.name, g.ref.source) : null;
       return groupOf(g, raw ? applyCreaturePatch(raw, patchFor(g, adventure, npcs)) : null);
     });
   }, [scene, adventure, npcs, bestiary.list, bestiary.loading]);

@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Prova os números do topo, tirar e duplicar uma ação, o nome com a recarga, o ataque e a CD
-//   mudados, o texto de um traço, o patch vazio, e que o núcleo da criatura lê o bloco mudado.
+//   mudados, o texto de um traço, o patch vazio, e que o núcleo da criatura lê o bloco mudado; o ND, as
+//   salvaguardas, as perícias, as defesas, os sentidos e os idiomas (DDL-0377).
 //
 // FUNÇÕES
 //   (só os testes)
@@ -13,7 +14,10 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { applyCreaturePatch, averageOf, isEmptyPatch, patchFor, patchSet, slotsOf, tagValue, withMonsterPatch } from './creaturePatch';
+import {
+  CR_STEPS, applyCreaturePatch, averageOf, bonusListText, crOf, defenseNames, isEmptyPatch, parseBonusList, parseList, patchFor,
+  patchSet, slotsOf, tagValue, withMonsterPatch,
+} from './creaturePatch';
 import { creatureStats } from './creature';
 
 const ogre = {
@@ -83,6 +87,43 @@ describe('applyCreaturePatch', () => {
   it('replaces the text of a trait', () => {
     const p = applyCreaturePatch(ogre, { items: { 'trait:Brute': { text: 'Hits like a cart.' } } });
     expect(p.trait[0].entries).toEqual(['Hits like a cart.']);
+  });
+});
+
+describe('the challenge rating, proficiencies, senses and defenses (DDL-0377)', () => {
+  const guard = { ...ogre, save: { str: '+6' }, skill: { perception: '+2' }, resist: [{ resist: ['bludgeoning'], note: 'from nonmagical attacks' }], senses: ['darkvision 60 ft.'], passive: 12, languages: ['Giant'] };
+
+  it('changes the CR, and the proficiency bonus and XP follow it', () => {
+    const out = applyCreaturePatch(ogre, { cr: '5' });
+    expect(crOf(out)).toBe('5');
+    expect(creatureStats(out).pb).toBe(3);
+    expect(crOf({ cr: { cr: '10', lair: '11' } })).toBe('10');
+    expect(CR_STEPS.slice(0, 5)).toEqual(['0', '1/8', '1/4', '1/2', '1']);
+  });
+
+  it('replaces the saves and skills, and null takes them all away', () => {
+    const out = applyCreaturePatch(guard, { save: { dex: 4, wis: -1 }, skill: null });
+    expect(out.save).toEqual({ dex: '+4', wis: '-1' });
+    expect(out.skill).toBeUndefined();
+    expect(creatureStats(out).saves).toEqual({ dex: '+4', wis: '-1' });
+  });
+
+  it('reads what the DM typed, and says what it did not understand', () => {
+    expect(parseBonusList('Dex +4, wisdom -1, Luck +2', 'save')).toEqual({ values: { dex: 4, wis: -1 }, unknown: ['Luck +2'] });
+    expect(parseBonusList('Sleight of Hand +5; Perception+3', 'skill')).toEqual({ values: { 'sleight of hand': 5, perception: 3 }, unknown: [] });
+    expect(bonusListText(guard.save, 'save')).toBe('Str +6');
+    expect(bonusListText({ 'sleight of hand': '+5' }, 'skill')).toBe('Sleight of Hand +5');
+    expect(parseList(' Common, Draconic ,, ')).toEqual(['Common', 'Draconic']);
+  });
+
+  it('replaces defenses, senses and languages, keeps the null and reads a defense with a note by its types', () => {
+    expect(defenseNames(guard, 'resist')).toEqual(['bludgeoning']);
+    const out = applyCreaturePatch(guard, { resist: ['fire', 'cold'], conditionImmune: ['poisoned'], senses: null, passive: 15, languages: ['Common'] });
+    expect(out).toMatchObject({ resist: ['fire', 'cold'], conditionImmune: ['poisoned'], passive: 15, languages: ['Common'] });
+    expect(out.senses).toBeUndefined();
+    expect(patchSet({}, ['resist'], null)).toEqual({ resist: null });
+    expect(isEmptyPatch({ resist: null })).toBe(false);
+    expect(applyCreaturePatch(guard, { resist: null }).resist).toBeUndefined();
   });
 });
 

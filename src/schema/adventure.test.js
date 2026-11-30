@@ -8,7 +8,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels, adventureFile, copyAdventureFile,
+  blankNpcBlock,
 } from './adventure';
+import { creatureStats } from '../engine/creature';
 
 describe('adventure schema', () => {
   it('creates an empty adventure with ISO dates', () => {
@@ -37,6 +39,19 @@ describe('adventure schema', () => {
     expect(n.creature).toEqual({ name: 'Goblin', source: 'XMM' });
     expect(n.patch).toEqual({});
     expect(migrateNpc({ adventureId: 'a', characterId: 'c1', creature: { name: 'Goblin' } }).creature).toBeNull();
+  });
+
+  it('keeps the own stat block of a blank NPC, and only when it has no bestiary creature (DDL-0377)', () => {
+    const blank = createNpc('a', { name: 'Mira', block: blankNpcBlock('Mira') });
+    expect(blank.block).toMatchObject({ name: 'Mira', source: 'Custom', ac: [10], cr: '0' });
+    expect(blank.block.action[0].entries[0]).toContain('{@hit 2}');
+    expect(migrateNpc(blank).block).toEqual(blank.block);
+    expect(createNpc('a', { creature: { name: 'Goblin', source: 'XMM' }, block: blankNpcBlock() }).block).toBeNull();
+    expect(migrateNpc({ adventureId: 'a', block: [1] }).block).toBeNull();
+    const stats = creatureStats(blank.block);
+    expect(stats.ac.value).toBe(10);
+    expect(stats.actions[0]).toMatchObject({ attack: { bonus: 2 } });
+    expect(stats.actions[0].damage[0]).toMatchObject({ formula: '1d6' });
   });
 
   it('drops invalid participants and items of a scene', () => {

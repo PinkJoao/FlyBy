@@ -4,7 +4,9 @@
 // O QUE FAZ
 //   O que o mestre muda num NPC ou num monstro da aventura, guardado como patch sobre o bloco do
 //   bestiário (engine/creaturePatch, resposta M4 do plano): números e textos, tirar ou duplicar uma linha.
-//   - Numbers: PV (média e fórmula), CA, os deslocamentos e os seis atributos, em Steppers.
+//   - Numbers: PV (média e fórmula), CA, os deslocamentos, os seis atributos e o ND, em Steppers.
+//   - Proficiencies and senses: salvaguardas e perícias ("Dex +4, Wis +2"), sentidos, Percepção passiva e idiomas;
+//     Defenses: resistências, imunidades, vulnerabilidades e imunidades a condição em Chips (DDL-0377).
 //   - Uma seção por campo do bloco (Traits, Actions, Bonus Actions, Reactions, Legendary Actions): cada
 //     linha com o nome, o bônus de ataque, a fórmula do dano e a CD (quando a linha os tem), o texto de
 //     um traço, Duplicate e Remove (Restore volta).
@@ -14,6 +16,9 @@
 //   CreatureEditor({ raw, patch, onChange }): o editor. Por dentro: set(path, value), patchedOf(field) (cada
 //     linha já mudada, pelo id, para a prévia), speedOf(k).
 //   NumberRow(props): um número do topo, com o Stepper, a Tag e o Reset.
+//   TextRow(props): um texto em lista (salvaguardas, perícias, sentidos, idiomas), guardado ao sair do campo.
+//   DefenseRow(props): uma defesa em Chips que ligam e desligam.
+//   listOrNone(values), unknownNote(unknown): o valor do patch e o aviso do que não foi entendido.
 //   ItemRow(props): uma linha de uma seção, com as mudanças dela.
 //   textOf(item): o texto de uma linha quando ele é só texto, ou null.
 //
@@ -22,6 +27,9 @@
 //     empurrava o Stepper, e o toque seguinte errava o botão (visto na tela).
 //   - O valor do Stepper é o do bloco MUDADO; o "Reset" e a Tag comparam com o patch, não com o número
 //     (pôr de volta o número do bloco à mão ainda conta como mudado até o Reset).
+//   - Os textos em lista se guardam ao SAIR do campo (blur ou Enter): a cada tecla, "Dex +" viraria um patch
+//     sem a salvaguarda. O que não foi entendido fica no aviso e não entra. O ND anda pela lista CR_STEPS (0, 1/8,
+//     1/4, 1/2, 1...30) com o Stepper mostrando a fração (`format`); mudar o ND muda o PB e o XP.
 //   - O texto de uma linha só se edita quando as entradas dela são só texto: um traço com lista ou tabela
 //     dentro perderia a forma. As marcas do 5etools ficam no texto ({@damage 1d6}), como no dado.
 //   - A fórmula do dano é conferida pelo dice.js (validateFormula) antes de ir para o patch; o campo guarda o
@@ -33,15 +41,24 @@ import Button from '../common/Button';
 import EntryContent from '../common/EntryContent';
 import Stepper from '../common/Stepper';
 import Tag from '../common/Tag';
+import Chip from '../common/Chip';
 import {
-  PATCH_FIELDS, SCORES, SPEEDS, applyCreaturePatch, cleanName, isEmptyPatch, patchSet, slotsOf, tagValue,
+  CR_STEPS, DEFENSE_FIELDS, PATCH_FIELDS, SCORES, SPEEDS, applyCreaturePatch, bonusListText, cleanName, crOf, defenseNames,
+  isEmptyPatch, parseBonusList, parseList, patchSet, slotsOf, tagValue,
 } from '../../engine/creaturePatch';
+import { DAMAGE_TYPES } from '../../engine/playEffects';
 import { validateFormula } from '../../engine/dice';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './CreatureEditor.module.css';
 
 const SCORE_LABEL = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const CONDITION_OPTIONS = ['blinded', 'charmed', 'deafened', 'exhaustion', 'frightened', 'grappled', 'incapacitated', 'invisible', 'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious'];
+
+/** A lista do patch, ou null quando ficou vazia ("nenhuma"). */
+const listOrNone = (values) => (Object.keys(values).length ? values : null);
+/** O aviso do que o campo não entendeu. */
+const unknownNote = (unknown) => (unknown.length ? `Not understood: ${unknown.join(', ')}` : null);
 
 /** O texto de uma linha quando as entradas dela são só texto; senão null. */
 function textOf(item) {
@@ -59,6 +76,57 @@ function NumberRow({ label, value, edited, onChange, onReset, min = 0, max = 999
         {edited && <Button size="xs" variant="link" onClick={onReset}>Reset</Button>}
       </span>
       <Stepper value={value} min={min} max={max} onChange={onChange} ariaLabel={label} size="md" />
+    </div>
+  );
+}
+
+/** Um texto em lista ("Dex +4, Wis +2"), guardado ao sair do campo; `check` diz o que não foi entendido. */
+function TextRow({ label, value, edited, onCommit, onReset, check = null, placeholder = '' }) {
+  const [text, setText] = useState(value);
+  const problem = check ? check(text) : null;
+  return (
+    <div className={styles.field}>
+      <span className={styles.rowLabel}>
+        {label}
+        {edited && <Tag tone="info">Edited</Tag>}
+        {edited && <Button size="xs" variant="link" onClick={onReset}>Reset</Button>}
+      </span>
+      <input
+        className={styles.input}
+        value={text}
+        placeholder={placeholder}
+        aria-label={label}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => text !== value && onCommit(text)}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      {problem && <span className={styles.warn}>{problem}</span>}
+    </div>
+  );
+}
+
+/** Uma defesa (resistências, imunidades...) em Chips que ligam e desligam. */
+function DefenseRow({ label, options, chosen, edited, onChange, onReset }) {
+  const extra = chosen.filter((c) => !options.includes(c));
+  return (
+    <div className={styles.field}>
+      <span className={styles.rowLabel}>
+        {label}
+        {edited && <Tag tone="info">Edited</Tag>}
+        {edited && <Button size="xs" variant="link" onClick={onReset}>Reset</Button>}
+      </span>
+      <div className={styles.chips} role="group" aria-label={label}>
+        {[...options, ...extra].map((o) => (
+          <Chip
+            key={o}
+            size="sm"
+            active={chosen.includes(o)}
+            onClick={() => onChange(chosen.includes(o) ? chosen.filter((c) => c !== o) : [...chosen, o])}
+          >
+            {o.replace(/^./, (c) => c.toUpperCase())}
+          </Chip>
+        ))}
+      </div>
     </div>
   );
 }
@@ -191,6 +259,77 @@ export default function CreatureEditor({ raw, patch, onChange }) {
         ))}
         {SCORES.map((k) => (
           <NumberRow key={k} label={SCORE_LABEL[k]} value={shown[k] ?? 10} min={1} max={30} edited={patch.scores?.[k] != null} onChange={(v) => set(['scores', k], v)} onReset={() => set(['scores', k], undefined)} />
+        ))}
+        <div className={styles.row}>
+          <span className={styles.rowLabel}>
+            Challenge rating
+            {patch.cr != null && <Tag tone="info">Edited</Tag>}
+            {patch.cr != null && <Button size="xs" variant="link" onClick={() => set(['cr'], undefined)}>Reset</Button>}
+          </span>
+          <Stepper
+            value={Math.max(0, CR_STEPS.indexOf(crOf(shown)))}
+            min={0}
+            max={CR_STEPS.length - 1}
+            editable={false}
+            format={(i) => CR_STEPS[i]}
+            onChange={(i) => set(['cr'], CR_STEPS[i])}
+            ariaLabel="Challenge rating"
+            size="md"
+          />
+        </div>
+      </section>
+
+      <section className={styles.card} key={`profs:${epoch}`}>
+        <h2 className={styles.title}>Proficiencies and senses</h2>
+        <TextRow
+          label="Saving throws"
+          value={bonusListText(shown.save, 'save')}
+          placeholder="Dex +4, Wis +2"
+          edited={patch.save !== undefined}
+          check={(t) => unknownNote(parseBonusList(t, 'save').unknown)}
+          onCommit={(t) => set(['save'], listOrNone(parseBonusList(t, 'save').values))}
+          onReset={() => { setEpoch(epoch + 1); set(['save'], undefined); }}
+        />
+        <TextRow
+          label="Skills"
+          value={bonusListText(shown.skill, 'skill')}
+          placeholder="Perception +5, Stealth +6"
+          edited={patch.skill !== undefined}
+          check={(t) => unknownNote(parseBonusList(t, 'skill').unknown)}
+          onCommit={(t) => set(['skill'], listOrNone(parseBonusList(t, 'skill').values))}
+          onReset={() => { setEpoch(epoch + 1); set(['skill'], undefined); }}
+        />
+        <TextRow
+          label="Senses"
+          value={(shown.senses ?? []).join(', ')}
+          placeholder="darkvision 60 ft., blindsight 10 ft."
+          edited={patch.senses !== undefined}
+          onCommit={(t) => set(['senses'], parseList(t).length ? parseList(t) : null)}
+          onReset={() => { setEpoch(epoch + 1); set(['senses'], undefined); }}
+        />
+        <NumberRow label="Passive Perception" value={shown.passive ?? 10} min={1} max={40} edited={patch.passive != null} onChange={(v) => set(['passive'], v)} onReset={() => set(['passive'], undefined)} />
+        <TextRow
+          label="Languages"
+          value={(shown.languages ?? []).join(', ')}
+          placeholder="Common, Draconic"
+          edited={patch.languages !== undefined}
+          onCommit={(t) => set(['languages'], parseList(t).length ? parseList(t) : null)}
+          onReset={() => { setEpoch(epoch + 1); set(['languages'], undefined); }}
+        />
+      </section>
+
+      <section className={styles.card}>
+        <h2 className={styles.title}>Defenses</h2>
+        {DEFENSE_FIELDS.map(([key, label]) => (
+          <DefenseRow
+            key={key}
+            label={label}
+            options={key === 'conditionImmune' ? CONDITION_OPTIONS : DAMAGE_TYPES}
+            chosen={defenseNames(shown, key)}
+            edited={patch[key] !== undefined}
+            onChange={(list) => set([key], list.length ? list : null)}
+            onReset={() => set([key], undefined)}
+          />
         ))}
       </section>
 

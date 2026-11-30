@@ -13,6 +13,8 @@
 //   clamp(n, min, max), round(n, decimals), fmt(n, decimals): a conta.
 //   Stepper(props): o controle. `size`: 'sm' (padrão, na linha de uma lista), 'md'
 //     (rodapé e linha de destaque: a altura de um controle, 40 px) ou 'lg' (painel).
+//     `format(value)` muda o texto mostrado quando o número não é editável (o ND do editor da criatura anda por
+//     índice e mostra 1/2).
 //
 // DECISÕES E ARMADILHAS
 //   - Os tamanhos (DDL-0303, fase U1) são classes que só definem as variáveis
@@ -72,6 +74,7 @@ export default function Stepper({
   decimals = 0,
   maxDigits,
   editable = true,
+  format = null,
   onMinReached,
   disabled = false,
   ariaLabel = 'Value',
@@ -160,7 +163,7 @@ export default function Stepper({
         />
       ) : (
         <AnimatedNumber value={value} className={styles.number}>
-          {fmt(value, decimals)}
+          {format ? format(value) : fmt(value, decimals)}
         </AnimatedNumber>
       )}
       <button

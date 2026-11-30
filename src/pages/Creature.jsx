@@ -19,7 +19,10 @@
 //
 // DECISÕES E ARMADILHAS
 //   - O bloco vem do bestiário da fonte configurada (useBestiary): com o SRD embutido só as criaturas do
-//     SRD existem; uma criatura que a fonte não tem mostra o aviso, nunca uma ficha vazia.
+//     SRD existem; uma criatura que a fonte não tem mostra o aviso, nunca uma ficha vazia. O NPC feito em branco
+//     traz o bloco próprio (`npc.block`, DDL-0377) e não depende do bestiário.
+//   - Na cena, o `gid` pode ser um membro separado (`m:Ogre|XMM#2`, DDL-0376): a página abre o grupo dele já nesse
+//     membro (`initialMember`).
 //   - O modo vem do endereço e viaja, como na aventura e na cena (DDL-0361); o voltar sobe um nível.
 //   - Os hooks rodam sempre (cena ou não): sem `sid`, o useScenePlay vive na memória e o elenco é o
 //     de uma criatura só (soloCast).
@@ -108,7 +111,9 @@ export default function Creature() {
     const [name, source] = decodeURIComponent(ref ?? '').split('|');
     return { name, source };
   })() : null;
-  const base = !inScene && target && !bestiary.loading ? pickCreature(bestiary.list, target.name, target.source) : null;
+  const base = inScene ? null
+    : npc?.block ? { ...npc.block, name: npc.name || npc.block.name }
+      : target && !bestiary.loading ? pickCreature(bestiary.list, target.name, target.source) : null;
   const stored = kind === 'npc' ? npc?.patch : patchFor({ kind: 'monster', ref: target }, adventure);
   const patch = (kind === 'monster' ? monsterDraft : null) ?? stored ?? EMPTY;
   const raw = base ? applyCreaturePatch(base, patch) : null;
@@ -259,7 +264,7 @@ export default function Creature() {
         <>
           <IdentityBlock
             {...(kind === 'npc' ? identityOf(npc) : { name: raw.name })}
-            sub={kind === 'npc' ? `${raw.name} · ${raw.source}` : raw.source}
+            sub={kind === 'npc' ? (npc?.block ? 'Custom stat block' : `${raw.name} · ${raw.source}`) : raw.source}
           />
           <TabBar items={['Edit', 'Stat block'].map((t) => ({ id: t, label: t }))} active={buildTab} onChange={setBuildTab} ariaLabel="Creature sections" stick dock />
           <div className={styles.panel}>

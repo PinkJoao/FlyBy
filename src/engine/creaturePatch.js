@@ -10,6 +10,9 @@
 //   O patch:
 //   - `hp` { average, formula }, `ac` (número), `speed` { walk, fly, swim, climb, burrow } (0 tira),
 //     `scores` { str, dex, con, int, wis, cha }: os números do topo;
+//   - `cr` ("1/2"), `save` { dex: 4 } e `skill` { perception: 5 } (a lista inteira; null tira todas), `resist`,
+//     `immune`, `vulnerable`, `conditionImmune`, `senses`, `languages` (listas inteiras; null = nenhuma) e
+//     `passive` (DDL-0377);
 //   - `remove` [id], `duplicate` { id: quantas }: as linhas das seções;
 //   - `items` { id: { name, text, hit, damage, dc } }: uma linha mudada (o nome, o texto inteiro, o
 //     bônus do `{@hit}`, a fórmula do primeiro `{@damage}`, a CD de cada `{@dc}`).
@@ -17,6 +20,9 @@
 //
 // FUNÇÕES
 //   isEmptyPatch(patch): o patch não muda nada.
+//   crOf(raw), bonusListText(obj, kind), defenseNames(raw, key): o ND, as salvaguardas ou perícias em texto e uma
+//     defesa em nomes simples, para o editor; signedText(n): "+4".
+//   parseBonusList(text, kind), parseList(text): o que o mestre digitou ("Dex +4, Wis +2"; "Common, Draconic").
 //   slotsOf(raw, field, patch): as linhas de uma seção depois de tirar e duplicar, com o id de cada uma.
 //   applyCreaturePatch(raw, patch): o bloco mudado (uma cópia; o original nunca muda).
 //   patchSet(patch, path, value): o patch com um valor posto (undefined tira, e os vazios somem).
@@ -32,6 +38,9 @@
 //     (o monstro entra na lista se ainda não estava: é o bestiário da aventura).
 //
 // DECISÕES E ARMADILHAS
+//   - As listas (salvaguardas, perícias, defesas, sentidos, idiomas) vão INTEIRAS para o patch: "sem mudança" é a
+//     chave ausente e "nenhuma" é null (o `prune` guarda o null e tira a lista vazia). Uma defesa com nota no dado
+//     ("from nonmagical attacks") vira o nome simples quando o mestre a muda (DDL-0377).
 //   - O id pelo NOME, não pela posição: uma atualização do dado que reordena as ações não leva o patch para
 //     a linha errada; uma ação que sumiu do dado deixa a entrada do patch sem efeito (e sem erro).
 //   - O nome mudado mantém a marca de recarga do original ("{@recharge 5}"): é dela que a ficha lê a recarga.
@@ -40,11 +49,65 @@
 //     A média escrita antes do dano ("13 ({@damage 2d8 + 4})") acompanha a fórmula nova.
 // -----------------------------------------------------------------------------
 
+import { SKILL_NAME_TO_CODE } from './classData';
+
 export const PATCH_FIELDS = [['trait', 'Traits'], ['action', 'Actions'], ['bonus', 'Bonus Actions'], ['reaction', 'Reactions'], ['legendary', 'Legendary Actions']];
 export const SPEEDS = ['walk', 'fly', 'swim', 'climb', 'burrow'];
 export const SCORES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
+export const DEFENSE_FIELDS = [['resist', 'Resistances'], ['immune', 'Immunities'], ['vulnerable', 'Vulnerabilities'], ['conditionImmune', 'Condition immunities']];
+const LIST_FIELDS = [...DEFENSE_FIELDS.map(([k]) => k), 'senses', 'languages'];
+export const CR_STEPS = ['0', '1/8', '1/4', '1/2', ...Array.from({ length: 30 }, (_, i) => String(i + 1))];
+const ABILITY_KEYS = { str: 'str', strength: 'str', dex: 'dex', dexterity: 'dex', con: 'con', constitution: 'con', int: 'int', intelligence: 'int', wis: 'wis', wisdom: 'wis', cha: 'cha', charisma: 'cha' };
+
 const RECHARGE = /\s*[{]@recharge[^}]*[}]/;
+/** "+4" ou "-1". */
+const signedText = (n) => (Number(n) >= 0 ? `+${Math.trunc(Number(n))}` : String(Math.trunc(Number(n))));
+
+/** O ND do bloco como texto ("1/2"; o de fora do covil quando o bloco tem `{ cr, lair }`). */
+export function crOf(raw) {
+  const cr = raw?.cr;
+  return cr && typeof cr === 'object' ? String(cr.cr ?? '0') : cr != null ? String(cr) : '0';
+}
+
+/** As salvaguardas ou perícias do bloco como texto ("Dex +4, Wis +2"). */
+export function bonusListText(obj, kind) {
+  return Object.entries(obj ?? {})
+    .filter(([k]) => kind !== 'skill' || SKILL_NAME_TO_CODE[k.toLowerCase()])
+    .map(([k, v]) => `${kind === 'save' ? k.replace(/^./, (c) => c.toUpperCase()) : k.split(' ').map((w) => (w === 'of' ? w : w.replace(/^./, (c) => c.toUpperCase()))).join(' ')} ${String(v).trim()}`)
+    .join(', ');
+}
+
+/**
+ * Lê "Dex +4, Wis +2" (salvaguardas) ou "Perception +5, Stealth +6" (perícias) do que o mestre digitou.
+ * @returns {{ values: Record<string, number>, unknown: string[] }} `unknown` são os pedaços que não viraram nada.
+ */
+export function parseBonusList(text, kind) {
+  const values = {};
+  const unknown = [];
+  for (const piece of String(text ?? '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean)) {
+    const m = piece.match(/^(.+?)\s*([+-]\s*\d+)$/);
+    const name = (m?.[1] ?? '').trim().toLowerCase();
+    const key = kind === 'save' ? ABILITY_KEYS[name] : SKILL_NAME_TO_CODE[name] ? name : null;
+    if (!m || !key) {
+      unknown.push(piece);
+      continue;
+    }
+    values[key] = Number(m[2].replace(/\s/g, ''));
+  }
+  return { values, unknown };
+}
+
+/** Uma lista separada por vírgulas ("Common, Draconic"), sem os vazios. */
+export function parseList(text) {
+  return String(text ?? '').split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+}
+
+/** As entradas de uma defesa do bloco como nomes simples (a de objeto, pelos tipos que ela nomeia). */
+export function defenseNames(raw, key) {
+  const flat = (list) => (list ?? []).flatMap((x) => (typeof x === 'string' ? [x] : x?.special ? [] : flat(x?.[key])));
+  return [...new Set(flat(raw?.[key]).map((t) => t.toLowerCase()))];
+}
 
 /** O nome sem a marca de recarga. */
 export const cleanName = (name) => String(name ?? '').replace(RECHARGE, '').trim();
@@ -193,6 +256,19 @@ export function applyCreaturePatch(raw, patch) {
     out.speed = speed;
   }
   for (const k of SCORES) if (patch.scores?.[k] != null) out[k] = Math.trunc(patch.scores[k]);
+  if (patch.cr != null) out.cr = String(patch.cr);
+  for (const k of ['save', 'skill']) {
+    if (patch[k] === undefined) continue;
+    const list = Object.entries(patch[k] ?? {});
+    if (list.length) out[k] = Object.fromEntries(list.map(([key, v]) => [key, signedText(v)]));
+    else delete out[k];
+  }
+  for (const k of LIST_FIELDS) {
+    if (patch[k] === undefined) continue;
+    if (patch[k]?.length) out[k] = [...patch[k]];
+    else delete out[k];
+  }
+  if (patch.passive != null) out.passive = Math.trunc(patch.passive);
   for (const [field] of PATCH_FIELDS) {
     if (!raw[field]) continue;
     out[field] = slotsOf(raw, field, patch).filter((s) => !s.removed).map((s) => editItem(s.item, patch.items?.[s.id]));

@@ -26,6 +26,7 @@
 //   - Tocar numa cena abre a página dela no mesmo modo (Scene.jsx, DDL-0366).
 //   - Monsters mostra também os monstros das cenas ("In: <cena>"), que só saem tirando-os da cena.
 //   - Um NPC ou monstro com o bloco mudado (M5) diz "edited"; tirar um monstro mudado pede confirmação.
+//   - "+ Blank NPC" (DDL-0377) cria um NPC com o bloco de partida (blankNpcBlock) e abre o editor dele em Build.
 //   - As cenas e os NPCs moram nas próprias tabelas e são lidos pelo repositório aqui, sem store:
 //     só esta página os mostra.
 // -----------------------------------------------------------------------------
@@ -50,7 +51,7 @@ import creatureEntity from '../../selector/entities/creature';
 import useBestiary from '../../hooks/useBestiary';
 import { useData } from '../../data/dataContext';
 import { listNpcs, listScenes, removeNpc, removeScene, saveNpc, saveScene } from '../../data/adventureRepo';
-import { createNpc, createPlayer, createScene } from '../../schema/adventure';
+import { blankNpcBlock, createNpc, createPlayer, createScene } from '../../schema/adventure';
 import { isEmptyPatch } from '../../engine/creaturePatch';
 import roster from '../../pages/Home.module.css';
 import styles from './AdventureTabs.module.css';
@@ -332,6 +333,12 @@ export function NpcsTab({ adventureId, play }) {
     await saveNpc({ ...n, name });
     reload();
   };
+  /** Um NPC em branco: um bloco simples que o mestre preenche no editor (DDL-0377). */
+  const addBlank = async () => {
+    const npc = createNpc(adventureId, { name: 'New NPC', block: blankNpcBlock('New NPC') });
+    await saveNpc(npc);
+    navigate(`/adventure/${adventureId}/creature/npc/${npc.id}`);
+  };
   const askRemove = async (n) => {
     const ok = await confirm({ title: 'Delete NPC', message: `Delete "${n.name || 'Unnamed'}"?`, confirmLabel: 'Delete', danger: true });
     if (!ok) return;
@@ -341,13 +348,13 @@ export function NpcsTab({ adventureId, play }) {
 
   return (
     <div className={styles.stack}>
-      {npcs.length === 0 && <p className={styles.muted}>{play ? 'No NPCs yet. Add them in Build.' : 'An NPC starts from a stat block of the bestiary, with its own name.'}</p>}
+      {npcs.length === 0 && <p className={styles.muted}>{play ? 'No NPCs yet. Add them in Build.' : 'An NPC starts from a stat block of the bestiary with its own name, or blank, with a plain stat block you fill in.'}</p>}
       <ul className={roster.list}>
         {npcs.map((n) => (
           <CreatureRow
             key={n.id}
             name={n.name}
-            sub={n.creature ? `${n.creature.name} · ${n.creature.source}${isEmptyPatch(n.patch) ? '' : ' · edited'}` : 'No stat block'}
+            sub={n.creature ? `${n.creature.name} · ${n.creature.source}${isEmptyPatch(n.patch) ? '' : ' · edited'}` : n.block ? `Custom stat block${isEmptyPatch(n.patch) ? '' : ' · edited'}` : 'No stat block'}
             onOpen={() => navigate(`/adventure/${adventureId}${play ? '/play' : ''}/creature/npc/${n.id}`)}
             menu={play ? null : [
               { label: 'Rename', onClick: () => rename(n) },
@@ -357,9 +364,14 @@ export function NpcsTab({ adventureId, play }) {
         ))}
       </ul>
       {!play && (
-        <Button onPage onClick={() => { want(); setPicking(true); }}>
-          <Icon name="plus" /> NPC
-        </Button>
+        <div className={styles.buttons}>
+          <Button onPage onClick={() => { want(); setPicking(true); }}>
+            <Icon name="plus" /> NPC
+          </Button>
+          <Button onPage onClick={addBlank} title="An NPC with a plain stat block you fill in">
+            <Icon name="plus" /> Blank NPC
+          </Button>
+        </div>
       )}
       {picking && (
         <SelectorPanel

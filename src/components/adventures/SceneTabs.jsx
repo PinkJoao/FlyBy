@@ -21,7 +21,8 @@
 //   - Do jogador só se mostra o nome e o nível (DDL-0364): o Cast não guarda nada dele; todo o
 //     grupo da aventura entra na cena.
 //   - O XP de cada monstro vem do bloco no bestiário (carregado sob demanda); antes de carregar, a
-//     soma espera em vez de mostrar zero.
+//     soma espera em vez de mostrar zero. O bloco leva o patch (xpOf, npcXp): o ND mudado no editor conta, e o NPC
+//     em branco entra pelo bloco próprio (DDL-0377).
 //   - O orçamento vem dos dados configurados (budgetTable); sem a tabela do XDMG (só o SRD) a faixa
 //     mostra a soma e diz de onde vem o resto.
 //   - Os cards usam o CSS da lista da Home e das abas da aventura (§6.4 do manual).
@@ -44,6 +45,7 @@ import itemEntity from '../../selector/entities/item';
 import useBestiary from '../../hooks/useBestiary';
 import { useData } from '../../data/dataContext';
 import { budgetTable, creatureXp, difficulty, partyBudget } from '../../engine/encounterXp';
+import { applyCreaturePatch, patchFor } from '../../engine/creaturePatch';
 import tabs from './AdventureTabs.module.css';
 import roster from '../../pages/Home.module.css';
 
@@ -158,9 +160,20 @@ export function CastTab({ scene, adventure, npcs, play, saveNow }) {
   const budget = partyBudget(adventure.party, table);
 
   const ready = !bestiary.loading;
+  /** O XP de um monstro com o patch da aventura (o ND mudado no editor conta, DDL-0377). */
+  const xpOf = (ref) => {
+    if (!ready) return null;
+    const base = pickCreature(bestiary.list, ref.name, ref.source);
+    return base ? creatureXp(applyCreaturePatch(base, patchFor({ kind: 'monster', ref }, adventure))) : 0;
+  };
+  /** O XP de um NPC: o bloco dele (do bestiário ou em branco) com o patch. */
+  const npcXp = (n) => {
+    const base = n.block ?? (n.creature ? pickCreature(bestiary.list, n.creature.name, n.creature.source) : null);
+    return base ? creatureXp(applyCreaturePatch(base, n.patch)) : 0;
+  };
   const total = ready
-    ? monsters.reduce((sum, p) => sum + creatureXp(pickCreature(bestiary.list, p.ref.name, p.ref.source)) * p.count, 0)
-      + npcs.filter((n) => npcIds.includes(n.id) && n.creature).reduce((sum, n) => sum + creatureXp(pickCreature(bestiary.list, n.creature.name, n.creature.source)), 0)
+    ? monsters.reduce((sum, p) => sum + (xpOf(p.ref) ?? 0) * p.count, 0)
+      + npcs.filter((n) => npcIds.includes(n.id)).reduce((sum, n) => sum + npcXp(n), 0)
     : null;
 
   const setCount = (key, count) => saveNow({ participants: withMonsters(scene, monsters.map((p) => (keyOf(p.ref) === key ? { ...p, count } : p))) });
@@ -176,7 +189,6 @@ export function CastTab({ scene, adventure, npcs, play, saveNow }) {
         ? scene.participants.filter((p) => !(p.kind === 'npc' && p.ref === id))
         : [...scene.participants, { kind: 'npc', ref: id }],
     });
-  const xpOf = (ref) => (ready ? creatureXp(pickCreature(bestiary.list, ref.name, ref.source)) : null);
   const shortcuts = adventure.monsters.filter((m) => !monsters.some((p) => keyOf(p.ref) === keyOf(m)));
 
   return (

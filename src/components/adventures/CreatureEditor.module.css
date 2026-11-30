@@ -5,6 +5,7 @@
  *   .editor, .top, .note: a coluna, a nota do topo e o "Reset all".
  *   .card, .title: um card por grupo (Numbers e cada seção do bloco).
  *   .row, .rowLabel: um número com o rótulo (e a Tag e o Reset do lado dele) e o Stepper.
+ *   .field, .chips: um campo em coluna (o texto em lista, uma defesa) e os Chips de uma defesa (DDL-0377).
  *   .items, .item, .removed, .itemHead, .itemButtons: as linhas de uma seção; a tirada fica riscada.
  *   .numbers, .mini: o ataque, o dano e a CD de uma linha.
  *   .input, .text, .preview, .warn: os campos, o texto lido e o aviso da fórmula.
@@ -55,6 +56,18 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .rowLabel {

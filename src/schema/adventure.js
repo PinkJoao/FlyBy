@@ -17,7 +17,8 @@
 //   copyAdventureFile(file): a cópia que o import grava, com ids novos e as referências aos NPCs
 //     trocadas; lança erro se não for um arquivo de aventura do FlyBy.
 //   createNpc(adventureId, opts), migrateNpc(raw): um NPC da aventura (bloco do
-//     bestiário com patch, ou um personagem do lado Characters).
+//     bestiário com patch, um bloco próprio feito em branco, ou um personagem do lado Characters).
+//   blankNpcBlock(name): o bloco de partida de um NPC em branco (DDL-0377).
 //   createScene(adventureId, opts), migrateScene(raw): uma cena (cenário, imagens,
 //     participantes, itens, se já foi jogada, as DM notes da cena), na ordem da aventura.
 //
@@ -31,7 +32,9 @@
 //     multiplayer (o código guardado em `parked/`); um `characterIds` antigo é descartado no migrate.
 //   - Npc.creature: `{ name, source }` de uma criatura do bestiário; Npc.patch: as
 //     mudanças pontuais sobre ela (engine/creaturePatch, DDL-0370), nunca a cópia do bloco. Npc.characterId:
-//     um personagem do builder como NPC (A2); os dois são exclusivos.
+//     um personagem do builder como NPC (A2); os dois são exclusivos. Npc.block: o bloco de um NPC feito em
+//     branco (DDL-0377), no formato do 5etools, só quando não há `creature` (não há bestiário a referenciar: o bloco
+//     É a decisão do mestre); o patch muda ele como muda o do bestiário.
 //   - Scene.participants: `{ kind: 'character'|'npc'|'monster', ref, count }`; `ref` é o
 //     id do personagem ou do NPC, ou `{ name, source }` do monstro; `count` só no monstro.
 //     Scene.items: `{ name, source, quantity, givenTo }` (o tesouro, A3).
@@ -126,7 +129,7 @@ export function partyLevels(party) {
  * @param {string} adventureId
  * @param {{ name?: string, creature?: {name: string, source: string}|null, characterId?: string|null }} [opts]
  */
-export function createNpc(adventureId, { name = '', creature = null, characterId = null } = {}) {
+export function createNpc(adventureId, { name = '', creature = null, block = null, characterId = null } = {}) {
   return {
     id: makeId(),
     adventureId,
@@ -134,8 +137,32 @@ export function createNpc(adventureId, { name = '', creature = null, characterId
     img: null,
     notes: '',
     creature: characterId ? null : creature,
+    block: characterId || creature ? null : block,
     patch: {},
     characterId,
+  };
+}
+
+/**
+ * O bloco de um NPC feito em branco (DDL-0377), no formato do 5etools: um humanoide médio comum, com um ataque e um
+ * traço que o mestre renomeia, muda e duplica no editor (a ação do zero ainda não existe).
+ * @param {string} [name]
+ */
+export function blankNpcBlock(name = 'New NPC') {
+  return {
+    name,
+    source: 'Custom',
+    size: ['M'],
+    type: 'humanoid',
+    ac: [10],
+    hp: { average: 9, formula: '2d8' },
+    speed: { walk: 30 },
+    str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10,
+    passive: 10,
+    languages: ['Common'],
+    cr: '0',
+    trait: [{ name: 'Trait', entries: ['Describe what this creature can do, or remove this trait.'] }],
+    action: [{ name: 'Attack', entries: ['{@atkr m} {@hit 2}, reach 5 ft. {@h}3 ({@damage 1d6}) Bludgeoning damage.'] }],
   };
 }
 
@@ -147,6 +174,7 @@ export function migrateNpc(raw) {
   const creature = !characterId && src.creature && typeof src.creature === 'object' && str(src.creature.name)
     ? { name: src.creature.name, source: str(src.creature.source) }
     : null;
+  const block = !characterId && !creature && src.block && typeof src.block === 'object' && !Array.isArray(src.block) ? src.block : null;
   return {
     ...base,
     ...src,
@@ -155,6 +183,7 @@ export function migrateNpc(raw) {
     img: str(src.img) || null,
     notes: str(src.notes),
     creature,
+    block,
     patch: patchOf(src.patch) ?? {},
     characterId,
   };

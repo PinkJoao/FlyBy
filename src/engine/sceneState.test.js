@@ -18,8 +18,9 @@ import { recordEvent, undoEvent } from './playState';
 import {
   applySceneEvent, conditionRoll, createSceneDoc, currentSceneState, defensesOf, emptySceneState, endCombatEvent,
   healEvent, hurtEvent, initiativeOrder, markEvent, memberView, nextTurnEvent, normalizeSceneDoc, playerNoteEvent,
-  rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent,
+  rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent, damageRollEvent, memberRollEffects,
 } from './sceneState';
+import { applyEffects } from './playEffects';
 
 const apply = (state, event) => applySceneEvent(state, event);
 const rngOf = (values) => sequenceRng(values);
@@ -96,6 +97,27 @@ describe('conditions on rolls', () => {
     expect(e.kind).toBe('attack');
     expect(e.rolls).toMatchObject({ mode: 'disadvantage', natural: 4, total: 10 });
     expect(e.payload.effects).toEqual(['Poisoned']);
+  });
+
+  it('takes the roll dialog: advantage cancels the condition, the free bonus adds, the unticked condition does not count', () => {
+    const effects = memberRollEffects(['Poisoned'], { kind: 'attack' });
+    expect(effects).toEqual([expect.objectContaining({ id: 'cond:poisoned:attack', dis: 1, defaultOn: true })]);
+    const both = testEvent({ label: 'Ogre: Greatclub', bonus: 6, kind: 'attack', conditions: ['Poisoned'], options: { mode: 'advantage', bonus: '2', applied: applyEffects(effects) }, rng: rngOf([15, 4]) });
+    expect(both.rolls).toMatchObject({ mode: 'normal', natural: 15, total: 23 });
+    const off = testEvent({ label: 'Ogre: Greatclub', bonus: 6, kind: 'attack', conditions: ['Poisoned'], options: { mode: 'advantage', applied: applyEffects(effects, []) }, rng: rngOf([4, 15]) });
+    expect(off.rolls).toMatchObject({ mode: 'advantage', natural: 15, total: 21 });
+    expect(off.payload.effects).toEqual([]);
+  });
+
+  it('keeps dice rolled at the table, so the roll does not animate', () => {
+    const e = testEvent({ label: 'Ogre: Strength save', bonus: 4, kind: 'save', ability: 'str', options: { manual: [17] } });
+    expect(e.rolls).toMatchObject({ natural: 17, total: 21, physical: true });
+  });
+
+  it('rolls damage with the free bonus and the critical from the dialog', () => {
+    const e = damageRollEvent({ label: 'Ogre: Greatclub damage', damage: [{ formula: '2d8+4', type: 'bludgeoning' }], critical: true, options: { bonus: '1' }, rng: rngOf([1, 2, 3, 4]) });
+    expect(e.rolls.total).toBe(1 + 2 + 3 + 4 + 4 + 1);
+    expect(e.payload.critical).toBe(true);
   });
 });
 

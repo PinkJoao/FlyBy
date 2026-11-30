@@ -24,6 +24,7 @@
 //     defensesOf(stats): as defesas do bloco como listas de tipos (o formato do playHealth).
 //     initiativeOrder(state, groups): os grupos com iniciativa, da maior para a menor.
 //     conditionRoll(conditions, roll): a vantagem, a desvantagem e a falha automática das condições.
+//     memberRollEffects(conditions, roll): as mesmas condições como efeitos do diálogo de rolagem do jogador.
 //     rechargeKeys(stats): as ações com recarga, pela chave do gasto.
 //   Eventos (o que a tela grava)
 //     testEvent(opts): um teste de d20 (ataque, teste, salvaguarda, iniciativa) de um membro.
@@ -50,12 +51,21 @@
 //   - As condições mudam a rolagem pelas CONDITIONS do play mode (engine/playEffects): o `includes`
 //     (Paralyzed traz Incapacitated) é seguido; a Exhaustion ainda não tem conta aqui.
 //   - Na iniciativa, o empate fica com quem tem o bônus maior, depois com a ordem do elenco.
+//   - testEvent e damageRollEvent recebem as `options` do diálogo de rolagem do jogador (DDL-0375): o modo (vantagem e
+//     desvantagem somam às das condições, como no play mode), o bônus livre e os dados da mesa (`manual`), pelos
+//     mesmos bonusParts, modeFlags e rngFor do engine/playActions. A parte fixa leva o nome que o jogo usa
+//     (PART_LABEL), e o d20 em destaque a mostra. Com o diálogo, as condições chegam como efeitos já escolhidos
+//     (`options.applied`, de memberRollEffects + applyEffects): o mestre pode desligar uma; sem ele (o atalho com Shift,
+//     a iniciativa do começo do combate) valem todas, pelo conditionRoll.
 // -----------------------------------------------------------------------------
 
 import { d20Test, rollFormula, rollParts } from './dice';
 import { adjustDamage, saveDamage, traitFor } from './playHealth';
-import { CONDITIONS, conditionId } from './playEffects';
+import { CONDITIONS, conditionEffects, conditionId } from './playEffects';
 import { makeEvent } from './playState';
+import { bonusParts, modeFlags, rngFor } from './playActions';
+
+const PART_LABEL = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
 
 export const SCENE_DOC_VERSION = 1;
 
@@ -251,31 +261,43 @@ export function rechargeKeys(stats) {
 }
 
 /**
- * Um teste de d20 de um membro: ataque, teste, salvaguarda ou iniciativa.
- * @param {{ label: string, bonus: number, kind: 'attack'|'check'|'save'|'initiative', ability?: string, conditions?: string[], payload?: object, rng?: Function, now?: Date }} opts
+ * Os efeitos das condições de um membro numa rolagem, no formato do diálogo de rolagem do jogador (sem a exaustão).
+ * @param {string[]} conditions os nomes das condições do membro.
+ * @param {{ kind: 'attack'|'check'|'save'|'initiative', ability?: string }} roll
  */
-export function testEvent({ label, bonus, kind, ability, conditions = [], payload = {}, rng, now = new Date() }) {
-  const effects = conditionRoll(conditions, { kind, ability });
+export function memberRollEffects(conditions, roll) {
+  return conditionEffects({ conditions: Object.fromEntries((conditions ?? []).map((n) => [conditionId(n), 1])) }, roll, { exhaustion: false });
+}
+
+/**
+ * Um teste de d20 de um membro: ataque, teste, salvaguarda ou iniciativa.
+ * @param {{ label: string, bonus: number, kind: 'attack'|'check'|'save'|'initiative', ability?: string, conditions?: string[], options?: object, payload?: object, rng?: Function, now?: Date }} opts
+ */
+export function testEvent({ label, bonus, kind, ability, conditions = [], options = {}, payload = {}, rng, now = new Date() }) {
+  const a = options.applied;
+  const effects = a ? { advantage: a.advantage, disadvantage: a.disadvantage, autoFail: a.autoFail, labels: a.labels } : conditionRoll(conditions, { kind, ability });
+  const mode = modeFlags(options.mode);
   const rolls = d20Test({
-    parts: [{ label: 'Bonus', formula: num(bonus) }],
-    advantage: effects.advantage,
-    disadvantage: effects.disadvantage,
-    ...(rng ? { rng } : {}),
+    parts: [{ label: PART_LABEL[kind] ?? 'Modifier', formula: num(bonus) }, ...bonusParts(options)],
+    advantage: effects.advantage + mode.advantage,
+    disadvantage: effects.disadvantage + mode.disadvantage,
+    physical: (options.manual ?? []).some((v) => Number.isFinite(v)),
+    rng: rngFor(options, rng),
   });
   return makeEvent(kind === 'attack' ? 'attack' : 'check', {
     label,
     rolls,
-    payload: { ...payload, effects: effects.labels, ...(effects.autoFail ? { autoFail: true } : {}) },
+    payload: { ...payload, mode: rolls.mode, effects: effects.labels, ...(effects.autoFail ? { autoFail: true } : {}) },
   }, now);
 }
 
 /**
  * A rolagem de dano de uma ação (todas as partes dela; o crítico dobra os dados).
- * @param {{ label: string, damage: { formula: string, type?: string }[], critical?: boolean, payload?: object, rng?: Function, now?: Date }} opts
+ * @param {{ label: string, damage: { formula: string, type?: string }[], critical?: boolean, options?: object, payload?: object, rng?: Function, now?: Date }} opts
  */
-export function damageRollEvent({ label, damage, critical = false, payload = {}, rng, now = new Date() }) {
-  const parts = damage.map((d) => ({ label: d.type ? cap(d.type) : 'Damage', formula: d.formula }));
-  const rolls = rollParts(parts, { critical, ...(rng ? { rng } : {}) });
+export function damageRollEvent({ label, damage, critical = false, options = {}, payload = {}, rng, now = new Date() }) {
+  const parts = [...damage.map((d) => ({ label: d.type ? cap(d.type) : 'Damage', formula: d.formula })), ...bonusParts(options)];
+  const rolls = rollParts(parts, { critical, rng: rngFor(options, rng) });
   const types = [...new Set(damage.map((d) => d.type).filter(Boolean))];
   return makeEvent('damageRoll', { label, rolls, payload: { ...payload, types, critical } }, now);
 }

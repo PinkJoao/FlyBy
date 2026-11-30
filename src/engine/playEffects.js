@@ -21,6 +21,8 @@
 //       doença no estado, e o nome dela de volta.
 //   Rolagens
 //     rollEffects(state, catalog, roll): o que se aplica a uma rolagem.
+//     conditionEffects(state, roll, opts): só as condições (a primeira parte do rollEffects), que a
+//       cena do mestre usa sobre os nomes do membro, sem a exaustão (DDL-0375).
 //     applyEffects(effects, enabledIds): vantagem, desvantagem, partes, piso,
 //       limiar de crítico, falha automática e gastos do que ficou ligado; `oncePerCast`, os ids
 //       do que vale numa rolagem de dano por lançamento.
@@ -480,13 +482,12 @@ function matches(targets, roll) {
 const D20_KINDS = new Set(['attack', 'check', 'save', 'initiative', 'deathSave', 'concentration']);
 
 /**
- * O que se aplica a uma rolagem.
- * @param {{ kind: 'attack'|'check'|'save'|'initiative'|'deathSave'|'concentration'|'damage', ability?: string, skill?: string,
- *   proficient?: boolean, attackAbility?: string, weapon?: boolean }} roll
- * @returns {{ id: string, label: string, source: string, adv?: number, dis?: number, part?: object, autoFail?: boolean,
- *   d20Min?: number, critThreshold?: number, note?: string, defaultOn: boolean }[]}
+ * Os efeitos das condições numa rolagem (a parte do rollEffects que a cena do mestre também usa, DDL-0375).
+ * @param {{ conditions?: Record<string, number> }} state
+ * @param {{ kind: string, ability?: string }} roll
+ * @param {{ exhaustion?: boolean }} [opts] sem a exaustão quando quem chama não guarda o nível dela.
  */
-export function rollEffects(state, catalog, roll) {
+export function conditionEffects(state, roll, { exhaustion: withExhaustion = true } = {}) {
   const out = [];
   const { ids, exhaustion } = conditionList(state);
   const asCheck = roll.kind === 'check' || roll.kind === 'initiative';
@@ -503,10 +504,22 @@ export function rollEffects(state, catalog, roll) {
     if (asSave && saveAbility && (c.autoFail ?? []).includes(saveAbility)) out.push({ id: `cond:${id}:fail`, label: `${c.name}: automatic failure`, ...base, autoFail: true });
     if (asSave && saveAbility && (c.saveDis ?? []).includes(saveAbility)) out.push({ id: `cond:${id}:save`, label: c.name, ...base, dis: 1 });
   }
-  if (exhaustion > 0 && D20_KINDS.has(roll.kind)) {
+  if (withExhaustion && exhaustion > 0 && D20_KINDS.has(roll.kind)) {
     out.push({ id: 'cond:exhaustion', label: `Exhaustion ${exhaustion}`, source: 'Exhaustion', part: { label: `Exhaustion ${exhaustion}`, formula: -2 * exhaustion }, defaultOn: true });
   }
+  return out;
+}
 
+/**
+ * O que se aplica a uma rolagem.
+ * @param {{ kind: 'attack'|'check'|'save'|'initiative'|'deathSave'|'concentration'|'damage', ability?: string, skill?: string,
+ *   proficient?: boolean, attackAbility?: string, weapon?: boolean }} roll
+ * @returns {{ id: string, label: string, source: string, adv?: number, dis?: number, part?: object, autoFail?: boolean,
+ *   d20Min?: number, critThreshold?: number, note?: string, defaultOn: boolean }[]}
+ */
+export function rollEffects(state, catalog, roll) {
+  const out = conditionEffects(state, roll);
+  const { ids } = conditionList(state);
   for (const m of state.modifiers ?? []) {
     (m.effects ?? []).forEach((e, i) => {
       if (!matches(e.targets, { ...roll, ability: roll.kind === 'concentration' ? 'con' : roll.ability, kind: roll.kind === 'concentration' || roll.kind === 'deathSave' ? 'save' : roll.kind })) return;

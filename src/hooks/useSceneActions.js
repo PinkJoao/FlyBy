@@ -9,20 +9,34 @@
 //
 // FUNÇÕES
 //   useSceneActions({ play, cast }): { order, current, targets, startCombat, nextTurn, endCombat,
-//     openPlayer(group), onDamage(attackKey, opts), actionsOf(event) }.
+//     openPlayer(group), rollTest(opts), onDamage(attackKey, opts), actionsOf(event), rollShow, closeRoll }.
+//     Por dentro: recordRoll(event) grava e anima; applyTo(event) é o "Apply to".
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i".
 //
 // DECISÕES E ARMADILHAS
+//   - As rolagens da criatura passam pelo diálogo do jogador (DDL-0375): o rollDialog com vantagem, desvantagem, o
+//     bônus livre e os dados da mesa; as condições do membro vêm como caixas (memberRollEffects), ligadas, e o mestre
+//     pode desligar uma. Shift rola direto (`quick`). O dano só oferece o crítico numa ação com ataque (canCrit, a
+//     regra do DDL-0248). Depois de gravar, `rollShow` leva o d20 em destaque ou a bandeja, pelas mesmas regras do
+//     play mode (Settings > Dice animation, movimento reduzido, dado da mesa não anima); a página desenha os overlays.
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
 
+import { useState } from 'react';
 import { askApply, askPlayer, askStartCombat } from '../components/adventures/sceneDialogs';
+import { askRoll } from '../components/play/rollDialog';
 import {
-  damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, memberView, nextTurnEvent, playerInitiativeEvent,
-  playerNoteEvent, startCombatEvent,
+  damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, memberRollEffects, memberView, nextTurnEvent,
+  playerInitiativeEvent, playerNoteEvent, startCombatEvent, testEvent,
 } from '../engine/sceneState';
+import { applyEffects } from '../engine/playEffects';
 import { confirm } from '../components/common/dialog';
+import { d20Show, shouldAnimate, shouldTray, trayShow } from '../dice3d/rollShow';
+import { reducedMotion } from '../motion';
+import useSettingsStore from '../store/settingsStore';
+
+const PART_TITLE = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
 
 /** O membro, a seção e o índice de uma chave de ataque ("m:Ogre|XMM#1|actions:0"). */
 export function splitKey(attackKey) {
@@ -38,6 +52,8 @@ export function splitKey(attackKey) {
  */
 export default function useSceneActions({ play, cast }) {
   const state = play.state;
+  const [rollShow, setRollShow] = useState(null);
+  const diceAnimation = useSettingsStore((s) => s.diceAnimation);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
   const current = state?.combat.on ? cast.byId.get(state.combat.turn) ?? null : null;
 
@@ -76,15 +92,55 @@ export default function useSceneActions({ play, cast }) {
     if (res.log) play.record(playerNoteEvent({ state: play.state, player: group.name, ...res.log }));
   };
 
-  const onDamage = (attackKey, { critical = false } = {}) => {
+  /** Grava uma rolagem e mostra o d20 em destaque ou a bandeja, como o play mode do jogador. */
+  const recordRoll = (event) => {
+    play.record(event);
+    const motion = { setting: diceAnimation, reduced: reducedMotion() };
+    const show = d20Show(event);
+    const tray = show ? null : trayShow(event);
+    if (shouldAnimate(show, motion)) setRollShow({ show, event, kind: 'd20' });
+    else if (shouldTray(tray, motion)) setRollShow({ show: tray, event, kind: 'tray' });
+  };
+
+  /**
+   * Um teste de d20 de um membro, pelo diálogo de rolagem do jogador (Shift rola direto).
+   * @param {{ title: string, label: string, kind: 'attack'|'check'|'save'|'initiative', bonus: number, ability?: string, conditions?: string[], payload?: object, quick?: boolean }} opts
+   */
+  const rollTest = async ({ title, label, kind, bonus, ability, conditions = [], payload = {}, quick = false }) => {
+    const effects = memberRollEffects(conditions, { kind, ability });
+    let options = {};
+    if (!quick) {
+      const res = await askRoll({ title, kind: 'd20', parts: [{ label: PART_TITLE[kind] ?? 'Modifier', formula: bonus }], rollData: {}, effects });
+      if (!res) return;
+      options = { ...res, applied: applyEffects(effects, res.effectIds) };
+    }
+    recordRoll(testEvent({ label, bonus, kind, ability, conditions, options, payload }));
+  };
+
+  const onDamage = async (attackKey, { critical = false, quick = false } = {}) => {
     const k = splitKey(attackKey);
     const group = cast.byId.get(k.group);
     const action = group?.stats?.[k.section]?.[k.index];
     if (!action?.damage?.length) return;
-    play.record(damageRollEvent({
-      label: `${cast.memberName(group, k.member)}: ${action.name} damage`,
+    const name = `${cast.memberName(group, k.member)}: ${action.name} damage`;
+    let options = { critical };
+    if (!quick) {
+      const res = await askRoll({
+        title: name,
+        kind: 'damage',
+        parts: action.damage.map((d) => ({ label: d.type ? `${d.type[0].toUpperCase()}${d.type.slice(1)}` : 'Damage', formula: d.formula })),
+        rollData: {},
+        defaultCritical: critical,
+        canCrit: !!action.attack,
+      });
+      if (!res) return;
+      options = res;
+    }
+    recordRoll(damageRollEvent({
+      label: name,
       damage: action.damage,
-      critical,
+      critical: !!options.critical,
+      options,
       payload: { attackKey, member: k.member },
     }));
   };
@@ -102,5 +158,7 @@ export default function useSceneActions({ play, cast }) {
 
   const actionsOf = (event) => (event.kind === 'damageRoll' && event.rolls?.total > 0 && targets.length ? [{ label: 'Apply to', primary: true, onClick: () => applyTo(event) }] : []);
 
-  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, onDamage, actionsOf };
+  const closeRoll = () => setRollShow(null);
+
+  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, onDamage, actionsOf, rollShow, closeRoll };
 }

@@ -32,8 +32,9 @@
 //     AbilityCards do jogador (o card abre Check e Save; o Check da criatura rola o teste puro, sem a escolha de perícia).
 //   - Fora de uma cena (as abas NPCs e Monsters da aventura) o documento vive só na memória: o mestre
 //     testa o monstro; dentro da cena ele fica salvo com ela (useScenePlay).
-//   - As condições mudam a rolagem pelas CONDITIONS do play mode (conditionRoll): Poisoned dá
-//     desvantagem no ataque e no teste, Paralyzed falha a salvaguarda de FOR e DES; o card diz quais.
+//   - Toda rolagem passa pelo diálogo do jogador e anima os dados (actions.rollTest e onDamage, DDL-0375); Shift rola
+//     direto. As condições mudam a rolagem pelas CONDITIONS do play mode: Poisoned dá desvantagem no ataque e no
+//     teste, Paralyzed falha a salvaguarda de FOR e DES; no diálogo cada uma é uma caixa que o mestre pode desligar.
 //   - O ataque grava a chave "membro|seção:i" (`attackKey`): o "Roll damage" do card rola o dano da
 //     mesma ação, e o "Apply to" do dano tira os PV dos alvos (useSceneActions).
 //   - "Use" numa ação com recarga a gasta; no começo do turno do grupo a recarga rola sozinha
@@ -71,7 +72,7 @@ import { SKILL_NAME_TO_CODE } from '../../engine/classData';
 import { SKILL_ABILITY } from '../../engine/proficiency';
 import { conditionId } from '../../engine/playEffects';
 import {
-  healEvent, hurtEvent, legendaryEvent, markEvent, memberView, rechargeEvent, testEvent, spendEvent,
+  healEvent, hurtEvent, legendaryEvent, markEvent, memberView, rechargeEvent, spendEvent,
 } from '../../engine/sceneState';
 import { useData } from '../../data/dataContext';
 import { TUT } from '../../tutorial/anchors';
@@ -190,7 +191,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   ].filter(Boolean).join(' · ');
 
   const target = () => ({ member, name: who, max: group.max, defenses: group.defenses });
-  const roll = (kind, label, bonus, extra = {}) => play.record(testEvent({ label: `${who}: ${label}`, bonus, kind, conditions: v.conditions, ...extra }));
+  const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, conditions: v.conditions, quick, ...extra });
   const hurt = async () => {
     const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: group.defenses });
     if (res) play.record(hurtEvent({ state, targets: [target()], amount: res.amount, type: res.type, save: res.save, affectMax: res.affectMax }));
@@ -264,7 +265,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           value={initiative ?? signed(stats.initiative)}
           label={initiative != null ? `Initiative · ${signed(stats.initiative)}` : 'Roll initiative'}
           title="Roll the initiative of this creature"
-          onRoll={() => roll('initiative', 'initiative', stats.initiative)}
+          onRoll={(quick) => roll('initiative', 'initiative', stats.initiative, {}, quick)}
         />
       </div>
 
@@ -283,7 +284,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         </div>
       )}
 
-      <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab })} />
+      <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)} />
 
       <ProficienciesCard
         derived={profs}
@@ -340,8 +341,8 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                       source={stats.source}
                       spent={!!v.spent[`recharge:${key}:${i}`]}
                       used={v.spent[`day:${key}:${i}`] ?? 0}
-                      onAttack={() => roll('attack', named.name, a.attack.bonus, { payload: { attackKey, name: named.name } })}
-                      onDamage={() => actions.onDamage(attackKey)}
+                      onAttack={(e) => roll('attack', named.name, a.attack.bonus, { payload: { attackKey, name: named.name } }, !!e?.shiftKey)}
+                      onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
                       onUse={() => play.record(spendEvent({ member, name: who, action: named, section: key, index: i }))}
                       onRecharge={() => play.record(rechargeEvent({ member, name: who, action: named, key: `recharge:${key}:${i}` }))}
                     />

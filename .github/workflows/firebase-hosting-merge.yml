@@ -2,10 +2,24 @@
 # https://github.com/firebase/firebase-tools
 
 name: Deploy to Firebase Hosting on merge
+# Only pushes that can change the site build and deploy: the build reads src/, public/, index.html,
+# package*.json, vite.config.js and firebase.json. A push of only docs, scripts, tests or the manual
+# is skipped (it would produce the same sw.js anyway, so no device would see a new version).
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'testing/**'
+      - 'scripts/**'
+      - 'parked/**'
+      - '.claude/**'
+      - '.agents/**'
+      - '.public-exclude'
+      - '.github/workflows/publish-public.yml'
+      - '.github/workflows/firebase-hosting-pull-request.yml'
 jobs:
   build_and_deploy:
     if: github.repository == 'PinkJoao/FlyBy-dev'

@@ -14,6 +14,7 @@
 //     askDelete e switchMode.
 //
 // DECISÕES E ARMADILHAS
+//   - O nome e a linha da aventura são o IdentityBlock da ficha (DDL-0372), editável nos dois modos; as imagens, o carrossel.
 //   - A cena só é editada aqui, então o estado local é a verdade e o banco recebe a cena inteira:
 //     o texto espera 400 ms parado (como a aventura), o resto grava na hora, e sair grava o que esperava.
 //   - O modo vem do endereço e viaja: o voltar leva à aventura no mesmo modo (DDL-0361).
@@ -34,6 +35,7 @@ import TabBar from '../components/common/TabBar';
 import { confirm } from '../components/common/dialog';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import { CastTab, SettingTab, TreasureTab } from '../components/adventures/SceneTabs';
+import IdentityBlock from '../components/builder/IdentityBlock';
 import ScenePlayView from '../components/adventures/ScenePlayView';
 import { getScene, listNpcs, removeScene, saveScene } from '../data/adventureRepo';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -146,25 +148,18 @@ export default function Scene() {
         <AdventureMenu items={[{ label: 'Delete scene', danger: true, onClick: askDelete }]} />
       </header>
 
-      <div className={styles.identity}>
-        {scene.images.length > 0 && (
-          <div className={styles.sceneArt}>
-            <ImageCarousel images={scene.images.map((src, i) => ({ src, alt: `Scene image ${i + 1}` }))} />
-          </div>
-        )}
-        {play ? (
-          <h1 className={`${styles.name} ornate-rule ornate-rule-center`}>{scene.name || 'Untitled scene'}</h1>
-        ) : (
-          <input
-            className={styles.title}
-            value={scene.name}
-            placeholder="Untitled scene"
-            aria-label="Scene name"
-            onChange={(e) => update({ name: e.target.value })}
-          />
-        )}
-        <span className={styles.summary}>{adventure.name || 'Untitled adventure'}</span>
-      </div>
+      {scene.images.length > 0 && (
+        <div className={styles.sceneArt}>
+          <ImageCarousel images={scene.images.map((src, i) => ({ src, alt: `Scene image ${i + 1}` }))} />
+        </div>
+      )}
+      <IdentityBlock
+        name={scene.name}
+        onName={(name) => update({ name })}
+        placeholder="Untitled scene"
+        nameLabel="Scene name"
+        sub={adventure.name || 'Untitled adventure'}
+      />
 
       {play ? (
         <ScenePlayView

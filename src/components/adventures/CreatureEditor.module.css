@@ -10,7 +10,7 @@
  *   .input, .text, .preview, .warn: os campos, o texto lido e o aviso da fórmula.
  *
  * DECISÕES E ARMADILHAS
- *   - Os campos na altura dos controles (--control-h), como os campos da aventura (AdventureTabs).
+ *   - .input e .text são os campos da Biography da ficha por `composes` (DDL-0372), como os da aventura.
  * -------------------------------------------------------------------------- */
 
 .editor {
@@ -120,31 +120,13 @@
 }
 
 .input {
+  composes: input from '../builder/BiographyTab.module.css';
   flex: 1;
   min-width: 0;
-  box-sizing: border-box;
-  height: var(--control-h);
-  padding: 0 12px;
-  border-radius: var(--radius-field);
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
-  color: var(--text-h);
-  font: inherit;
-  font-size: var(--fs-field);
 }
 
 .text {
-  min-height: 120px;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border-radius: var(--radius-field);
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
-  color: var(--text-h);
-  font: inherit;
-  font-size: var(--fs-field);
-  line-height: 1.5;
-  resize: vertical;
+  composes: input textarea from '../builder/BiographyTab.module.css';
 }
 
 .preview {

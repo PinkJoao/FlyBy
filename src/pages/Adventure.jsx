@@ -10,9 +10,11 @@
 //
 // FUNÇÕES
 //   Adventure(): a página. Por dentro: update (muda campos de texto e agenda a gravação),
-//     saveNow (grava na hora: capa, imagens, monstros), setCover, openCover, askDelete, switchMode.
+//     saveNow (grava na hora: capa, imagens, monstros), setCover, openCover, viewCover, askDelete, switchMode.
 //
 // DECISÕES E ARMADILHAS
+//   - A identidade é o IdentityBlock da ficha (DDL-0372): a capa no lugar do retrato (tocar com capa abre o
+//     visualizador com Change e Remove, sem capa o escolhedor), o nome editável nos dois modos, como o do personagem.
 //   - O rascunho guarda SÓ os campos que mudaram (o patch), e a gravação junta-os à aventura
 //     mais nova do store: com a aventura inteira no rascunho, uma mudança feita por outro
 //     caminho (a capa, um monstro) enquanto a gravação esperava voltaria atrás.
@@ -30,7 +32,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
-import Icon from '../components/common/Icon';
 import ModeSwitch from '../components/common/ModeSwitch';
 import TabBar from '../components/common/TabBar';
 import { confirm } from '../components/common/dialog';
@@ -40,6 +41,8 @@ import { fileToPortrait } from '../components/common/imageFile';
 import { showImageSource } from '../components/common/imageSourceDialog';
 import { portraitFromText } from '../components/common/portraitChoice';
 import { MonstersTab, NpcsTab, PartyTab, ScenesTab, WorldTab } from '../components/adventures/AdventureTabs';
+import IdentityBlock from '../components/builder/IdentityBlock';
+import { showImageViewer } from '../store/imageViewerStore';
 import { partyLevels } from '../schema/adventure';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
@@ -127,6 +130,12 @@ export default function Adventure() {
       ...(adventure.cover ? { onRemove: () => setCover(null) } : {}),
     });
 
+  const viewCover = () =>
+    showImageViewer([{ src: adventure.cover, alt: 'Cover' }], 0, [
+      { label: 'Change', onClick: openCover },
+      { label: 'Remove', tone: 'danger', onClick: () => setCover(null) },
+    ]);
+
   const askDelete = async () => {
     const ok = await confirm({
       title: 'Delete adventure',
@@ -164,27 +173,18 @@ export default function Adventure() {
         />
       </header>
 
-      <div className={styles.identity}>
-        {play ? (
-          adventure.cover && <img className={styles.coverImg} src={adventure.cover} alt="" />
-        ) : (
-          <button type="button" className={styles.cover} onClick={openCover} title={adventure.cover ? 'Change cover' : 'Add cover'} aria-label={adventure.cover ? 'Change cover' : 'Add cover'}>
-            {adventure.cover ? <img src={adventure.cover} alt="" /> : <Icon name="addImage" />}
-          </button>
-        )}
-        {play ? (
-          <h1 className={`${styles.name} ornate-rule ornate-rule-center`}>{adventure.name || 'Untitled adventure'}</h1>
-        ) : (
-          <input
-            className={styles.title}
-            value={adventure.name}
-            placeholder="Untitled adventure"
-            aria-label="Adventure name"
-            onChange={(e) => update({ name: e.target.value })}
-          />
-        )}
-        <span className={styles.summary}>{summary}</span>
-      </div>
+      <IdentityBlock
+        image={adventure.cover}
+        imageAlt="Cover"
+        imageTitle={adventure.cover ? 'View cover' : 'Add a cover'}
+        icon="addImage"
+        onImage={adventure.cover ? viewCover : openCover}
+        name={adventure.name}
+        onName={(name) => update({ name })}
+        placeholder="Untitled adventure"
+        nameLabel="Adventure name"
+        sub={summary}
+      />
 
       <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Adventure sections" stick dock data-tour={TUT.ADV_TABS} />
 

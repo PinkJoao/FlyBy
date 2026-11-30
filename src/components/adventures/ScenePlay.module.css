@@ -3,8 +3,7 @@
  * =============================================================================
  * CLASSES
  *   .columns, .main, .side: uma coluna; a partir de 1140 px, a página e o log ao lado (sticky).
- *   .tiles, .tile, .tileButton, .tileCall, .big, .tileLabel: os tiles da cena, no desenho dos tiles
- *     do play mode.
+ *   (Os tiles são os do jogador: PlayTiles com o CSS da ficha, DDL-0372.)
  *   .strip, .stripItem, .stripTurn, .stripSelected, .stripDown, .stripInit, .stripName: a faixa de
  *     iniciativa (InitiativeStrip).
  *   .card, .cardTitle, .reading, .notes: o card Setting.
@@ -39,57 +38,6 @@
   top: var(--space-4);
   max-height: calc(100vh - 2 * var(--space-4));
   overflow-y: auto;
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-@media (min-width: 761px) {
-  .tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.tile {
-  composes: card from '../common/Card.module.css';
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  text-align: left;
-  color: var(--text);
-  font: inherit;
-}
-
-.tileButton {
-  cursor: pointer;
-}
-.tileButton:hover:not(:disabled) {
-  border-color: var(--accent-border);
-}
-.tileButton:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.tileCall {
-  border-color: var(--accent-border);
-}
-
-.big {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-h);
-}
-
-.tileLabel {
-  font-size: var(--fs-label);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text);
 }
 
 .strip {

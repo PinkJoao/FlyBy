@@ -13,7 +13,8 @@
 //   A partir de 1140 px o log fica numa coluna ao lado, como o histórico da ficha.
 //
 // FUNÇÕES
-//   Creature(): a página. Por dentro: rename (o nome do NPC), savePatch (o patch, gravado 400 ms depois),
+//   Creature(): a página. Por dentro: changeNpc (o nome e o retrato do NPC), pickImage, identityOf (o IdentityBlock
+//     do NPC: retrato e nome editáveis nos dois modos, DDL-0372), savePatch (o patch, gravado 400 ms depois),
 //     switchMode, pickGroup (a faixa).
 //
 // DECISÕES E ARMADILHAS
@@ -28,13 +29,18 @@
 //     levar o patch velho); o do monstro fica num rascunho até a gravação. Sair grava o que esperava.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import EntryContent from '../components/common/EntryContent';
 import ModeSwitch from '../components/common/ModeSwitch';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import CreatureEditor from '../components/adventures/CreatureEditor';
+import IdentityBlock from '../components/builder/IdentityBlock';
+import { fileToPortrait } from '../components/common/imageFile';
+import { showImageSource } from '../components/common/imageSourceDialog';
+import { portraitFromText } from '../components/common/portraitChoice';
+import { showImageViewer } from '../store/imageViewerStore';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import TabBar from '../components/common/TabBar';
 import InitiativeStrip from '../components/adventures/InitiativeStrip';
@@ -55,6 +61,8 @@ import { WIDE_QUERY } from '../breakpoints';
 import styles from './Adventure.module.css';
 import scenePlay from '../components/adventures/ScenePlay.module.css';
 
+const EMPTY = {};
+
 export default function Creature() {
   const { id, kind, ref, sid, gid } = useParams();
   const { pathname } = useLocation();
@@ -72,6 +80,8 @@ export default function Creature() {
   const [monsterDraft, setMonsterDraft] = useState(null);
   const [buildTab, setBuildTab] = useState('Edit');
   const timer = useRef(null);
+  const fileRef = useRef(null);
+  const imageTarget = useRef(null);
   const pendingSave = useRef(null);
 
   useEffect(() => () => {
@@ -99,12 +109,12 @@ export default function Creature() {
   })() : null;
   const base = !inScene && target && !bestiary.loading ? pickCreature(bestiary.list, target.name, target.source) : null;
   const stored = kind === 'npc' ? npc?.patch : patchFor({ kind: 'monster', ref: target }, adventure);
-  const patch = useMemo(() => (kind === 'monster' ? monsterDraft : null) ?? stored ?? {}, [kind, monsterDraft, stored]);
-  const raw = useMemo(() => (base ? applyCreaturePatch(base, patch) : null), [base, patch]);
+  const patch = (kind === 'monster' ? monsterDraft : null) ?? stored ?? EMPTY;
+  const raw = base ? applyCreaturePatch(base, patch) : null;
   const name = kind === 'npc' ? npc?.name : target?.name;
 
   const sceneCast = useSceneCast(inScene ? scene : null, inScene ? adventure : null, npcs ?? []);
-  const solo = useMemo(() => soloCast(raw, name), [raw, name]);
+  const solo = soloCast(raw, name);
   const cast = inScene ? sceneCast : solo;
   const doc = useScenePlay(inScene ? sid : null);
   const actions = useSceneActions({ play: doc, cast });
@@ -117,11 +127,37 @@ export default function Creature() {
   const group = cast.byId.get(groupId) ?? null;
   const waiting = bestiary.loading || npcs === undefined || (inScene && (scene === undefined || !loaded || !doc.state));
 
-  const rename = async (value) => {
-    const next = { ...npc, name: value };
+  const changeNpc = async (target, change) => {
+    const next = { ...(npcs.find((n) => n.id === target.id) ?? target), ...change };
     setNpcs(npcs.map((n) => (n.id === next.id ? next : n)));
     await saveNpc(next);
   };
+  const pickImage = (target) =>
+    showImageSource({
+      title: target.img ? 'Change portrait' : 'Add a portrait',
+      onUpload: () => {
+        imageTarget.current = target.id;
+        fileRef.current?.click();
+      },
+      onUseUrl: async (text) => changeNpc(target, { img: (await portraitFromText(text)).portrait ?? null }),
+      onImage: async (file) => changeNpc(target, { img: await fileToPortrait(file).catch(() => target.img) }),
+      ...(target.img ? { onRemove: () => changeNpc(target, { img: null }) } : {}),
+    });
+  const identityOf = (target) => (target ? {
+    name: target.name,
+    onName: (name) => changeNpc(target, { name }),
+    placeholder: 'Unnamed NPC',
+    nameLabel: 'NPC name',
+    image: target.img,
+    imageAlt: 'Portrait',
+    imageTitle: target.img ? 'View portrait' : 'Add a portrait',
+    onImage: target.img
+      ? () => showImageViewer([{ src: target.img, alt: target.name }], 0, [
+        { label: 'Change', onClick: () => pickImage(target) },
+        { label: 'Remove', tone: 'danger', onClick: () => changeNpc(target, { img: null }) },
+      ])
+      : () => pickImage(target),
+  } : {});
 
   const savePatch = (next) => {
     let write;
@@ -166,7 +202,15 @@ export default function Creature() {
     <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} selected={groupId} isDown={isDown} onPick={pickGroup} />
   ) : null;
   const sheet = group?.stats && state ? (
-    <CreatureSheet key={groupId} group={group} play={doc} actions={actions} top={strip} history={<SceneLog play={doc} actions={actions} />} />
+    <CreatureSheet
+      key={groupId}
+      group={group}
+      play={doc}
+      actions={actions}
+      top={strip}
+      identity={identityOf(inScene ? (group.kind === 'npc' ? npcs?.find((n) => n.id === group.npcId) : null) : npc)}
+      history={<SceneLog play={doc} actions={actions} />}
+    />
   ) : null;
 
   return (
@@ -194,22 +238,25 @@ export default function Creature() {
       ) : sheet)}
       {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} />}
 
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          const target = npcs?.find((n) => n.id === imageTarget.current);
+          if (file && target) changeNpc(target, { img: await fileToPortrait(file).catch(() => null) });
+        }}
+      />
+
       {!waiting && raw && !play && (
         <>
-          <div className={styles.identity}>
-            {kind === 'npc' ? (
-              <input
-                className={styles.title}
-                value={npc.name}
-                placeholder="Unnamed NPC"
-                aria-label="NPC name"
-                onChange={(e) => rename(e.target.value)}
-              />
-            ) : (
-              <h1 className={`${styles.name} ornate-rule ornate-rule-center`}>{raw.name}</h1>
-            )}
-            <span className={styles.summary}>{kind === 'npc' ? `${raw.name} · ${raw.source}` : raw.source}</span>
-          </div>
+          <IdentityBlock
+            {...(kind === 'npc' ? identityOf(npc) : { name: raw.name })}
+            sub={kind === 'npc' ? `${raw.name} · ${raw.source}` : raw.source}
+          />
           <TabBar items={['Edit', 'Stat block'].map((t) => ({ id: t, label: t }))} active={buildTab} onChange={setBuildTab} ariaLabel="Creature sections" stick dock />
           <div className={styles.panel}>
             {buildTab === 'Edit' && <CreatureEditor raw={base} patch={patch} onChange={savePatch} />}

@@ -16,12 +16,15 @@
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ group, play, actions, history, top }): a ficha. Por dentro: target, roll,
-//     hurt, heal, mark, abilityTest.
+//   CreatureSheet({ group, play, actions, history, top, identity }): a ficha; `identity` vai para o IdentityBlock (a
+//     imagem e o nome editável do NPC). Por dentro: target, roll, hurt, heal, mark, saveOf.
 //   ActionRow(props): uma ação do bloco, com as rolagens.
 //   signed(n), clean(name), defenseLine(stats), costOf(section): textos.
 //
 // DECISÕES E ARMADILHAS
+//   - A identidade é o IdentityBlock da ficha do personagem (DDL-0372); os membros de um grupo vêm logo abaixo.
+//   - Os tiles são os do jogador (ExpandTile, RollTile, ActButton do PlayTiles, com o CSS da ficha) e os atributos o
+//     AbilityCards do jogador (o card abre Check e Save; o Check da criatura rola o teste puro, sem a escolha de perícia).
 //   - Fora de uma cena (as abas NPCs e Monsters da aventura) o documento vive só na memória: o mestre
 //     testa o monstro; dentro da cena ele fica salvo com ela (useScenePlay).
 //   - As condições mudam a rolagem pelas CONDITIONS do play mode (conditionRoll): Poisoned dá
@@ -35,12 +38,17 @@
 
 import { useEffect, useState } from 'react';
 import Button from '../common/Button';
+import AbilityCards from '../play/AbilityCards';
+import { ActButton, ExpandTile, RollTile } from '../play/PlayTiles';
+import { ABILITY_FULL } from '../builder/labels';
+import sheet from '../builder/StatsHeader.module.css';
+import tiles from '../play/PlayTiles.module.css';
+import IdentityBlock from '../builder/IdentityBlock';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
 import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
-import { ask } from '../common/dialog';
 import PlayHistory from '../play/PlayHistory';
 import { askHeal, askHurt } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
@@ -56,10 +64,8 @@ import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './CreatureSheet.module.css';
 
-const ABILITIES = [
-  ['str', 'Strength'], ['dex', 'Dexterity'], ['con', 'Constitution'],
-  ['int', 'Intelligence'], ['wis', 'Wisdom'], ['cha', 'Charisma'],
-];
+const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const SPEEDS = ['walk', 'fly', 'swim', 'climb', 'burrow'];
 const TABS = ['Actions', 'Features', 'Spells', 'Lore', 'Log'];
 
 /** "+3" ou "-1". */
@@ -115,7 +121,7 @@ function ActionRow({ action, section, spent, used, onAttack, onDamage, onUse, on
  * A ficha de play mode de uma criatura (ou de um grupo delas).
  * @param {{ group: object, play: object, actions: object, history: any, top?: any }} props
  */
-export default function CreatureSheet({ group, play, actions, history, top = null }) {
+export default function CreatureSheet({ group, play, actions, history, top = null, identity = {} }) {
   const { db } = useData();
   const { stats, raw } = group;
   const [memberIdx, setMemberIdx] = useState(0);
@@ -150,22 +156,8 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
     if (res) play.record(healEvent({ state, member, name: who, max: group.max, kind: res.kind, amount: res.amount, replace: res.replace }));
   };
   const mark = (what, name, on) => play.record(markEvent({ member, name: who, what, mark: name, on }));
-  const abilityTest = async (ab, label) => {
-    const saveBonus = stats.saves?.[ab];
-    const check = stats.mods[ab];
-    const save = saveBonus != null ? Number(String(saveBonus).replace(/[^-\d]/g, '')) : check;
-    const picked = await ask({
-      title: `${who}: ${label}`,
-      actions: [
-        { label: 'Cancel', value: null },
-        { label: `Check ${signed(check)}`, value: 'check' },
-        { label: `Save ${signed(save)}`, value: 'save', tone: 'primary' },
-      ],
-      dismissValue: null,
-    });
-    if (picked === 'check') roll('check', `${label} check`, check, { ability: ab });
-    if (picked === 'save') roll('save', `${label} save`, save, { ability: ab });
-  };
+  const saveOf = (ab) => (stats.saves?.[ab] != null ? Number(String(stats.saves[ab]).replace(/[^-\d]/g, '')) : stats.mods[ab]);
+  const abilityRows = ABILITIES.map((ab) => ({ ability: ab, score: stats.scores[ab], mod: stats.mods[ab], save: saveOf(ab), saveProf: stats.saves?.[ab] != null }));
 
   const sections = [['actions', 'Actions'], ['bonus', 'Bonus Actions'], ['reactions', 'Reactions'], ['legendary', 'Legendary Actions']]
     .filter(([k]) => stats[k]?.length);
@@ -185,10 +177,9 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   return (
     <div className={styles.sheet}>
       {top}
-      <div className={styles.identity}>
-        <h1 className={`${styles.name} ornate-rule ornate-rule-center`}>{group.name}</h1>
-        <span className={styles.muted}>{line}</span>
-        {many && (
+      <IdentityBlock {...identity} name={identity.name ?? group.name} sub={line} />
+      {many && (
+        <div className={styles.identity}>
           <div className={styles.chips} role="group" aria-label="Members">
             {group.members.map((m, i) => {
               const mv = memberView(state, m, group.max);
@@ -199,30 +190,40 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      <div className={styles.tiles} data-tour={TUT.CREATURE_TILES}>
-        <div className={styles.tile}>
-          <span className={styles.big}>{v.current}<span className={styles.small}>/{v.max}</span>{v.temp > 0 && <span className={styles.temp}> +{v.temp}</span>}</span>
-          <span className={styles.tileLabel}>Hit points{v.down ? ' · down' : ''}</span>
-          <div className={styles.tileButtons}>
-            <Button size="sm" variant="danger" onClick={hurt}>Hurt</Button>
-            <Button size="sm" onClick={heal}>Heal</Button>
+      <div className={`${sheet.tiles} ${tiles.playTiles}`} data-tour={TUT.CREATURE_TILES}>
+        <ExpandTile
+          value={<>{v.current}<span className={tiles.max}>/{v.max}</span></>}
+          label="Hit Points"
+          note={v.temp > 0 ? `+${v.temp} temporary` : v.down ? 'Down' : null}
+          title="Heal or hurt"
+        >
+          <div className={tiles.acts}>
+            <ActButton icon="heal" tone="heal" label="Heal" onClick={heal} title="Heal, temporary hit points or a higher maximum" />
+            <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={hurt} title="Damage taken" />
           </div>
-        </div>
-        <div className={styles.tile}>
-          <span className={styles.big}>{stats.ac.value ?? '?'}</span>
-          <span className={styles.tileLabel}>Armor class</span>
-        </div>
-        <div className={styles.tile}>
-          <span className={styles.big}>{stats.speed.walk ?? 0} ft</span>
-          <span className={styles.tileLabel}>Speed{Object.keys(stats.speed).filter((k) => k !== 'walk' && k !== 'canHover').map((k) => ` · ${k}`).join('')}</span>
-        </div>
-        <button type="button" className={`${styles.tile} ${styles.tileButton}`} onClick={() => roll('initiative', 'initiative', stats.initiative)}>
-          <span className={styles.big}>{initiative ?? signed(stats.initiative)}</span>
-          <span className={styles.tileLabel}>{initiative != null ? `Initiative · ${signed(stats.initiative)}` : 'Initiative · tap to roll'}</span>
-        </button>
+        </ExpandTile>
+        <ExpandTile value={stats.ac.value ?? '-'} label="Armor Class">
+          {(stats.ac.text && stats.ac.text !== String(stats.ac.value)) ? (
+            <div className={sheet.breakRow}><span className={sheet.bName}>{stats.ac.text}</span></div>
+          ) : <p className={sheet.emptyNote}>From the stat block.</p>}
+        </ExpandTile>
+        <ExpandTile value={`${stats.speed.walk?.number ?? stats.speed.walk ?? 0} ft`} label="Move">
+          {SPEEDS.filter((k) => stats.speed[k] != null).map((k) => (
+            <div className={sheet.breakRow} key={k}>
+              <span className={sheet.bName}>{k.replace(/^./, (c) => c.toUpperCase())}</span>
+              <span className={sheet.bVal}>{stats.speed[k]?.number ?? stats.speed[k]} ft</span>
+            </div>
+          ))}
+        </ExpandTile>
+        <RollTile
+          value={initiative ?? signed(stats.initiative)}
+          label={initiative != null ? `Initiative · ${signed(stats.initiative)}` : 'Roll initiative'}
+          title="Roll the initiative of this creature"
+          onRoll={() => roll('initiative', 'initiative', stats.initiative)}
+        />
       </div>
 
       {latest && (
@@ -240,15 +241,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         </div>
       )}
 
-      <div className={styles.abilities}>
-        {ABILITIES.map(([ab, label]) => (
-          <button key={ab} type="button" className={styles.ability} onClick={() => abilityTest(ab, label)}>
-            <span className={styles.tileLabel}>{label}</span>
-            <span className={styles.big}>{stats.scores[ab]}</span>
-            <span className={styles.mod}>{signed(stats.mods[ab])}</span>
-          </button>
-        ))}
-      </div>
+      <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab })} />
 
       <div className={styles.card}>
         <span className={styles.cardTitle}>Proficiencies</span>

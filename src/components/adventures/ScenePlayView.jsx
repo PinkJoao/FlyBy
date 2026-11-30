@@ -21,6 +21,8 @@
 //   - O estado é o do documento de jogo da cena (useScenePlay); nada aqui muda a cena em Build.
 //   - Antes do combate a lista segue o elenco; durante, a ordem de iniciativa (o empate pelo bônus).
 //   - Um grupo sem bloco na fonte atual aparece com o aviso, sem PV.
+//   - Os tiles são os do jogador (ExpandTile e RollTile do PlayTiles, com o CSS da ficha, DDL-0372): cada um abre a lista
+//     do que conta (os jogadores, os inimigos, o tesouro) ou os comandos do turno.
 //   - Os tours `scene-play` (com o log e o elenco carregados) e `scene-combat` (no primeiro combate) começam aqui.
 // -----------------------------------------------------------------------------
 
@@ -29,6 +31,9 @@ import Button from '../common/Button';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
 import { TurnDock, TurnFloat } from '../play/CombatControls';
+import { ActButton, ExpandTile, RollTile } from '../play/PlayTiles';
+import sheet from '../builder/StatsHeader.module.css';
+import tiles from '../play/PlayTiles.module.css';
 import InitiativeStrip from './InitiativeStrip';
 import SceneLog from './SceneLog';
 import { TreasureTab } from './SceneTabs';
@@ -96,29 +101,40 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
 
   const main = (
     <div className={styles.main}>
-      <div className={styles.tiles} data-tour={TUT.SCENE_TILES}>
-        <div className={styles.tile}>
-          <span className={styles.big}>{players.length}</span>
-          <span className={styles.tileLabel}>Players</span>
-        </div>
-        <div className={styles.tile}>
-          <span className={styles.big}>{cast.loading ? '…' : `${alive} of ${members.length}`}</span>
-          <span className={styles.tileLabel}>Foes{xp ? ` · ${fmt(xp)} XP` : ''}</span>
-        </div>
-        <button type="button" className={`${styles.tile} ${styles.tileButton}`} onClick={() => setTab('Treasure')}>
-          <span className={styles.big}>{items}</span>
-          <span className={styles.tileLabel}>Treasure</span>
-        </button>
+      <div className={`${sheet.tiles} ${tiles.playTiles}`} data-tour={TUT.SCENE_TILES}>
+        <ExpandTile value={players.length} label="Players" title="Who is at the table">
+          {players.length ? players.map((p) => (
+            <div className={sheet.breakRow} key={p.id}>
+              <span className={sheet.bName}>{p.name}</span>
+              <span className={sheet.bVal}>{state.initiative[p.id] ?? ''}</span>
+            </div>
+          )) : <p className={sheet.emptyNote}>Add players in the Party tab.</p>}
+        </ExpandTile>
+        <ExpandTile value={cast.loading ? '…' : `${alive} of ${members.length}`} label="Foes" note={xp ? `${fmt(xp)} XP` : null} title="The monsters and NPCs still standing">
+          {creatures.length ? creatures.map((g) => (
+            <div className={sheet.breakRow} key={g.id}>
+              <span className={sheet.bName}>{g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}</span>
+              <span className={sheet.bVal}>{g.members.filter((m) => memberView(state, m, g.max).down).length ? `${g.members.filter((m) => memberView(state, m, g.max).down).length} down` : ''}</span>
+            </div>
+          )) : <p className={sheet.emptyNote}>Add creatures in the Cast of the scene (Build).</p>}
+        </ExpandTile>
+        <ExpandTile value={items} label="Treasure" title="What can be found here">
+          {scene.items.length ? scene.items.map((it, i) => (
+            <div className={sheet.breakRow} key={`${it.name}-${i}`}>
+              <span className={sheet.bName}>{it.name}</span>
+              <span className={sheet.bVal}>{(it.quantity ?? 1) > 1 ? `x${it.quantity}` : ''}</span>
+            </div>
+          )) : <p className={sheet.emptyNote}>Add treasure in Build.</p>}
+        </ExpandTile>
         {combat ? (
-          <div className={styles.tile}>
-            <span className={styles.big}>{actions.current ? state.initiative[actions.current.id] : '-'}</span>
-            <span className={styles.tileLabel}>{actions.current?.name ?? 'Initiative'} · Round {state.combat.round}</span>
-          </div>
+          <ExpandTile value={actions.current ? state.initiative[actions.current.id] : '-'} label={`${actions.current?.name ?? 'Initiative'} · round ${state.combat.round}`} title="The turn">
+            <div className={tiles.acts}>
+              <ActButton icon="nextTurn" label="Next turn" onClick={actions.nextTurn} />
+              <ActButton icon="endCombat" tone="hurt" label="End combat" onClick={actions.endCombat} />
+            </div>
+          </ExpandTile>
         ) : (
-          <button type="button" className={`${styles.tile} ${styles.tileButton} ${styles.tileCall}`} onClick={actions.startCombat} disabled={cast.loading || !cast.groups.length}>
-            <span className={styles.big}>d20</span>
-            <span className={styles.tileLabel}>Roll initiative</span>
-          </button>
+          <RollTile value="d20" label="Roll initiative" title="Roll initiative and start combat" onRoll={actions.startCombat} />
         )}
       </div>
 

@@ -22,6 +22,8 @@
 //   Incompleto acontece quando o app passa a pedir arquivos novos (fluff-class-*).
 //
 // FUNÇÕES
+//   trace(step): SONDA da primeira visita parada em "Updating Compendiums…" (DDL-0372, em aberto): cada passo do boot
+//     com o tempo em `window.__flybyBoot`; o `seedCharacters` dos testes o imprime (STALLPROBE) quando a Home não vem.
 //   requestPersist(): pede ao navegador para não despejar o IndexedDB.
 //   loadSrdBundle(): o pacote SRD embutido, carregado sob demanda.
 //   useDataEngine(): { status, db, progress, stale, error, source, missing,
@@ -64,6 +66,13 @@ import { takeSetupLink, decideBoot } from '../data/setupLink';
 const SETUP_LINK = takeSetupLink();
 
 /** @typedef {'checking' | 'updating' | 'choose' | 'ready' | 'error'} EngineStatus */
+
+/** Os passos do boot, em window.__flybyBoot (a sonda do DDL-0372). */
+const BOOT_TRACE = [];
+function trace(step) {
+  BOOT_TRACE.push(`${Math.round(performance.now())} ${step}`);
+  if (typeof window !== 'undefined') window.__flybyBoot = BOOT_TRACE;
+}
 
 /** Pede ao navegador para não despejar o IndexedDB. */
 function requestPersist() {
@@ -133,6 +142,7 @@ export default function useDataEngine() {
 
   /** O fluxo pela fonte configurada. */
   const boot = useCallback(async () => {
+    trace(`boot running=${runningRef.current}`);
     if (runningRef.current) return;
     runningRef.current = true;
     setStatus('checking');
@@ -140,6 +150,7 @@ export default function useDataEngine() {
     requestPersist();
     try {
       const stored = await readSource();
+      trace(`readSource ${JSON.stringify(stored)}`);
       setSource(stored);
       const decision = decideBoot({ stored, link: linkRef.current });
       if (decision.action !== 'boot') {
@@ -152,7 +163,10 @@ export default function useDataEngine() {
       const src = decision.source;
       if (src.kind === 'srd') {
         try {
-          setDb(await loadSrdBundle());
+          trace('srd import');
+          const bundle = await loadSrdBundle();
+          trace('srd loaded');
+          setDb(bundle);
           setMissing([]);
           setStale(false);
           setStatus('ready');
@@ -200,8 +214,10 @@ export default function useDataEngine() {
 
   /** Grava a fonte nova e recarrega por ela; o link pendente se resolve aqui. */
   const changeSource = useCallback(async (next) => {
+    trace(`changeSource ${next?.kind}`);
     linkRef.current = null;
     await writeSource(next);
+    trace('writeSource done');
     await boot();
   }, [boot]);
 

@@ -23,7 +23,7 @@
 //     no modo jogo só obrigaria a trocar de modo para corrigir um nome.
 //   - O bloco vive na pages/Character, FORA do conteúdo de cada modo: não remonta na
 //     troca, então nunca anima nem pisca.
-//   - O CSS é o da ficha (Builder.module.css): .identity e o resto continuam lá.
+//   - O desenho é o IdentityBlock (DDL-0372), o mesmo do FlyBy do mestre; o CSS é o da ficha (Builder.module.css).
 //   - Retrato: o upload vira data-URL redimensionada; a URL da web é guardada
 //     direto (como o seletor de imagem do Foundry).
 //   - Padrões do app (DDL-0129): escolher a imagem é o diálogo padrão
@@ -52,7 +52,7 @@ import { applySuggestion, portraitFromText, portraitViewerImage } from '../commo
 import PortraitSuggestionsModal from '../common/PortraitSuggestionsModal';
 import PortraitSuggestionStrip from '../common/PortraitSuggestionStrip';
 import { TUT } from '../../tutorial/anchors';
-import Icon from '../common/Icon';
+import IdentityBlock from './IdentityBlock';
 import styles from '../../pages/Builder.module.css';
 
 /**
@@ -124,38 +124,20 @@ export default function CharacterIdentity({ character, save, slotRef }) {
 
   return (
     <>
-      <div className={styles.identity} data-tour={TUT.SHEET_IDENTITY}>
-        <div className={styles.portraitWrap}>
-          <button
-            type="button"
-            className={
-              character.meta.portrait ? `${styles.portrait} ${styles.portraitFilled}` : styles.portrait
-            }
-            title={character.meta.portrait ? 'View portrait' : 'Add a portrait'}
-            onClick={character.meta.portrait ? openViewer : openPicker}
-          >
-            {character.meta.portrait ? <img src={character.meta.portrait} alt="Portrait" /> : <Icon name="portrait" />}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={onPortraitFile}
-          />
-        </div>
-        <div className={styles.nameWrap}>
-          <input
-            className={styles.name}
-            value={character.meta.name}
-            onChange={(e) => rename(e.target.value)}
-            placeholder="Character name"
-          />
-          <span className={`${styles.nameRule} ornate-rule ornate-rule-center`} aria-hidden="true" />
-          <p className={styles.sub}>{classSummary(character) || 'No class set'}</p>
-        </div>
+      <IdentityBlock
+        tour={TUT.SHEET_IDENTITY}
+        image={character.meta.portrait}
+        imageAlt="Portrait"
+        imageTitle={character.meta.portrait ? 'View portrait' : 'Add a portrait'}
+        onImage={character.meta.portrait ? openViewer : openPicker}
+        imageExtra={<input ref={fileRef} type="file" accept="image/*" hidden onChange={onPortraitFile} />}
+        name={character.meta.name}
+        onName={rename}
+        placeholder="Character name"
+        sub={classSummary(character) || 'No class set'}
+      >
         <div ref={slotRef} className={styles.levelSlot} data-tour={TUT.SHEET_LEVEL} />
-      </div>
+      </IdentityBlock>
 
       {suggestionsOpen && (
         <PortraitSuggestionsModal

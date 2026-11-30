@@ -13,6 +13,8 @@
 //   RollTile(props): o tile que rola (a iniciativa).
 //   ExpandTile(props): um tile que expande ali mesmo (HP, movimento, CA).
 //   ActButton(props): um botão do tile aberto (ícone, rótulo, valor e tom).
+//   RollTile, ExpandTile e ActButton são exportados: a ficha da criatura e a cena do mestre desenham os mesmos
+//   tiles (DDL-0372).
 //
 // DECISÕES E ARMADILHAS
 //   - A ORDEM é HP, Armor Class, Move, Initiative (DDL-0144; antes HP, Initiative,
@@ -46,7 +48,7 @@ import styles from './PlayTiles.module.css';
 const SPEED_LABEL = { walk: 'Walk', fly: 'Fly', swim: 'Swim', climb: 'Climb', burrow: 'Burrow' };
 
 /** O tile que rola: o dado no canto, o valor e o rótulo. */
-function RollTile({ value, label, onRoll, title, flip }) {
+export function RollTile({ value, label, onRoll, title, flip }) {
   return (
     <div className={sheet.tile} data-flip={flip} data-flip-scale="">
       <RollButton className={sheet.tileHead} title={title} onRoll={onRoll}>
@@ -59,7 +61,7 @@ function RollTile({ value, label, onRoll, title, flip }) {
 }
 
 /** Um tile que expande ali mesmo, com o corpo dado. */
-function ExpandTile({ value, label, note, changed, flip, title, children }) {
+export function ExpandTile({ value, label, note, changed, flip, title, children }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={open ? `${sheet.tile} ${sheet.open}` : sheet.tile} data-flip={flip} data-flip-scale="">
@@ -77,7 +79,7 @@ function ExpandTile({ value, label, note, changed, flip, title, children }) {
 }
 
 /** Um botão do tile aberto: o ícone, o rótulo, o valor à direita e o tom. */
-function ActButton({ icon, label, value, tone = 'neutral', onClick, disabled, title }) {
+export function ActButton({ icon, label, value, tone = 'neutral', onClick, disabled, title }) {
   return (
     <button type="button" className={`${styles.act} ${styles[tone]}`} onClick={onClick} disabled={disabled} title={title}>
       <span className={styles.actIcon} aria-hidden="true"><Icon name={icon} /></span>

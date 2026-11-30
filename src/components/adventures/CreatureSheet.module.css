@@ -3,11 +3,9 @@
  * =============================================================================
  * CLASSES
  *   .sheet: a coluna da ficha.
- *   .identity, .name: o nome centrado com o filete, como a ficha do jogador.
- *   .tiles, .tile, .tileButton, .tileButtons, .tileLabel, .big, .small, .temp: os tiles (PV, CA,
- *     deslocamento, iniciativa), no desenho dos tiles do play mode.
- *   .legendary: as ações lendárias em pips.
- *   .abilities, .ability, .mod: os seis atributos.
+ *   .identity: a coluna centrada dos membros de um grupo (a identidade é o IdentityBlock, DDL-0372).
+ *   (Os tiles e os atributos são os do jogador: PlayTiles e AbilityCards, DDL-0372.)
+ *   .legendary, .tileLabel: as ações lendárias em pips e o rótulo delas.
  *   .card, .cardTitle, .pair, .chips: Proficiencies, Conditions e Effects (e os membros de um grupo).
  *   .panel, .section, .sectionTitle: o conteúdo das abas.
  *   .actions, .action, .actionHead, .actionName, .actionText, .actionButtons: uma ação do bloco.
@@ -28,49 +26,6 @@
   text-align: center;
 }
 
-.name {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--text-h);
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-@media (min-width: 761px) {
-  .tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.tile {
-  composes: card from '../common/Card.module.css';
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  text-align: left;
-  color: var(--text);
-  font: inherit;
-}
-
-.tileButton {
-  cursor: pointer;
-}
-.tileButton:hover {
-  border-color: var(--accent-border);
-}
-
-.tileButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-}
-
 .tileLabel {
   font-size: var(--fs-label);
   font-weight: 600;
@@ -79,60 +34,11 @@
   color: var(--text);
 }
 
-.big {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-h);
-}
-
-.small {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.temp {
-  font-size: 14px;
-  color: var(--accent);
-}
-
 .legendary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-.abilities {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-@media (min-width: 761px) {
-  .abilities {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-.ability {
-  composes: card from '../common/Card.module.css';
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: var(--space-2);
-  font: inherit;
-  color: var(--text);
-  cursor: pointer;
-}
-.ability:hover {
-  border-color: var(--accent-border);
-}
-
-.mod {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--accent);
 }
 
 .card {

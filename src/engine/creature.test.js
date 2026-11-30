@@ -99,4 +99,18 @@ describe('o dano condicional e o tipo à escolha (TC-0181, DDL-0252)', () => {
     const bite = { name: 'Bite', entries: ['{@atk mw} {@hit 5} to hit. {@h}7 ({@damage 1d10 + 2}) piercing damage plus 3 ({@damage 1d6}) fire damage.'] };
     expect(parseAction(bite).damage.every((d) => !d.condition)).toBe(true);
   });
+
+  it('reads recharge, uses per day, legendary actions and defenses (DDL-0368)', () => {
+    const breath = parseAction({ name: 'Poison Breath {@recharge 5}', entries: ['x'] });
+    expect(breath.recharge).toBe(5);
+    expect(parseAction({ name: 'Shriek {@recharge}', entries: [] }).recharge).toBe(6);
+    expect(parseAction({ name: 'Fireball (3/Day)', entries: [] }).perDay).toBe(3);
+    const s = creatureStats({ name: 'Boss', cr: '10', legendary: [{ name: 'Swipe', entries: ['{@atk mw} {@hit 9} to hit. {@h}10 ({@damage 2d6 + 3}) slashing damage.'] }], resist: ['fire'], languages: ['Common'] });
+    expect(s.legendary).toHaveLength(1);
+    expect(s.legendaryActions).toBe(3);
+    expect(s.defenses.resist).toEqual(['fire']);
+    expect(s.languages).toEqual(['Common']);
+    expect(creatureStats({ cr: '17', dex: 10, initiative: { proficiency: 2 } }).initiative).toBe(12);
+    expect(creatureStats({ cr: '1', dex: 14 }).initiative).toBe(2);
+  });
 });

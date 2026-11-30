@@ -16,11 +16,14 @@
 //     se sobrou trecho que o leitor não entende.
 //   damageFormula(expr, tail, ctx): a fórmula do dano, com `summonSpellLevel`, `PB`
 //     e o "plus your Intelligence modifier" resolvidos.
-//   parseAction(entry, ctx): uma ação com o ataque, os danos e a salvaguarda. Um dano na frase que começa por
+//   parseAction(entry, ctx): uma ação com o ataque, os danos, a salvaguarda, a recarga ("{@recharge 5}" no nome
+//     vira `recharge: 5`) e os usos por dia ("(3/Day)" vira `perDay: 3`). Um dano na frase que começa por
 //     "If"/"When" (e não é o primeiro) leva `condition`; "A, B, or C damage (your choice" leva `typeOptions`
 //     (TC-0181, DDL-0252).
 //   objectSummons(objects): os objetos que uma feature cria (Eldritch Cannon) como bloco.
-//   creatureStats(m, ctx): a criatura inteira, pronta para o jogo.
+//   creatureStats(m, ctx): a criatura inteira, pronta para o jogo; desde o DDL-0368 também as ações lendárias
+//     (e quantas por rodada), a conjuração, os idiomas, as defesas e a iniciativa (a Destreza mais o PB vezes
+//     o `initiative.proficiency` dos blocos de 2024: 2 é a Expertise), para a ficha do monstro do mestre.
 //   abilityMod(score), crPb(cr): o modificador e o bônus de proficiência pelo ND.
 //
 // DECISÕES E ARMADILHAS
@@ -192,7 +195,18 @@ export function parseAction(entry, ctx = {}) {
   if (act) save = { ability: act[1].toLowerCase().slice(0, 3), dc: act[2] ? Number(act[2]) : spellDc };
   else if (inline) save = { ability: ABILITY_WORD[inline[2].toLowerCase()], dc: Number(inline[1]) };
   else if (prose && spellDc != null) save = { ability: ABILITY_WORD[prose[1].toLowerCase()], dc: spellDc };
-  return { name: entry?.name ?? '', attack, damage, save, variants: [...new Set(variants)], text: entry?.entries ?? [] };
+  const recharge = String(entry?.name ?? '').match(/[{]@recharge ?([0-9])?[}]/);
+  const perDay = String(entry?.name ?? '').match(/[(]([0-9]+)[/]Day(?: Each)?[)]/i);
+  return {
+    name: entry?.name ?? '',
+    attack,
+    damage,
+    save,
+    variants: [...new Set(variants)],
+    text: entry?.entries ?? [],
+    ...(recharge ? { recharge: recharge[1] ? Number(recharge[1]) : 6 } : {}),
+    ...(perDay ? { perDay: Number(perDay[1]) } : {}),
+  };
 }
 
 /** Os objetos que uma feature de classe cria (o Eldritch Cannon), no formato de bloco que creatureStats lê. */
@@ -246,6 +260,12 @@ export function creatureStats(m, ctx = {}) {
     actions: list('action'),
     bonus: list('bonus'),
     reactions: list('reaction'),
+    legendary: list('legendary'),
+    initiative: mods.dex + (Number(m?.initiative?.proficiency) || 0) * (pb ?? 0),
+    legendaryActions: (m?.legendary ?? []).length ? m?.legendaryActions ?? 3 : 0,
+    spellcasting: m?.spellcasting ?? [],
+    languages: m?.languages ?? [],
+    defenses: { resist: m?.resist ?? [], immune: m?.immune ?? [], vulnerable: m?.vulnerable ?? [], conditionImmune: m?.conditionImmune ?? [] },
     variants: [...new Set([...ac.variants, ...hp.variants, ...[...(m?.action ?? []), ...(m?.bonus ?? [])].flatMap((e) => parseAction(e, full).variants)])],
   };
 }

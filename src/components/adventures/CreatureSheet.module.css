@@ -1,0 +1,277 @@
+/* =============================================================================
+ * CreatureSheet.module.css: a ficha de play mode de um monstro ou NPC
+ * =============================================================================
+ * CLASSES
+ *   .sheet: a coluna da ficha.
+ *   .identity, .name: o nome centrado com o filete, como a ficha do jogador.
+ *   .tiles, .tile, .tileButton, .tileButtons, .tileLabel, .big, .small, .temp: os tiles (PV, CA,
+ *     deslocamento, iniciativa), no desenho dos tiles do play mode.
+ *   .latest, .latestLabel, .latestTotal: a última rolagem, à vista sob os tiles (e cada linha do Log).
+ *   .legendary: as ações lendárias em pips.
+ *   .abilities, .ability, .mod: os seis atributos.
+ *   .card, .cardTitle, .pair, .chips: Proficiencies, Conditions e Effects.
+ *   .panel, .section, .sectionTitle: o conteúdo das abas.
+ *   .actions, .action, .actionHead, .actionName, .actionText, .actionButtons: uma ação do bloco.
+ *   .log, .logEntry: o registro da sessão.
+ *   .muted, .warn: as linhas de apoio.
+ * -------------------------------------------------------------------------- */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.name {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+@media (min-width: 761px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+}
+
+.tileButton {
+  cursor: pointer;
+}
+.tileButton:hover {
+  border-color: var(--accent-border);
+}
+
+.tileButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.tileLabel {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.big {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.temp {
+  font-size: 14px;
+  color: var(--accent);
+}
+
+.latest {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-color: var(--accent-border);
+}
+
+.latestLabel {
+  flex: 1 1 100%;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.latestTotal {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.legendary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.abilities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+@media (min-width: 761px) {
+  .abilities {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ability {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-2);
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.ability:hover {
+  border-color: var(--accent-border);
+}
+
+.mod {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.card {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  font-size: var(--fs-meta);
+}
+
+.cardTitle {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+@media (min-width: 761px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.panel {
+  min-height: 240px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.sectionTitle {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.actions,
+.log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.action,
+.logEntry {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.logEntry {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.actionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.actionName {
+  flex: 1;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.actionText {
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.actionButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.warn {
+  font-size: var(--fs-meta);
+  color: var(--warning, var(--accent));
+}

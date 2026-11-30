@@ -15,14 +15,14 @@
 //   ScenesTab({ adventureId, play }), WorldTab({ adventure, play, update, saveNow }),
 //   PartyTab({ adventure, play, update }), NpcsTab({ adventureId, play }),
 //   MonstersTab({ adventure, play, saveNow }): as abas.
-//   useCreatures(): o bestiário sob demanda, o seletor e a prévia de um bloco (openBlock).
+//   useCreatures(): o bestiário sob demanda para o seletor.
 //   CreatureRow({ name, sub, onOpen, menu }): o card de uma criatura (NPC ou monstro).
 //   askText(title, label, current): pergunta um texto; null se cancelou.
 //
 // DECISÕES E ARMADILHAS
 //   - Os cards usam o CSS da lista da Home (§6.4 do manual: o que parece a lista usa o CSS dela).
-//   - A prévia de um NPC ou monstro é o bloco do bestiário (`showDetailPopup` com a entity
-//     `creature`); a ficha de play mode da criatura é a M3.
+//   - Tocar num NPC ou monstro abre a página dele (Creature.jsx, DDL-0368): em Build o bloco, em Play a
+//     ficha de play mode.
 //   - Tocar numa cena abre a página dela no mesmo modo (Scene.jsx, DDL-0366).
 //   - Monsters mostra também os monstros das cenas ("In: <cena>"), que só saem tirando-os da cena.
 //   - As cenas e os NPCs moram nas próprias tabelas e são lidos pelo repositório aqui, sem store:
@@ -41,12 +41,11 @@ import Tag from '../common/Tag';
 import { AutoTextarea } from '../common/RoleplayField';
 import { buttonClass } from '../common/buttonClass';
 import { ask, confirm } from '../common/dialog';
-import { showDetailPopup } from '../common/detailPopup';
 import { fileToPortrait } from '../common/imageFile';
 import { showImageSource } from '../common/imageSourceDialog';
 import { portraitFromText } from '../common/portraitChoice';
 import SelectorPanel from '../../selector/SelectorPanel';
-import creatureEntity, { pickCreature } from '../../selector/entities/creature';
+import creatureEntity from '../../selector/entities/creature';
 import useBestiary from '../../hooks/useBestiary';
 import { useData } from '../../data/dataContext';
 import { listNpcs, listScenes, removeNpc, removeScene, saveNpc, saveScene } from '../../data/adventureRepo';
@@ -281,19 +280,13 @@ export function PartyTab({ adventure, play, update }) {
   );
 }
 
-/** O bestiário sob demanda, com a prévia de um bloco. */
+/** O bestiário sob demanda, para o seletor de criaturas. */
 function useCreatures() {
   const { db } = useData();
   const [wanted, setWanted] = useState(false);
   const bestiary = useBestiary(wanted);
   const creatureDb = useMemo(() => ({ ...db, bestiary: { monster: bestiary.list ?? [] } }), [db, bestiary.list]);
-  const openBlock = async (ref) => {
-    setWanted(true);
-    const list = await bestiary.load();
-    const raw = pickCreature(list, ref.name, ref.source);
-    if (raw) showDetailPopup({ entity: creatureEntity, raw, db: { ...db, bestiary: { monster: list } } });
-  };
-  return { bestiary, creatureDb, openBlock, want: () => setWanted(true) };
+  return { bestiary, creatureDb, want: () => setWanted(true) };
 }
 
 /** O card de uma criatura (NPC ou monstro). */
@@ -320,9 +313,10 @@ function CreatureRow({ name, sub, onOpen, menu }) {
 
 /** Os NPCs da aventura. */
 export function NpcsTab({ adventureId, play }) {
+  const navigate = useNavigate();
   const [npcs, setNpcs] = useState(null);
   const [picking, setPicking] = useState(false);
-  const { bestiary, creatureDb, openBlock, want } = useCreatures();
+  const { bestiary, creatureDb, want } = useCreatures();
   const reload = useCallback(() => listNpcs(adventureId).then(setNpcs), [adventureId]);
   useEffect(() => {
     reload();
@@ -352,7 +346,7 @@ export function NpcsTab({ adventureId, play }) {
             key={n.id}
             name={n.name}
             sub={n.creature ? `${n.creature.name} · ${n.creature.source}` : 'No stat block'}
-            onOpen={() => n.creature && openBlock(n.creature)}
+            onOpen={() => navigate(`/adventure/${adventureId}${play ? '/play' : ''}/creature/npc/${n.id}`)}
             menu={play ? null : [
               { label: 'Rename', onClick: () => rename(n) },
               { label: 'Delete', danger: true, onClick: () => askRemove(n) },
@@ -386,13 +380,15 @@ export function NpcsTab({ adventureId, play }) {
 
 /** Os monstros que o mestre separou para a aventura. */
 export function MonstersTab({ adventure, play, saveNow }) {
+  const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
   const [scenes, setScenes] = useState([]);
   useEffect(() => {
     listScenes(adventure.id).then(setScenes);
   }, [adventure.id]);
-  const { bestiary, creatureDb, openBlock, want } = useCreatures();
+  const { bestiary, creatureDb, want } = useCreatures();
   const monsters = adventure.monsters;
+  const openPage = (ref) => navigate(`/adventure/${adventure.id}${play ? '/play' : ''}/creature/monster/${encodeURIComponent(`${ref.name}|${ref.source}`)}`);
   const keyOf = (m) => `${m.name}|${m.source}`;
   const chosen = new Set(monsters.map(keyOf));
   const remove = (key) => saveNow({ monsters: monsters.filter((m) => keyOf(m) !== key) });
@@ -417,12 +413,12 @@ export function MonstersTab({ adventure, play, saveNow }) {
             key={keyOf(m)}
             name={m.name}
             sub={`${m.source}${where(keyOf(m))}`}
-            onOpen={() => openBlock(m)}
+            onOpen={() => openPage(m)}
             menu={play ? null : [{ label: 'Remove', danger: true, onClick: () => remove(keyOf(m)) }]}
           />
         ))}
         {fromScenes.map(([k, v]) => (
-          <CreatureRow key={k} name={v.ref.name} sub={`${v.ref.source}${where(k)}`} onOpen={() => openBlock(v.ref)} />
+          <CreatureRow key={k} name={v.ref.name} sub={`${v.ref.source}${where(k)}`} onOpen={() => openPage(v.ref)} />
         ))}
       </ul>
       {!play && (

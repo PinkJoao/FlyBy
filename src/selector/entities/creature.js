@@ -17,8 +17,9 @@
 //   cap(s): a primeira letra maiúscula.
 //   feet(v): o número de um deslocamento.
 //   signed(n), SKILL_NAME(k): o "+2" e o nome da perícia com maiúsculas.
-//   traitList(list, key), statBlockEntries(m): o bloco de estatísticas inteiro como entradas do 5etools (atributos,
-//     salvaguardas, perícias, defesas, sentidos, idiomas, traços e ações), lido pelo DetailView (DDL-0281).
+//   traitList(list, key), statBlockEntries(m, { vitals }): o bloco de estatísticas inteiro como entradas do 5etools (atributos,
+//     salvaguardas, perícias, defesas, sentidos, idiomas, traços e ações), lido pelo DetailView (DDL-0281); `vitals` põe
+//     a CA, os PV e o deslocamento, que o cartão do seletor já mostra (a criatura em Build e o Lore, DDL-0370).
 //   pickCreature(list, name, source): a criatura de uma menção `{@creature Nome|Fonte}`, ou null.
 //   creatureCard(m, opts): o cartão (fonte abaixo do nome, linha de CA, PV e passo,
 //     etiquetas de ND, tamanho, tipo e deslocamentos extras); `beastFormEntity` é a
@@ -134,14 +135,21 @@ export function traitList(list, key) {
 }
 
 /** O bloco de estatísticas como entradas do 5etools, para a prévia da criatura. */
-export function statBlockEntries(m) {
+export function statBlockEntries(m, { vitals = false } = {}) {
   if (!m) return [];
+  const acOf = (a) => (typeof a === 'number' ? String(a) : a?.ac != null ? `${a.ac}${a.from ? ` (${a.from.join(', ').replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1')})` : ''}` : '');
+  const speedOf = (k, v) => `${k === 'walk' ? '' : `${k} `}${typeof v === 'number' ? v : v?.number ?? ''} ft.`;
   const scores = ABILITIES.map((a) => {
     const v = typeof m[a] === 'number' ? m[a] : null;
     return v == null ? '-' : `${v} (${signed(Math.floor((v - 10) / 2))})`;
   });
   const lines = [
     [`${sizeOf(m).join(' or ')} ${typeOf(m)}`.trim(), ''],
+    ...(vitals ? [
+      ['Armor Class', (m.ac ?? []).map(acOf).filter(Boolean).join(', ')],
+      ['Hit Points', m.hp?.special ?? (m.hp?.average != null ? `${m.hp.average}${m.hp.formula ? ` (${m.hp.formula})` : ''}` : '')],
+      ['Speed', Object.entries(m.speed ?? {}).filter(([k]) => k !== 'canHover' && k !== 'choose').map(([k, v]) => speedOf(k, v)).join(', ')],
+    ] : []),
     ['Saving Throws', Object.entries(m.save ?? {}).map(([k, v]) => `${cap(k)} ${v}`).join(', ')],
     ['Skills', Object.entries(m.skill ?? {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => `${SKILL_NAME(k)} ${v}`).join(', ')],
     ['Vulnerabilities', traitList(m.vulnerable, 'vulnerable')],

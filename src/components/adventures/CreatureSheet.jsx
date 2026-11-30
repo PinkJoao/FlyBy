@@ -305,7 +305,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         {tab === 'Spells' && (
           spellEntries.length ? <EntryContent entries={spellEntries} /> : <p className={styles.muted}>This creature casts no spells.</p>
         )}
-        {tab === 'Lore' && <EntryContent entries={statBlockEntries(raw)} />}
+        {tab === 'Lore' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
         {tab === 'Log' && history}
       </div>
 

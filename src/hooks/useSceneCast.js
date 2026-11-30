@@ -17,6 +17,7 @@
 //   - Um grupo cujo bloco a fonte atual não tem fica com `raw` null: aparece com o nome, sem PV,
 //     e a tela avisa, em vez de sumir.
 //   - O nome de um membro leva o número só quando o grupo tem mais de um ("Ogre 2").
+//   - O bloco de cada grupo já vem com o patch da aventura (o do NPC ou o do monstro, M5, DDL-0370).
 // -----------------------------------------------------------------------------
 
 import { useMemo } from 'react';
@@ -25,6 +26,7 @@ import { pickCreature } from '../selector/entities/creature';
 import { creatureStats } from '../engine/creature';
 import { creatureXp } from '../engine/encounterXp';
 import { defensesOf, sceneGroups } from '../engine/sceneState';
+import { applyCreaturePatch, patchFor } from '../engine/creaturePatch';
 
 /** Um grupo com o bloco lido. */
 export function groupOf(base, raw) {
@@ -75,7 +77,8 @@ export default function useSceneCast(scene, adventure, npcs) {
     if (!scene || !adventure) return [];
     return sceneGroups(scene, adventure, npcs).map((g) => {
       if (g.kind === 'player' || bestiary.loading) return { ...g, raw: null, stats: null };
-      return groupOf(g, g.ref ? pickCreature(bestiary.list, g.ref.name, g.ref.source) : null);
+      const raw = g.ref ? pickCreature(bestiary.list, g.ref.name, g.ref.source) : null;
+      return groupOf(g, raw ? applyCreaturePatch(raw, patchFor(g, adventure, npcs)) : null);
     });
   }, [scene, adventure, npcs, bestiary.list, bestiary.loading]);
   return useMemo(() => castOf(groups, bestiary.loading), [groups, bestiary.loading]);

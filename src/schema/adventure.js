@@ -7,7 +7,7 @@
 //   e §8 do docs/FUTURE-DM-AND-MULTIPLAYER.md (DDL-0356, DDL-0357).
 //
 // FUNÇÕES
-//   str(v, d), arr(v), now(), clampLevel(n): a coerção de texto, lista e nível (1 a 20), e a data em ISO.
+//   str(v, d), arr(v), now(), clampLevel(n), patchOf(p): a coerção de texto, lista, nível (1 a 20) e patch, e a data em ISO.
 //   participantOf(p), sceneItemOf(i): um participante ou item de cena válido, ou null.
 //   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, o mundo e as imagens dele, as
 //     notas do mestre, o grupo, os monstros separados, datas).
@@ -25,11 +25,12 @@
 //   - Adventure.notes são as DM notes, mostradas dentro da aba World (E1, DDL-0362); Adventure.world é o
 //     texto do cenário da campanha e Adventure.images as imagens dele.
 //   - Adventure.party: do jogador só o nome e o nível (DDL-0364); a iniciativa vive no combate da cena.
-//   - Adventure.monsters: `{ name, source }` dos monstros que o mestre separou antes de pôr nas cenas.
+//   - Adventure.monsters: `{ name, source, patch? }` dos monstros que o mestre separou antes de pôr nas cenas;
+//     o `patch` (engine/creaturePatch, M5, DDL-0370) vale para esse monstro em toda cena da aventura.
 //   - Sem personagens de jogador do aparelho (DDL-0363): o import de fichas na aventura saiu até o
 //     multiplayer (o código guardado em `parked/`); um `characterIds` antigo é descartado no migrate.
 //   - Npc.creature: `{ name, source }` de uma criatura do bestiário; Npc.patch: as
-//     mudanças pontuais sobre ela (M4 do plano), nunca a cópia do bloco. Npc.characterId:
+//     mudanças pontuais sobre ela (engine/creaturePatch, DDL-0370), nunca a cópia do bloco. Npc.characterId:
 //     um personagem do builder como NPC (A2); os dois são exclusivos.
 //   - Scene.participants: `{ kind: 'character'|'npc'|'monster', ref, count }`; `ref` é o
 //     id do personagem ou do NPC, ou `{ name, source }` do monstro; `count` só no monstro.
@@ -46,6 +47,8 @@ import { makeId } from './character';
 
 export const ADVENTURE_SCHEMA_VERSION = 1;
 
+/** O patch de uma criatura (um objeto), ou null. */
+const patchOf = (p) => (p && typeof p === 'object' && !Array.isArray(p) ? p : null);
 const str = (v, d = '') => (typeof v === 'string' ? v : d);
 const arr = (v) => (Array.isArray(v) ? v : []);
 const now = () => new Date().toISOString();
@@ -89,7 +92,7 @@ export function migrateAdventure(raw) {
     world: str(src.world),
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
     party: arr(src.party).map(playerOf).filter(Boolean),
-    monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source) })),
+    monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source), ...(patchOf(m.patch) ? { patch: m.patch } : {}) })),
     createdAt: str(src.createdAt) || base.createdAt,
     updatedAt: str(src.updatedAt) || str(src.createdAt) || base.updatedAt,
   };
@@ -152,7 +155,7 @@ export function migrateNpc(raw) {
     img: str(src.img) || null,
     notes: str(src.notes),
     creature,
-    patch: src.patch && typeof src.patch === 'object' && !Array.isArray(src.patch) ? src.patch : {},
+    patch: patchOf(src.patch) ?? {},
     characterId,
   };
 }

@@ -78,6 +78,11 @@ describe('adventure schema', () => {
     expect(partyLevels([{ level: 4 }, { level: 6 }])).toBe('levels 4-6');
   });
 
+  it('keeps the patch of a chosen monster, and drops a patch that is not an object', () => {
+    const a = migrateAdventure({ monsters: [{ name: 'Ogre', source: 'XMM', patch: { ac: 14 } }, { name: 'Wolf', source: 'XMM', patch: [1] }] });
+    expect(a.monsters).toEqual([{ name: 'Ogre', source: 'XMM', patch: { ac: 14 } }, { name: 'Wolf', source: 'XMM' }]);
+  });
+
   it('keeps the world, images and chosen monsters', () => {
     const a = migrateAdventure({ world: 'A coast', images: ['u', 3], monsters: [{ name: 'Ogre', source: 'XMM' }, { source: 'X' }] });
     expect(a.world).toBe('A coast');

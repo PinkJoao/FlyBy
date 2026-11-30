@@ -25,6 +25,7 @@
 //     ficha de play mode.
 //   - Tocar numa cena abre a página dela no mesmo modo (Scene.jsx, DDL-0366).
 //   - Monsters mostra também os monstros das cenas ("In: <cena>"), que só saem tirando-os da cena.
+//   - Um NPC ou monstro com o bloco mudado (M5) diz "edited"; tirar um monstro mudado pede confirmação.
 //   - As cenas e os NPCs moram nas próprias tabelas e são lidos pelo repositório aqui, sem store:
 //     só esta página os mostra.
 // -----------------------------------------------------------------------------
@@ -50,6 +51,7 @@ import useBestiary from '../../hooks/useBestiary';
 import { useData } from '../../data/dataContext';
 import { listNpcs, listScenes, removeNpc, removeScene, saveNpc, saveScene } from '../../data/adventureRepo';
 import { createNpc, createPlayer, createScene } from '../../schema/adventure';
+import { isEmptyPatch } from '../../engine/creaturePatch';
 import roster from '../../pages/Home.module.css';
 import styles from './AdventureTabs.module.css';
 
@@ -345,7 +347,7 @@ export function NpcsTab({ adventureId, play }) {
           <CreatureRow
             key={n.id}
             name={n.name}
-            sub={n.creature ? `${n.creature.name} · ${n.creature.source}` : 'No stat block'}
+            sub={n.creature ? `${n.creature.name} · ${n.creature.source}${isEmptyPatch(n.patch) ? '' : ' · edited'}` : 'No stat block'}
             onOpen={() => navigate(`/adventure/${adventureId}${play ? '/play' : ''}/creature/npc/${n.id}`)}
             menu={play ? null : [
               { label: 'Rename', onClick: () => rename(n) },
@@ -391,7 +393,11 @@ export function MonstersTab({ adventure, play, saveNow }) {
   const openPage = (ref) => navigate(`/adventure/${adventure.id}${play ? '/play' : ''}/creature/monster/${encodeURIComponent(`${ref.name}|${ref.source}`)}`);
   const keyOf = (m) => `${m.name}|${m.source}`;
   const chosen = new Set(monsters.map(keyOf));
-  const remove = (key) => saveNow({ monsters: monsters.filter((m) => keyOf(m) !== key) });
+  const remove = async (key) => {
+    const m = monsters.find((x) => keyOf(x) === key);
+    if (m?.patch && !(await confirm({ title: 'Remove monster', message: `Remove ${m.name}? Your changes to its stat block go with it.`, confirmLabel: 'Remove', danger: true }))) return;
+    saveNow({ monsters: monsters.filter((x) => keyOf(x) !== key) });
+  };
   const inScenes = new Map();
   for (const sc of scenes) {
     for (const p of sc.participants) {
@@ -412,7 +418,7 @@ export function MonstersTab({ adventure, play, saveNow }) {
           <CreatureRow
             key={keyOf(m)}
             name={m.name}
-            sub={`${m.source}${where(keyOf(m))}`}
+            sub={`${m.source}${m.patch ? ' · edited' : ''}${where(keyOf(m))}`}
             onOpen={() => openPage(m)}
             menu={play ? null : [{ label: 'Remove', danger: true, onClick: () => remove(keyOf(m)) }]}
           />

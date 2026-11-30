@@ -5,15 +5,16 @@
 //   Duas portas para a mesma ficha (CreatureSheet):
 //   - FORA de uma cena: `/adventure/:id/creature/:kind/:ref` (Build) e `/adventure/:id/play/creature/:kind/:ref`
 //     (Play), abertas pelas abas NPCs e Monsters. `kind` é `npc` (o `ref` é o id do NPC) ou `monster`
-//     (o `ref` é "Nome|Fonte"). Em Build, o bloco inteiro e, no NPC, o nome; em Play, a ficha com o log
-//     só na memória (o mestre testa o monstro).
+//     (o `ref` é "Nome|Fonte"). Em Build (M5), as abas Edit (CreatureEditor: o patch do bloco) e Stat block
+//     (o bloco já mudado) e, no NPC, o nome; em Play, a ficha com o log só na memória (o mestre testa).
 //   - DENTRO de uma cena (M4): `/adventure/:id/play/scene/:sid/c/:gid`, aberta pelos combatentes da cena.
 //     O grupo `gid` (engine/sceneState) com o estado salvo da cena, a faixa de iniciativa em cima e o
 //     pod de turno; o Build leva ao bloco da criatura.
 //   A partir de 1140 px o log fica numa coluna ao lado, como o histórico da ficha.
 //
 // FUNÇÕES
-//   Creature(): a página. Por dentro: rename (o nome do NPC), switchMode, pickGroup (a faixa).
+//   Creature(): a página. Por dentro: rename (o nome do NPC), savePatch (o patch, gravado 400 ms depois),
+//     switchMode, pickGroup (a faixa).
 //
 // DECISÕES E ARMADILHAS
 //   - O bloco vem do bestiário da fonte configurada (useBestiary): com o SRD embutido só as criaturas do
@@ -22,21 +23,27 @@
 //   - Os hooks rodam sempre (cena ou não): sem `sid`, o useScenePlay vive na memória e o elenco é o
 //     de uma criatura só (soloCast).
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
+//   - O patch do NPC mora no NPC; o do monstro, na lista de monstros da aventura (withMonsterPatch), que vale
+//     em toda cena dela. O do NPC atualiza a lista local na hora (o rename grava o NPC inteiro e não pode
+//     levar o patch velho); o do monstro fica num rascunho até a gravação. Sair grava o que esperava.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import EntryContent from '../components/common/EntryContent';
 import ModeSwitch from '../components/common/ModeSwitch';
 import AdventureMenu from '../components/adventures/AdventureMenu';
+import CreatureEditor from '../components/adventures/CreatureEditor';
 import CreatureSheet from '../components/adventures/CreatureSheet';
+import TabBar from '../components/common/TabBar';
 import InitiativeStrip from '../components/adventures/InitiativeStrip';
 import SceneLog from '../components/adventures/SceneLog';
 import { TurnDock, TurnFloat } from '../components/play/CombatControls';
 import { pickCreature, statBlockEntries } from '../selector/entities/creature';
 import { getScene, listNpcs, saveNpc } from '../data/adventureRepo';
 import { memberView } from '../engine/sceneState';
+import { applyCreaturePatch, patchFor, withMonsterPatch } from '../engine/creaturePatch';
 import useBestiary from '../hooks/useBestiary';
 import useMediaQuery from '../hooks/useMediaQuery';
 import useSceneActions from '../hooks/useSceneActions';
@@ -62,6 +69,15 @@ export default function Creature() {
   const wide = useMediaQuery(WIDE_QUERY);
   const [npcs, setNpcs] = useState(undefined);
   const [scene, setScene] = useState(inScene ? undefined : null);
+  const [monsterDraft, setMonsterDraft] = useState(null);
+  const [buildTab, setBuildTab] = useState('Edit');
+  const timer = useRef(null);
+  const pendingSave = useRef(null);
+
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    pendingSave.current?.();
+  }, []);
 
   useEffect(() => {
     if (!loaded) load();
@@ -81,7 +97,10 @@ export default function Creature() {
     const [name, source] = decodeURIComponent(ref ?? '').split('|');
     return { name, source };
   })() : null;
-  const raw = !inScene && target && !bestiary.loading ? pickCreature(bestiary.list, target.name, target.source) : null;
+  const base = !inScene && target && !bestiary.loading ? pickCreature(bestiary.list, target.name, target.source) : null;
+  const stored = kind === 'npc' ? npc?.patch : patchFor({ kind: 'monster', ref: target }, adventure);
+  const patch = useMemo(() => (kind === 'monster' ? monsterDraft : null) ?? stored ?? {}, [kind, monsterDraft, stored]);
+  const raw = useMemo(() => (base ? applyCreaturePatch(base, patch) : null), [base, patch]);
   const name = kind === 'npc' ? npc?.name : target?.name;
 
   const sceneCast = useSceneCast(inScene ? scene : null, inScene ? adventure : null, npcs ?? []);
@@ -102,6 +121,27 @@ export default function Creature() {
     const next = { ...npc, name: value };
     setNpcs(npcs.map((n) => (n.id === next.id ? next : n)));
     await saveNpc(next);
+  };
+
+  const savePatch = (next) => {
+    let write;
+    if (kind === 'npc') {
+      const updated = { ...npc, patch: next };
+      setNpcs(npcs.map((n) => (n.id === updated.id ? updated : n)));
+      write = () => saveNpc(updated);
+    } else {
+      setMonsterDraft(next);
+      write = () => {
+        const adv = useAdventureStore.getState().adventures.find((a) => a.id === id);
+        if (adv) useAdventureStore.getState().save({ ...adv, monsters: withMonsterPatch(adv, target, next) });
+      };
+    }
+    clearTimeout(timer.current);
+    pendingSave.current = write;
+    timer.current = setTimeout(() => {
+      pendingSave.current = null;
+      write();
+    }, 400);
   };
 
   const buildPath = () => {
@@ -170,8 +210,11 @@ export default function Creature() {
             )}
             <span className={styles.summary}>{kind === 'npc' ? `${raw.name} · ${raw.source}` : raw.source}</span>
           </div>
-          <EntryContent entries={statBlockEntries(raw)} />
-          <p className={styles.muted}>Editing the stat block comes in a later step. Switch to Play to use it.</p>
+          <TabBar items={['Edit', 'Stat block'].map((t) => ({ id: t, label: t }))} active={buildTab} onChange={setBuildTab} ariaLabel="Creature sections" stick dock />
+          <div className={styles.panel}>
+            {buildTab === 'Edit' && <CreatureEditor raw={base} patch={patch} onChange={savePatch} />}
+            {buildTab === 'Stat block' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
+          </div>
         </>
       )}
     </div>

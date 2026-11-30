@@ -9,7 +9,8 @@
 //
 // FUNÇÕES
 //   useSceneActions({ play, cast }): { order, current, targets, startCombat, nextTurn, endCombat,
-//     openPlayer(group), rollTest(opts), onDamage(attackKey, opts), actionsOf(event), rollShow, closeRoll }.
+//     openPlayer(group), rollTest(opts), onDamage(attackKey, opts), actionsOf(event), rollShow, closeRoll,
+//     split(group, member), rejoin(group, member) }.
 //     Por dentro: recordRoll(event) grava e anima; applyTo(event) é o "Apply to".
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i".
 //
@@ -19,6 +20,8 @@
 //     pode desligar uma. Shift rola direto (`quick`). O dano só oferece o crítico numa ação com ataque (canCrit, a
 //     regra do DDL-0248). Depois de gravar, `rollShow` leva o d20 em destaque ou a bandeja, pelas mesmas regras do
 //     play mode (Settings > Dice animation, movimento reduzido, dado da mesa não anima); a página desenha os overlays.
+//   - O teste leva o membro inteiro (`view`): as condições, a exaustão e os efeitos com mecânica viram caixas no diálogo
+//     (DDL-0376); o dano, os efeitos que somam ao dano. `current` é a UNIDADE da vez (o grupo ou um membro separado).
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
@@ -28,7 +31,7 @@ import { askApply, askPlayer, askStartCombat } from '../components/adventures/sc
 import { askRoll } from '../components/play/rollDialog';
 import {
   damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, memberRollEffects, memberView, nextTurnEvent,
-  playerInitiativeEvent, playerNoteEvent, startCombatEvent, testEvent,
+  playerInitiativeEvent, playerNoteEvent, rejoinEvent, splitEvent, startCombatEvent, testEvent,
 } from '../engine/sceneState';
 import { applyEffects } from '../engine/playEffects';
 import { confirm } from '../components/common/dialog';
@@ -55,7 +58,7 @@ export default function useSceneActions({ play, cast }) {
   const [rollShow, setRollShow] = useState(null);
   const diceAnimation = useSettingsStore((s) => s.diceAnimation);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
-  const current = state?.combat.on ? cast.byId.get(state.combat.turn) ?? null : null;
+  const current = state?.combat.on ? order.find((u) => u.id === state.combat.turn) ?? null : null;
 
   const targets = state ? cast.groups.flatMap((g) => {
     if (g.kind === 'player') return [{ key: g.id, name: g.name }];
@@ -69,8 +72,8 @@ export default function useSceneActions({ play, cast }) {
     const players = cast.groups.filter((g) => g.kind === 'player');
     const res = await askStartCombat({ players: players.map((p) => ({ id: p.id, name: p.name })) });
     if (!res) return;
-    const conditions = Object.fromEntries(cast.groups.filter((g) => g.members.length).map((g) => [g.id, memberView(state, g.members[0], g.max).conditions]));
-    play.record(startCombatEvent({ state, groups: cast.groups, bonus: cast.bonus, conditions, players: res.players }));
+    const marks = Object.fromEntries(cast.groups.filter((g) => g.members.length).map((g) => [g.id, memberView(state, g.members[0], g.max)]));
+    play.record(startCombatEvent({ state, groups: cast.groups, bonus: cast.bonus, marks, players: res.players }));
   };
 
   const nextTurn = () => play.record(nextTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, statsOf: cast.statsOf, maxOf: cast.maxOf }));
@@ -104,17 +107,18 @@ export default function useSceneActions({ play, cast }) {
 
   /**
    * Um teste de d20 de um membro, pelo diálogo de rolagem do jogador (Shift rola direto).
-   * @param {{ title: string, label: string, kind: 'attack'|'check'|'save'|'initiative', bonus: number, ability?: string, conditions?: string[], payload?: object, quick?: boolean }} opts
+   * @param {{ title: string, label: string, kind: 'attack'|'check'|'save'|'initiative', bonus: number, ability?: string, view?: object, payload?: object, quick?: boolean }} opts
    */
-  const rollTest = async ({ title, label, kind, bonus, ability, conditions = [], payload = {}, quick = false }) => {
-    const effects = memberRollEffects(conditions, { kind, ability });
+  const rollTest = async ({ title, label, kind, bonus, ability, view = {}, payload = {}, quick = false }) => {
+    const marks = { exhaustion: view.exhaustion ?? 0, modifiers: view.modifiers ?? [] };
+    const effects = memberRollEffects(view.conditions ?? [], { kind, ability }, marks);
     let options = {};
     if (!quick) {
       const res = await askRoll({ title, kind: 'd20', parts: [{ label: PART_TITLE[kind] ?? 'Modifier', formula: bonus }], rollData: {}, effects });
       if (!res) return;
       options = { ...res, applied: applyEffects(effects, res.effectIds) };
     }
-    recordRoll(testEvent({ label, bonus, kind, ability, conditions, options, payload }));
+    recordRoll(testEvent({ label, bonus, kind, ability, conditions: view.conditions ?? [], ...marks, options, payload }));
   };
 
   const onDamage = async (attackKey, { critical = false, quick = false } = {}) => {
@@ -123,6 +127,9 @@ export default function useSceneActions({ play, cast }) {
     const action = group?.stats?.[k.section]?.[k.index];
     if (!action?.damage?.length) return;
     const name = `${cast.memberName(group, k.member)}: ${action.name} damage`;
+    const modifiers = memberView(state, k.member, group.max).modifiers;
+    const types = action.damage.map((d) => d.type).filter(Boolean);
+    const effects = memberRollEffects([], { kind: 'damage', types }, { modifiers });
     let options = { critical };
     if (!quick) {
       const res = await askRoll({
@@ -132,14 +139,16 @@ export default function useSceneActions({ play, cast }) {
         rollData: {},
         defaultCritical: critical,
         canCrit: !!action.attack,
+        effects,
       });
       if (!res) return;
-      options = res;
+      options = { ...res, applied: applyEffects(effects, res.effectIds) };
     }
     recordRoll(damageRollEvent({
       label: name,
       damage: action.damage,
       critical: !!options.critical,
+      modifiers,
       options,
       payload: { attackKey, member: k.member },
     }));
@@ -160,5 +169,10 @@ export default function useSceneActions({ play, cast }) {
 
   const closeRoll = () => setRollShow(null);
 
-  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, onDamage, actionsOf, rollShow, closeRoll };
+  /** Um membro sai do grupo na iniciativa e rola a dele (M10). */
+  const split = (group, member) => play.record(splitEvent({ group, member, bonus: cast.bonus[group.id], view: memberView(state, member, group.max) }));
+  /** O membro separado volta ao turno do grupo. */
+  const rejoin = (group, member) => play.record(rejoinEvent({ state, group, member }));
+
+  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, onDamage, actionsOf, rollShow, closeRoll, split, rejoin };
 }

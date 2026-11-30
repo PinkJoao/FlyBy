@@ -22,7 +22,10 @@
 //     sceneGroups(scene, adventure, npcs): os grupos do elenco, na ordem do elenco.
 //     memberOf(state, id), memberView(state, id, max): o membro e o PV atual.
 //     defensesOf(stats): as defesas do bloco como listas de tipos (o formato do playHealth).
-//     initiativeOrder(state, groups): os grupos com iniciativa, da maior para a menor.
+//     initiativeOrder(state, groups): as unidades com iniciativa, da maior para a menor (o grupo, ou um membro
+//       que rola sozinho); memberLabel(group, member), memberName(groups, member): "Ogre 2".
+//     memberPlayState(view): o membro na forma do estado do play mode; creatureCatalog(stats): o catálogo mínimo
+//       do bloco; memberEffective(stats, view): a CA, os deslocamentos e as defesas com os efeitos.
 //     conditionRoll(conditions, roll): a vantagem, a desvantagem e a falha automática das condições.
 //     memberRollEffects(conditions, roll): as mesmas condições como efeitos do diálogo de rolagem do jogador.
 //     rechargeKeys(stats): as ações com recarga, pela chave do gasto.
@@ -31,7 +34,9 @@
 //     damageRollEvent(opts): a rolagem de dano de uma ação.
 //     hurtEvent(opts): dano em um ou vários membros (o Hurt e o "Apply to").
 //     healEvent(opts): cura, temporário ou máximo num membro.
-//     markEvent(opts): uma condição ou um efeito posto ou tirado.
+//     markEvent(opts): uma condição ou um efeito posto ou tirado (o efeito com o modificador dele).
+//     exhaustionEvent(opts): o nível da exaustão.
+//     splitEvent(opts), rejoinEvent(opts): um membro sai do grupo na iniciativa, ou volta a ele.
 //     spendEvent(opts), rechargeEvent(opts), legendaryEvent(opts): gastar e recuperar.
 //     startCombatEvent(opts), nextTurnEvent(opts), endCombatEvent(opts): o combate.
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
@@ -51,6 +56,15 @@
 //   - As condições mudam a rolagem pelas CONDITIONS do play mode (engine/playEffects): o `includes`
 //     (Paralyzed traz Incapacitated) é seguido; a Exhaustion ainda não tem conta aqui.
 //   - Na iniciativa, o empate fica com quem tem o bônus maior, depois com a ordem do elenco.
+//   - Os efeitos com mecânica (DDL-0376): o op `effect` leva o MODIFICADOR do play mode (o de uma magia curada pelo
+//     sourceModifier, ou o do painel do efeito próprio) e o membro o guarda em `modifiers` pelo nome; `exhaustion` é o
+//     nível. As contas são as do jogador sobre o membro (memberPlayState): os testes pelo conditionEffects e
+//     modifierEffects (o d4 do Bless, o -2 por nível de exaustão), a CA, os deslocamentos e as defesas pelo effectiveAc,
+//     effectiveSpeeds e effectiveDefenses com um catálogo feito do bloco (o hurtEvent já usa a resistência de um efeito).
+//     O efeito por rodadas sai no começo da rodada em que acaba (o nextTurnEvent), como no jogo. O evento antigo só
+//     com o nome continua sendo um marcador sem conta.
+//   - Um membro separado (M10, DDL-0376) tem a iniciativa pela chave dele no mesmo mapa `initiative`: vira uma unidade
+//     com turno próprio, e o grupo segue com os outros; o fim do combate esquece tudo, como a iniciativa.
 //   - testEvent e damageRollEvent recebem as `options` do diálogo de rolagem do jogador (DDL-0375): o modo (vantagem e
 //     desvantagem somam às das condições, como no play mode), o bônus livre e os dados da mesa (`manual`), pelos
 //     mesmos bonusParts, modeFlags e rngFor do engine/playActions. A parte fixa leva o nome que o jogo usa
@@ -61,9 +75,11 @@
 
 import { d20Test, rollFormula, rollParts } from './dice';
 import { adjustDamage, saveDamage, traitFor } from './playHealth';
-import { CONDITIONS, conditionEffects, conditionId } from './playEffects';
+import {
+  CONDITIONS, applyEffects, conditionEffects, conditionId, effectiveAc, effectiveDefenses, effectiveSpeeds, modifierEffects,
+} from './playEffects';
 import { makeEvent } from './playState';
-import { bonusParts, modeFlags, rngFor } from './playActions';
+import { bonusParts, d20Options, rngFor } from './playActions';
 
 const PART_LABEL = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
 
@@ -81,7 +97,7 @@ export function emptySceneState() {
 
 /** Um membro sem dano, sem marcas e sem gasto. */
 export function emptyMember() {
-  return { damage: 0, temp: 0, maxDelta: 0, conditions: [], effects: [], spent: {} };
+  return { damage: 0, temp: 0, maxDelta: 0, conditions: [], effects: [], modifiers: [], exhaustion: 0, spent: {} };
 }
 
 /** O membro no estado (o vazio se ainda não foi tocado). */
@@ -104,11 +120,25 @@ export function applySceneOp(state, op) {
     case 'condition':
     case 'effect': {
       const field = op.op === 'condition' ? 'conditions' : 'effects';
-      return withMember(op.member, (m) => ({
-        ...m,
-        [field]: op.on ? [...m[field].filter((x) => x !== op.name), op.name] : m[field].filter((x) => x !== op.name),
-      }));
+      return withMember(op.member, (m) => {
+        const next = {
+          ...m,
+          [field]: op.on ? [...m[field].filter((x) => x !== op.name), op.name] : m[field].filter((x) => x !== op.name),
+        };
+        if (field === 'effects') {
+          const rest = m.modifiers.filter((x) => x.label !== op.name);
+          next.modifiers = op.on && op.modifier ? [...rest, { ...op.modifier, label: op.name }] : rest;
+        }
+        if (field === 'conditions' && conditionId(op.name) === 'exhaustion') next.exhaustion = op.on ? Math.max(1, m.exhaustion) : 0;
+        return next;
+      });
     }
+    case 'exhaustion':
+      return withMember(op.member, (m) => {
+        const level = clamp(Math.floor(num(op.level)), 0, 6);
+        const others = m.conditions.filter((x) => conditionId(x) !== 'exhaustion');
+        return { ...m, exhaustion: level, conditions: level ? [...others, 'Exhaustion'] : others };
+      });
     case 'spend':
       return withMember(op.member, (m) => {
         const left = Math.max(0, num(m.spent[op.key]) + num(op.amount ?? 1));
@@ -216,10 +246,63 @@ export function defensesOf(stats) {
  * @param {Record<string, number>} [bonus] o bônus de iniciativa de cada grupo, para o empate.
  */
 export function initiativeOrder(state, groups, bonus = {}) {
+  const ini = state.initiative ?? {};
   const at = new Map(groups.map((g, i) => [g.id, i]));
-  return groups
-    .filter((g) => state.initiative?.[g.id] != null)
-    .sort((a, b) => state.initiative[b.id] - state.initiative[a.id] || num(bonus[b.id]) - num(bonus[a.id]) || at.get(a.id) - at.get(b.id));
+  const units = [];
+  for (const g of groups) {
+    const members = g.members ?? [];
+    for (const m of members) {
+      if (ini[m] != null) units.push({ ...g, id: m, groupId: g.id, name: memberLabel(g, m), members: [m], all: members, split: true });
+    }
+    const rest = members.filter((m) => ini[m] == null);
+    if (ini[g.id] != null && (g.kind === 'player' || rest.length)) {
+      const name = rest.length === 1 && members.length > 1 ? memberLabel(g, rest[0]) : g.name;
+      units.push({ ...g, groupId: g.id, name, members: rest, all: members });
+    }
+  }
+  return units.sort((a, b) => ini[b.id] - ini[a.id]
+    || num(bonus[b.groupId]) - num(bonus[a.groupId])
+    || at.get(a.groupId) - at.get(b.groupId)
+    || (a.split ? 1 : 0) - (b.split ? 1 : 0));
+}
+
+/** O nome de um membro pela chave, procurando o grupo dele. */
+function memberName(groups, member) {
+  const g = groups.find((x) => (x.members ?? []).includes(member));
+  return g ? memberLabel(g, member) : member;
+}
+
+/** O nome de um membro ("Ogre 2"; o do grupo quando ele está sozinho). */
+export function memberLabel(group, member) {
+  const all = group.all ?? group.members ?? [];
+  return all.length > 1 ? `${group.name} ${all.indexOf(member) + 1}` : group.name;
+}
+
+/**
+ * Um membro sai do grupo na iniciativa e rola a dele (M10): passa a ter um turno próprio até o fim do combate.
+ * @param {{ group: object, member: string, bonus: number, view?: object, rng?: Function, now?: Date }} opts
+ */
+export function splitEvent({ group, member, bonus, view = {}, rng, now = new Date() }) {
+  const applied = applyEffects(memberRollEffects(view.conditions ?? [], { kind: 'initiative' }, view));
+  const r = d20Test({ parts: [{ label: 'Initiative bonus', formula: num(bonus) }, ...applied.parts], ...d20Options({ applied }), ...(rng ? { rng } : {}) });
+  const name = memberLabel(group, member);
+  return makeEvent('combat', {
+    label: `${name} acts alone`,
+    rolls: r,
+    ops: [{ op: 'initiative', group: member, value: r.total }],
+    payload: { lines: [`Initiative ${r.total}, apart from the group`], effects: applied.labels },
+  }, now);
+}
+
+/** O membro separado volta ao turno do grupo. */
+export function rejoinEvent({ state, group, member, now = new Date() }) {
+  const ops = [{ op: 'initiative', group: member, value: null }];
+  if (state.combat.turn === member) ops.push({ op: 'combat', turn: group.id });
+  return makeEvent('combat', {
+    label: `${memberLabel(group, member)} rejoins the group`,
+    ops,
+    payload: { lines: [`Acts on ${group.name}'s turn again`] },
+  }, now);
 }
 
 /**
@@ -265,41 +348,41 @@ export function rechargeKeys(stats) {
  * @param {string[]} conditions os nomes das condições do membro.
  * @param {{ kind: 'attack'|'check'|'save'|'initiative', ability?: string }} roll
  */
-export function memberRollEffects(conditions, roll) {
-  return conditionEffects({ conditions: Object.fromEntries((conditions ?? []).map((n) => [conditionId(n), 1])) }, roll, { exhaustion: false });
+export function memberRollEffects(conditions, roll, { exhaustion = 0, modifiers = [] } = {}) {
+  const ps = memberPlayState({ conditions, exhaustion, modifiers });
+  return [...conditionEffects(ps, roll), ...modifierEffects(ps, roll)];
 }
 
 /**
- * Um teste de d20 de um membro: ataque, teste, salvaguarda ou iniciativa.
- * @param {{ label: string, bonus: number, kind: 'attack'|'check'|'save'|'initiative', ability?: string, conditions?: string[], options?: object, payload?: object, rng?: Function, now?: Date }} opts
+ * Um teste de d20 de um membro: ataque, teste, salvaguarda ou iniciativa. Sem o diálogo (`options.applied`), valem as
+ * condições, a exaustão e os efeitos do membro com o padrão de cada um.
+ * @param {{ label: string, bonus: number, kind: 'attack'|'check'|'save'|'initiative', ability?: string, conditions?: string[],
+ *   exhaustion?: number, modifiers?: object[], options?: object, payload?: object, rng?: Function, now?: Date }} opts
  */
-export function testEvent({ label, bonus, kind, ability, conditions = [], options = {}, payload = {}, rng, now = new Date() }) {
-  const a = options.applied;
-  const effects = a ? { advantage: a.advantage, disadvantage: a.disadvantage, autoFail: a.autoFail, labels: a.labels } : conditionRoll(conditions, { kind, ability });
-  const mode = modeFlags(options.mode);
+export function testEvent({ label, bonus, kind, ability, conditions = [], exhaustion = 0, modifiers = [], options = {}, payload = {}, rng, now = new Date() }) {
+  const applied = options.applied ?? applyEffects(memberRollEffects(conditions, { kind, ability }, { exhaustion, modifiers }));
   const rolls = d20Test({
-    parts: [{ label: PART_LABEL[kind] ?? 'Modifier', formula: num(bonus) }, ...bonusParts(options)],
-    advantage: effects.advantage + mode.advantage,
-    disadvantage: effects.disadvantage + mode.disadvantage,
-    physical: (options.manual ?? []).some((v) => Number.isFinite(v)),
+    parts: [{ label: PART_LABEL[kind] ?? 'Modifier', formula: num(bonus) }, ...applied.parts, ...bonusParts(options)],
+    ...d20Options({ ...options, applied }),
     rng: rngFor(options, rng),
   });
   return makeEvent(kind === 'attack' ? 'attack' : 'check', {
     label,
     rolls,
-    payload: { ...payload, mode: rolls.mode, effects: effects.labels, ...(effects.autoFail ? { autoFail: true } : {}) },
+    payload: { ...payload, mode: rolls.mode, effects: applied.labels, ...(applied.autoFail ? { autoFail: true } : {}) },
   }, now);
 }
 
 /**
- * A rolagem de dano de uma ação (todas as partes dela; o crítico dobra os dados).
- * @param {{ label: string, damage: { formula: string, type?: string }[], critical?: boolean, options?: object, payload?: object, rng?: Function, now?: Date }} opts
+ * A rolagem de dano de uma ação (todas as partes dela; o crítico dobra os dados), com o que os efeitos somam ao dano.
+ * @param {{ label: string, damage: { formula: string, type?: string }[], critical?: boolean, modifiers?: object[], options?: object, payload?: object, rng?: Function, now?: Date }} opts
  */
-export function damageRollEvent({ label, damage, critical = false, options = {}, payload = {}, rng, now = new Date() }) {
-  const parts = [...damage.map((d) => ({ label: d.type ? cap(d.type) : 'Damage', formula: d.formula })), ...bonusParts(options)];
-  const rolls = rollParts(parts, { critical, rng: rngFor(options, rng) });
+export function damageRollEvent({ label, damage, critical = false, modifiers = [], options = {}, payload = {}, rng, now = new Date() }) {
   const types = [...new Set(damage.map((d) => d.type).filter(Boolean))];
-  return makeEvent('damageRoll', { label, rolls, payload: { ...payload, types, critical } }, now);
+  const applied = options.applied ?? applyEffects(memberRollEffects([], { kind: 'damage', types }, { modifiers }));
+  const parts = [...damage.map((d) => ({ label: d.type ? cap(d.type) : 'Damage', formula: d.formula })), ...applied.parts, ...bonusParts(options)];
+  const rolls = rollParts(parts, { critical, rng: rngFor(options, rng) });
+  return makeEvent('damageRoll', { label, rolls, payload: { ...payload, types, critical, ...(applied.labels.length ? { effects: applied.labels } : {}) } }, now);
 }
 
 /**
@@ -312,7 +395,7 @@ export function hurtEvent({ state, targets, amount, type = '', save = null, affe
   let first = null;
   for (const t of targets) {
     const v = memberView(state, t.member, t.max);
-    const trait = traitFor({ defenses: t.defenses ?? {} }, type);
+    const trait = traitFor({ defenses: effectiveDefenses({ defenses: t.defenses ?? {} }, memberPlayState(v)) }, type);
     const taken = adjustDamage(saveDamage(amount, save), trait);
     const toTemp = Math.min(v.temp, taken);
     const toHp = Math.min(taken - toTemp, v.current);
@@ -368,13 +451,51 @@ export function healEvent({ state, member, name, max, kind, amount, replace = fa
 }
 
 /** Uma condição ou um efeito posto (`on`) ou tirado num membro. */
-export function markEvent({ member, name, what, mark, on, now = new Date() }) {
+export function markEvent({ member, name, what, mark, on, modifier = null, now = new Date() }) {
   const condition = what === 'condition';
   return makeEvent(condition ? 'condition' : 'modifier', {
     label: on ? `${name}: ${mark}` : `${name}: ${mark} ended`,
-    ops: [{ op: condition ? 'condition' : 'effect', member, name: mark, on }],
+    ops: [{ op: condition ? 'condition' : 'effect', member, name: mark, on, ...(modifier && on ? { modifier } : {}) }],
     payload: { lines: [on ? (condition ? 'Condition added' : 'Effect added') : (condition ? 'Condition removed' : 'Effect removed')] },
   }, now);
+}
+
+/** O nível da exaustão de um membro (0 a tira). */
+export function exhaustionEvent({ state, member, name, level, now = new Date() }) {
+  const from = memberOf(state, member).exhaustion;
+  const to = clamp(Math.floor(num(level)), 0, 6);
+  return makeEvent('condition', {
+    label: to ? `${name}: Exhaustion ${to}` : `${name}: Exhaustion ended`,
+    ops: [{ op: 'exhaustion', member, level: to }],
+    payload: { lines: [`Level ${from} to ${to}${to === 6 ? ': the creature dies' : ''}`] },
+  }, now);
+}
+
+/** O estado de um membro na forma do play mode do jogador (as condições por chave, a exaustão e os modificadores). */
+export function memberPlayState(view) {
+  const conditions = Object.fromEntries((view?.conditions ?? []).map((n) => [conditionId(n), 1]));
+  if (conditions.exhaustion) conditions.exhaustion = Math.max(1, num(view?.exhaustion));
+  return { conditions, modifiers: view?.modifiers ?? [] };
+}
+
+/** O mínimo de catálogo que as contas do jogador (effectiveAc, effectiveSpeeds, effectiveDefenses) leem de um bloco. */
+function creatureCatalog(stats) {
+  const speeds = {};
+  for (const [k, v] of Object.entries(stats?.speed ?? {})) {
+    const feet = typeof v === 'number' ? v : Number(v?.number);
+    if (Number.isFinite(feet)) speeds[k] = { feet };
+  }
+  return { defenses: defensesOf(stats), stats: { ac: stats?.ac?.value ?? null, hasArmor: true, speed: speeds.walk?.feet ?? null, speeds } };
+}
+
+/**
+ * A CA, os deslocamentos e as defesas de um membro com as condições e os efeitos (as contas do jogador).
+ * @returns {{ ac: number|null, speeds: Record<string, { feet: number, base: number }>, defenses: object }}
+ */
+export function memberEffective(stats, view) {
+  const catalog = creatureCatalog(stats);
+  const ps = memberPlayState(view);
+  return { ac: effectiveAc(catalog, ps), speeds: effectiveSpeeds(catalog, ps), defenses: effectiveDefenses(catalog, ps) };
 }
 
 /**
@@ -424,7 +545,7 @@ export function legendaryEvent({ member, name, mode, now = new Date() }) {
  * com as condições do primeiro membro); cada jogador traz o número que disse ou um d20 puro.
  * @param {{ state: object, groups: object[], bonus: Record<string, number>, conditions?: Record<string, string[]>, players?: Record<string, number|null>, rng?: Function, now?: Date }} opts
  */
-export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, players = {}, rng, now = new Date() }) {
+export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, marks = {}, players = {}, rng, now = new Date() }) {
   const ops = [];
   const parts = [];
   const lines = [];
@@ -442,8 +563,9 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, p
         parts.push({ ...r.parts[0], label: g.name, total: r.total });
       }
     } else {
-      const fx = conditionRoll(conditions[g.id] ?? [], { kind: 'initiative' });
-      const r = d20Test({ parts: [{ label: 'Initiative', formula: num(bonus[g.id]) }], advantage: fx.advantage, disadvantage: fx.disadvantage, ...(rng ? { rng } : {}) });
+      const view = marks[g.id] ?? { conditions: conditions[g.id] ?? [] };
+      const applied = applyEffects(memberRollEffects(view.conditions ?? [], { kind: 'initiative' }, view));
+      const r = d20Test({ parts: [{ label: 'Initiative', formula: num(bonus[g.id]) }, ...applied.parts], ...d20Options({ applied }), ...(rng ? { rng } : {}) });
       value = r.total;
       parts.push({ label: g.name, formula: `1d20${signed(num(bonus[g.id]))}`, total: r.total, groups: r.parts.flatMap((p) => p.groups) });
     }
@@ -478,10 +600,10 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
   const stats = next.kind === 'player' ? null : statsOf(next);
   if (stats) {
     const recharges = rechargeKeys(stats);
-    next.members.forEach((member, i) => {
+    next.members.forEach((member) => {
       const v = memberView(state, member, maxOf(next));
       if (v.down) return;
-      const who = next.members.length > 1 ? `${next.name} ${i + 1}` : next.name;
+      const who = next.split ? next.name : memberLabel(next, member);
       for (const r of recharges) {
         if (!v.spent[r.key]) continue;
         const roll = rollFormula('1d6', rng ? { rng } : {});
@@ -495,6 +617,16 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
         lines.push(`${who}: legendary actions back`);
       }
     });
+  }
+  if (round > state.combat.round) {
+    for (const [member, m] of Object.entries(state.members ?? {})) {
+      for (const mod of m.modifiers ?? []) {
+        if (mod.rounds && mod.startRound != null && round >= mod.startRound + mod.rounds) {
+          ops.push({ op: 'effect', member, name: mod.label, on: false });
+          lines.push(`${memberName(groups, member)}: ${mod.label} ended`);
+        }
+      }
+    }
   }
   return makeEvent('combat', {
     label: `${next.name}'s turn`,

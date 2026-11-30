@@ -16,9 +16,9 @@
 //   effectLines(condition, level, levels): as linhas do que a condição faz.
 //
 // DECISÕES E ARMADILHAS
-//   - A criatura do mestre usa o mesmo card (DDL-0373) com `title` ("Conditions · Goblin 2") e `levels={false}`:
-//     a cena guarda a condição só pelo nome, sem nível, então a exaustão ali não tem stepper nem a linha do
-//     redutor (o card não promete o que a cena não aplica).
+//   - A criatura do mestre usa o mesmo card (DDL-0373) com `title` ("Conditions · Goblin 2"); desde o DDL-0376 a cena
+//     guarda o nível da exaustão e aplica o redutor, então o stepper vale lá também. `levels={false}` fica para quem
+//     não guarda o nível (o card não promete o que não se aplica).
 //   - O texto do que a condição faz sai dos MESMOS campos que as rolagens usam
 //     (attack, check, speedZero, autoFail...): o card promete o que o engine aplica.
 //   - Uma condição fora do registro (Surprised, Sewer Plague) só tem o nome e a

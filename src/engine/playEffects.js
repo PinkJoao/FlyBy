@@ -22,7 +22,9 @@
 //   Rolagens
 //     rollEffects(state, catalog, roll): o que se aplica a uma rolagem.
 //     conditionEffects(state, roll, opts): só as condições (a primeira parte do rollEffects), que a
-//       cena do mestre usa sobre os nomes do membro, sem a exaustão (DDL-0375).
+//       cena do mestre usa sobre os nomes do membro (DDL-0375; com a exaustão desde o DDL-0376).
+//     modifierEffects(state, roll): só os modificadores (a segunda parte), que a cena usa nos
+//       efeitos com mecânica de um monstro (DDL-0376).
 //     applyEffects(effects, enabledIds): vantagem, desvantagem, partes, piso,
 //       limiar de crítico, falha automática e gastos do que ficou ligado; `oncePerCast`, os ids
 //       do que vale numa rolagem de dano por lançamento.
@@ -511,15 +513,13 @@ export function conditionEffects(state, roll, { exhaustion: withExhaustion = tru
 }
 
 /**
- * O que se aplica a uma rolagem.
- * @param {{ kind: 'attack'|'check'|'save'|'initiative'|'deathSave'|'concentration'|'damage', ability?: string, skill?: string,
- *   proficient?: boolean, attackAbility?: string, weapon?: boolean }} roll
- * @returns {{ id: string, label: string, source: string, adv?: number, dis?: number, part?: object, autoFail?: boolean,
- *   d20Min?: number, critThreshold?: number, note?: string, defaultOn: boolean }[]}
+ * Os efeitos dos modificadores ligados numa rolagem (Bless, Bane, o do mestre): a segunda parte do rollEffects, que a
+ * cena do mestre também usa (DDL-0376).
+ * @param {{ modifiers?: object[] }} state
+ * @param {{ kind: string, ability?: string, skill?: string, attackAbility?: string, weapon?: boolean, spell?: boolean, cantrip?: boolean, types?: string[] }} roll
  */
-export function rollEffects(state, catalog, roll) {
-  const out = conditionEffects(state, roll);
-  const { ids } = conditionList(state);
+export function modifierEffects(state, roll) {
+  const out = [];
   for (const m of state.modifiers ?? []) {
     (m.effects ?? []).forEach((e, i) => {
       if (!matches(e.targets, { ...roll, ability: roll.kind === 'concentration' ? 'con' : roll.ability, kind: roll.kind === 'concentration' || roll.kind === 'deathSave' ? 'save' : roll.kind })) return;
@@ -537,6 +537,19 @@ export function rollEffects(state, catalog, roll) {
       out.push(entry);
     });
   }
+  return out;
+}
+
+/**
+ * O que se aplica a uma rolagem.
+ * @param {{ kind: 'attack'|'check'|'save'|'initiative'|'deathSave'|'concentration'|'damage', ability?: string, skill?: string,
+ *   proficient?: boolean, attackAbility?: string, weapon?: boolean }} roll
+ * @returns {{ id: string, label: string, source: string, adv?: number, dis?: number, part?: object, autoFail?: boolean,
+ *   d20Min?: number, critThreshold?: number, note?: string, defaultOn: boolean }[]}
+ */
+export function rollEffects(state, catalog, roll) {
+  const out = [...conditionEffects(state, roll), ...modifierEffects(state, roll)];
+  const { ids } = conditionList(state);
 
   out.push(...featureRiders(state, catalog, roll));
   out.push(...bridgedEffects(state, catalog, roll, ids));

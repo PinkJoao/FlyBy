@@ -19,6 +19,7 @@ import {
   applySceneEvent, conditionRoll, createSceneDoc, currentSceneState, defensesOf, emptySceneState, endCombatEvent,
   healEvent, hurtEvent, initiativeOrder, markEvent, memberView, nextTurnEvent, normalizeSceneDoc, playerNoteEvent,
   rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent, damageRollEvent, memberRollEffects,
+  exhaustionEvent, memberEffective, splitEvent, rejoinEvent,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -118,6 +119,97 @@ describe('conditions on rolls', () => {
     const e = damageRollEvent({ label: 'Ogre: Greatclub damage', damage: [{ formula: '2d8+4', type: 'bludgeoning' }], critical: true, options: { bonus: '1' }, rng: rngOf([1, 2, 3, 4]) });
     expect(e.rolls.total).toBe(1 + 2 + 3 + 4 + 4 + 1);
     expect(e.payload.critical).toBe(true);
+  });
+});
+
+describe('effects with mechanics and exhaustion (DDL-0376)', () => {
+  const bless = { id: 'b1', label: 'Bless', effects: [{ targets: ['attack', 'save'], formula: '1d4' }] };
+  const shield = { id: 's1', label: 'Shield of Faith', ac: 2 };
+  const stoneskin = { id: 'k1', label: 'Stoneskin', resist: ['bludgeoning', 'piercing', 'slashing'] };
+  const stats = { ac: { value: 11 }, speed: { walk: 40, fly: { number: 30 } }, defenses: { resist: [], immune: [], vulnerable: [], conditionImmune: [] } };
+  const M = 'm:Ogre|XMM#1';
+
+  it('keeps the modifier of an effect and drops it with the effect', () => {
+    let s = apply(emptySceneState(), markEvent({ member: M, name: 'Ogre', what: 'effect', mark: 'Bless', on: true, modifier: bless }));
+    expect(memberView(s, M, 59).modifiers).toEqual([expect.objectContaining({ label: 'Bless' })]);
+    s = apply(s, markEvent({ member: M, name: 'Ogre', what: 'effect', mark: 'Bless', on: false }));
+    expect(memberView(s, M, 59).modifiers).toEqual([]);
+    expect(memberView(s, M, 59).effects).toEqual([]);
+  });
+
+  it('adds Bless and the exhaustion penalty to a roll without the dialog', () => {
+    const e = testEvent({ label: 'Ogre: Greatclub', bonus: 6, kind: 'attack', conditions: ['Exhaustion'], exhaustion: 2, modifiers: [bless], rng: rngOf([10, 3]) });
+    expect(e.rolls.total).toBe(10 + 6 + 3 - 4);
+    expect(e.payload.effects).toEqual(['Exhaustion 2', 'Bless']);
+  });
+
+  it('sets the exhaustion level, keeps the name in the conditions and clears both at 0', () => {
+    let s = apply(emptySceneState(), exhaustionEvent({ state: emptySceneState(), member: M, name: 'Ogre', level: 3 }));
+    expect(memberView(s, M, 59)).toMatchObject({ exhaustion: 3, conditions: ['Exhaustion'] });
+    s = apply(s, exhaustionEvent({ state: s, member: M, name: 'Ogre', level: 0 }));
+    expect(memberView(s, M, 59)).toMatchObject({ exhaustion: 0, conditions: [] });
+  });
+
+  it('gives the effective AC, speeds and defenses of a member', () => {
+    const eff = memberEffective(stats, { conditions: ['Exhaustion'], exhaustion: 1, modifiers: [shield, stoneskin] });
+    expect(eff.ac).toBe(13);
+    expect(eff.speeds.walk.feet).toBe(35);
+    expect(eff.speeds.fly.feet).toBe(25);
+    expect(eff.defenses.resist).toEqual(expect.arrayContaining(['slashing']));
+    expect(memberEffective(stats, { conditions: ['Grappled'] }).speeds.walk.feet).toBe(0);
+  });
+
+  it('halves the damage when an effect gives resistance', () => {
+    const s = apply(emptySceneState(), markEvent({ member: M, name: 'Ogre', what: 'effect', mark: 'Stoneskin', on: true, modifier: stoneskin }));
+    const e = hurtEvent({ state: s, targets: [{ member: M, name: 'Ogre', max: 59, defenses: {} }], amount: 10, type: 'slashing' });
+    expect(e.ops[0].damage).toBe(5);
+  });
+
+  it('ends an effect measured in rounds at the start of the round it runs out', () => {
+    const groups = [{ id: 'm:Ogre|XMM', kind: 'monster', name: 'Ogre', members: [M] }];
+    let s = { ...emptySceneState(), initiative: { 'm:Ogre|XMM': 10 }, combat: { on: true, round: 1, turn: 'm:Ogre|XMM' } };
+    s = apply(s, markEvent({ member: M, name: 'Ogre', what: 'effect', mark: 'Bless', on: true, modifier: { ...bless, rounds: 1, startRound: 1 } }));
+    const e = nextTurnEvent({ state: s, groups, statsOf: () => null, maxOf: () => 59 });
+    expect(e.payload.lines).toContain('Ogre: Bless ended');
+    expect(memberView(apply(s, e), M, 59).effects).toEqual([]);
+  });
+});
+
+describe('a member apart from its group (M10, DDL-0376)', () => {
+  const G = 'm:Ogre|XMM';
+  const groups = [
+    { id: G, kind: 'monster', name: 'Ogre', members: [`${G}#1`, `${G}#2`] },
+    { id: 'p:aria', kind: 'player', name: 'Aria', members: [] },
+  ];
+  const start = { ...emptySceneState(), initiative: { [G]: 12, 'p:aria': 15 }, combat: { on: true, round: 1, turn: 'p:aria' } };
+
+  it('rolls the member its own initiative and makes it a unit of its own', () => {
+    const e = splitEvent({ group: groups[0], member: `${G}#2`, bonus: -1, rng: rngOf([20]) });
+    expect(e.ops).toEqual([{ op: 'initiative', group: `${G}#2`, value: 19 }]);
+    const s = apply(start, e);
+    const order = initiativeOrder(s, groups);
+    expect(order.map((u) => [u.id, u.name, u.members])).toEqual([
+      [`${G}#2`, 'Ogre 2', [`${G}#2`]],
+      ['p:aria', 'Aria', []],
+      [G, 'Ogre 1', [`${G}#1`]],
+    ]);
+  });
+
+  it('gives the turn to the member alone, and its start of turn names it', () => {
+    const s = apply(start, splitEvent({ group: groups[0], member: `${G}#2`, bonus: -1, rng: rngOf([20]) }));
+    const e = nextTurnEvent({ state: { ...s, combat: { ...s.combat, turn: 'p:aria' } }, groups, statsOf: () => null, maxOf: () => 59 });
+    expect(e.payload.turn).toBe(G);
+    const back = nextTurnEvent({ state: apply(s, e), groups, statsOf: () => null, maxOf: () => 59 });
+    expect(back.payload.turn).toBe(`${G}#2`);
+    expect(back.payload.lines).toContain('Round 2');
+  });
+
+  it('rejoins the group, and the turn goes back to the group when it was the member', () => {
+    let s = apply(start, splitEvent({ group: groups[0], member: `${G}#2`, bonus: -1, rng: rngOf([20]) }));
+    s = { ...s, combat: { ...s.combat, turn: `${G}#2` } };
+    s = apply(s, rejoinEvent({ state: s, group: groups[0], member: `${G}#2` }));
+    expect(s.combat.turn).toBe(G);
+    expect(initiativeOrder(s, groups).map((u) => u.id)).toEqual(['p:aria', G]);
   });
 });
 

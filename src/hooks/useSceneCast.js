@@ -53,8 +53,8 @@ export function castOf(groups, loading = false) {
     groups,
     byId,
     bonus,
-    statsOf: (group) => byId.get(group.id)?.stats ?? null,
-    maxOf: (group) => byId.get(group.id)?.max ?? 0,
+    statsOf: (group) => byId.get(group.groupId ?? group.id)?.stats ?? null,
+    maxOf: (group) => byId.get(group.groupId ?? group.id)?.max ?? 0,
     memberName,
     target: (group, member) => ({ member, name: memberName(group, member), max: group.max ?? 0, defenses: group.defenses ?? {} }),
   };

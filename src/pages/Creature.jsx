@@ -124,8 +124,10 @@ export default function Creature() {
   if (kind === 'npc' && npc === null) return <Navigate to={`/adventure/${id}`} replace />;
   if (inScene && scene === null) return <Navigate to={`/adventure/${id}/play`} replace />;
 
-  const groupId = inScene ? decodeURIComponent(gid ?? '') : 'solo';
+  const unitId = inScene ? decodeURIComponent(gid ?? '') : 'solo';
+  const groupId = cast.byId.has(unitId) ? unitId : unitId.replace(/#\d+$/, '');
   const group = cast.byId.get(groupId) ?? null;
+  const memberAt = group ? Math.max(0, group.members.indexOf(unitId)) : 0;
   const waiting = bestiary.loading || npcs === undefined || (inScene && (scene === undefined || !loaded || !doc.state));
 
   const changeNpc = async (target, change) => {
@@ -192,7 +194,7 @@ export default function Creature() {
   };
   const pickGroup = (g) => {
     if (g.kind === 'player') actions.openPlayer(g);
-    else if (g.id !== groupId) navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`, { replace: true });
+    else if (g.id !== unitId) navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`, { replace: true });
   };
   const back = inScene ? `/adventure/${id}/play/scene/${sid}` : `/adventure/${id}${play ? '/play' : ''}`;
 
@@ -200,11 +202,12 @@ export default function Creature() {
   const combat = inScene && state?.combat.on;
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const strip = combat ? (
-    <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} selected={groupId} isDown={isDown} onPick={pickGroup} />
+    <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} selected={unitId} isDown={isDown} onPick={pickGroup} />
   ) : null;
   const sheet = group?.stats && state ? (
     <CreatureSheet
-      key={groupId}
+      key={unitId}
+      initialMember={memberAt}
       group={group}
       play={doc}
       actions={actions}

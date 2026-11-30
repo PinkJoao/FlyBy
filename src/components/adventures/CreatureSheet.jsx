@@ -16,8 +16,9 @@
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ group, play, actions, history, top, identity }): a ficha; `identity` vai para o IdentityBlock (a
-//     imagem e o nome editável do NPC). Por dentro: target, roll, hurt, heal, mark, saveOf.
+//   CreatureSheet({ group, play, actions, history, top, identity, initialMember }): a ficha; `identity` vai para o
+//     IdentityBlock (a imagem e o nome editável do NPC). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
+//     addCustomEffect, pickEffectSource, saveOf.
 //   ActionRow(props): uma ação do bloco, com as rolagens.
 //   profsOf(stats, saveOf): o `derived` do ProficienciesCard montado do bloco.
 //   signed(n), clean(name), plain(s), numberOf(val), costOf(section): textos.
@@ -32,6 +33,12 @@
 //     AbilityCards do jogador (o card abre Check e Save; o Check da criatura rola o teste puro, sem a escolha de perícia).
 //   - Fora de uma cena (as abas NPCs e Monsters da aventura) o documento vive só na memória: o mestre
 //     testa o monstro; dentro da cena ele fica salvo com ela (useScenePlay).
+//   - Os efeitos têm mecânica (DDL-0376): o "Add effect" põe o efeito curado da magia (sourceModifier) ou abre o efeito
+//     próprio do jogador (askModifier), e o membro guarda o modificador; a CA, o deslocamento e as defesas do Hurt vêm do
+//     memberEffective, as rolagens os somam, e a Exhaustion tem nível (o stepper do card). Uma magia que pede escolha
+//     (spellEffectChoice) vai ao efeito próprio, preenchido com o nome.
+//   - Num grupo em combate, "Own initiative" separa o membro escolhido (rola a iniciativa dele, turno próprio) e "Back
+//     to the group" o devolve (actions.split / rejoin, M10). `initialMember` abre a ficha nele (a faixa leva ao membro).
 //   - Toda rolagem passa pelo diálogo do jogador e anima os dados (actions.rollTest e onDamage, DDL-0375); Shift rola
 //     direto. As condições mudam a rolagem pelas CONDITIONS do play mode: Poisoned dá desvantagem no ataque e no
 //     teste, Paralyzed falha a salvaguarda de FOR e DES; no diálogo cada uma é uma caixa que o mestre pode desligar.
@@ -62,7 +69,7 @@ import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
 import PlayHistory from '../play/PlayHistory';
-import { askHeal, askHurt } from '../play/playDialogs';
+import { askHeal, askHurt, askModifier } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
 import effectSourceEntity from '../../selector/entities/effectSource';
@@ -70,9 +77,10 @@ import { statBlockEntries, traitList } from '../../selector/entities/creature';
 import { creatureXp } from '../../engine/encounterXp';
 import { SKILL_NAME_TO_CODE } from '../../engine/classData';
 import { SKILL_ABILITY } from '../../engine/proficiency';
-import { conditionId } from '../../engine/playEffects';
+import { conditionId, sourceModifier, spellEffectChoice } from '../../engine/playEffects';
+import { roundsOf, withRounds } from '../../engine/playCombat';
 import {
-  healEvent, hurtEvent, legendaryEvent, markEvent, memberView, rechargeEvent, spendEvent,
+  exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective, memberPlayState, memberView, rechargeEvent, spendEvent,
 } from '../../engine/sceneState';
 import { useData } from '../../data/dataContext';
 import { TUT } from '../../tutorial/anchors';
@@ -166,10 +174,10 @@ function ActionRow({ action, section, sectionLabel, source, spent, used, onAttac
  * A ficha de play mode de uma criatura (ou de um grupo delas).
  * @param {{ group: object, play: object, actions: object, history: any, top?: any }} props
  */
-export default function CreatureSheet({ group, play, actions, history, top = null, identity = {} }) {
+export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0 }) {
   const { db } = useData();
   const { stats, raw } = group;
-  const [memberIdx, setMemberIdx] = useState(0);
+  const [memberIdx, setMemberIdx] = useState(Math.max(0, initialMember));
   const [tab, setTab] = useState('Actions');
   const [picker, setPicker] = useState(null);
   useEffect(() => {
@@ -191,16 +199,38 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   ].filter(Boolean).join(' · ');
 
   const target = () => ({ member, name: who, max: group.max, defenses: group.defenses });
-  const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, conditions: v.conditions, quick, ...extra });
+  const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, view: v, quick, ...extra });
+  const eff = memberEffective(stats, v);
+  const combatNow = state.combat.on ? state.combat : null;
   const hurt = async () => {
-    const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: group.defenses });
+    const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: eff.defenses });
     if (res) play.record(hurtEvent({ state, targets: [target()], amount: res.amount, type: res.type, save: res.save, affectMax: res.affectMax }));
   };
   const heal = async () => {
     const res = await askHeal({ title: `Heal ${who}`, vitals: v, maxNote: 'Raises the maximum for this scene.' });
     if (res) play.record(healEvent({ state, member, name: who, max: group.max, kind: res.kind, amount: res.amount, replace: res.replace }));
   };
-  const mark = (what, name, on) => play.record(markEvent({ member, name: who, what, mark: name, on }));
+  const mark = (what, name, on, modifier = null) => play.record(markEvent({ member, name: who, what, mark: name, on, modifier }));
+  const setExhaustion = (level) => play.record(exhaustionEvent({ state, member, name: who, level }));
+  /** O efeito próprio (o do mestre), já preenchido quando vem de um causador sem efeito curado. */
+  const addCustomEffect = async (initial = {}) => {
+    const modifier = await askModifier({ rollData: {}, inCombat: !!combatNow, ...initial });
+    if (modifier) mark('effect', modifier.label, true, withRounds(modifier, { combat: combatNow }, modifier.rounds));
+  };
+  /** O causador escolhido no Add effect: a magia com efeito curado entra sozinha, o resto vai ao efeito próprio. */
+  const pickEffectSource = (source) => {
+    setPicker(null);
+    const rounds = source.kind === 'entity' ? roundsOf(source.raw?.duration) : null;
+    const spell = source.categoryLabel === 'Spell';
+    const curated = spell && !spellEffectChoice({ name: source.name }) ? sourceModifier(source.name) : null;
+    if (curated) mark('effect', source.name, true, withRounds(curated, { combat: combatNow }, rounds));
+    else addCustomEffect({ initialLabel: source.name, initialRounds: rounds });
+  };
+  const effects = v.effects.map((name) => ({ ...(v.modifiers.find((m) => m.label === name) ?? {}), id: name, label: name }));
+  const split = state.combat.on && many && state.initiative[member] != null;
+  const ownInitiative = state.combat.on ? (state.initiative[member] ?? state.initiative[group.id] ?? null) : null;
+  const walk = eff.speeds.walk?.feet ?? stats.speed.walk?.number ?? stats.speed.walk ?? 0;
+  const acBase = stats.ac.value ?? null;
   const saveOf = (ab) => (stats.saves?.[ab] != null ? numberOf(stats.saves[ab]) : stats.mods[ab]);
   const abilityRows = ABILITIES.map((ab) => ({ ability: ab, score: stats.scores[ab], mod: stats.mods[ab], save: saveOf(ab), saveProf: stats.saves?.[ab] != null }));
 
@@ -215,7 +245,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
     ...Object.entries(sc.daily ?? {}).map(([k, list]) => `${k.replace('e', '')}/day each: ${list.join(', ')}`),
   ]);
   const legendaryLeft = Math.max(0, stats.legendaryActions - (v.spent.legendary ?? 0));
-  const initiative = state.combat.on ? state.initiative[group.id] : null;
+  const initiative = ownInitiative;
 
   return (
     <div className={styles.sheet}>
@@ -233,6 +263,13 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
               );
             })}
           </div>
+          {state.combat.on && (
+            split ? (
+              <Button size="sm" onClick={() => actions.rejoin(group, member)} title={`${who} acts on the group's turn again`}>Back to the group</Button>
+            ) : (
+              <Button size="sm" onClick={() => actions.split(group, member)} title={`Roll an initiative for ${who} alone`}>Own initiative</Button>
+            )
+          )}
         </div>
       )}
 
@@ -248,16 +285,22 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
             <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={hurt} title="Damage taken" />
           </div>
         </ExpandTile>
-        <ExpandTile value={stats.ac.value ?? '-'} label="Armor Class">
+        <ExpandTile value={eff.ac ?? acBase ?? '-'} label="Armor Class" note={eff.ac != null && acBase != null && eff.ac !== acBase ? `${acBase} in the stat block` : null}>
           {(stats.ac.text && stats.ac.text !== String(stats.ac.value)) ? (
             <div className={sheet.breakRow}><span className={sheet.bName}>{stats.ac.text}</span></div>
           ) : <p className={sheet.emptyNote}>From the stat block.</p>}
+          {effects.filter((m) => Number(m.ac) || Number(m.acMin)).map((m) => (
+            <div className={sheet.breakRow} key={m.id}>
+              <span className={sheet.bName}>{m.label}</span>
+              <span className={sheet.bVal}>{Number(m.ac) ? signed(Number(m.ac)) : `at least ${m.acMin}`}</span>
+            </div>
+          ))}
         </ExpandTile>
-        <ExpandTile value={`${stats.speed.walk?.number ?? stats.speed.walk ?? 0} ft`} label="Move">
-          {SPEEDS.filter((k) => stats.speed[k] != null).map((k) => (
+        <ExpandTile value={`${walk} ft`} label="Move" note={eff.speeds.walk && eff.speeds.walk.feet !== eff.speeds.walk.base ? `${eff.speeds.walk.base} ft in the stat block` : null}>
+          {SPEEDS.filter((k) => eff.speeds[k] != null).map((k) => (
             <div className={sheet.breakRow} key={k}>
               <span className={sheet.bName}>{k.replace(/^./, (c) => c.toUpperCase())}</span>
-              <span className={sheet.bVal}>{stats.speed[k]?.number ?? stats.speed[k]} ft</span>
+              <span className={sheet.bVal}>{eff.speeds[k].feet} ft</span>
             </div>
           ))}
         </ExpandTile>
@@ -296,12 +339,12 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
       <div className={styles.pair}>
         <ConditionsCard
           title={many ? `Conditions · ${who}` : 'Conditions'}
-          levels={false}
-          conditions={Object.fromEntries(v.conditions.map((c) => [conditionId(c), 1]))}
+          conditions={memberPlayState(v).conditions}
           concentration={null}
           combat={null}
           onAdd={() => setPicker('condition')}
           onSet={(id, level) => {
+            if (id === 'exhaustion') return setExhaustion(level);
             const name = v.conditions.find((c) => conditionId(c) === id);
             if (name && !level) mark('condition', name, false);
           }}
@@ -312,9 +355,10 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         />
         <EffectsCard
           title={many ? `Effects · ${who}` : 'Effects'}
-          modifiers={v.effects.map((e) => ({ id: e, label: e }))}
-          combat={null}
+          modifiers={effects}
+          combat={combatNow}
           onAdd={() => setPicker('effect')}
+          onAddCustom={() => addCustomEffect()}
           onRemove={(e) => mark('effect', e, false)}
         />
       </div>
@@ -371,7 +415,8 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           exclude={(c) => v.conditions.includes(c.name)}
           onSelect={(c) => {
             setPicker(null);
-            mark('condition', c.name, true);
+            if (conditionId(c.name) === 'exhaustion') setExhaustion(Math.max(1, v.exhaustion));
+            else mark('condition', c.name, true);
           }}
           onClose={() => setPicker(null)}
         />
@@ -382,10 +427,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           db={db}
           currentId={null}
           heading={`What caused the effect on ${who}?`}
-          onSelect={(s) => {
-            setPicker(null);
-            if (!v.effects.includes(s.name)) mark('effect', s.name, true);
-          }}
+          onSelect={pickEffectSource}
           onClose={() => setPicker(null)}
         />
       )}

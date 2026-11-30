@@ -9,9 +9,10 @@
 //
 // FUNÇÕES
 //   useSceneActions({ play, cast }): { order, current, targets, startCombat, nextTurn, endCombat,
-//     openPlayer(group), rollTest(opts), onDamage(attackKey, opts), actionsOf(event), rollShow, closeRoll,
-//     split(group, member), rejoin(group, member) }.
-//     Por dentro: recordRoll(event) grava e anima; applyTo(event) é o "Apply to".
+//     openPlayer(group), rollTest(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
+//     actionsOf(event), rollShow, closeRoll, split(group, member), rejoin(group, member) }.
+//     Por dentro: recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
+//     concentração que um card de dano ainda pede.
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i".
 //
 // DECISÕES E ARMADILHAS
@@ -22,6 +23,8 @@
 //     play mode (Settings > Dice animation, movimento reduzido, dado da mesa não anima); a página desenha os overlays.
 //   - O teste leva o membro inteiro (`view`): as condições, a exaustão e os efeitos com mecânica viram caixas no diálogo
 //     (DDL-0376); o dano, os efeitos que somam ao dano. `current` é a UNIDADE da vez (o grupo ou um membro separado).
+//   - O card de dano (e o do jogador que aplicou dano) com um membro concentrado ganha "Concentration save" (DDL-0378),
+//     até o membro rolar depois dele ou deixar de se concentrar naquilo.
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
@@ -30,7 +33,7 @@ import { useState } from 'react';
 import { askApply, askPlayer, askStartCombat } from '../components/adventures/sceneDialogs';
 import { askRoll } from '../components/play/rollDialog';
 import {
-  damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, memberRollEffects, memberView, nextTurnEvent,
+  concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, memberRollEffects, memberView, nextTurnEvent,
   playerInitiativeEvent, playerNoteEvent, rejoinEvent, splitEvent, startCombatEvent, testEvent,
 } from '../engine/sceneState';
 import { applyEffects } from '../engine/playEffects';
@@ -165,7 +168,55 @@ export default function useSceneActions({ play, cast }) {
     play.record(hit ?? playerNoteEvent({ state: play.state, player: event.label, what: 'applied', targets: res.targets, amount: res.amount, type: res.type }));
   };
 
-  const actionsOf = (event) => (event.kind === 'damageRoll' && event.rolls?.total > 0 && targets.length ? [{ label: 'Apply to', primary: true, onClick: () => applyTo(event) }] : []);
+  /**
+   * O save de CON de um membro para manter a concentração, pelo diálogo de rolagem do jogador (Shift rola direto).
+   * @param {string} member
+   * @param {number} dc
+   */
+  const concentrationSave = async (member, dc, quick = false) => {
+    const group = cast.byId.get(member.replace(/#\d+$/, ''));
+    const stats = group?.stats;
+    const view = stats ? memberView(play.state, member, group.max) : null;
+    if (!view?.concentration) return;
+    const bonus = stats.saves?.con != null ? Number(String(stats.saves.con).replace(/[^-\d]/g, '')) || 0 : stats.mods.con;
+    const name = cast.memberName(group, member);
+    const marks = { exhaustion: view.exhaustion, modifiers: view.modifiers };
+    const effects = memberRollEffects(view.conditions, { kind: 'save', ability: 'con' }, marks);
+    let options = {};
+    if (!quick) {
+      const res = await askRoll({
+        title: `${name}: concentration save`,
+        kind: 'd20',
+        parts: [{ label: 'Constitution save', formula: bonus }],
+        rollData: {},
+        effects,
+        note: `DC ${dc} to keep concentrating on ${view.concentration.name}`,
+      });
+      if (!res) return;
+      options = { ...res, applied: applyEffects(effects, res.effectIds) };
+    }
+    recordRoll(concentrationSaveEvent({ state: play.state, member, name, dc, bonus, view, options }));
+  };
+
+  /** Os saves de concentração que um card de dano ainda pede (o membro segue concentrado e não rolou depois dele). */
+  const pendingChecks = (event) => {
+    const events = play.doc?.events ?? [];
+    const at = events.findIndex((e) => e.id === event.id);
+    const later = at === -1 ? [] : events.slice(at + 1, play.doc.cursor);
+    return (event.payload?.concentration ?? []).filter((c) => {
+      const now = memberView(state, c.member, 0).concentration;
+      return now && now.name === c.spell && !later.some((e) => e.kind === 'concentrationCheck' && e.payload?.member === c.member);
+    });
+  };
+
+  const actionsOf = (event) => [
+    ...(event.kind === 'damageRoll' && event.rolls?.total > 0 && targets.length ? [{ label: 'Apply to', primary: true, onClick: () => applyTo(event) }] : []),
+    ...(event.kind === 'damage' || event.kind === 'note' ? pendingChecks(event).map((c) => ({
+      label: `Concentration save: ${c.name} (DC ${c.dc})`,
+      primary: true,
+      onClick: () => concentrationSave(c.member, c.dc),
+    })) : []),
+  ];
 
   const closeRoll = () => setRollShow(null);
 
@@ -174,5 +225,11 @@ export default function useSceneActions({ play, cast }) {
   /** O membro separado volta ao turno do grupo. */
   const rejoin = (group, member) => play.record(rejoinEvent({ state, group, member }));
 
-  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, onDamage, actionsOf, rollShow, closeRoll, split, rejoin };
+  /** O nome de um membro de qualquer grupo da cena ("Ogre 2"). */
+  const nameOf = (member) => {
+    const group = cast.byId.get(String(member).replace(/#\d+$/, ''));
+    return group ? cast.memberName(group, member) : member;
+  };
+
+  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, split, rejoin };
 }

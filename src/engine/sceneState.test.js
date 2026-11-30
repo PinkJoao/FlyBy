@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   Prova o redutor, os grupos do elenco, a ordem de iniciativa, as condições na rolagem, o dano com
-//   defesas e temporário, o começo do turno (recarga e lendárias) e o fim do combate.
+//   defesas e temporário, o começo do turno (recarga e lendárias), o fim do combate e a concentração (DDL-0378).
 //
 // FUNÇÕES
 //   apply(state, event): aplica um evento; rngOf(values): dados fixos.
@@ -19,7 +19,8 @@ import {
   applySceneEvent, conditionRoll, createSceneDoc, currentSceneState, defensesOf, emptySceneState, endCombatEvent,
   healEvent, hurtEvent, initiativeOrder, markEvent, memberView, nextTurnEvent, normalizeSceneDoc, playerNoteEvent,
   rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent, damageRollEvent, memberRollEffects,
-  exhaustionEvent, memberEffective, splitEvent, rejoinEvent,
+  exhaustionEvent, memberEffective, splitEvent, rejoinEvent, concentrationEvent, concentrationSaveEvent, concentratingOn,
+  incapacitates,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -297,5 +298,67 @@ describe('the document', () => {
     const back = normalizeSceneDoc({ events: doc.events, cursor: 99 }, 's1');
     expect(back.cursor).toBe(1);
     expect(normalizeSceneDoc(null, 's2')).toEqual(createSceneDoc('s2'));
+  });
+});
+
+describe('the concentration of a monster (DDL-0378)', () => {
+  const caster = 'm:Ogre|XMM#1';
+  const ally = 'm:Ogre|XMM#2';
+  const bless = { label: 'Bless', concentrationOf: caster, effects: [] };
+  const start = () => {
+    let s = apply(emptySceneState(), concentrationEvent({ state: emptySceneState(), member: caster, name: 'Ogre 1', spell: 'Bless' }));
+    s = apply(s, markEvent({ state: s, member: ally, name: 'Ogre 2', what: 'effect', mark: 'Bless', on: true, modifier: bless }));
+    return s;
+  };
+
+  it('starts, finds who concentrates on a spell, and a new one ends the old with its effects', () => {
+    const s = start();
+    expect(memberView(s, caster, 68).concentration).toEqual({ name: 'Bless' });
+    expect(concentratingOn(s, 'bless')).toEqual([caster]);
+    const e = concentrationEvent({ state: s, member: caster, name: 'Ogre 1', spell: 'Hold Person' });
+    const after = apply(s, e);
+    expect(memberView(after, caster, 68).concentration).toEqual({ name: 'Hold Person' });
+    expect(memberView(after, ally, 68).effects).toEqual([]);
+    expect(e.payload.lines).toEqual(['Bless ends', '1 effect ended with it']);
+  });
+
+  it('damage asks for the save with the DC, and 0 hit points end it at once', () => {
+    const s = start();
+    const hit = hurtEvent({ state: s, targets: [{ member: caster, name: 'Ogre 1', max: 68 }], amount: 30 });
+    expect(hit.payload.concentration).toEqual([{ member: caster, name: 'Ogre 1', spell: 'Bless', dc: 15 }]);
+    const down = hurtEvent({ state: s, targets: [{ member: caster, name: 'Ogre 1', max: 68 }], amount: 80 });
+    const after = apply(s, down);
+    expect(down.payload.concentration).toBeUndefined();
+    expect(memberView(after, caster, 68).concentration).toBeNull();
+    expect(memberView(after, ally, 68).effects).toEqual([]);
+  });
+
+  it('the CON save keeps it on the DC, and a failure ends it with the effects', () => {
+    const s = start();
+    const kept = concentrationSaveEvent({ state: s, member: caster, name: 'Ogre 1', dc: 10, bonus: 3, rng: rngOf([7]) });
+    expect(kept.payload).toMatchObject({ dc: 10, kept: true, name: 'Bless' });
+    expect(kept.ops).toEqual([]);
+    const lost = concentrationSaveEvent({ state: s, member: caster, name: 'Ogre 1', dc: 10, bonus: 3, rng: rngOf([6]) });
+    expect(lost.payload.kept).toBe(false);
+    const after = apply(s, lost);
+    expect(memberView(after, caster, 68).concentration).toBeNull();
+    expect(memberView(after, ally, 68).effects).toEqual([]);
+  });
+
+  it('a condition that incapacitates ends it, and the undo brings it back', () => {
+    const s = start();
+    expect(incapacitates('Stunned')).toBe(true);
+    expect(incapacitates('Poisoned')).toBe(false);
+    const e = markEvent({ state: s, member: caster, name: 'Ogre 1', what: 'condition', mark: 'Stunned', on: true });
+    expect(e.payload.lines).toContain('Concentration on Bless ends');
+    let doc = createSceneDoc('s1');
+    doc = { ...doc, baseline: s };
+    doc = recordEvent(doc, e).doc;
+    expect(memberView(currentSceneState(doc), caster, 68).concentration).toBeNull();
+    doc = undoEvent(doc).doc;
+    expect(memberView(currentSceneState(doc), caster, 68).concentration).toEqual({ name: 'Bless' });
+    expect(memberView(currentSceneState(doc), ally, 68).effects).toEqual(['Bless']);
+    const poisoned = markEvent({ state: s, member: caster, name: 'Ogre 1', what: 'condition', mark: 'Poisoned', on: true });
+    expect(poisoned.ops).toHaveLength(1);
   });
 });

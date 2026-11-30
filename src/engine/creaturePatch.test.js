@@ -4,7 +4,7 @@
 // O QUE FAZ
 //   Prova os números do topo, tirar e duplicar uma ação, o nome com a recarga, o ataque e a CD
 //   mudados, o texto de um traço, o patch vazio, e que o núcleo da criatura lê o bloco mudado; o ND, as
-//   salvaguardas, as perícias, as defesas, os sentidos e os idiomas (DDL-0377).
+//   salvaguardas, as perícias, as defesas, os sentidos e os idiomas (DDL-0377); a linha criada do zero (DDL-0378).
 //
 // FUNÇÕES
 //   (só os testes)
@@ -15,7 +15,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  CR_STEPS, applyCreaturePatch, averageOf, bonusListText, crOf, defenseNames, isEmptyPatch, parseBonusList, parseList, patchFor,
+  CR_STEPS, addLine, dropLine, lineEntries, applyCreaturePatch, averageOf, bonusListText, crOf, defenseNames, isEmptyPatch, parseBonusList, parseList, patchFor,
   patchSet, slotsOf, tagValue, withMonsterPatch,
 } from './creaturePatch';
 import { creatureStats } from './creature';
@@ -155,5 +155,42 @@ describe('averageOf', () => {
     expect(averageOf('2d6')).toBe(7);
     expect(averageOf('1d4 - 1')).toBe(1);
     expect(averageOf('2d6 + @mod')).toBeNull();
+  });
+});
+
+describe('a line made in the editor (DDL-0378)', () => {
+  const stats = creatureStats(ogre);
+
+  it('starts from the creature numbers, in the 2024 shape the action parser reads', () => {
+    const patch = addLine({}, 'action', 'Claw', lineEntries('melee', { type: 'slashing', pb: stats.pb, mods: stats.mods }));
+    const out = creatureStats(applyCreaturePatch(ogre, patch));
+    const claw = out.actions.find((a) => a.name === 'Claw');
+    expect(claw.attack).toMatchObject({ bonus: 6, kind: 'melee' });
+    expect(claw.damage).toEqual([{ formula: '1d8 + 4', type: 'slashing' }]);
+    const save = creatureStats(applyCreaturePatch(ogre, addLine({}, 'action', 'Roar', lineEntries('save', { type: 'thunder', pb: 2, mods: stats.mods })))).actions.find((a) => a.name === 'Roar');
+    expect(save.save).toEqual({ ability: 'dex', dc: 14 });
+    expect(lineEntries('ranged', { pb: 2, mods: { dex: -1 } })[0]).toContain('{@hit 1}, range 80/320 ft. {@h}3 ({@damage 1d8 - 1}) Bludgeoning damage.');
+  });
+
+  it('makes a section the stat block lacks, keeps its id when renamed, and is edited like any line', () => {
+    let patch = addLine({}, 'reaction', 'Parry', lineEntries('text'));
+    patch = addLine(patch, 'action', 'Claw', lineEntries('melee', { pb: 2, mods: { str: 4 } }));
+    expect(patch.added.map((a) => a.key)).toEqual([1, 2]);
+    const id = slotsOf(ogre, 'action', patch).find((sl) => sl.added).id;
+    expect(id).toBe('action:new#2');
+    patch = patchSet(patch, ['items', id], { name: 'Bite', hit: 9 });
+    const out = applyCreaturePatch(ogre, patch);
+    expect(out.reaction.map((r) => r.name)).toEqual(['Parry']);
+    expect(out.action.map((a) => a.name)).toEqual(['Greatclub', 'Rock Throw {@recharge 5}', 'Bite']);
+    expect(tagValue(out.action[2], 'hit')).toBe(9);
+  });
+
+  it('a deleted line takes its changes, copies and removals with it', () => {
+    let patch = addLine({}, 'action', 'Claw', lineEntries('melee', { pb: 2, mods: { str: 4 } }));
+    const id = 'action:new#1';
+    patch = patchSet(patch, ['items', id], { hit: 9 });
+    patch = patchSet(patch, ['duplicate', id], 1);
+    patch = patchSet(patch, ['remove'], [`${id}+1`, 'action:Greatclub']);
+    expect(dropLine(patch, id)).toEqual({ remove: ['action:Greatclub'] });
   });
 });

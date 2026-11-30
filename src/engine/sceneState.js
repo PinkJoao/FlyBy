@@ -6,7 +6,7 @@
 //   (engine/playState): `{ sceneId, version, baseline, events, cursor }`; o estado é o baseline
 //   com os eventos até o cursor, e desfazer, refazer e gravar são os mesmos de lá. O estado:
 //   - `members`: um por monstro ou NPC em jogo, com o dano, o temporário, o ajuste do máximo,
-//     as condições, os efeitos e o gasto (`recharge:<seção>:<i>`, `day:<seção>:<i>`, `legendary`);
+//     as condições, os efeitos, a concentração e o gasto (`recharge:<seção>:<i>`, `day:<seção>:<i>`, `legendary`);
 //   - `initiative`: a iniciativa de cada grupo, só enquanto o combate dura (DDL-0364);
 //   - `combat`: `{ on, round, turn }`, o turno pelo id do grupo.
 //   Os GRUPOS vêm do elenco da cena (sceneGroups): um grupo por monstro (com um membro por
@@ -34,7 +34,9 @@
 //     damageRollEvent(opts): a rolagem de dano de uma ação.
 //     hurtEvent(opts): dano em um ou vários membros (o Hurt e o "Apply to").
 //     healEvent(opts): cura, temporário ou máximo num membro.
-//     markEvent(opts): uma condição ou um efeito posto ou tirado (o efeito com o modificador dele).
+//     markEvent(opts): uma condição ou um efeito posto ou tirado (o efeito com o modificador dele); incapacitates(name).
+//     concentrationEvent(opts), concentrationSaveEvent(opts): começar ou terminar a concentração, e o save de CON;
+//       endMemberConcentrationOps(state, member), concentratingOn(state, spell): o fim dela e quem se concentra em quê.
 //     exhaustionEvent(opts): o nível da exaustão.
 //     splitEvent(opts), rejoinEvent(opts): um membro sai do grupo na iniciativa, ou volta a ele.
 //     spendEvent(opts), rechargeEvent(opts), legendaryEvent(opts): gastar e recuperar.
@@ -63,6 +65,12 @@
 //     effectiveSpeeds e effectiveDefenses com um catálogo feito do bloco (o hurtEvent já usa a resistência de um efeito).
 //     O efeito por rodadas sai no começo da rodada em que acaba (o nextTurnEvent), como no jogo. O evento antigo só
 //     com o nome continua sendo um marcador sem conta.
+//   - A concentração de um monstro ou NPC (DDL-0378): `concentration` { name } no membro; um efeito posto em
+//     QUALQUER membro pode depender dela (`concentrationOf` no modificador, a chave de quem se concentra), e o fim dela
+//     tira esses efeitos no mesmo evento (endMemberConcentrationOps). Ela termina pelo botão, por uma nova, pelo save
+//     de CON perdido, pelos PV a 0 e por uma condição que incapacita (o hurtEvent e o markEvent com o `state`). O dano
+//     num membro concentrado traz a CD no card (`payload.concentration`), e o card oferece o save. Os jogadores não
+//     têm concentração aqui (do jogador a cena só guarda a iniciativa, DDL-0364).
 //   - Um membro separado (M10, DDL-0376) tem a iniciativa pela chave dele no mesmo mapa `initiative`: vira uma unidade
 //     com turno próprio, e o grupo segue com os outros; o fim do combate esquece tudo, como a iniciativa.
 //   - testEvent e damageRollEvent recebem as `options` do diálogo de rolagem do jogador (DDL-0375): o modo (vantagem e
@@ -74,7 +82,7 @@
 // -----------------------------------------------------------------------------
 
 import { d20Test, rollFormula, rollParts } from './dice';
-import { adjustDamage, saveDamage, traitFor } from './playHealth';
+import { adjustDamage, concentrationDc, saveDamage, traitFor } from './playHealth';
 import {
   CONDITIONS, applyEffects, conditionEffects, conditionId, effectiveAc, effectiveDefenses, effectiveSpeeds, modifierEffects,
 } from './playEffects';
@@ -97,7 +105,7 @@ export function emptySceneState() {
 
 /** Um membro sem dano, sem marcas e sem gasto. */
 export function emptyMember() {
-  return { damage: 0, temp: 0, maxDelta: 0, conditions: [], effects: [], modifiers: [], exhaustion: 0, spent: {} };
+  return { damage: 0, temp: 0, maxDelta: 0, conditions: [], effects: [], modifiers: [], exhaustion: 0, concentration: null, spent: {} };
 }
 
 /** O membro no estado (o vazio se ainda não foi tocado). */
@@ -139,6 +147,8 @@ export function applySceneOp(state, op) {
         const others = m.conditions.filter((x) => conditionId(x) !== 'exhaustion');
         return { ...m, exhaustion: level, conditions: level ? [...others, 'Exhaustion'] : others };
       });
+    case 'concentration':
+      return withMember(op.member, (m) => ({ ...m, concentration: op.value?.name ? { name: String(op.value.name) } : null }));
     case 'spend':
       return withMember(op.member, (m) => {
         const left = Math.max(0, num(m.spent[op.key]) + num(op.amount ?? 1));
@@ -392,6 +402,7 @@ export function damageRollEvent({ label, damage, critical = false, modifiers = [
 export function hurtEvent({ state, targets, amount, type = '', save = null, affectMax = false, label, now = new Date() }) {
   const ops = [];
   const lines = [];
+  const checks = [];
   let first = null;
   for (const t of targets) {
     const v = memberView(state, t.member, t.max);
@@ -403,6 +414,14 @@ export function hurtEvent({ state, targets, amount, type = '', save = null, affe
     const to = Math.max(0, v.current - toHp);
     const extra = [trait && { immune: 'immune', resist: 'resisted', vulnerable: 'vulnerable', 'resist+vulnerable': 'resisted, vulnerable' }[trait], toTemp && `${toTemp} from temporary`].filter(Boolean);
     lines.push(`${t.name}: ${taken} damage${extra.length ? ` (${extra.join(', ')})` : ''}, ${v.current} to ${to} HP${to === 0 ? ', down' : ''}`);
+    if (v.concentration && taken > 0) {
+      if (to === 0) {
+        ops.push(...endMemberConcentrationOps(state, t.member));
+        lines.push(`${t.name}: concentration on ${v.concentration.name} ends`);
+      } else {
+        checks.push({ member: t.member, name: t.name, spell: v.concentration.name, dc: concentrationDc(taken) });
+      }
+    }
     first ??= { taken, trait };
   }
   const single = targets.length === 1;
@@ -416,6 +435,7 @@ export function hurtEvent({ state, targets, amount, type = '', save = null, affe
       ...(save ? { notes: [save === 'saved' ? 'Saved: half damage' : 'Failed the save'] } : {}),
       lines,
       targets: targets.map((t) => t.member),
+      ...(checks.length ? { concentration: checks } : {}),
     },
   }, now);
 }
@@ -450,13 +470,86 @@ export function healEvent({ state, member, name, max, kind, amount, replace = fa
   }, now);
 }
 
-/** Uma condição ou um efeito posto (`on`) ou tirado num membro. */
-export function markEvent({ member, name, what, mark, on, modifier = null, now = new Date() }) {
+/**
+ * Uma condição ou um efeito posto (`on`) ou tirado num membro. Com o `state`, uma condição que incapacita termina a
+ * concentração do membro (e o que dependia dela) no mesmo evento.
+ */
+export function markEvent({ state = null, member, name, what, mark, on, modifier = null, now = new Date() }) {
   const condition = what === 'condition';
+  const was = state ? memberOf(state, member).concentration : null;
+  const ends = condition && on && was && incapacitates(mark) ? endMemberConcentrationOps(state, member) : [];
+  const lines = [on ? (condition ? 'Condition added' : 'Effect added') : (condition ? 'Condition removed' : 'Effect removed')];
+  if (ends.length) lines.push(`Concentration on ${was.name} ends`);
   return makeEvent(condition ? 'condition' : 'modifier', {
     label: on ? `${name}: ${mark}` : `${name}: ${mark} ended`,
-    ops: [{ op: condition ? 'condition' : 'effect', member, name: mark, on, ...(modifier && on ? { modifier } : {}) }],
-    payload: { lines: [on ? (condition ? 'Condition added' : 'Effect added') : (condition ? 'Condition removed' : 'Effect removed')] },
+    ops: [{ op: condition ? 'condition' : 'effect', member, name: mark, on, ...(modifier && on ? { modifier } : {}) }, ...ends],
+    payload: { lines },
+  }, now);
+}
+
+/** A condição incapacita (ela mesma, ou pelo que inclui: Paralyzed, Stunned, Unconscious, Petrified). */
+export function incapacitates(name) {
+  const seen = new Set();
+  const visit = (id) => {
+    if (!CONDITIONS[id] || seen.has(id)) return false;
+    seen.add(id);
+    return id === 'incapacitated' || (CONDITIONS[id].includes ?? []).some(visit);
+  };
+  return visit(conditionId(name));
+}
+
+/** Termina a concentração de um membro e tira, de todos os membros, os efeitos que dependiam dela. */
+export function endMemberConcentrationOps(state, member) {
+  if (!memberOf(state, member).concentration) return [];
+  const ops = [{ op: 'concentration', member, value: null }];
+  for (const [id, m] of Object.entries(state.members ?? {})) {
+    for (const mod of m.modifiers ?? []) if (mod.concentrationOf === member) ops.push({ op: 'effect', member: id, name: mod.label, on: false });
+  }
+  return ops;
+}
+
+/** Os membros que se concentram em algo com este nome (para ligar um efeito à concentração de quem o lançou). */
+export function concentratingOn(state, spell) {
+  const key = String(spell ?? '').trim().toLowerCase();
+  if (!key) return [];
+  return Object.entries(state.members ?? {}).filter(([, m]) => String(m.concentration?.name ?? '').toLowerCase() === key).map(([id]) => id);
+}
+
+/**
+ * Começa (`spell`) ou termina a concentração de um membro; a nova termina a antiga e o que dependia dela.
+ * @param {{ state: object, member: string, name: string, spell?: string|null, now?: Date }} opts
+ */
+export function concentrationEvent({ state, member, name, spell = null, now = new Date() }) {
+  const was = memberOf(state, member).concentration;
+  const ends = endMemberConcentrationOps(state, member).filter((o) => o.op !== 'concentration');
+  const lines = [was && spell ? `${was.name} ends` : was ? `On ${was.name}` : ''];
+  if (ends.length) lines.push(`${ends.length} effect${ends.length === 1 ? '' : 's'} ended with it`);
+  return makeEvent('concentration', {
+    label: spell ? `${name}: concentrating on ${spell}` : `${name}: concentration ended`,
+    ops: [...ends, { op: 'concentration', member, value: spell ? { name: spell } : null }],
+    payload: { name: spell, lines: lines.filter(Boolean) },
+  }, now);
+}
+
+/**
+ * O save de CON de um membro para manter a concentração (pelo diálogo de rolagem do jogador); a falha a termina no
+ * mesmo evento, com os efeitos que dependiam dela.
+ * @param {{ state: object, member: string, name: string, dc: number, bonus: number, view?: object, options?: object, rng?: Function, now?: Date }} opts
+ */
+export function concentrationSaveEvent({ state, member, name, dc, bonus, view = {}, options = {}, rng, now = new Date() }) {
+  const applied = options.applied ?? applyEffects(memberRollEffects(view.conditions ?? [], { kind: 'save', ability: 'con' }, view));
+  const rolls = d20Test({
+    parts: [{ label: 'Constitution save', formula: num(bonus) }, ...applied.parts, ...bonusParts(options)],
+    ...d20Options({ ...options, applied }),
+    rng: rngFor(options, rng),
+  });
+  const kept = !applied.autoFail && rolls.total >= num(dc);
+  const spell = memberOf(state, member).concentration?.name ?? null;
+  return makeEvent('concentrationCheck', {
+    label: spell ? `${name}: concentration on ${spell}` : `${name}: concentration`,
+    rolls,
+    ops: kept || !spell ? [] : endMemberConcentrationOps(state, member),
+    payload: { dc: num(dc), kept, name: spell, member, effects: applied.labels, ...(applied.autoFail ? { autoFail: true } : {}) },
   }, now);
 }
 

@@ -14,16 +14,20 @@
 //     `immune`, `vulnerable`, `conditionImmune`, `senses`, `languages` (listas inteiras; null = nenhuma) e
 //     `passive` (DDL-0377);
 //   - `remove` [id], `duplicate` { id: quantas }: as linhas das seções;
+//   - `added` [{ key, field, name, entries }]: as linhas criadas no editor (DDL-0378), depois das do bloco;
 //   - `items` { id: { name, text, hit, damage, dc } }: uma linha mudada (o nome, o texto inteiro, o
 //     bônus do `{@hit}`, a fórmula do primeiro `{@damage}`, a CD de cada `{@dc}`).
-//   O id de uma linha é "<campo>:<nome>" (`action:Greatclub`); a cópia é "<id>+<n>".
+//   O id de uma linha é "<campo>:<nome>" (`action:Greatclub`), o da criada "<campo>:new#<chave>"; a cópia é "<id>+<n>".
 //
 // FUNÇÕES
 //   isEmptyPatch(patch): o patch não muda nada.
 //   crOf(raw), bonusListText(obj, kind), defenseNames(raw, key): o ND, as salvaguardas ou perícias em texto e uma
 //     defesa em nomes simples, para o editor; signedText(n): "+4".
 //   parseBonusList(text, kind), parseList(text): o que o mestre digitou ("Dex +4, Wis +2"; "Common, Draconic").
-//   slotsOf(raw, field, patch): as linhas de uma seção depois de tirar e duplicar, com o id de cada uma.
+//   slotsOf(raw, field, patch): as linhas de uma seção (as do bloco e as criadas) depois de tirar e duplicar, com o id
+//     e a linha de origem de cada uma; addedId(a): o id de uma linha criada.
+//   lineEntries(kind, ctx), formulaMod(n): o texto de uma linha nova (ataque corpo a corpo ou à distância, salvaguarda,
+//     só texto) com os números do bloco; addLine(patch, field, name, entries), dropLine(patch, id): pôr e tirar.
 //   applyCreaturePatch(raw, patch): o bloco mudado (uma cópia; o original nunca muda).
 //   patchSet(patch, path, value): o patch com um valor posto (undefined tira, e os vazios somem).
 //   cleanName(name), recharge(name): o nome sem e só com a marca de recarga.
@@ -43,6 +47,10 @@
 //     ("from nonmagical attacks") vira o nome simples quando o mestre a muda (DDL-0377).
 //   - O id pelo NOME, não pela posição: uma atualização do dado que reordena as ações não leva o patch para
 //     a linha errada; uma ação que sumiu do dado deixa a entrada do patch sem efeito (e sem erro).
+//   - Uma linha criada guarda as ENTRADAS inteiras no patch (não há bloco de onde ler) e um id pela chave, não pelo
+//     nome: renomear não a perde. Ela nasce no formato do bloco de 2024 ({@atkr m}, {@actSave}), que o parseAction já
+//     lê, então ataque, dano e CD funcionam em jogo e no editor (o Stepper do ataque, a fórmula, a CD) sem código
+//     próprio. Tirar uma criada a apaga do patch (dropLine), com as mudanças e as cópias dela: não há Restore.
 //   - O nome mudado mantém a marca de recarga do original ("{@recharge 5}"): é dela que a ficha lê a recarga.
 //   - Mudar o texto troca as entradas pela string (com as marcas do 5etools, se o mestre as escrever).
 //   - O `{@hit}` e o `{@damage}` mudam só o PRIMEIRO de cada linha (o ataque principal); a CD muda em todas.
@@ -192,16 +200,64 @@ export function tagValue(item, tag) {
  */
 export function slotsOf(raw, field, patch = {}) {
   const out = [];
-  for (const item of raw?.[field] ?? []) {
-    const id = `${field}:${cleanName(item.name)}`;
-    out.push({ id, item, copy: false, removed: (patch.remove ?? []).includes(id) });
+  const bases = [
+    ...(raw?.[field] ?? []).map((item) => ({ id: `${field}:${cleanName(item.name)}`, item })),
+    ...(patch.added ?? []).filter((a) => a?.field === field).map((a) => ({ id: addedId(a), item: { name: a.name, entries: a.entries }, added: true })),
+  ];
+  for (const { id, item, added } of bases) {
+    out.push({ id, item, original: item, copy: false, removed: (patch.remove ?? []).includes(id), ...(added ? { added: true } : {}) });
     const copies = Math.max(0, Math.floor(Number(patch.duplicate?.[id]) || 0));
     for (let n = 1; n <= copies; n++) {
       const cid = `${id}+${n}`;
-      out.push({ id: cid, item: { ...item, name: `${cleanName(item.name)} (${n + 1})${recharge(item.name)}` }, copy: true, removed: (patch.remove ?? []).includes(cid) });
+      out.push({ id: cid, item: { ...item, name: `${cleanName(item.name)} (${n + 1})${recharge(item.name)}` }, original: item, copy: true, removed: (patch.remove ?? []).includes(cid) });
     }
   }
   return out;
+}
+
+/** O id de uma linha criada no editor ("action:new#2"): pela chave, para o nome poder mudar. */
+const addedId = (a) => `${a.field}:new#${a.key}`;
+
+/** "+ 3", "- 1" ou nada, para uma fórmula ("1d8 + 3"). */
+const formulaMod = (n) => (n ? ` ${n > 0 ? '+' : '-'} ${Math.abs(n)}` : '');
+
+/**
+ * As entradas de uma linha nova no formato do bloco de 2024, com números a partir do bloco (o ataque pela FOR ou
+ * DES mais o PB, o dano 1d8 mais o modificador, a CD 8 mais o PB mais o maior modificador); o mestre os ajusta depois.
+ * @param {'melee'|'ranged'|'save'|'text'} kind
+ * @param {{ type?: string, pb?: number, mods?: Record<string, number>, trait?: boolean }} [ctx]
+ */
+export function lineEntries(kind, { type = 'bludgeoning', pb = 2, mods = {}, trait = false } = {}) {
+  const word = String(type).replace(/^./, (c) => c.toUpperCase());
+  if (kind === 'melee' || kind === 'ranged') {
+    const mod = Number(kind === 'melee' ? mods.str : mods.dex) || 0;
+    const formula = `1d8${formulaMod(mod)}`;
+    const reach = kind === 'melee' ? 'reach 5 ft.' : 'range 80/320 ft.';
+    return [`{@atkr ${kind === 'melee' ? 'm' : 'r'}} {@hit ${pb + mod}}, ${reach} {@h}${averageOf(formula)} ({@damage ${formula}}) ${word} damage.`];
+  }
+  if (kind === 'save') {
+    const best = Math.max(0, ...Object.values(mods).map((n) => Number(n) || 0));
+    return [`{@actSave dex} {@dc ${8 + pb + best}}, each creature in a 15-foot Cone. {@actSaveFail} ${averageOf('2d6')} ({@damage 2d6}) ${word} damage. {@actSaveSuccess} Half damage.`];
+  }
+  return [trait ? 'Describe the trait.' : 'Describe what it does.'];
+}
+
+/** O patch com uma linha nova numa seção (a chave é a seguinte às que já existem). */
+export function addLine(patch, field, name, entries) {
+  const added = patch?.added ?? [];
+  const key = added.reduce((n, a) => Math.max(n, Number(a.key) || 0), 0) + 1;
+  return patchSet(patch, ['added'], [...added, { key, field, name: String(name).trim() || 'New action', entries }]);
+}
+
+/** O patch sem uma linha criada no editor, com as mudanças, as cópias e as remoções dela. */
+export function dropLine(patch, id) {
+  const added = (patch?.added ?? []).filter((a) => addedId(a) !== id);
+  const mine = (k) => k === id || k.startsWith(`${id}+`);
+  let next = patchSet(patch, ['added'], added.length ? added : undefined);
+  for (const k of Object.keys(next.items ?? {})) if (mine(k)) next = patchSet(next, ['items', k], undefined);
+  if (next.duplicate?.[id] != null) next = patchSet(next, ['duplicate', id], undefined);
+  const remove = (next.remove ?? []).filter((k) => !mine(k));
+  return patchSet(next, ['remove'], remove.length ? remove : undefined);
 }
 
 /** A média de uma fórmula simples ("3d8 + 5" dá 18), ou null se ela tem outra coisa. */
@@ -270,7 +326,7 @@ export function applyCreaturePatch(raw, patch) {
   }
   if (patch.passive != null) out.passive = Math.trunc(patch.passive);
   for (const [field] of PATCH_FIELDS) {
-    if (!raw[field]) continue;
+    if (!raw[field] && !(patch.added ?? []).some((a) => a?.field === field)) continue;
     out[field] = slotsOf(raw, field, patch).filter((s) => !s.removed).map((s) => editItem(s.item, patch.items?.[s.id]));
   }
   return out;

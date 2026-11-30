@@ -53,7 +53,7 @@ function HpLine({ group, state }) {
     <span className={styles.hpLine}>
       {group.members.map((m, i) => {
         const v = memberView(state, m, group.max);
-        const marks = [...v.conditions, ...v.effects];
+        const marks = [...(v.concentration ? [`Concentrating on ${v.concentration.name}`] : []), ...v.conditions, ...v.effects];
         return (
           <span key={m} className={v.down ? `${styles.hp} ${styles.hpDown}` : styles.hp} title={marks.join(', ') || undefined}>
             {group.members.length > 1 ? `${i + 1}: ` : ''}{v.down ? 'down' : `${v.current}/${v.max}`}{v.temp ? ` +${v.temp}` : ''}{marks.length ? ' *' : ''}

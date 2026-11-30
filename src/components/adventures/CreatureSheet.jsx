@@ -18,7 +18,7 @@
 // FUNÇÕES
 //   CreatureSheet({ group, play, actions, history, top, identity, initialMember }): a ficha; `identity` vai para o
 //     IdentityBlock (a imagem e o nome editável do NPC). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
-//     addCustomEffect, pickEffectSource, saveOf.
+//     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf.
 //   ActionRow(props): uma ação do bloco, com as rolagens.
 //   profsOf(stats, saveOf): o `derived` do ProficienciesCard montado do bloco.
 //   signed(n), clean(name), plain(s), numberOf(val), costOf(section): textos.
@@ -37,6 +37,9 @@
 //     próprio do jogador (askModifier), e o membro guarda o modificador; a CA, o deslocamento e as defesas do Hurt vêm do
 //     memberEffective, as rolagens os somam, e a Exhaustion tem nível (o stepper do card). Uma magia que pede escolha
 //     (spellEffectChoice) vai ao efeito próprio, preenchido com o nome.
+//   - A concentração (DDL-0378) é a linha do ConditionsCard do jogador: "Concentration" no seletor de condições pergunta
+//     no quê, o card tem o save (pergunta a CD) e o fim. Um efeito posto depois com o MESMO nome da magia em que algum
+//     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
 //   - Num grupo em combate, "Own initiative" separa o membro escolhido (rola a iniciativa dele, turno próprio) e "Back
 //     to the group" o devolve (actions.split / rejoin, M10). `initialMember` abre a ficha nele (a faixa leva ao membro).
 //   - Toda rolagem passa pelo diálogo do jogador e anima os dados (actions.rollTest e onDamage, DDL-0375); Shift rola
@@ -80,8 +83,10 @@ import { SKILL_ABILITY } from '../../engine/proficiency';
 import { conditionId, sourceModifier, spellEffectChoice } from '../../engine/playEffects';
 import { roundsOf, withRounds } from '../../engine/playCombat';
 import {
-  exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective, memberPlayState, memberView, rechargeEvent, spendEvent,
+  concentratingOn, concentrationEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective, memberPlayState,
+  memberView, rechargeEvent, spendEvent,
 } from '../../engine/sceneState';
+import { ask } from '../common/dialog';
 import { useData } from '../../data/dataContext';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
@@ -210,21 +215,55 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
     const res = await askHeal({ title: `Heal ${who}`, vitals: v, maxNote: 'Raises the maximum for this scene.' });
     if (res) play.record(healEvent({ state, member, name: who, max: group.max, kind: res.kind, amount: res.amount, replace: res.replace }));
   };
-  const mark = (what, name, on, modifier = null) => play.record(markEvent({ member, name: who, what, mark: name, on, modifier }));
+  const mark = (what, name, on, modifier = null) => play.record(markEvent({ state, member, name: who, what, mark: name, on, modifier }));
   const setExhaustion = (level) => play.record(exhaustionEvent({ state, member, name: who, level }));
+  /** Liga o efeito à concentração de quem se concentra numa magia com o mesmo nome (pergunta quem, se forem vários). */
+  const linkConcentration = async (label, modifier) => {
+    const casters = concentratingOn(state, label);
+    if (!casters.length) return modifier;
+    const caster = casters.length === 1 ? casters[0] : await ask({
+      title: `Whose ${label}?`,
+      message: 'More than one creature is concentrating on it. The effect ends with the concentration of the one you pick.',
+      actions: [{ label: 'None', value: null }, ...casters.map((c) => ({ label: actions.nameOf(c), value: c, tone: 'primary' }))],
+    });
+    if (!caster) return modifier;
+    return { ...modifier, concentrationOf: caster, notes: [...(modifier.notes ?? []), `Ends with ${actions.nameOf(caster)}'s concentration`] };
+  };
   /** O efeito próprio (o do mestre), já preenchido quando vem de um causador sem efeito curado. */
   const addCustomEffect = async (initial = {}) => {
     const modifier = await askModifier({ rollData: {}, inCombat: !!combatNow, ...initial });
-    if (modifier) mark('effect', modifier.label, true, withRounds(modifier, { combat: combatNow }, modifier.rounds));
+    if (modifier) mark('effect', modifier.label, true, await linkConcentration(modifier.label, withRounds(modifier, { combat: combatNow }, modifier.rounds)));
   };
   /** O causador escolhido no Add effect: a magia com efeito curado entra sozinha, o resto vai ao efeito próprio. */
-  const pickEffectSource = (source) => {
+  const pickEffectSource = async (source) => {
     setPicker(null);
     const rounds = source.kind === 'entity' ? roundsOf(source.raw?.duration) : null;
     const spell = source.categoryLabel === 'Spell';
     const curated = spell && !spellEffectChoice({ name: source.name }) ? sourceModifier(source.name) : null;
-    if (curated) mark('effect', source.name, true, withRounds(curated, { combat: combatNow }, rounds));
+    if (curated) mark('effect', source.name, true, await linkConcentration(source.name, withRounds(curated, { combat: combatNow }, rounds)));
     else addCustomEffect({ initialLabel: source.name, initialRounds: rounds });
+  };
+  /** Começa a concentração no que o mestre digitar (a nova termina a antiga). */
+  const startConcentration = async () => {
+    const r = await ask({
+      title: `${who}: concentrate`,
+      message: v.concentration ? `Starting a new one ends ${v.concentration.name} and the effects that depend on it.` : 'What is it concentrating on? Effects with the same name, added later to any creature of the scene, end with it.',
+      fields: [{ type: 'text', name: 'spell', label: 'Spell or effect', placeholder: 'e.g. Hold Person' }],
+      actions: [{ label: 'Cancel', value: false }, { label: 'Start', value: true, tone: 'primary' }],
+    });
+    const spell = String(r?.values?.spell ?? '').trim();
+    if (r?.action && spell) play.record(concentrationEvent({ state, member, name: who, spell }));
+  };
+  /** O save de concentração pedido pelo card: pergunta a CD (10 por padrão). */
+  const askConcentrationSave = async () => {
+    const r = await ask({
+      title: `${who}: concentration save`,
+      message: 'The DC is 10 or half the damage taken, whichever is higher (up to 30).',
+      fields: [{ type: 'text', name: 'dc', label: 'DC', default: '10' }],
+      actions: [{ label: 'Cancel', value: false }, { label: 'Roll', value: true, tone: 'primary' }],
+    });
+    const dc = Number.parseInt(r?.values?.dc, 10);
+    if (r?.action && Number.isFinite(dc)) actions.concentrationSave(member, dc);
   };
   const effects = v.effects.map((name) => ({ ...(v.modifiers.find((m) => m.label === name) ?? {}), id: name, label: name }));
   const split = state.combat.on && many && state.initiative[member] != null;
@@ -340,8 +379,10 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         <ConditionsCard
           title={many ? `Conditions · ${who}` : 'Conditions'}
           conditions={memberPlayState(v).conditions}
-          concentration={null}
+          concentration={v.concentration}
           combat={null}
+          onConcentrationSave={askConcentrationSave}
+          onConcentrationEnd={() => play.record(concentrationEvent({ state, member, name: who }))}
           onAdd={() => setPicker('condition')}
           onSet={(id, level) => {
             if (id === 'exhaustion') return setExhaustion(level);
@@ -416,6 +457,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           onSelect={(c) => {
             setPicker(null);
             if (conditionId(c.name) === 'exhaustion') setExhaustion(Math.max(1, v.exhaustion));
+            else if (conditionId(c.name) === 'concentration') startConcentration();
             else mark('condition', c.name, true);
           }}
           onClose={() => setPicker(null)}

@@ -9,12 +9,13 @@
 //     Defenses: resistências, imunidades, vulnerabilidades e imunidades a condição em Chips (DDL-0377).
 //   - Uma seção por campo do bloco (Traits, Actions, Bonus Actions, Reactions, Legendary Actions): cada
 //     linha com o nome, o bônus de ataque, a fórmula do dano e a CD (quando a linha os tem), o texto de
-//     um traço, Duplicate e Remove (Restore volta).
+//     um traço, Duplicate e Remove (Restore volta). "Add <linha>" cria uma linha nova na seção, e "New section" as
+//     seções que o bloco não tem (DDL-0378).
 //   Cada valor mudado leva a Tag "Edited" e um "Reset" que tira só ele do patch; "Reset all" tira tudo.
 //
 // FUNÇÕES
 //   CreatureEditor({ raw, patch, onChange }): o editor. Por dentro: set(path, value), patchedOf(field) (cada
-//     linha já mudada, pelo id, para a prévia), speedOf(k).
+//     linha já mudada, pelo id, para a prévia), addTo(field) (a linha nova), removeSlot(slot), hasField(field), speedOf(k).
 //   NumberRow(props): um número do topo, com o Stepper, a Tag e o Reset.
 //   TextRow(props): um texto em lista (salvaguardas, perícias, sentidos, idiomas), guardado ao sair do campo.
 //   DefenseRow(props): uma defesa em Chips que ligam e desligam.
@@ -32,6 +33,10 @@
 //     1/4, 1/2, 1...30) com o Stepper mostrando a fração (`format`); mudar o ND muda o PB e o XP.
 //   - O texto de uma linha só se edita quando as entradas dela são só texto: um traço com lista ou tabela
 //     dentro perderia a forma. As marcas do 5etools ficam no texto ({@damage 1d6}), como no dado.
+//   - A linha nova pergunta só o nome, o tipo (corpo a corpo, à distância, salvaguarda, outro) e o tipo de dano, e
+//     nasce com os números do bloco (lineEntries: o PB e os modificadores do creatureStats); o resto se ajusta na
+//     própria linha, com os controles de qualquer linha (ataque, fórmula, CD, texto). Tirar uma criada pergunta antes
+//     (não há Restore: ela não existe no bloco).
 //   - A fórmula do dano é conferida pelo dice.js (validateFormula) antes de ir para o patch; o campo guarda o
 //     texto digitado, e o Reset e o "Reset all" (`epoch` na key) o devolvem ao do bloco.
 // -----------------------------------------------------------------------------
@@ -43,9 +48,11 @@ import Stepper from '../common/Stepper';
 import Tag from '../common/Tag';
 import Chip from '../common/Chip';
 import {
-  CR_STEPS, DEFENSE_FIELDS, PATCH_FIELDS, SCORES, SPEEDS, applyCreaturePatch, bonusListText, cleanName, crOf, defenseNames,
-  isEmptyPatch, parseBonusList, parseList, patchSet, slotsOf, tagValue,
+  CR_STEPS, DEFENSE_FIELDS, PATCH_FIELDS, SCORES, SPEEDS, addLine, applyCreaturePatch, bonusListText, cleanName, crOf, defenseNames,
+  dropLine, isEmptyPatch, lineEntries, parseBonusList, parseList, patchSet, slotsOf, tagValue,
 } from '../../engine/creaturePatch';
+import { creatureStats } from '../../engine/creature';
+import { ask, confirm } from '../common/dialog';
 import { DAMAGE_TYPES } from '../../engine/playEffects';
 import { validateFormula } from '../../engine/dice';
 import { TUT } from '../../tutorial/anchors';
@@ -53,6 +60,8 @@ import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './CreatureEditor.module.css';
 
 const SCORE_LABEL = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const SINGULAR = { trait: 'trait', action: 'action', bonus: 'bonus action', reaction: 'reaction', legendary: 'legendary action' };
+const LINE_KINDS = [{ label: 'Melee attack', value: 'melee' }, { label: 'Ranged attack', value: 'ranged' }, { label: 'Saving throw', value: 'save' }, { label: 'Other', value: 'text' }];
 const CONDITION_OPTIONS = ['blinded', 'charmed', 'deafened', 'exhaustion', 'frightened', 'grappled', 'incapacitated', 'invisible', 'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious'];
 
 /** A lista do patch, ou null quando ficou vazia ("nenhuma"). */
@@ -228,6 +237,33 @@ export default function CreatureEditor({ raw, patch, onChange }) {
     const live = slotsOf(raw, field, patch).filter((sl) => !sl.removed);
     return new Map(live.map((sl, i) => [sl.id, shown[field]?.[i]]));
   };
+  /** Uma linha nova numa seção: pergunta o nome e (fora dos traços) o tipo e o dano, e a cria com os números do bloco. */
+  const addTo = async (field) => {
+    const trait = field === 'trait';
+    const r = await ask({
+      title: `New ${SINGULAR[field]}`,
+      message: trait ? 'The text starts empty; write it on the new line.' : 'The numbers start from this creature (its proficiency bonus and modifiers); change them on the new line.',
+      fields: [
+        { type: 'text', name: 'name', label: 'Name', placeholder: trait ? 'e.g. Pack Tactics' : 'e.g. Claw' },
+        ...(trait ? [] : [
+          { type: 'select', name: 'kind', label: 'Kind', options: LINE_KINDS },
+          { type: 'select', name: 'type', label: 'Damage type', options: DAMAGE_TYPES.map((t) => ({ label: t.replace(/^./, (c) => c.toUpperCase()), value: t })), default: 'bludgeoning' },
+        ]),
+      ],
+      actions: [{ label: 'Cancel', value: false }, { label: 'Add', value: true, tone: 'primary' }],
+    });
+    if (!r?.action) return;
+    const stats = creatureStats(shown);
+    const entries = lineEntries(trait ? 'text' : r.values.kind, { type: r.values.type, pb: stats.pb ?? 2, mods: stats.mods, trait });
+    onChange(addLine(patch, field, String(r.values.name ?? '').trim() || (trait ? 'New trait' : `New ${SINGULAR[field]}`.replace(/^./, (c) => c.toUpperCase())), entries));
+  };
+  /** Tira uma linha: a do bloco fica riscada (Restore), a criada some com as mudanças dela, depois de confirmar. */
+  const removeSlot = async (slot) => {
+    if (!slot.added) return set(['remove'], [...(patch.remove ?? []), slot.id]);
+    const ok = await confirm({ title: 'Delete this line', message: `Delete ${cleanName(slot.item.name)}? It was made here, so there is no stat block to bring it back from.`, confirmLabel: 'Delete', danger: true });
+    if (ok) onChange(dropLine(patch, slot.id));
+  };
+  const hasField = (field) => raw[field]?.length || (patch.added ?? []).some((a) => a.field === field);
   const speedOf = (k) => {
     const v = shown.speed?.[k];
     return typeof v === 'number' ? v : Number(v?.number) || 0;
@@ -333,15 +369,14 @@ export default function CreatureEditor({ raw, patch, onChange }) {
         ))}
       </section>
 
-      {PATCH_FIELDS.filter(([field]) => raw[field]?.length).map(([field, label]) => {
+      {PATCH_FIELDS.filter(([field]) => hasField(field)).map(([field, label]) => {
         const patchedMap = patchedOf(field);
         return (
         <section key={field} className={styles.card}>
           <h2 className={styles.title}>{label}</h2>
           <ul className={styles.items}>
             {slotsOf(raw, field, patch).map((slot) => {
-              const originalId = slot.id.replace(/[+][0-9]+$/, '');
-              const original = raw[field].find((x) => `${field}:${cleanName(x.name)}` === originalId);
+              const original = slot.original;
               return (
                 <ItemRow
                   key={`${slot.id}:${epoch}`}
@@ -350,16 +385,30 @@ export default function CreatureEditor({ raw, patch, onChange }) {
                   patched={patchedMap.get(slot.id)}
                   edit={patch.items?.[slot.id]}
                   onSet={(path, value) => set(['items', slot.id, ...path], value)}
-                  onRemove={() => set(['remove'], [...(patch.remove ?? []), slot.id])}
+                  onRemove={() => removeSlot(slot)}
                   onRestore={() => set(['remove'], (patch.remove ?? []).filter((x) => x !== slot.id))}
                   onDuplicate={() => set(['duplicate', slot.id], (patch.duplicate?.[slot.id] ?? 0) + 1)}
                 />
               );
             })}
           </ul>
+          <div className={styles.chips}>
+            <Chip add onClick={() => addTo(field)}>{`Add ${SINGULAR[field]}`}</Chip>
+          </div>
         </section>
         );
       })}
+
+      {PATCH_FIELDS.some(([field]) => !hasField(field)) && (
+        <section className={styles.card}>
+          <h2 className={styles.title}>New section</h2>
+          <div className={styles.chips}>
+            {PATCH_FIELDS.filter(([field]) => !hasField(field)).map(([field]) => (
+              <Chip key={field} add onClick={() => addTo(field)}>{SINGULAR[field].replace(/^./, (c) => c.toUpperCase())}</Chip>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

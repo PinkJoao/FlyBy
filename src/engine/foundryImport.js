@@ -27,7 +27,8 @@
 //     entidade, reconstruídas das magias do ator. Por dentro: score, fill,
 //     fixedHits.
 //   entitySpellBag(entity, spellItems, db, explained), featSpellBag(featObj,
-//     spellItems, db, explained): o mesmo para espécie e talento.
+//     spellItems, db, explained): o mesmo para espécie e talento. fixedGrantAbility(entity, spellItems, bag): o atributo
+//     de conjuração de quem só concede magias fixas, lido do item no ator.
 //   Inventário
 //   customSnapshot(item), resolveInventorySource(db, name): item fora do catálogo
 //     e a fonte de um item pelo nome.
@@ -617,13 +618,23 @@ export function spellChoiceBag({ descriptorsFor, grantedFor, accepts }, spellIte
   return best.bag;
 }
 
-/** O spellChoiceBag de um talento ou espécie. */
+/** O spellChoiceBag de um talento ou espécie, com o atributo de conjuração das magias fixas quando só elas o dizem. */
 function entitySpellBag(entity, spellItems, db, explained) {
   if (!entity?.additionalSpells?.length) return {};
-  return spellChoiceBag({
-    descriptorsFor: (bag) => parseChoices(entity, { level: 20, bag }),
-    grantedFor: (bag) => grantedSpells(entity.additionalSpells, 20, { bag }).spells.map((s) => s.name),
+  const bag = spellChoiceBag({
+    descriptorsFor: (b) => parseChoices(entity, { level: 20, bag: b }),
+    grantedFor: (b) => grantedSpells(entity.additionalSpells, 20, { bag: b }).spells.map((s) => s.name),
   }, spellItems, db, explained);
+  return { ...bag, ...fixedGrantAbility(entity, spellItems, bag) };
+}
+
+/** O atributo de conjuração escolhido de uma entidade que só concede magias fixas (a linhagem do Tiefling): o do item no ator. */
+function fixedGrantAbility(entity, spellItems, bag) {
+  const choice = parseChoices(entity, { level: 20, bag }).find((c) => c.kind === 'spellAbility');
+  if (!choice || bag[choice.id]) return {};
+  const names = new Set(grantedSpells(entity.additionalSpells, 20, { bag }).spells.map((s) => norm(s.name)));
+  const item = (spellItems ?? []).find((it) => names.has(norm(it.name)) && it.system?.ability);
+  return item ? { [choice.id]: { kind: 'spellAbility', picks: [item.system.ability] } } : {};
 }
 
 /** O spellChoiceBag de um talento. */

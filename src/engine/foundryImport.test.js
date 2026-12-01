@@ -20,6 +20,8 @@ import { describe, it, expect } from 'vitest';
 import { isFoundryActor, foundryToCharacter, featSpellBag, builderIdOf } from './foundryImport';
 import { assembleFoundryActor } from './foundryActor';
 import { createCharacter } from '../schema/character';
+import { deriveFromDb } from './resolve';
+import srd from '../data/srdBundle.json';
 
 const db = {
   'items-base': { baseitem: [
@@ -647,5 +649,26 @@ describe('the character id in the export (DDL-0359)', () => {
     expect(builderIdOf({ type: 'character', system: {}, items: [] })).toBeNull();
     expect(builderIdOf({ id: 'old', schemaVersion: 1 })).toBe('old');
     expect(builderIdOf(null)).toBeNull();
+  });
+});
+
+describe('o atributo de conjuração de uma espécie que só concede magias fixas', () => {
+  it('a linhagem do Tiefling (premade Morthos) recupera o atributo do item da magia, e a magia tem ataque e CD', () => {
+    const actor = {
+      name: 'Morthos',
+      type: 'character',
+      system: { abilities: { str: { value: 8 }, dex: { value: 14 }, con: { value: 14 }, int: { value: 10 }, wis: { value: 12 }, cha: { value: 17 } } },
+      items: [
+        { _id: 'RACE0000000000001', name: 'Tiefling, Infernal', type: 'race', system: { identifier: 'tiefling-infernal', source: { rules: '2024' }, advancement: {} } },
+        { _id: 'SPELLFIREBOLT001', name: 'Fire Bolt', type: 'spell', system: { ability: 'cha', method: 'spell', prepared: 2, level: 0, source: { rules: '2024' } } },
+      ],
+    };
+    const ch = foundryToCharacter(actor, srd);
+    const pick = Object.values(ch.species.choices).find((c) => c.kind === 'spellAbility');
+    expect(pick?.picks).toEqual(['cha']);
+    const origin = deriveFromDb(ch, srd).spellcasting.origins.find((o) => o.kind === 'race');
+    expect(origin.ability).toBe('cha');
+    expect(origin.attackBonus).not.toBeNull();
+    expect(origin.saveDc).not.toBeNull();
   });
 });

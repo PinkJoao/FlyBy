@@ -5,8 +5,8 @@
 //   Os painéis que a cena abre num diálogo do app (sceneDialogs.jsx), no desenho dos painéis do
 //   play mode (PlayPanels.module.css, AmountStepper, PanelFoot):
 //   - StartCombatPanel: a iniciativa de cada jogador antes do combate (o número que ele disse, ou
-//     vazio para "Roll for them", um d20 puro); os monstros e NPCs rolam sozinhos. Fecha com
-//     { players: { [grupo]: número|null } }.
+//     vazio para "Roll for them", um d20 puro); os monstros e NPCs rolam sozinhos, menos os marcados "Not in the fight
+//     yet" (reforços, a fase seguinte, DDL-0384). Fecha com { players: { [grupo]: número|null }, waiting: [grupo] }.
 //   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o
 //     combate, e "Log what they did" (o que, um texto, os alvos, o dano e o tipo; com dano num
 //     monstro ou NPC, "Apply" tira os PV, com a salvaguarda de cada um quando pedida (atributo, CD, metade ou nada,
@@ -64,16 +64,18 @@ function TargetChips({ targets, chosen, onToggle }) {
  * A iniciativa dos jogadores antes do combate.
  * @param {{ players: { id: string, name: string }[] }} props
  */
-export function StartCombatPanel({ players }) {
+export function StartCombatPanel({ players, creatures = [] }) {
   const close = useDialogClose();
   const [values, setValues] = useState(() => Object.fromEntries(players.map((p) => [p.id, ''])));
+  const [waiting, setWaiting] = useState([]);
+  const hold = (id) => setWaiting((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const set = (id, v) => setValues((cur) => ({ ...cur, [id]: v }));
   return (
     <form
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        close({ players: Object.fromEntries(Object.entries(values).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])) });
+        close({ players: Object.fromEntries(Object.entries(values).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])), waiting });
       }}
     >
       <p className={panel.note}>Monsters and NPCs roll their own, one roll per group. Leave a player empty to roll a d20 for them.</p>
@@ -84,6 +86,15 @@ export function StartCombatPanel({ players }) {
         </div>
       ))}
       {!players.length && <p className={panel.note}>No players in the Party tab: only the creatures roll.</p>}
+      {creatures.length > 1 && (
+        <div className={panel.field}>
+          <span className={panel.label}>Not in the fight yet</span>
+          <div className={panel.chips}>
+            {creatures.map((c) => <Chip key={c.id} active={waiting.includes(c.id)} onClick={() => hold(c.id)}>{c.name}</Chip>)}
+          </div>
+          <span className={panel.note}>Reinforcements and later phases: they join from the Combatants list when they arrive.</span>
+        </div>
+      )}
       <PanelFoot>
         <Button type="submit" variant="primary">Roll initiative</Button>
       </PanelFoot>

@@ -8,7 +8,7 @@
 //   jogador, o "Apply to" e o "Roll damage" dos cards do log.
 //
 // FUNÇÕES
-//   useSceneActions({ play, cast }): { order, current, targets, startCombat, nextTurn, endCombat,
+//   useSceneActions({ play, cast }): { order, current, targets, startCombat, joinCombat(group), leaveCombat(unit), nextTurn, endCombat,
 //     openPlayer(group), rollTest(opts), rollMultiattack(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member) }.
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
@@ -36,6 +36,9 @@
 //     um card por ataque (multiattackEvents). Com um ataque só, o d20 anima como sempre; com vários, os cards bastam.
 //   - A salvaguarda do "Log what they did" (DDL-0383): o painel devolve `save`; o openPlayer põe o bônus do bloco de cada
 //     monstro ou NPC alvo (saveBonusOf) e o playerNoteEvent rola a de cada um.
+//   - Reforços e troca de fase (DDL-0384): o começo do combate deixa de fora os grupos marcados "Not yet" (`waiting`); um
+//     grupo fora da ordem entra com joinCombat (rola, diz um número ou toma a iniciativa de outra unidade, e com
+//     "Takes the place" a outra sai, a vez inclusive); leaveCombat tira uma unidade da ordem (pergunta antes).
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
@@ -44,7 +47,7 @@ import { useState } from 'react';
 import { askApply, askPlayer, askStartCombat } from '../components/adventures/sceneDialogs';
 import { askRoll } from '../components/play/rollDialog';
 import {
-  concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, memberRollEffects, memberView, nextTurnEvent,
+  concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
 } from '../engine/sceneState';
 import { attackSteps } from '../engine/multiattack';
@@ -92,10 +95,41 @@ export default function useSceneActions({ play, cast }) {
 
   const startCombat = async () => {
     const players = cast.groups.filter((g) => g.kind === 'player');
-    const res = await askStartCombat({ players: players.map((p) => ({ id: p.id, name: p.name })) });
+    const creatures = cast.groups.filter((g) => g.kind !== 'player' && g.members.length);
+    const res = await askStartCombat({ players: players.map((p) => ({ id: p.id, name: p.name })), creatures: creatures.map((g) => ({ id: g.id, name: g.name })) });
     if (!res) return;
     const marks = Object.fromEntries(cast.groups.filter((g) => g.members.length).map((g) => [g.id, memberView(state, g.members[0], g.max)]));
-    play.record(startCombatEvent({ state, groups: cast.groups, bonus: cast.bonus, marks, players: res.players }));
+    play.record(startCombatEvent({ state, groups: cast.groups, bonus: cast.bonus, marks, players: res.players, waiting: res.waiting ?? [] }));
+  };
+
+  /** Um grupo que não está na ordem entra no combate: rola, diz um número ou toma a iniciativa (e o lugar) de outro. */
+  const joinCombat = async (group) => {
+    const r = await ask({
+      title: `${group.name} joins the combat`,
+      message: 'Ties go to the higher initiative bonus, then to the order of the cast.',
+      fields: [
+        {
+          type: 'select',
+          name: 'how',
+          label: 'Initiative',
+          default: 'roll',
+          options: [{ label: group.kind === 'player' ? 'Roll a d20' : 'Roll', value: 'roll' }, ...order.map((u) => ({ label: `As ${u.name} (${state.initiative[u.id]})`, value: `same:${u.id}` }))],
+        },
+        { type: 'text', name: 'value', label: 'Or the number they rolled (optional)', placeholder: 'e.g. 14' },
+        { type: 'checkbox', name: 'replaces', label: 'Takes the place of that one, which leaves the combat (a new phase)', default: false },
+      ],
+      actions: [{ label: 'Cancel', value: false }, { label: 'Join', value: true, tone: 'primary' }],
+    });
+    if (!r?.action) return;
+    const sameAs = String(r.values.how).startsWith('same:') ? order.find((u) => u.id === r.values.how.slice(5)) ?? null : null;
+    const view = group.kind === 'player' || !group.members.length ? {} : memberView(state, group.members[0], group.max);
+    recordRoll(joinCombatEvent({ state, group, bonus: cast.bonus[group.id] ?? 0, view, value: sameAs ? null : r.values.value, sameAs, replaces: !!(sameAs && r.values.replaces) }));
+  };
+
+  /** Uma unidade da ordem sai do combate (pergunta antes). */
+  const leaveCombat = async (unit) => {
+    const ok = await confirm({ title: 'Leave combat', message: `Take ${unit.name} out of the initiative order? Hit points and conditions stay.`, confirmLabel: 'Leave combat' });
+    if (ok) play.record(leaveCombatEvent({ state, unit, groups: cast.groups, bonus: cast.bonus }));
   };
 
   const nextTurn = () => play.record(nextTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, statsOf: cast.statsOf, maxOf: cast.maxOf }));
@@ -321,5 +355,5 @@ export default function useSceneActions({ play, cast }) {
     return group ? cast.memberName(group, member) : member;
   };
 
-  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin };
+  return { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin };
 }

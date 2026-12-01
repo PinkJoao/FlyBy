@@ -11,6 +11,7 @@
  *   .combatants, .combatant, .combatantTurn, .combatantDown, .initBadge, .combatantInfo,
  *     .combatantName, .ac: a lista dos combatentes.
  *   .hpLine, .hp, .hpDown: o PV de cada membro.
+ *   .rowActions: a linha de baixo de um combatente ("Join combat", "Carry over", DDL-0384).
  *   .log: o log (SceneLog). .muted: as linhas de apoio.
  *
  * DECISÕES E ARMADILHAS
@@ -227,4 +228,12 @@
   font-size: var(--fs-meta);
   color: var(--text);
   opacity: 0.75;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) 0;
 }

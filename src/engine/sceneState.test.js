@@ -4,7 +4,8 @@
 // O QUE FAZ
 //   Prova o redutor, os grupos do elenco, a ordem de iniciativa, as condições na rolagem, o dano com
 //   defesas e temporário, o começo do turno (recarga e lendárias), o fim do combate, a concentração (DDL-0378)
-//   e a salvaguarda de cada alvo no registro do jogador (DDL-0383).
+//   e a salvaguarda de cada alvo no registro do jogador (DDL-0383), os reforços, a troca de fase e o NPC entre cenas
+//   (DDL-0384).
 //
 // FUNÇÕES
 //   apply(state, event): aplica um evento; rngOf(values): dados fixos.
@@ -21,7 +22,7 @@ import {
   healEvent, hurtEvent, initiativeOrder, markEvent, memberView, nextTurnEvent, normalizeSceneDoc, playerNoteEvent,
   rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent, damageRollEvent, memberRollEffects,
   exhaustionEvent, memberEffective, splitEvent, rejoinEvent, concentrationEvent, concentrationSaveEvent, concentratingOn,
-  incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf,
+  incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf, joinCombatEvent, leaveCombatEvent, carryOverEvent, isFresh, memberOf,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -438,5 +439,47 @@ describe('a player note with a saving throw for each creature (DDL-0383)', () =>
       save: { ability: 'con', dc: 12, onSave: 'none' }, rng: rngOf([19]),
     });
     expect(apply(emptySceneState(), none).members['m:Ogre|XMM#1']?.damage ?? 0).toBe(0);
+  });
+});
+
+describe('reinforcements, a new phase and an NPC between scenes (DDL-0384)', () => {
+  const groups = sceneGroups(scene, adventure, npcs);
+  const ogres = groups[2];
+  const mira = groups[3];
+  const unitOf = (st, id) => initiativeOrder(st, groups).find((u) => u.id === id);
+
+  it('leaves the waiting groups out of the start, and one joins later with a roll', () => {
+    let s = apply(emptySceneState(), startCombatEvent({ state: emptySceneState(), groups, players: { 'p:a': 15, 'p:b': 12 }, waiting: [ogres.id], rng: rngOf([10]) }));
+    expect(s.initiative[ogres.id]).toBeUndefined();
+    const join = joinCombatEvent({ state: s, group: ogres, bonus: -1, rng: rngOf([18]) });
+    expect(join.label).toBe('Ogre joins the combat');
+    s = apply(s, join);
+    expect(s.initiative[ogres.id]).toBe(17);
+    expect(initiativeOrder(s, groups).map((u) => u.id)).toEqual([ogres.id, 'p:a', 'p:b', mira.id]);
+  });
+
+  it('takes the initiative and the place of another unit, the turn included, and a unit leaves', () => {
+    let s = apply(emptySceneState(), startCombatEvent({ state: emptySceneState(), groups, players: { 'p:a': 15, 'p:b': 12 }, waiting: [ogres.id], rng: rngOf([10]) }));
+    s = apply(s, { ops: [{ op: 'combat', turn: mira.id }] });
+    s = apply(s, joinCombatEvent({ state: s, group: ogres, sameAs: unitOf(s, mira.id), replaces: true }));
+    expect(s.initiative[ogres.id]).toBe(10);
+    expect(s.initiative[mira.id]).toBeUndefined();
+    expect(s.combat.turn).toBe(ogres.id);
+    const leave = leaveCombatEvent({ state: s, unit: unitOf(s, ogres.id), groups });
+    s = apply(s, leave);
+    expect(s.initiative[ogres.id]).toBeUndefined();
+    expect(s.combat).toMatchObject({ turn: 'p:a', round: 2 });
+  });
+
+  it('carries the hit points and conditions of an NPC from another scene into a fresh one', () => {
+    const there = apply(emptySceneState(), { ops: [{ op: 'hp', member: 'n:x#1', damage: 50 }, { op: 'condition', member: 'n:x#1', name: 'Prone', on: true }] });
+    const before = memberOf(there, 'n:x#1');
+    expect(isFresh(before)).toBe(false);
+    expect(isFresh(memberOf(emptySceneState(), 'n:x#1'))).toBe(true);
+    const e = carryOverEvent({ state: emptySceneState(), member: 'n:x#1', name: 'Mira', max: 65, from: { scene: 'The mine', state: before } });
+    const s = apply(emptySceneState(), e);
+    expect(memberView(s, 'n:x#1', 65)).toMatchObject({ current: 15, conditions: ['Prone'] });
+    expect(e.label).toBe('Mira: as in The mine');
+    expect(e.payload.lines).toEqual(['15/65 HP', 'Prone']);
   });
 });

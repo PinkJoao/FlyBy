@@ -44,6 +44,10 @@
 //       endMemberConcentrationOps(state, member), concentratingOn(state, spell): o fim dela e quem se concentra em quê.
 //     exhaustionEvent(opts): o nível da exaustão.
 //     splitEvent(opts), rejoinEvent(opts): um membro sai do grupo na iniciativa, ou volta a ele.
+//     joinCombatEvent(opts), leaveCombatEvent(opts): um grupo entra num combate já começado (reforços, a fase seguinte)
+//       ou uma unidade sai da ordem (DDL-0384).
+//     carriedState(m), isFresh(m), carryOverEvent(opts): o que um NPC leva de uma cena a outra, o membro ainda
+//       descansado, e o estado de outra cena gravado nesta (DDL-0384).
 //     spendEvent(opts), rechargeEvent(opts), legendaryEvent(opts): gastar e recuperar.
 //     castSpellEvent(opts): uma magia lançada (o uso, a concentração; DDL-0379).
 //     startCombatEvent(opts), nextTurnEvent(opts), endCombatEvent(opts): o combate.
@@ -96,6 +100,13 @@
 //     da ação (o "Roll damage" do card rola o dano dela). Um diálogo só serve a todos (vantagem, bônus, as condições);
 //     os dados da mesa vão aos ataques em ordem, e o app rola os que faltarem. As ações sem ataque que a forma manda
 //     usar ("and uses Beating Wings") vão numa linha do primeiro card: o mestre as usa à mão.
+//   - Reforços e troca de fase (DDL-0384): o startCombatEvent deixa de fora os grupos de `waiting`; o joinCombatEvent
+//     põe um grupo na ordem com uma iniciativa rolada, dita ou a de outra unidade (`sameAs`, o empate fica com o maior
+//     bônus e depois a ordem do elenco), e com `replaces` a outra sai e a vez passa a ele se era dela (a fase 2 no lugar
+//     da fase 1). O leaveCombatEvent tira a unidade e, se era a vez dela, passa à seguinte sem os começos de turno.
+//   - O NPC entre cenas (DDL-0384): o estado é por cena, então o NPC derrotado numa volta descansado na seguinte. O
+//     carryOverEvent grava nesta cena a diferença para o estado de lá (dano, temporário, máximo, condições, exaustão),
+//     num card "as in <cena>" com desfazer; os efeitos, a concentração e os gastos não viajam (são daquela luta).
 //   - A salvaguarda de metade no "Log what they did" (DDL-0383): com `save` { ability, dc, onSave: 'half'|'none' }, cada
 //     monstro ou NPC alvo rola a dele (memberSave: o bônus do bloco, as condições; Paralyzed falha a de DES) e o
 //     hurtEvent aplica o dano de cada um pela salvaguarda dele (`t.save`), com a linha da rolagem antes da do dano.
@@ -524,6 +535,89 @@ export function memberSave({ name, ability, dc, bonus, view = {}, rng }) {
 }
 
 /**
+ * Um grupo (ou um jogador) entra num combate já começado: iniciativa rolada, dita ou a de outra unidade (`sameAs`);
+ * com `replaces`, a outra sai e a vez passa a ele (a troca de fase de um monstro).
+ * @param {{ state: object, group: object, bonus?: number, view?: object, value?: number|string|null, sameAs?: object|null, replaces?: boolean, rng?: Function, now?: Date }} opts
+ */
+export function joinCombatEvent({ state, group, bonus = 0, view = {}, value = null, sameAs = null, replaces = false, rng, now = new Date() }) {
+  const ops = [];
+  const lines = [];
+  let rolls = null;
+  let effects = [];
+  let total;
+  if (sameAs) {
+    total = num(state.initiative?.[sameAs.id]);
+    lines.push(`Initiative ${total}, the same as ${sameAs.name}`);
+  } else if (value != null && String(value).trim() !== '' && Number.isFinite(Number(value))) {
+    total = num(value);
+    lines.push(`Initiative ${total}`);
+  } else {
+    const applied = group.kind === 'player' ? { parts: [], labels: [] } : applyEffects(memberRollEffects(view.conditions ?? [], { kind: 'initiative' }, view));
+    rolls = d20Test({ parts: [{ label: 'Initiative bonus', formula: num(bonus) }, ...applied.parts], ...d20Options({ applied }), ...(rng ? { rng } : {}) });
+    total = rolls.total;
+    effects = applied.labels;
+    lines.push(`Initiative ${total}`);
+  }
+  ops.push({ op: 'initiative', group: group.id, value: total });
+  if (sameAs && replaces) {
+    ops.push({ op: 'initiative', group: sameAs.id, value: null });
+    if (state.combat?.turn === sameAs.id) ops.push({ op: 'combat', turn: group.id });
+    lines.push(`${sameAs.name} leaves the combat`);
+  }
+  return makeEvent('combat', { label: `${group.name} joins the combat`, rolls, ops, payload: { lines, ...(effects.length ? { effects } : {}) } }, now);
+}
+
+/**
+ * Uma unidade da ordem de iniciativa sai do combate (fugiu, se rendeu, a fase acabou). Se era a vez dela, a vez passa à
+ * seguinte, sem os começos de turno (recarga, lendárias): o mestre segue com "Next turn" quando quiser.
+ * @param {{ state: object, unit: object, groups: object[], bonus?: object, now?: Date }} opts
+ */
+export function leaveCombatEvent({ state, unit, groups, bonus = {}, now = new Date() }) {
+  const ops = [{ op: 'initiative', group: unit.id, value: null }];
+  if (state.combat?.turn === unit.id) {
+    const order = initiativeOrder(state, groups, bonus);
+    const at = order.findIndex((u) => u.id === unit.id);
+    const rest = order.filter((u) => u.id !== unit.id);
+    const next = order.slice(at + 1).find((u) => u.id !== unit.id) ?? rest[0] ?? null;
+    const wrapped = next && order.indexOf(next) < at;
+    ops.push({ op: 'combat', turn: next?.id ?? null, ...(wrapped ? { round: state.combat.round + 1 } : {}) });
+  }
+  return makeEvent('combat', { label: `${unit.name} leaves the combat`, ops, payload: { lines: ['Out of the initiative order'] } }, now);
+}
+
+/** O que um membro guarda que outra cena pode levar: dano, temporário, máximo, condições e exaustão. */
+export function carriedState(m) {
+  const x = m ?? emptyMember();
+  return { damage: num(x.damage), temp: num(x.temp), maxDelta: num(x.maxDelta), conditions: [...(x.conditions ?? [])], exhaustion: num(x.exhaustion) };
+}
+
+/** Um membro sem nada de diferente do descansado (o que a cena ainda não tocou). */
+export function isFresh(m) {
+  const c = carriedState(m);
+  return !c.damage && !c.temp && !c.maxDelta && !c.conditions.length && !c.exhaustion;
+}
+
+/**
+ * O estado de um NPC trazido de outra cena (DDL-0384): o membro desta cena, ainda descansado, recebe o dano, o
+ * temporário, o ajuste do máximo, as condições e a exaustão que ele tinha lá.
+ * @param {{ state: object, member: string, name: string, max: number, from: { scene: string, state: object }, now?: Date }} opts
+ */
+export function carryOverEvent({ state, member, name, max, from, now = new Date() }) {
+  const here = carriedState(memberOf(state, member));
+  const there = carriedState(from.state);
+  const ops = [{ op: 'hp', member, damage: there.damage - here.damage, temp: there.temp - here.temp, max: there.maxDelta - here.maxDelta }];
+  for (const c of there.conditions) if (!here.conditions.includes(c)) ops.push({ op: 'condition', member, name: c, on: true });
+  if (there.exhaustion !== here.exhaustion) ops.push({ op: 'exhaustion', member, level: there.exhaustion });
+  const total = Math.max(0, num(max) + there.maxDelta);
+  const hp = Math.max(0, total - there.damage);
+  return makeEvent('note', {
+    label: `${name}: as in ${from.scene}`,
+    ops,
+    payload: { lines: [`${hp}/${total} HP${hp === 0 ? ', down' : ''}${there.temp ? `, ${there.temp} temporary` : ''}`, ...(there.conditions.length ? [there.conditions.join(', ')] : [])], carried: true },
+  }, now);
+}
+
+/**
  * Os ataques de uma forma do Multiattack (multiattackPlan), um evento de ataque por rolagem, com as mesmas opções do
  * diálogo; os dados da mesa seguem em ordem pelos ataques e o resto o app rola.
  * @param {{ member: string, name: string, stats: object, option: object, conditions?: string[], exhaustion?: number, modifiers?: object[], options?: object, rng?: Function, now?: Date }} opts
@@ -785,12 +879,14 @@ export function legendaryEvent({ member, name, mode, now = new Date() }) {
  * com as condições do primeiro membro); cada jogador traz o número que disse ou um d20 puro.
  * @param {{ state: object, groups: object[], bonus: Record<string, number>, conditions?: Record<string, string[]>, players?: Record<string, number|null>, rng?: Function, now?: Date }} opts
  */
-export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, marks = {}, players = {}, rng, now = new Date() }) {
+export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, marks = {}, players = {}, waiting = [], rng, now = new Date() }) {
   const ops = [];
   const parts = [];
   const lines = [];
   const after = { ...state, initiative: {} };
+  const held = new Set(waiting);
   for (const g of groups) {
+    if (held.has(g.id)) continue;
     let value;
     if (g.kind === 'player') {
       const said = players[g.id];
@@ -818,7 +914,7 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, m
     label: 'Combat starts',
     rolls: parts.length ? { parts } : null,
     ops,
-    payload: { round: 1, started: true, lines: [...lines, order[0] ? `First: ${order[0].name}` : ''].filter(Boolean) },
+    payload: { round: 1, started: true, lines: [...lines, order[0] ? `First: ${order[0].name}` : '', held.size ? `Not in the fight yet: ${groups.filter((g) => held.has(g.id)).map((g) => g.name).join(', ')}` : ''].filter(Boolean) },
   }, now);
 }
 

@@ -17,7 +17,8 @@
 //   Tocar num monstro ou NPC abre a ficha da criatura dentro da cena; num jogador, o painel curto.
 //
 // FUNÇÕES
-//   ScenePlayView(props): o corpo; por dentro, addEffect(name, rounds) e addCustomEffect() (os efeitos da cena).
+//   ScenePlayView(props): o corpo; por dentro, addEffect(name, rounds) e addCustomEffect() (os efeitos da cena),
+//     carryOf(g) e carryOver(g, m, c) (o estado de um NPC trazido de outra cena).
 //   HpLine(props): o PV de cada membro de um grupo. fmt(n): o número com vírgulas.
 //
 // DECISÕES E ARMADILHAS
@@ -28,6 +29,10 @@
 //     do que conta (os jogadores, os inimigos, o tesouro) ou os comandos do turno.
 //   - As condições e os efeitos da cena são marcas sem conta (quem está dentro é posição); o efeito na criatura é o
 //     "Add effect" da ficha dela. Os dois cards ficam lado a lado no desktop (o `.pair` da ficha da criatura).
+//   - Reforços e troca de fase (DDL-0384): durante o combate, um grupo fora da ordem (deixado de fora no começo, ou
+//     posto no elenco depois) tem "Join combat" logo abaixo da linha dele (actions.joinCombat).
+//   - Um NPC desta cena ainda descansado que ficou ferido, caído ou com condição em outra cena da aventura mostra como
+//     ficou lá e "Carry over" (useNpcCarry, carryOverEvent): nada muda sem o toque do mestre.
 //   - Os tours `scene-play` (com o log e o elenco carregados) e `scene-combat` (no primeiro combate) começam aqui.
 // -----------------------------------------------------------------------------
 
@@ -42,7 +47,8 @@ import tiles from '../play/PlayTiles.module.css';
 import InitiativeStrip from './InitiativeStrip';
 import SceneLog from './SceneLog';
 import { TreasureTab } from './SceneTabs';
-import { memberView, sceneConditionEvent, sceneEffectEvent, sceneOf } from '../../engine/sceneState';
+import { carryOverEvent, isFresh, memberOf, memberView, sceneConditionEvent, sceneEffectEvent, sceneOf } from '../../engine/sceneState';
+import useNpcCarry from '../../hooks/useNpcCarry';
 import { roundsOf } from '../../engine/playCombat';
 import ConditionsCard from '../play/ConditionsCard';
 import EffectsCard from '../play/EffectsCard';
@@ -89,6 +95,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const [tab, setTab] = useState('Combatants');
   const [picker, setPicker] = useState(null);
   const { state } = play;
+  const carry = useNpcCarry({ scene, groups: cast.groups });
   const combatOn = !!state?.combat.on;
   const ready = !!state && !cast.loading;
   useEffect(() => {
@@ -111,6 +118,9 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const items = scene.items.reduce((s, i) => s + (i.quantity ?? 1), 0);
   const combat = state.combat.on;
   const list = combat ? [...actions.order, ...cast.groups.filter((g) => state.initiative[g.id] == null)] : cast.groups;
+  /** O estado de outra cena que um NPC desta ainda não tem (o membro daqui descansado). */
+  const carryOf = (g) => (g.kind === 'npc' ? g.members.map((m) => ({ m, c: carry[m] })).filter(({ m, c }) => c && isFresh(memberOf(state, m))) : []);
+  const carryOver = (g, m, c) => play.record(carryOverEvent({ state, member: m, name: g.name, max: g.max, from: { scene: c.scene, state: c.state } }));
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
   const tabs = wide ? ['Combatants', 'Treasure'] : ['Combatants', 'History', 'Treasure'];
@@ -237,6 +247,21 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
                     </span>
                     {g.ac != null && <span className={styles.ac}>AC {g.ac}</span>}
                   </button>
+                  {combat && state.initiative[g.id] == null && (g.kind === 'player' || g.members.some((m) => !memberView(state, m, g.max).down)) && (
+                    <div className={styles.rowActions}>
+                      <span className={styles.muted}>Not in the initiative order</span>
+                      <Button size="sm" variant="primary" onClick={() => actions.joinCombat(g)}>Join combat</Button>
+                    </div>
+                  )}
+                  {carryOf(g).map(({ m, c }) => {
+                    const v = memberView({ ...state, members: { [m]: c.state } }, m, g.max);
+                    return (
+                      <div key={m} className={styles.rowActions}>
+                        <span className={styles.muted}>{`In ${c.scene}: ${v.down ? 'down' : `${v.current}/${v.max}`}${c.state.conditions.length ? `, ${c.state.conditions.join(', ')}` : ''}`}</span>
+                        <Button size="sm" onClick={() => carryOver(g, m, c)} title={`Bring ${g.name} as they were in ${c.scene}`}>Carry over</Button>
+                      </div>
+                    );
+                  })}
                 </li>
               ))}
             </ul>

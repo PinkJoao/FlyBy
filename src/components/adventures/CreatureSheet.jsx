@@ -48,6 +48,8 @@
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
 //   - Num grupo em combate, "Own initiative" separa o membro escolhido (rola a iniciativa dele, turno próprio) e "Back
 //     to the group" o devolve (actions.split / rejoin, M10). `initialMember` abre a ficha nele (a faixa leva ao membro).
+//   - Em combate, "Leave combat" tira da ordem a unidade da ficha (o grupo, ou o membro separado) e "Join combat" põe o
+//     grupo que está fora (reforços, a fase seguinte; DDL-0384).
 //   - Toda rolagem passa pelo diálogo do jogador e anima os dados (actions.rollTest e onDamage, DDL-0375); Shift rola
 //     direto. As condições mudam a rolagem pelas CONDITIONS do play mode: Poisoned dá desvantagem no ataque e no
 //     teste, Paralyzed falha a salvaguarda de FOR e DES; no diálogo cada uma é uma caixa que o mestre pode desligar.
@@ -350,6 +352,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   };
   const effects = v.effects.map((name) => ({ ...(v.modifiers.find((m) => m.label === name) ?? {}), id: name, label: name }));
   const split = state.combat.on && many && state.initiative[member] != null;
+  const unit = state.combat.on ? actions.order.find((u) => u.id === (split ? member : group.id)) ?? null : null;
   const ownInitiative = state.combat.on ? (state.initiative[member] ?? state.initiative[group.id] ?? null) : null;
   const walk = eff.speeds.walk?.feet ?? stats.speed.walk?.number ?? stats.speed.walk ?? 0;
   const acBase = stats.ac.value ?? null;
@@ -398,6 +401,13 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
               <Button size="sm" onClick={() => actions.split(group, member)} title={`Roll an initiative for ${who} alone`}>Own initiative</Button>
             )
           )}
+        </div>
+      )}
+      {state.combat.on && (
+        <div className={styles.identity}>
+          {unit
+            ? <Button size="sm" onClick={() => actions.leaveCombat(unit)} title={`Take ${unit.name} out of the initiative order`}>Leave combat</Button>
+            : <Button size="sm" variant="primary" onClick={() => actions.joinCombat(group)} title={`Put ${group.name} in the initiative order`}>Join combat</Button>}
         </div>
       )}
 

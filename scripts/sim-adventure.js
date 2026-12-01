@@ -35,8 +35,9 @@
 //     uso que o teste existe para mostrar, não um erro do script.
 //   - Quem é hostil em cada cena vem de PLANS (pelo nome da aventura): os corvitropos não lutam, a fase 2 do oblex só
 //     entra quando a fase 1 cai (`later`, e o apêndice ladino sai com `retire`), os reforços entram numa rodada (`waves`),
-//     uma segunda luta vem depois de um descanso curto (`second`), os NPCs sociais ficam fora. Um NPC derrotado não volta
-//     na cena seguinte (`slain`).
+//     uma segunda luta vem depois de um descanso curto (`second`), os NPCs sociais ficam fora. Os reforços e a
+//     fase entram pelo joinCombatEvent (a fase com a iniciativa e o lugar da anterior), quem sai pelo leaveCombatEvent, e
+//     um NPC chega na cena seguinte como estava na anterior pelo carryOverEvent, como o "Carry over" da tela (DDL-0384).
 //   - Os dados são semeados (`--seed`): o mesmo seed repete a run. O rng do dado devolve 1..faces (o contrato do dice.js).
 //   - A política é simples de propósito (o mais ferido primeiro, o melhor ataque, Fireball contra três ou mais): o teste
 //     é do app, não da tática.
@@ -426,23 +427,19 @@ function legendaryAfter(ctx) {
 /** Um combate até um dos lados cair (ou 30 rodadas). */
 function runCombat(ctx, scene, only = null) {
   const plan = ctx.plan;
-  ctx.foes = ctx.groups.filter((g) => g.kind !== 'player' && g.stats && !(plan.skip ?? []).includes(g.name) && !(g.kind === 'npc' && ctx.slain.has(g.npcId))
+  ctx.foes = ctx.groups.filter((g) => g.kind !== 'player' && g.stats && !(plan.skip ?? []).includes(g.name)
     && (only ? only.includes(g.name) : !(plan.second ?? []).includes(g.name)));
-  for (const g of ctx.groups.filter((x) => x.kind === 'npc' && ctx.slain.has(x.npcId))) {
-    ctx.friction('NPC derrotado numa cena volta com o PV cheio na seguinte (o estado é por cena): o mestre o tira do elenco');
-    ctx.note(`${g.name} já foi derrotado numa cena anterior: fica fora`);
-  }
   const waves = only ? {} : plan.waves ?? {};
   ctx.active = new Set(ctx.foes.filter((g) => !(plan.later ?? {})[g.name] && !waves[g.name]).map((g) => g.id));
-  if (!ctx.foes.length) return null;
+  if (!ctx.foes.length || !foesAlive(ctx).length && !ctx.foes.some((g) => !ctx.active.has(g.id) && aliveOf(ctx, g).length)) return null;
   const players = Object.fromEntries(ctx.party.map((pc) => {
     const ev = play(ctx, pc, rollTestEvent({ catalog: pcCatalog(pc), test: { type: 'initiative' }, name: 'Initiative', rng: ctx.dice }));
     return [`p:${pc.key}`, ev.rolls.total];
   }));
   const st0 = S.currentSceneState(ctx.doc);
   const marks = Object.fromEntries(ctx.foes.map((g) => [g.id, S.memberView(st0, g.members[0], g.max)]));
-  const order0 = ctx.groups.filter((g) => g.kind === 'player' || ctx.active.has(g.id));
-  dm(ctx, S.startCombatEvent({ state: st0, groups: order0, bonus: ctx.bonus, marks, players, rng: ctx.dice }));
+  const all0 = ctx.groups.filter((g) => g.kind === 'player' || ctx.foes.includes(g));
+  dm(ctx, S.startCombatEvent({ state: st0, groups: all0, bonus: ctx.bonus, marks, players, waiting: ctx.foes.filter((g) => !ctx.active.has(g.id)).map((g) => g.id), rng: ctx.dice }));
   ctx.note(`Combate: ${ctx.foes.filter((g) => ctx.active.has(g.id)).map((g) => `${g.name}${g.members.length > 1 ? ` x${g.members.length}` : ''}`).join(', ')}`);
   let guard = 0;
   while (guard++ < 400) {
@@ -461,26 +458,29 @@ function runCombat(ctx, scene, only = null) {
       const round = S.currentSceneState(ctx.doc).combat.round;
       if (round < waves[g.name]) continue;
       ctx.active.add(g.id);
-      const value = ctx.dice(20) + (ctx.bonus[g.id] ?? 0);
-      dm(ctx, { ...S.playerInitiativeEvent({ group: g.id, name: g.name, value }), label: `${g.name} entra no combate` });
-      ctx.friction('reforços: não há como pôr um grupo novo num combate já começado; o mestre põe a iniciativa dele à mão');
+      const stNow = S.currentSceneState(ctx.doc);
+      const value = dm(ctx, S.joinCombatEvent({ state: stNow, group: g, bonus: ctx.bonus[g.id] ?? 0, view: S.memberView(stNow, g.members[0], g.max), rng: ctx.dice })).ops[0].value;
       ctx.note(`Rodada ${round}: ${g.name}${g.members.length > 1 ? ` x${g.members.length}` : ''} entra (iniciativa ${value})`);
     }
     for (const [later, before] of Object.entries(plan.later ?? {})) {
       const lg = ctx.foes.find((g) => g.name === later);
       const bg = ctx.foes.find((g) => g.name === before);
       if (lg && bg && !ctx.active.has(lg.id) && ctx.active.has(bg.id) && !aliveOf(ctx, bg).length) {
+        const stNow = S.currentSceneState(ctx.doc);
+        const activeGroups = ctx.groups.filter((g) => g.kind === 'player' || ctx.active.has(g.id));
+        const sameAs = S.initiativeOrder(stNow, activeGroups, ctx.bonus).find((u) => u.id === bg.id);
         ctx.active.add(lg.id);
-        const value = S.currentSceneState(ctx.doc).initiative[bg.id] ?? 10;
-        dm(ctx, { ...S.playerInitiativeEvent({ group: lg.id, name: lg.name, value }), label: `${lg.name} entra no lugar de ${bg.name}` });
-        ctx.friction('troca de fase: o mestre põe a fase 2 na iniciativa da fase 1 à mão (não há ação para isso na tela)');
+        const value = dm(ctx, S.joinCombatEvent({ state: stNow, group: lg, sameAs, replaces: true })).ops[0].value;
+        ctx.active.delete(bg.id);
         ctx.note(`${before} cai: ${later} entra com a iniciativa ${value}`);
         for (const gone of (plan.retire ?? {})[before] ?? []) {
           const rg = ctx.foes.find((g) => g.name === gone);
           if (!rg || !ctx.active.has(rg.id)) continue;
+          const stNow2 = S.currentSceneState(ctx.doc);
+          const activeNow = ctx.groups.filter((g) => g.kind === 'player' || ctx.active.has(g.id));
+          const unitOut = S.initiativeOrder(stNow2, activeNow, ctx.bonus).find((u) => u.id === rg.id);
           ctx.active.delete(rg.id);
-          dm(ctx, { ...S.playerInitiativeEvent({ group: rg.id, name: rg.name, value: 0 }), ops: [{ op: 'initiative', group: rg.id, value: null }], label: `${rg.name} se funde ao novo apêndice` });
-          ctx.friction('tirar um grupo do combate: não há ação na tela; o mestre deixa o grupo de lado (ou o derruba no Hurt)');
+          if (unitOut) dm(ctx, S.leaveCombatEvent({ state: stNow2, unit: unitOut, groups: activeNow, bonus: ctx.bonus }));
           ctx.note(`${gone} sai do combate (vira o novo apêndice)`);
         }
       }
@@ -508,7 +508,6 @@ function runCombat(ctx, scene, only = null) {
     dm(ctx, S.nextTurnEvent({ state: st2, groups: ctx.groups.filter((g) => g.kind === 'player' || ctx.active.has(g.id)), bonus: ctx.bonus, statsOf: (u) => ctx.byId.get(u.groupId ?? u.id)?.stats ?? null, maxOf: (u) => ctx.byId.get(u.groupId ?? u.id)?.max ?? 0, rng: ctx.dice }));
   }
   const rounds = S.currentSceneState(ctx.doc).combat.round;
-  for (const g of ctx.foes.filter((x) => x.kind === 'npc' && ctx.active.has(x.id) && !aliveOf(ctx, x).length)) ctx.slain.add(g.npcId);
   dm(ctx, S.endCombatEvent({ state: S.currentSceneState(ctx.doc) }));
   if (Object.keys(S.currentSceneState(ctx.doc).initiative).length) ctx.bug('a iniciativa ficou depois do fim do combate');
   return rounds;
@@ -554,7 +553,9 @@ const ctx = {
   events: new Map(),
   stats: new Map(),
   lines: [],
-  slain: new Set(),
+  carry: {},
+  doc: null,
+  sceneName: '',
   level: Number(args.level) || 5,
 };
 ctx.bug = (msg) => ctx.bugs.push(`[${ctx.scene ?? '-'}] ${msg}`);
@@ -590,7 +591,19 @@ for (const scene of scenes) {
     const g = ctx.byId.get(String(member).replace(/#\d+$/, ''));
     return g ? (g.members.length > 1 ? `${g.name} ${g.members.indexOf(member) + 1}` : g.name) : member;
   };
+  if (ctx.doc) {
+    for (const [m, x] of Object.entries(S.currentSceneState(ctx.doc).members ?? {})) if (m.startsWith('n:') && !S.isFresh(x)) ctx.carry[m] = { scene: ctx.sceneName, state: x };
+  }
   ctx.doc = S.createSceneDoc(scene.id);
+  ctx.sceneName = scene.name;
+  for (const g of groups.filter((x) => x.kind === 'npc' && x.stats)) {
+    for (const m of g.members) {
+      const c = ctx.carry[m];
+      if (!c) continue;
+      const ev = dm(ctx, S.carryOverEvent({ state: S.currentSceneState(ctx.doc), member: m, name: g.name, max: g.max, from: c }));
+      ctx.note(`${g.name} chega como estava em ${c.scene}: ${ev.payload.lines.join(', ')}`);
+    }
+  }
   ctx.lines.push(`\n### ${scene.name}`);
   const calm = (ctx.plan.calm ?? []).includes(scene.name);
   let rounds = calm ? null : runCombat(ctx, scene);

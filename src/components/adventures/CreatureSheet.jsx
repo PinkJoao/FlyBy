@@ -55,6 +55,8 @@
 //     mesma ação, e o "Apply to" do dano tira os PV dos alvos (useSceneActions).
 //   - "Use" numa ação com recarga a gasta; no começo do turno do grupo a recarga rola sozinha
 //     (nextTurnEvent), e "Roll recharge" fica para rolar fora do combate.
+//   - O Multiattack (DDL-0383): a linha dele ganha "Roll attacks" quando o multiattackPlan sabe ler o texto: rola cada
+//     ataque da forma escolhida (actions.rollMultiattack), um card por ataque; sem plano, a linha fica só com o texto.
 //   - O PV de um membro não passa do máximo nem fica abaixo de 0: o evento já sai preso (hurtEvent).
 // -----------------------------------------------------------------------------
 
@@ -86,6 +88,7 @@ import { statBlockEntries, traitList } from '../../selector/entities/creature';
 import spellEntity from '../../selector/entities/spell';
 import { creatureSpells } from '../../engine/creatureSpells';
 import { parseAction } from '../../engine/creature';
+import { multiattackPlan } from '../../engine/multiattack';
 import { creatureXp } from '../../engine/encounterXp';
 import { SKILL_NAME_TO_CODE } from '../../engine/classData';
 import { SKILL_ABILITY } from '../../engine/proficiency';
@@ -144,12 +147,13 @@ function profsOf(stats, saveOf) {
 const costOf = (section) => ({ actions: ['Action', 'action'], bonus: ['Bonus Action', 'bonus'], reactions: ['Reaction', 'reaction'], legendary: ['Legendary', 'accent'] })[section];
 
 /** Uma ação do bloco na linha da aba Features do jogador: nome e Tags, o texto na prévia, os botões ao lado. */
-function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onUse, onRecharge }) {
+function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onUse, onRecharge, onMulti }) {
   const [label, tone] = costOf(section);
   const name = clean(action.name);
   const blocked = (action.recharge && spent) || (action.perDay && used >= action.perDay);
   const damage = action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
   const buttons = [
+    ...(onMulti ? [{ key: 'multi', label: 'Roll attacks', run: onMulti, primary: true, title: 'Roll every attack of the Multiattack' }] : []),
     ...(action.attack && action.attack.bonus != null ? [{ key: 'attack', label: `Attack ${signed(action.attack.bonus)}`, run: onAttack, primary: true }] : []),
     ...(action.damage.length ? [{ key: 'damage', label: damage, run: onDamage, title: `Roll ${damage}` }] : []),
     ...((action.recharge || action.perDay) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
@@ -272,6 +276,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const v = memberView(state, member, group.max);
   const many = group.members.length > 1;
   const who = many ? `${group.name} ${memberIdx + 1}` : group.name;
+  const plan = multiattackPlan(stats);
 
   const xp = creatureXp(raw);
   const line = [
@@ -521,6 +526,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                       onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
                       onUse={() => play.record(spendEvent({ member, name: who, action: named, section: key, index: i }))}
                       onRecharge={() => play.record(rechargeEvent({ member, name: who, action: named, key: `recharge:${key}:${i}` }))}
+                      onMulti={key === 'actions' && plan?.index === i ? (e) => actions.rollMultiattack({ member, name: who, stats, plan, view: v, quick: !!e?.shiftKey }) : null}
                     />
                   );
                 })}

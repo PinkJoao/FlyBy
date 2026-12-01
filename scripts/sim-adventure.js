@@ -22,11 +22,11 @@
 //   loadParty(ids, level, db): os premades como personagens e catálogos de jogo.
 //   foesOf(scene, groups, plan): os grupos hostis da cena pelo plano da aventura (PLANS).
 //   avgOf(formula): a média de uma fórmula simples, para escolher o melhor ataque.
-//   multiattackOf(stats): o ataque e as salvaguardas que o multiataque do bloco manda fazer, e quantos ataques.
+//   multiattackOf(stats): o ataque e as salvaguardas de um multiataque que o multiattackPlan do app não lê (o resto).
 //   runCombat(ctx, scene): um combate até um dos lados cair (ou 30 rodadas).
 //   playerTurn(ctx, pc), creatureTurn(ctx, unit), legendaryAfter(ctx): os turnos.
 //   checkScene(ctx, before, event), checkPlayer(ctx, pc): os invariantes. dm(ctx, event), play(ctx, pc, event): gravar.
-//   hitFoe, concentrationSave, foeSave, pcTarget, hitPlayer, attackPlayer, savePlayer, aliveOf, afterCombat: os passos.
+//   hitFoe, concentrationSave, pcTarget, hitPlayer, attackPlayer, savePlayer, aliveOf, afterCombat: os passos.
 //   report(ctx): o diário em Markdown.
 //   actionAvg, pcState, pcCatalog, pcHp, pcUp, pcAlive, foesAlive: leituras curtas do estado de cada lado.
 //
@@ -41,7 +41,9 @@
 //   - A política é simples de propósito (o mais ferido primeiro, o melhor ataque, Fireball contra três ou mais): o teste
 //     é do app, não da tática.
 //   - O turno do jogador usa o melhor ataque de arma ou cantrip de dano do catálogo; o do monstro usa primeiro uma ação
-//     com recarga pronta, às vezes uma magia de dano do bloco, e então o multiataque.
+//     com recarga pronta, às vezes uma magia de dano do bloco, e então o multiataque pelo caminho da tela (multiattackPlan e
+//     multiattackEvents, uma forma sorteada; as ações que a forma usa à mão vão como salvaguarda); a área de um jogador
+//     vai pelo "Log what they did" com a salvaguarda de cada alvo (DDL-0383).
 //   - Na `runCombat`, a fase seguinte entra quando a anterior cai (o oblex) e os reforços entram no começo da rodada
 //     marcada, com a iniciativa rolada à parte.
 //   - O jogador lança Fireball (ou outra área de dano) quando há três ou mais inimigos de pé.
@@ -67,6 +69,7 @@ import { adventureFile, migrateAdventure, migrateNpc, migrateScene } from '../sr
 import { applyCreaturePatch, patchFor } from '../src/engine/creaturePatch.js';
 import { creatureStats } from '../src/engine/creature.js';
 import { creatureSpells } from '../src/engine/creatureSpells.js';
+import { multiattackPlan } from '../src/engine/multiattack.js';
 import { pickCreature } from '../src/selector/entities/creature.js';
 import * as S from '../src/engine/sceneState.js';
 
@@ -226,14 +229,6 @@ function concentrationSave(ctx, member, dc) {
   ctx.note(`${ctx.nameOf(member)} save de concentração CD ${dc}: ${ev.payload.kept ? 'manteve' : 'perdeu'} ${ev.payload.name}`);
 }
 
-/** O save de um membro contra um efeito de um jogador (a tela não tem esse caminho no painel do jogador). */
-function foeSave(ctx, foe, ability, dc) {
-  const g = foe.group;
-  const bonus = g.stats.saves?.[ability] != null ? Number(String(g.stats.saves[ability]).replace(/[^-\d]/g, '')) : g.stats.mods[ability];
-  const ev = dm(ctx, S.testEvent({ label: `${ctx.nameOf(foe.member)}: ${ability.toUpperCase()} save`, bonus, kind: 'save', ability, conditions: foe.view.conditions, exhaustion: foe.view.exhaustion, modifiers: foe.view.modifiers, rng: ctx.dice }));
-  return !ev.payload.autoFail && ev.rolls.total >= dc;
-}
-
 /** O turno de um jogador. */
 function playerTurn(ctx, pc) {
   const state = pcState(pc);
@@ -258,13 +253,10 @@ function playerTurn(ctx, pc) {
       const atk = spellAttackOf(origin, spell, way.level ?? spell.level);
       const dmg = play(ctx, pc, rollDamageEvent({ catalog: pcCatalog(pc), attack: atk, rng: ctx.dice }));
       const hit = foesAlive(ctx).slice(0, 4);
-      ctx.friction('área de um jogador: o painel do jogador não tem a salvaguarda de metade, o mestre usa o Hurt de cada monstro');
-      for (const foe of hit) {
-        const saved = atk.save ? foeSave(ctx, foe, atk.save.ability, atk.save.dc) : false;
-        const st = S.currentSceneState(ctx.doc);
-        dm(ctx, S.hurtEvent({ state: st, targets: [{ member: foe.member, name: ctx.nameOf(foe.member), max: foe.group.max, defenses: foe.group.defenses }], amount: dmg.rolls.total, type: atk.damage?.types?.[0] ?? '', save: atk.save ? (saved ? 'saved' : 'failed') : null, label: `${pc.name}: ${spell.name}` }));
-        ctx.stat(pc.name, 'dealt', saved ? Math.floor(dmg.rolls.total / 2) : dmg.rolls.total);
-      }
+      const save = atk.save ? { ability: atk.save.ability, dc: atk.save.dc, onSave: 'half' } : null;
+      const targets = hit.map((foe) => ({ member: foe.member, name: ctx.nameOf(foe.member), max: foe.group.max, defenses: foe.group.defenses, saveBonus: S.saveBonusOf(foe.group.stats, atk.save?.ability) }));
+      const note = dm(ctx, S.playerNoteEvent({ state: S.currentSceneState(ctx.doc), player: pc.name, what: 'Spell', text: spell.name, targets, amount: dmg.rolls.total, type: atk.damage?.types?.[0] ?? '', apply: true, save, rng: ctx.dice }));
+      ctx.stat(pc.name, 'dealt', note.ops.filter((o) => o.op === 'hp').reduce((s, o) => s + (o.damage ?? 0) - (o.temp ?? 0), 0));
       ctx.note(`${pc.name} lança ${spell.name} (${way.label}, sobravam ${way.left ?? "-"}; ${dmg.rolls.total} de dano) em ${hit.length} alvos`);
       return;
     }
@@ -345,12 +337,12 @@ function hitPlayer(ctx, member, pc, action, critical, save = null) {
 }
 
 /** Um ataque de um membro num jogador. */
-function attackPlayer(ctx, foe, action) {
+function attackPlayer(ctx, foe, action, rolled = null) {
   const pc = pcTarget(ctx);
   if (!pc) return;
   const ac = effectiveAc(pcCatalog(pc), pcState(pc)) ?? pc.base.stats?.ac ?? 10;
   const v = foe.view;
-  const ev = dm(ctx, S.testEvent({ label: `${ctx.nameOf(foe.member)}: ${action.name}`, bonus: action.attack.bonus ?? 0, kind: 'attack', conditions: v.conditions, exhaustion: v.exhaustion, modifiers: v.modifiers, rng: ctx.dice, payload: { member: foe.member } }));
+  const ev = dm(ctx, rolled ?? S.testEvent({ label: `${ctx.nameOf(foe.member)}: ${action.name}`, bonus: action.attack.bonus ?? 0, kind: 'attack', conditions: v.conditions, exhaustion: v.exhaustion, modifiers: v.modifiers, rng: ctx.dice, payload: { member: foe.member } }));
   const crit = ev.rolls.natural === 20;
   const down = !pcUp(pc);
   if (crit || down || (ev.rolls.natural !== 1 && ev.rolls.total >= ac)) hitPlayer(ctx, foe.member, pc, action, crit || down);
@@ -395,9 +387,22 @@ function creatureTurn(ctx, unit) {
       ctx.note(`${ctx.nameOf(member)} lança ${pick.row.name}`);
       continue;
     }
+    const read = multiattackPlan(g.stats);
+    if (read) {
+      const option = read.options[Math.floor(ctx.rng() * read.options.length)];
+      for (const ev of S.multiattackEvents({ member, name: ctx.nameOf(member), stats: g.stats, option, conditions: view.conditions, exhaustion: view.exhaustion, modifiers: view.modifiers, rng: ctx.dice })) {
+        if (!ctx.party.some(pcUp)) break;
+        attackPlayer(ctx, foe, g.stats.actions[Number(ev.payload.attackKey.split(':').pop())], ev);
+      }
+      for (const use of option.uses) {
+        const a = g.stats.actions.find((x) => x.name.replace(/\s*[{(].*$/, '') === use && x.save && x.damage.length);
+        if (a) savePlayer(ctx, foe, a);
+      }
+      continue;
+    }
     const plan = multiattackOf(g.stats);
     if (plan.attack) {
-      if (plan.times > 1) ctx.friction('multiataque: o mestre toca Attack várias vezes (a ficha não faz o multiataque de uma vez)');
+      if (plan.times > 1) ctx.friction('multiataque que a ficha não lê: o mestre toca Attack várias vezes');
       for (let k = 0; k < plan.times; k++) attackPlayer(ctx, foe, plan.attack);
     }
     for (const s of plan.saves) savePlayer(ctx, foe, s);

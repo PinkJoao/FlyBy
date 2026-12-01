@@ -34,6 +34,9 @@
 //   Eventos (o que a tela grava)
 //     testEvent(opts): um teste de d20 (ataque, teste, salvaguarda, iniciativa) de um membro.
 //     damageRollEvent(opts): a rolagem de dano de uma ação.
+//     multiattackEvents(opts): os ataques de uma forma do Multiattack, um evento de ataque por rolagem (DDL-0383).
+//     saveBonusOf(stats, ability), memberSave(opts): o bônus de salvaguarda do bloco e a salvaguarda de um membro
+//       contra uma CD, com as condições dele.
 //     hurtEvent(opts): dano em um ou vários membros (o Hurt e o "Apply to").
 //     healEvent(opts): cura, temporário ou máximo num membro.
 //     markEvent(opts): uma condição ou um efeito posto ou tirado (o efeito com o modificador dele); incapacitates(name).
@@ -46,7 +49,8 @@
 //     startCombatEvent(opts), nextTurnEvent(opts), endCombatEvent(opts): o combate.
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
 //     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
-//     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano e um efeito nos monstros e NPCs alvo).
+//     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
+//       NPC alvo e um efeito neles).
 //
 // DECISÕES E ARMADILHAS
 //   - O redutor só aplica as operações que o evento leva; quem cria o evento lê o bloco (o máximo,
@@ -88,6 +92,13 @@
 //     (PART_LABEL), e o d20 em destaque a mostra. Com o diálogo, as condições chegam como efeitos já escolhidos
 //     (`options.applied`, de memberRollEffects + applyEffects): o mestre pode desligar uma; sem ele (o atalho com Shift,
 //     a iniciativa do começo do combate) valem todas, pelo conditionRoll.
+//   - O Multiattack (DDL-0383): uma forma do multiattackPlan vira um evento de ataque por rolagem, cada um com a chave
+//     da ação (o "Roll damage" do card rola o dano dela). Um diálogo só serve a todos (vantagem, bônus, as condições);
+//     os dados da mesa vão aos ataques em ordem, e o app rola os que faltarem. As ações sem ataque que a forma manda
+//     usar ("and uses Beating Wings") vão numa linha do primeiro card: o mestre as usa à mão.
+//   - A salvaguarda de metade no "Log what they did" (DDL-0383): com `save` { ability, dc, onSave: 'half'|'none' }, cada
+//     monstro ou NPC alvo rola a dele (memberSave: o bônus do bloco, as condições; Paralyzed falha a de DES) e o
+//     hurtEvent aplica o dano de cada um pela salvaguarda dele (`t.save`), com a linha da rolagem antes da do dano.
 // -----------------------------------------------------------------------------
 
 import { d20Test, rollFormula, rollParts } from './dice';
@@ -97,6 +108,7 @@ import {
 } from './playEffects';
 import { makeEvent } from './playState';
 import { spellRecharges } from './creatureSpells';
+import { attackSteps } from './multiattack';
 import { bonusParts, d20Options, rngFor } from './playActions';
 
 const PART_LABEL = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
@@ -449,7 +461,7 @@ export function damageRollEvent({ label, damage, critical = false, modifiers = [
  * Dano em um ou vários membros, cada um pelas defesas dele; o temporário absorve primeiro.
  * @param {{ state: object, targets: { member: string, name: string, max: number, defenses?: object }[], amount: number, type?: string, save?: string|null, affectMax?: boolean, label?: string, now?: Date }} opts
  */
-export function hurtEvent({ state, targets, amount, type = '', save = null, affectMax = false, label, now = new Date() }) {
+export function hurtEvent({ state, targets, amount, type = '', save = null, onSave = 'half', affectMax = false, label, now = new Date() }) {
   const ops = [];
   const lines = [];
   const checks = [];
@@ -457,12 +469,14 @@ export function hurtEvent({ state, targets, amount, type = '', save = null, affe
   for (const t of targets) {
     const v = memberView(state, t.member, t.max);
     const trait = traitFor({ defenses: effectiveDefenses({ defenses: t.defenses ?? {} }, memberPlayState(v)) }, type);
-    const taken = adjustDamage(saveDamage(amount, save), trait);
+    const own = t.save ?? save;
+    const taken = own === 'saved' && onSave === 'none' ? 0 : adjustDamage(saveDamage(amount, own), trait);
     const toTemp = Math.min(v.temp, taken);
     const toHp = Math.min(taken - toTemp, v.current);
     ops.push({ op: 'hp', member: t.member, damage: toHp, temp: -toTemp, ...(affectMax ? { max: -(taken - toTemp) } : {}) });
     const to = Math.max(0, v.current - toHp);
     const extra = [trait && { immune: 'immune', resist: 'resisted', vulnerable: 'vulnerable', 'resist+vulnerable': 'resisted, vulnerable' }[trait], toTemp && `${toTemp} from temporary`].filter(Boolean);
+    if (t.saveLine) lines.push(t.saveLine);
     lines.push(`${t.name}: ${taken} damage${extra.length ? ` (${extra.join(', ')})` : ''}, ${v.current} to ${to} HP${to === 0 ? ', down' : ''}`);
     if (v.concentration && taken > 0) {
       if (to === 0) {
@@ -482,12 +496,58 @@ export function hurtEvent({ state, targets, amount, type = '', save = null, affe
       taken: single ? first?.taken ?? 0 : num(amount),
       type: type || undefined,
       ...(single && first?.trait ? { trait: first.trait } : {}),
-      ...(save ? { notes: [save === 'saved' ? 'Saved: half damage' : 'Failed the save'] } : {}),
+      ...(save ? { notes: [save === 'saved' ? (onSave === 'none' ? 'Saved: no damage' : 'Saved: half damage') : 'Failed the save'] } : {}),
       lines,
       targets: targets.map((t) => t.member),
       ...(checks.length ? { concentration: checks } : {}),
     },
   }, now);
+}
+
+/** O bônus de salvaguarda de um atributo pelo bloco (a salvaguarda proficiente, senão o modificador). */
+export function saveBonusOf(stats, ability) {
+  const raw = stats?.saves?.[ability];
+  return raw != null ? Number(String(raw).replace(/[^-0-9]/g, '')) || 0 : stats?.mods?.[ability] ?? 0;
+}
+
+/**
+ * A salvaguarda de um membro contra uma CD, com as condições, a exaustão e os efeitos dele (Paralyzed falha a de
+ * DES sozinho). Devolve as rolagens, se passou e a linha do card.
+ * @param {{ name: string, ability: string, dc: number, bonus: number, view?: object, rng?: Function }} opts
+ */
+export function memberSave({ name, ability, dc, bonus, view = {}, rng }) {
+  const applied = applyEffects(memberRollEffects(view.conditions ?? [], { kind: 'save', ability }, view));
+  const rolls = d20Test({ parts: [{ label: 'Save bonus', formula: num(bonus) }, ...applied.parts], ...d20Options({ applied }), rng: rngFor({}, rng) });
+  const saved = !applied.autoFail && rolls.total >= num(dc);
+  const how = applied.autoFail ? 'fails automatically' : `${rolls.total} vs DC ${num(dc)}, ${saved ? 'saved' : 'failed'}`;
+  return { rolls, saved, line: `${name}: ${ability.toUpperCase()} save ${how}${applied.labels.length ? ` (${applied.labels.map((l) => l.replace(/: automatic failure$/i, '')).join(', ')})` : ''}` };
+}
+
+/**
+ * Os ataques de uma forma do Multiattack (multiattackPlan), um evento de ataque por rolagem, com as mesmas opções do
+ * diálogo; os dados da mesa seguem em ordem pelos ataques e o resto o app rola.
+ * @param {{ member: string, name: string, stats: object, option: object, conditions?: string[], exhaustion?: number, modifiers?: object[], options?: object, rng?: Function, now?: Date }} opts
+ */
+export function multiattackEvents({ member, name, stats, option, conditions = [], exhaustion = 0, modifiers = [], options = {}, rng, now = new Date() }) {
+  const seq = rngFor(options, rng);
+  const rest = { ...options, manual: [] };
+  return attackSteps(option).map((step, i) => testEvent({
+    label: `${name}: ${step.name}${step.of > 1 ? ` (${step.n} of ${step.of})` : ''}`,
+    bonus: stats.actions[step.index].attack?.bonus ?? 0,
+    kind: 'attack',
+    conditions,
+    exhaustion,
+    modifiers,
+    options: rest,
+    rng: seq,
+    now,
+    payload: {
+      attackKey: `${member}|actions:${step.index}`,
+      name: step.name,
+      multiattack: { n: step.n, of: step.of },
+      ...(i === 0 && option.uses?.length ? { lines: [`Multiattack: also ${option.uses.join(' and ')}`] } : {}),
+    },
+  }));
 }
 
 /**
@@ -845,17 +905,21 @@ export function playerInitiativeEvent({ group, name, value, now = new Date() }) 
  * dano tira os PV dos monstros e NPCs alvo (os jogadores alvo só entram no texto).
  * @param {{ state: object, player: string, what: string, text?: string, targets?: object[], amount?: number, type?: string, apply?: boolean, effect?: object|null, now?: Date }} opts
  */
-export function playerNoteEvent({ state, player, what, text = '', targets = [], amount = 0, type = '', apply = false, effect = null, now = new Date() }) {
+export function playerNoteEvent({ state, player, what, text = '', targets = [], amount = 0, type = '', apply = false, effect = null, save = null, rng, now = new Date() }) {
   const n = Math.max(0, Math.floor(num(amount)));
-  const creatures = targets.filter((t) => t.member);
-  const hits = apply && n > 0 ? hurtEvent({ state, targets: creatures, amount: n, type }) : null;
+  const creatures = targets.filter((t) => t.member).map((t) => {
+    if (!save) return t;
+    const r = memberSave({ name: t.name, ability: save.ability, dc: save.dc, bonus: t.saveBonus ?? 0, view: memberView(state, t.member, t.max), rng });
+    return { ...t, save: r.saved ? 'saved' : 'failed', saveLine: r.line, saveTotal: r.rolls.total };
+  });
+  const hits = apply && n > 0 ? hurtEvent({ state, targets: creatures, amount: n, type, onSave: save?.onSave ?? 'half' }) : null;
   const marks = effect && creatures.length ? creatures.map((t) => ({ op: 'effect', member: t.member, name: effect.label, on: true, modifier: effect })) : [];
   const names = targets.map((t) => t.name);
   const lines = [
     text,
     names.length ? `Target${names.length === 1 ? '' : 's'}: ${names.join(', ')}` : '',
-    n > 0 ? `${n}${type ? ` ${type}` : ''} damage` : '',
-    ...(hits?.payload.lines ?? []),
+    n > 0 ? `${n}${type ? ` ${type}` : ''} damage${save ? `, DC ${num(save.dc)} ${save.ability.toUpperCase()} save for ${save.onSave === 'none' ? 'none' : 'half'}` : ''}` : '',
+    ...(hits?.payload.lines ?? (save ? creatures.map((t) => t.saveLine) : [])),
     marks.length ? `${effect.label} on ${creatures.map((t) => t.name).join(', ')}` : '',
   ].filter(Boolean);
   return makeEvent('note', {

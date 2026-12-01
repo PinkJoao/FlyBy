@@ -53,7 +53,8 @@
 //   - `days={false}` tira o separador de dia (o último card sob os tiles da ficha da criatura, DDL-0369).
 //   - `live.actionsOf(event)` dá botões a mais por card ({ label, onClick, primary }): o "Apply to" do dano
 //     de um monstro na cena do mestre (DDL-0369). Os cards da cena usam as linhas do `payload.lines` no dano
-//     e no combate (e no Cast de uma magia do monstro, DDL-0379), e três tipos novos: recharge, legendary e note
+//     e no combate (e no Cast de uma magia do monstro, DDL-0379, e nos testes e ataques, como o "also uses" do
+//     Multiattack, DDL-0383), e três tipos novos: recharge, legendary e note
 //     (o que o mestre anotou de um jogador).
 //   - O card do DANO e da CURA tem "Reroll dice" quando há o que rolar de novo
 //     (`live.canRerollDice`, `live.onRerollDice`, DDL-0215).
@@ -182,6 +183,7 @@ function detailOf(event) {
       if (p.autoFail) tags.push({ text: 'Automatic failure', tone: 'fumble' });
       if (p.ammo) lines.push(`${p.ammo}: ${p.ammoLeft} left`);
       if (p.ammoMissing) tags.push({ text: 'No ammunition', tone: 'fumble' });
+      for (const l of p.lines ?? []) lines.push(l);
       break;
     case 'item':
       if (p.used) lines.push(p.left ? `${p.left} left` : 'That was the last one');

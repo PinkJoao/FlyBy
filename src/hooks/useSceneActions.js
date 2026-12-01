@@ -9,11 +9,11 @@
 //
 // FUNÇÕES
 //   useSceneActions({ play, cast }): { order, current, targets, startCombat, nextTurn, endCombat,
-//     openPlayer(group), rollTest(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
+//     openPlayer(group), rollTest(opts), rollMultiattack(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member) }.
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
 //     concentração que um card de dano ainda pede.
-//   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i".
+//   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i". signed(n): "+3".
 //
 // DECISÕES E ARMADILHAS
 //   - As rolagens da criatura passam pelo diálogo do jogador (DDL-0375): o rollDialog com vantagem, desvantagem, o
@@ -31,6 +31,11 @@
 //     (`effectPick`, desenhado pelo SceneOverlays) e reabre o painel com o rascunho e o causador.
 //   - O efeito do "Log what they did" (DDL-0380) vira o modificador do jogo pelo mesmo caminho do "Add effect" da ficha
 //     (effectModifier: o curado da magia, ou o efeito próprio preenchido com o nome e as rodadas).
+//   - O Multiattack (DDL-0383): rollMultiattack pergunta a forma quando há mais de uma (o `ask` com a escolha), abre
+//     o diálogo de rolagem uma vez (a nota diz os ataques, o bônus de cada um quando mudam e o que se usa à mão) e grava
+//     um card por ataque (multiattackEvents). Com um ataque só, o d20 anima como sempre; com vários, os cards bastam.
+//   - A salvaguarda do "Log what they did" (DDL-0383): o painel devolve `save`; o openPlayer põe o bônus do bloco de cada
+//     monstro ou NPC alvo (saveBonusOf) e o playerNoteEvent rola a de cada um.
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
@@ -40,18 +45,20 @@ import { askApply, askPlayer, askStartCombat } from '../components/adventures/sc
 import { askRoll } from '../components/play/rollDialog';
 import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, memberRollEffects, memberView, nextTurnEvent,
-  playerInitiativeEvent, playerNoteEvent, rejoinEvent, splitEvent, startCombatEvent, testEvent,
+  multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
 } from '../engine/sceneState';
+import { attackSteps } from '../engine/multiattack';
 import { applyEffects, sourceModifier, spellEffectChoice } from '../engine/playEffects';
 import { roundsOf, withRounds } from '../engine/playCombat';
 import { askModifier } from '../components/play/playDialogs';
 import { creatureSpells } from '../engine/creatureSpells';
 import { useData } from '../data/dataContext';
-import { confirm } from '../components/common/dialog';
+import { ask, confirm } from '../components/common/dialog';
 import { d20Show, shouldAnimate, shouldTray, trayShow } from '../dice3d/rollShow';
 import { reducedMotion } from '../motion';
 import useSettingsStore from '../store/settingsStore';
 
+const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 const PART_TITLE = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
 
 /** O membro, a seção e o índice de uma chave de ataque ("m:Ogre|XMM#1|actions:0"). */
@@ -124,7 +131,9 @@ export default function useSceneActions({ play, cast }) {
     if (res.initiative != null) play.record(playerInitiativeEvent({ group: group.id, name: group.name, value: res.initiative }));
     if (!res.log) return;
     const effect = res.log.effect ? await effectModifier(res.log.effect) : null;
-    play.record(playerNoteEvent({ state: play.state, player: group.name, ...res.log, effect }));
+    const save = res.log.save;
+    const withSave = save ? res.log.targets.map((t) => (t.member ? { ...t, saveBonus: saveBonusOf(cast.byId.get(t.member.replace(/#\d+$/, ''))?.stats, save.ability) } : t)) : res.log.targets;
+    play.record(playerNoteEvent({ state: play.state, player: group.name, ...res.log, targets: withSave, effect }));
   };
 
   /** O modificador de um causador de efeito: o curado da magia, ou o efeito próprio preenchido (null se o mestre desistir). */
@@ -160,6 +169,45 @@ export default function useSceneActions({ play, cast }) {
       options = { ...res, applied: applyEffects(effects, res.effectIds) };
     }
     recordRoll(testEvent({ label, bonus, kind, ability, conditions: view.conditions ?? [], ...marks, options, payload }));
+  };
+
+  /**
+   * Os ataques de uma forma do Multiattack de um membro: um diálogo de rolagem para todos (Shift rola direto), um card
+   * por ataque. Com mais de uma forma, pergunta qual antes.
+   * @param {{ member: string, name: string, stats: object, plan: object, view?: object, quick?: boolean }} opts
+   */
+  const rollMultiattack = async ({ member, name, stats, plan, view = {}, quick = false }) => {
+    let option = plan.options[0];
+    if (plan.options.length > 1) {
+      const r = await ask({
+        title: `${name}: Multiattack`,
+        message: 'Which attacks?',
+        fields: [{ type: 'select', name: 'option', label: 'Attacks', default: '0', options: plan.options.map((o, i) => ({ label: o.label, value: String(i) })) }],
+        actions: [{ label: 'Cancel', value: false }, { label: 'Next', value: true, tone: 'primary' }],
+      });
+      if (!r?.action) return;
+      option = plan.options[Number(r.values.option)] ?? option;
+    }
+    const marks = { exhaustion: view.exhaustion ?? 0, modifiers: view.modifiers ?? [] };
+    const effects = memberRollEffects(view.conditions ?? [], { kind: 'attack' }, marks);
+    const steps = attackSteps(option);
+    const bonuses = [...new Set(steps.map((s) => stats.actions[s.index].attack?.bonus ?? 0))];
+    let options = {};
+    if (!quick) {
+      const res = await askRoll({
+        title: `${name}: Multiattack`,
+        kind: 'd20',
+        parts: [{ label: 'Attack', formula: bonuses[0] }],
+        rollData: {},
+        effects,
+        note: `${option.label}${bonuses.length > 1 ? ` (${option.steps.map((s) => `${s.name} ${signed(stats.actions[s.index].attack?.bonus ?? 0)}`).join(', ')})` : ''}${option.uses.length ? `. Also ${option.uses.join(' and ')}, by hand.` : ''}`,
+      });
+      if (!res) return;
+      options = { ...res, applied: applyEffects(effects, res.effectIds) };
+    }
+    const events = multiattackEvents({ member, name, stats, option, conditions: view.conditions ?? [], ...marks, options });
+    if (events.length === 1) return recordRoll(events[0]);
+    for (const e of events) play.record(e);
   };
 
   const onDamage = async (attackKey, { critical = false, quick = false } = {}) => {
@@ -219,7 +267,7 @@ export default function useSceneActions({ play, cast }) {
     const stats = group?.stats;
     const view = stats ? memberView(play.state, member, group.max) : null;
     if (!view?.concentration) return;
-    const bonus = stats.saves?.con != null ? Number(String(stats.saves.con).replace(/[^-\d]/g, '')) || 0 : stats.mods.con;
+    const bonus = saveBonusOf(stats, 'con');
     const name = cast.memberName(group, member);
     const marks = { exhaustion: view.exhaustion, modifiers: view.modifiers };
     const effects = memberRollEffects(view.conditions, { kind: 'save', ability: 'con' }, marks);
@@ -273,5 +321,5 @@ export default function useSceneActions({ play, cast }) {
     return group ? cast.memberName(group, member) : member;
   };
 
-  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin };
+  return { order, current, targets, startCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin };
 }

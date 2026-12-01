@@ -9,7 +9,8 @@
 //     { players: { [grupo]: número|null } }.
 //   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o
 //     combate, e "Log what they did" (o que, um texto, os alvos, o dano e o tipo; com dano num
-//     monstro ou NPC, "Apply" tira os PV; um efeito, posto nos monstros e NPCs alvo, DDL-0380). Fecha com
+//     monstro ou NPC, "Apply" tira os PV, com a salvaguarda de cada um quando pedida (atributo, CD, metade ou nada,
+//     DDL-0383); um efeito, posto nos monstros e NPCs alvo, DDL-0380). Fecha com
 //     { initiative } ou { log } (o log leva `effect`, o causador escolhido), ou { pickEffect, draft } para escolher o efeito.
 //   - ApplyPanel: o "Apply to" do dano de um monstro: os alvos, o número (o da rolagem), o tipo e a
 //     salvaguarda de metade. Fecha com { members, amount, type, save }.
@@ -31,6 +32,7 @@
 import { useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
+import ChoiceChips from '../common/ChoiceChips';
 import PanelFoot from '../common/PanelFoot';
 import SegmentedControl from '../common/SegmentedControl';
 import Toggle from '../common/Toggle';
@@ -42,6 +44,8 @@ import panel from '../play/PlayPanels.module.css';
 
 const WHAT = [['Attack', 'Attack'], ['Spell', 'Spell'], ['Other', 'Other']];
 const SAVES = [['none', 'No save'], ['saved', 'Saved'], ['failed', 'Failed']];
+const SAVE_ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: a.toUpperCase() }));
+const ON_SAVE = [['half', 'Half damage'], ['none', 'No damage']];
 
 /** Os alvos em chips: cada um liga e desliga. */
 function TargetChips({ targets, chosen, onToggle }) {
@@ -101,6 +105,11 @@ export function PlayerPanel({ name, combat, initiative, targets, draft = null })
   const [type, setType] = useState(draft?.type ?? '');
   const [apply, setApply] = useState(draft?.apply ?? true);
   const [effect, setEffect] = useState(draft?.effect ?? null);
+  const [saving, setSaving] = useState(draft?.saving ?? false);
+  const [ability, setAbility] = useState(draft?.ability ?? 'dex');
+  const [dc, setDc] = useState(draft?.dc ?? '15');
+  const [onSave, setOnSave] = useState(draft?.onSave ?? 'half');
+  const dcN = Math.trunc(Number(dc) || 0);
   const n = Math.max(0, Math.trunc(Number(amount) || 0));
   const toggle = (key) => setChosen((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   const hitsCreature = chosen.some((k) => targets.find((t) => t.key === k)?.member);
@@ -115,7 +124,7 @@ export function PlayerPanel({ name, combat, initiative, targets, draft = null })
         if (!hasLog && !initChanged) return;
         close({
           ...(initChanged ? { initiative: Math.trunc(Number(init)) } : {}),
-          ...(hasLog ? { log: { what, text: text.trim(), targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, apply: apply && hitsCreature, ...(effect && hitsCreature ? { effect } : {}) } } : {}),
+          ...(hasLog ? { log: { what, text: text.trim(), targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, apply: apply && hitsCreature, ...(effect && hitsCreature ? { effect } : {}), ...(saving && apply && hitsCreature && n > 0 && dcN > 0 ? { save: { ability, dc: dcN, onSave } } : {}) } } : {}),
         });
       }}
     >
@@ -141,13 +150,27 @@ export function PlayerPanel({ name, combat, initiative, targets, draft = null })
         <AmountStepper value={amount} onChange={setAmount} jumps={[5, 10]} label="Damage" autoFocus={false} />
         {n > 0 && <DamageTypePicker types={DAMAGE_TYPES} value={type} onChange={(t) => setType(t === type ? '' : t)} />}
         {n > 0 && hitsCreature && <Toggle checked={apply} onChange={setApply} label="Take it from the creatures' hit points" />}
+        {n > 0 && hitsCreature && apply && <Toggle checked={saving} onChange={setSaving} label="Each creature makes a saving throw" hint="The app rolls each one's save, with its conditions" />}
       </div>
+      {n > 0 && hitsCreature && apply && saving && (
+        <div className={panel.field}>
+          <span className={panel.label}>Saving throw</span>
+          <ChoiceChips clearable={false} ariaLabel="Save ability" options={SAVE_ABILITIES} value={ability} onChange={setAbility} />
+          <SegmentedControl block ariaLabel="On a successful save" value={onSave} onChange={setOnSave} options={ON_SAVE} />
+        </div>
+      )}
+      {n > 0 && hitsCreature && apply && saving && (
+        <div className={panel.field}>
+          <span className={panel.label}>Save DC</span>
+          <AmountStepper value={dc} onChange={setDc} label="Save DC" autoFocus={false} />
+        </div>
+      )}
       <div className={panel.field}>
         <span className={panel.label}>Effect (optional)</span>
         <div className={panel.chips}>
           {effect
             ? <Chip onRemove={() => setEffect(null)}>{effect.name}</Chip>
-            : <Chip add onClick={() => close({ pickEffect: true, draft: { init, what, text, chosen, amount, type, apply, effect } })}>Effect</Chip>}
+            : <Chip add onClick={() => close({ pickEffect: true, draft: { init, what, text, chosen, amount, type, apply, effect, saving, ability, dc, onSave } })}>Effect</Chip>}
         </div>
         {effect && !hitsCreature && <span className={panel.note}>Pick a monster or NPC as a target to put the effect on it.</span>}
       </div>

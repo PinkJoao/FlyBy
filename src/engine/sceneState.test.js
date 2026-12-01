@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Prova o redutor, os grupos do elenco, a ordem de iniciativa, as condições na rolagem, o dano com
-//   defesas e temporário, o começo do turno (recarga e lendárias), o fim do combate e a concentração (DDL-0378).
+//   defesas e temporário, o começo do turno (recarga e lendárias), o fim do combate, a concentração (DDL-0378)
+//   e a salvaguarda de cada alvo no registro do jogador (DDL-0383).
 //
 // FUNÇÕES
 //   apply(state, event): aplica um evento; rngOf(values): dados fixos.
@@ -405,5 +406,37 @@ describe('the concentration of a monster (DDL-0378)', () => {
     expect(memberView(currentSceneState(doc), ally, 68).effects).toEqual(['Bless']);
     const poisoned = markEvent({ state: s, member: caster, name: 'Ogre 1', what: 'condition', mark: 'Poisoned', on: true });
     expect(poisoned.ops).toHaveLength(1);
+  });
+});
+
+describe('a player note with a saving throw for each creature (DDL-0383)', () => {
+  it('rolls each save with the conditions and applies half, full or nothing', () => {
+    let s = apply(emptySceneState(), { ops: [{ op: 'condition', member: 'm:Ogre|XMM#2', name: 'Paralyzed', on: true }] });
+    const targets = [
+      { member: 'm:Ogre|XMM#1', name: 'Ogre 1', max: 68, saveBonus: 2 },
+      { member: 'm:Ogre|XMM#2', name: 'Ogre 2', max: 68, saveBonus: 2 },
+      { key: 'p:b', name: 'Bram' },
+    ];
+    const e = playerNoteEvent({
+      state: s, player: 'Aria', what: 'Spell', text: 'Fireball', targets, amount: 28, type: 'fire', apply: true,
+      save: { ability: 'dex', dc: 15, onSave: 'half' }, rng: rngOf([14]),
+    });
+    s = apply(s, e);
+    expect(memberView(s, 'm:Ogre|XMM#1', 68).current).toBe(54);
+    expect(memberView(s, 'm:Ogre|XMM#2', 68).current).toBe(40);
+    expect(e.payload.lines).toEqual([
+      'Fireball',
+      'Targets: Ogre 1, Ogre 2, Bram',
+      '28 fire damage, DC 15 DEX save for half',
+      'Ogre 1: DEX save 16 vs DC 15, saved',
+      'Ogre 1: 14 damage, 68 to 54 HP',
+      'Ogre 2: DEX save fails automatically (Paralyzed)',
+      'Ogre 2: 28 damage, 68 to 40 HP',
+    ]);
+    const none = playerNoteEvent({
+      state: emptySceneState(), player: 'Aria', what: 'Spell', targets: targets.slice(0, 1), amount: 10, apply: true,
+      save: { ability: 'con', dc: 12, onSave: 'none' }, rng: rngOf([19]),
+    });
+    expect(apply(emptySceneState(), none).members['m:Ogre|XMM#1']?.damage ?? 0).toBe(0);
   });
 });

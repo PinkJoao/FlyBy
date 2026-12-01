@@ -1,0 +1,115 @@
+/* =============================================================================
+ * Carousel.module.css: o trilho de cartões (Carousel.jsx, DDL-0388)
+ * =============================================================================
+ * CLASSES
+ *   .viewport: a janela (o foco do teclado, o gesto); [data-fit='content'] para a altura do cartão do centro.
+ *   .track: o trilho, deslocado pelo `left` com --i.
+ *   .slot, .slotActive, .inner: cada vaga, a do centro e o conteúdo dela.
+ *   .cover: o botão transparente sobre um vizinho.
+ *   .arrow, .prev, .next: as setas (escondidas por padrão; --carousel-arrows: grid as mostra).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O trilho anda em porcentagem da largura da janela: cada vaga tem 100% menos as duas espiadas, e o
+ *     deslocamento é a espiada menos --i vagas.
+ *   - `left` e não `transform` (o porquê está no Carousel.jsx).
+ *   - Em 'content' a janela corta só de lado (overflow-x: clip): o cartão do centro cresce para baixo com a
+ *     página, e os vizinhos são cortados em --carousel-cut.
+ * -------------------------------------------------------------------------- */
+
+.viewport {
+  --peek: var(--carousel-peek, 22px);
+  --gap: var(--carousel-gap, 10px);
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  outline: none;
+}
+.viewport:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-border);
+  border-radius: var(--radius-card);
+}
+.viewport[data-fit='content'] {
+  flex: none;
+  overflow: visible;
+  overflow-x: clip;
+}
+
+.track {
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  height: 100%;
+  left: calc(var(--peek) - var(--i) * (100% - 2 * var(--peek) + var(--gap)));
+  transition: left 0.32s ease;
+}
+.viewport[data-fit='content'] .track {
+  height: auto;
+  align-items: flex-start;
+}
+
+.slot {
+  position: relative;
+  flex: 0 0 calc(100% - 2 * var(--peek));
+  min-width: 0;
+  height: 100%;
+}
+.viewport[data-fit='content'] .slot {
+  height: auto;
+  max-height: var(--carousel-cut, 420px);
+  overflow: hidden;
+}
+.viewport[data-fit='content'] .slotActive {
+  max-height: none;
+  overflow: visible;
+}
+
+.inner {
+  height: 100%;
+}
+.viewport[data-fit='content'] .inner {
+  height: auto;
+}
+
+.cover {
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  display: var(--carousel-arrows, none);
+  place-items: center;
+  line-height: 0;
+  font-size: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--text-h);
+  cursor: pointer;
+}
+.arrow:hover {
+  border-color: var(--accent-border);
+}
+.prev {
+  left: 4px;
+}
+.next {
+  right: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    transition: none;
+  }
+}

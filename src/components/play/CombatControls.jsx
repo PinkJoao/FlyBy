@@ -16,7 +16,9 @@
 // FUNÇÕES
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
 //   TurnFloat(props), TurnDock(props): só os comandos de turno, para a cena do mestre (DDL-0369): fixos
-//     no celular, na base da coluna do log no desktop.
+//     no celular, na base da coluna do log no desktop. `back` ({ label, onClick }) põe "Back to <da vez>" ao
+//     lado, quando a aba Turn espia outro cartão (DDL-0388), dentro de um pod: o dock não recebe toque fora deles.
+//   CombatReturn(props): fora da cena, o pod com a rodada e "Back to combat", que leva de volta à aba Turn (DDL-0388).
 //   TurnButtons(props): Next turn e End combat, nos dois lugares.
 //   SummonsLine(props): "Then: ..." com os summons ativos e a regra de turno de cada um.
 //   SLOTS: os três gastos, com o rótulo e o ícone; `available` diz quais ainda dão.
@@ -35,6 +37,7 @@
 // -----------------------------------------------------------------------------
 
 import { createPortal } from 'react-dom';
+import Button from '../common/Button';
 import Icon from '../common/Icon';
 import styles from './CombatControls.module.css';
 
@@ -110,13 +113,34 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
 /**
  * Só a coluna da direita (a rodada, a próxima vez e encerrar), fixa na tela: a cena do mestre (DDL-0369),
  * que não tem gastos de turno próprios.
- * @param {{ round: number, onNextTurn: Function, onEndCombat: Function }} props
+ * @param {{ round: number, onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null }} props
  */
-export function TurnFloat({ round, onNextTurn, onEndCombat }) {
+export function TurnFloat({ round, onNextTurn, onEndCombat, back = null }) {
   return createPortal(
-    <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
+    <>
+      {back && (
+        <div className={`${styles.pod} ${styles.float} ${styles.left} motion-page`}>
+          <Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button>
+        </div>
+      )}
+      <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
+        <RoundBadge round={round} compact />
+        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
+      </div>
+    </>,
+    document.body,
+  );
+}
+
+/**
+ * Fora da cena, um combate em curso: a rodada e "Back to combat" (DDL-0388).
+ * @param {{ round: number, label: string, onClick: Function }} props
+ */
+export function CombatReturn({ round, label, onClick }) {
+  return createPortal(
+    <div className={`${styles.pod} ${styles.float} ${styles.right} ${styles.returnPod} motion-page`}>
       <RoundBadge round={round} compact />
-      <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
+      <Button size="sm" variant="primary" onClick={onClick} title={label}>Back to combat</Button>
     </div>,
     document.body,
   );
@@ -124,12 +148,12 @@ export function TurnFloat({ round, onNextTurn, onEndCombat }) {
 
 /**
  * No desktop, na cena do mestre: só o painel de turno, na base da coluna do log (DDL-0369).
- * @param {{ onNextTurn: Function, onEndCombat: Function }} props
+ * @param {{ onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null }} props
  */
-export function TurnDock({ onNextTurn, onEndCombat }) {
+export function TurnDock({ onNextTurn, onEndCombat, back = null }) {
   return (
     <div className={styles.dock}>
-      <span />
+      {back ? <span className={styles.pod}><Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button></span> : <span />}
       <span className={styles.pod}>
         <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
       </span>

@@ -16,8 +16,8 @@
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ group, play, actions, history, top, identity, initialMember }): a ficha; `identity` vai para o
-//     IdentityBlock (a imagem e o nome editável do NPC). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
+//   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout }): a ficha; `identity` vai para o
+//     IdentityBlock (a imagem e o nome editável do NPC); `layout` "turn" é o cartão da aba Turn da cena (DDL-0388). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
 //     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf.
 //   ActionRow(props): uma ação do bloco, com as rolagens.
 //   SpellRow(props), TraitRow(props), levelLabel(level): uma magia de um grupo de conjuração, um traço, o círculo.
@@ -46,6 +46,14 @@
 //   - A concentração (DDL-0378) é a linha do ConditionsCard do jogador: "Concentration" no seletor de condições pergunta
 //     no quê, o card tem o save (pergunta a CD) e o fim. Um efeito posto depois com o MESMO nome da magia em que algum
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
+//   - O arranjo de turno (`layout="turn"`, o cartão da aba Turn da cena, DDL-0388) é a MESMA ficha em outra ordem, nunca
+//     uma cópia: a cabeça numa linha (o nome e a linha do bloco, sem o IdentityBlock grande), os membros e os botões de
+//     iniciativa numa linha só, os tiles, o último card, as lendárias, as abas (sem History, que é da cena, e sem
+//     `stick dock`: a barra presa é a da página) e, DEPOIS delas, Conditions e Effects e os atributos e as
+//     proficiências num card que dobra (o cabeçalho dos cards do play mode), fechado por padrão e lembrado por grupo
+//     enquanto a página vive (`openAbilities`). Medido no Ogre a 375 px: na ordem da página o primeiro Attack ficava a
+//     1.109 px do topo da aba; as ações vêm antes do que não é da vez. O tour `creature-play` só começa na página da
+//     criatura.
 //   - Num grupo em combate, "Own initiative" separa o membro escolhido (rola a iniciativa dele, turno próprio) e "Back
 //     to the group" o devolve (actions.split / rejoin, M10). `initialMember` abre a ficha nele (a faixa leva ao membro).
 //   - Em combate, "Leave combat" tira da ordem a unidade da ficha (o grupo, ou o membro separado) e "Join combat" põe o
@@ -64,6 +72,9 @@
 
 import { useEffect, useState } from 'react';
 import Button from '../common/Button';
+import Collapse from '../common/Collapse';
+import Icon from '../common/Icon';
+import card from '../builder/ProficienciesCard.module.css';
 import AbilityCards from '../play/AbilityCards';
 import ConditionsCard from '../play/ConditionsCard';
 import EffectsCard from '../play/EffectsCard';
@@ -109,6 +120,9 @@ import styles from './CreatureSheet.module.css';
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SPEEDS = ['walk', 'fly', 'swim', 'climb', 'burrow'];
 const TABS = ['Actions', 'Features', 'Spells', 'Lore', 'History'];
+const TURN_TABS = ['Actions', 'Features', 'Spells', 'Lore'];
+/** Os grupos com os atributos abertos no cartão de turno (o lembrado enquanto a página vive). */
+const openAbilities = new Set();
 
 /** "+3" ou "-1". */
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
@@ -263,16 +277,24 @@ function TraitRow({ trait, source, used, onUse }) {
  * A ficha de play mode de uma criatura (ou de um grupo delas).
  * @param {{ group: object, play: object, actions: object, history: any, top?: any }} props
  */
-export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0 }) {
+export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page' }) {
+  const turnLayout = layout === 'turn';
+  const [abilitiesOpen, setAbilitiesOpen] = useState(() => openAbilities.has(group.id));
+  const toggleAbilities = () => {
+    if (abilitiesOpen) openAbilities.delete(group.id);
+    else openAbilities.add(group.id);
+    setAbilitiesOpen(!abilitiesOpen);
+  };
   const { db } = useData();
   const { stats, raw } = group;
   const [memberIdx, setMemberIdx] = useState(Math.max(0, initialMember));
   const [tab, setTab] = useState('Actions');
   const [picker, setPicker] = useState(null);
   useEffect(() => {
+    if (turnLayout) return undefined;
     const t = setTimeout(() => maybeStartTutorial('creature-play'), 400);
     return () => clearTimeout(t);
-  }, []);
+  }, [turnLayout]);
   const member = group.members[Math.min(memberIdx, group.members.length - 1)];
   const state = play.state;
   const v = memberView(state, member, group.max);
@@ -378,40 +400,54 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const legendaryLeft = Math.max(0, stats.legendaryActions - (v.spent.legendary ?? 0));
   const initiative = ownInitiative;
 
+  const memberChips = (
+    <div className={styles.chips} role="group" aria-label="Members">
+      {group.members.map((m, i) => {
+        const mv = memberView(state, m, group.max);
+        return (
+          <Chip key={m} active={i === memberIdx} struck={mv.down} onClick={() => setMemberIdx(i)}>
+            {i + 1} · {mv.down ? 'down' : `${mv.current}/${mv.max}`}
+          </Chip>
+        );
+      })}
+    </div>
+  );
+  const splitButton = split ? (
+    <Button size="sm" onClick={() => actions.rejoin(group, member)} title={`${who} acts on the group's turn again`}>Back to the group</Button>
+  ) : (
+    <Button size="sm" onClick={() => actions.split(group, member)} title={`Roll an initiative for ${who} alone`}>Own initiative</Button>
+  );
+  const combatButton = unit
+    ? <Button size="sm" onClick={() => actions.leaveCombat(unit)} title={`Take ${unit.name} out of the initiative order`}>Leave combat</Button>
+    : <Button size="sm" variant="primary" onClick={() => actions.joinCombat(group)} title={`Put ${group.name} in the initiative order`}>Join combat</Button>;
+
   return (
-    <div className={styles.sheet}>
+    <div className={turnLayout ? `${styles.sheet} ${styles.turnSheet}` : styles.sheet}>
       {top}
-      <IdentityBlock {...identity} name={identity.name ?? group.name} sub={line} />
-      {many && (
-        <div className={styles.identity}>
-          <div className={styles.chips} role="group" aria-label="Members">
-            {group.members.map((m, i) => {
-              const mv = memberView(state, m, group.max);
-              return (
-                <Chip key={m} active={i === memberIdx} struck={mv.down} onClick={() => setMemberIdx(i)}>
-                  {i + 1} · {mv.down ? 'down' : `${mv.current}/${mv.max}`}
-                </Chip>
-              );
-            })}
-          </div>
-          {state.combat.on && (
-            split ? (
-              <Button size="sm" onClick={() => actions.rejoin(group, member)} title={`${who} acts on the group's turn again`}>Back to the group</Button>
-            ) : (
-              <Button size="sm" onClick={() => actions.split(group, member)} title={`Roll an initiative for ${who} alone`}>Own initiative</Button>
-            )
+      {turnLayout ? (
+        <div className={styles.turnHead}>
+          <span className={styles.turnName}>{group.name}</span>
+          <span className={styles.turnSub}>{line}</span>
+        </div>
+      ) : <IdentityBlock {...identity} name={identity.name ?? group.name} sub={line} />}
+      {turnLayout ? (
+        <>
+          {many && <div className={styles.turnRow}>{memberChips}</div>}
+          {state.combat.on && <div className={styles.turnRow}>{many && splitButton}{combatButton}</div>}
+        </>
+      ) : (
+        <>
+          {many && (
+            <div className={styles.identity}>
+              {memberChips}
+              {state.combat.on && splitButton}
+            </div>
           )}
-        </div>
-      )}
-      {state.combat.on && (
-        <div className={styles.identity}>
-          {unit
-            ? <Button size="sm" onClick={() => actions.leaveCombat(unit)} title={`Take ${unit.name} out of the initiative order`}>Leave combat</Button>
-            : <Button size="sm" variant="primary" onClick={() => actions.joinCombat(group)} title={`Put ${group.name} in the initiative order`}>Join combat</Button>}
-        </div>
+          {state.combat.on && <div className={styles.identity}>{combatButton}</div>}
+        </>
       )}
 
-      <div className={`${sheet.tiles} ${tiles.playTiles}`} data-tour={TUT.CREATURE_TILES}>
+      <div className={`${sheet.tiles} ${tiles.playTiles}`} data-tour={turnLayout ? undefined : TUT.CREATURE_TILES}>
         <ExpandTile
           value={<>{v.current}<span className={tiles.max}>/{v.max}</span></>}
           label="Hit Points"
@@ -472,47 +508,55 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         </div>
       )}
 
-      <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)} />
+      {!turnLayout && (
+        <>
+          <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)} />
 
-      <ProficienciesCard
-        derived={profs}
-        onSave={(ab) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab })}
-        onSkill={(code) => roll('check', `${SKILL_LABEL[code]} check`, profs.skills[code].bonus, { ability: SKILL_ABILITY[code] })}
-        empty="The stat block lists no proficiencies."
-      />
+          <ProficienciesCard
+            derived={profs}
+            onSave={(ab) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab })}
+            onSkill={(code) => roll('check', `${SKILL_LABEL[code]} check`, profs.skills[code].bonus, { ability: SKILL_ABILITY[code] })}
+            empty="The stat block lists no proficiencies."
+          />
+        </>
+      )}
 
-      <div className={styles.pair}>
-        <ConditionsCard
-          title={many ? `Conditions · ${who}` : 'Conditions'}
-          conditions={memberPlayState(v).conditions}
-          concentration={v.concentration}
-          combat={null}
-          onConcentrationSave={askConcentrationSave}
-          onConcentrationEnd={() => play.record(concentrationEvent({ state, member, name: who }))}
-          onAdd={() => setPicker('condition')}
-          onSet={(id, level) => {
-            if (id === 'exhaustion') return setExhaustion(level);
-            const name = v.conditions.find((c) => conditionId(c) === id);
-            if (name && !level) mark('condition', name, false);
-          }}
-          onInfo={(id) => {
-            const c = conditionEntity.list(db).find((x) => conditionId(x.name) === id);
-            if (c) showDetailPopup({ entity: conditionEntity, raw: c, db });
-          }}
-        />
-        <EffectsCard
-          title={many ? `Effects · ${who}` : 'Effects'}
-          modifiers={effects}
-          combat={combatNow}
-          onAdd={() => setPicker('effect')}
-          onAddCustom={() => addCustomEffect()}
-          onRemove={(e) => mark('effect', e, false)}
-        />
-      </div>
+      {!turnLayout && (
+        <div className={styles.pair}>
+          <ConditionsCard
+            title={many ? `Conditions · ${who}` : 'Conditions'}
+            conditions={memberPlayState(v).conditions}
+            concentration={v.concentration}
+            combat={null}
+            onConcentrationSave={askConcentrationSave}
+            onConcentrationEnd={() => play.record(concentrationEvent({ state, member, name: who }))}
+            onAdd={() => setPicker('condition')}
+            onSet={(id, level) => {
+              if (id === 'exhaustion') return setExhaustion(level);
+              const name = v.conditions.find((c) => conditionId(c) === id);
+              if (name && !level) mark('condition', name, false);
+            }}
+            onInfo={(id) => {
+              const c = conditionEntity.list(db).find((x) => conditionId(x.name) === id);
+              if (c) showDetailPopup({ entity: conditionEntity, raw: c, db });
+            }}
+          />
+          <EffectsCard
+            title={many ? `Effects · ${who}` : 'Effects'}
+            modifiers={effects}
+            combat={combatNow}
+            onAdd={() => setPicker('effect')}
+            onAddCustom={() => addCustomEffect()}
+            onRemove={(e) => mark('effect', e, false)}
+          />
+        </div>
+      )}
 
-      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Creature sections" stick dock />
+      {turnLayout
+        ? <TabBar items={TURN_TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Creature sections" />
+        : <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Creature sections" stick dock />}
 
-      <div className={styles.panel} data-tour={TUT.CREATURE_ACTIONS}>
+      <div className={styles.panel} data-tour={turnLayout ? undefined : TUT.CREATURE_ACTIONS}>
         {tab === 'Actions' && (
           sections.length ? sections.map(([key, label]) => (
             <section key={key} className={rows.panel}>
@@ -599,6 +643,59 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         {tab === 'Lore' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
         {tab === 'History' && history}
       </div>
+
+      {turnLayout && (
+        <div className={styles.pair}>
+          <ConditionsCard
+            title={many ? `Conditions · ${who}` : 'Conditions'}
+            conditions={memberPlayState(v).conditions}
+            concentration={v.concentration}
+            combat={null}
+            onConcentrationSave={askConcentrationSave}
+            onConcentrationEnd={() => play.record(concentrationEvent({ state, member, name: who }))}
+            onAdd={() => setPicker('condition')}
+            onSet={(id, level) => {
+              if (id === 'exhaustion') return setExhaustion(level);
+              const name = v.conditions.find((c) => conditionId(c) === id);
+              if (name && !level) mark('condition', name, false);
+            }}
+            onInfo={(id) => {
+              const c = conditionEntity.list(db).find((x) => conditionId(x.name) === id);
+              if (c) showDetailPopup({ entity: conditionEntity, raw: c, db });
+            }}
+          />
+          <EffectsCard
+            title={many ? `Effects · ${who}` : 'Effects'}
+            modifiers={effects}
+            combat={combatNow}
+            onAdd={() => setPicker('effect')}
+            onAddCustom={() => addCustomEffect()}
+            onRemove={(e) => mark('effect', e, false)}
+          />
+        </div>
+      )}
+
+      {turnLayout && (
+        <div className={abilitiesOpen ? `${card.card} ${card.open}` : card.card}>
+          <button type="button" className={card.head} onClick={toggleAbilities} aria-expanded={abilitiesOpen}>
+            <span className={card.icon}><Icon name="stepAbilities" /></span>
+            <span className={card.title}>Abilities and proficiencies</span>
+            <span className={card.chevron}><Icon name="chevron" /></span>
+          </button>
+          <Collapse open={abilitiesOpen}>
+            <div className={card.body}>
+              <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)} />
+
+              <ProficienciesCard
+                derived={profs}
+                onSave={(ab) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab })}
+                onSkill={(code) => roll('check', `${SKILL_LABEL[code]} check`, profs.skills[code].bonus, { ability: SKILL_ABILITY[code] })}
+                empty="The stat block lists no proficiencies."
+              />
+            </div>
+          </Collapse>
+        </div>
+      )}
 
       {picker === 'condition' && (
         <SelectorPanel

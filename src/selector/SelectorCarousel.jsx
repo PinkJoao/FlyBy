@@ -29,10 +29,10 @@
 //     rolagem lateral só baixa as que chegam perto.
 //   - Só os cartões perto do atual (WINDOW) são desenhados; os outros são quadros
 //     vazios do mesmo tamanho, para o trilho não pular e as 179 espécies não pesarem.
-//   - O cartão vizinho é coberto por um botão transparente que o traz ao centro: os
-//     controles de dentro dele não recebem clique nem foco.
-//   - O deslocamento do trilho é CSS (--i e --peek em SelectorCarousel.module.css);
-//     o cartão vira horizontal (arte à esquerda) num container largo (desktop).
+//   - O trilho (a janela, o deslize, as setas, as teclas, o vizinho que se toca) é o Carousel comum
+//     (components/common/Carousel.jsx, DDL-0388), o mesmo da aba Turn do mestre; aqui ficam o cartão, a faixa
+//     e as medidas do container largo (--carousel-peek, --carousel-gap, --carousel-arrows), onde o cartão vira
+//     horizontal (arte à esquerda).
 //   - A forma do quadro da arte segue a PROPORÇÃO da primeira arte (`width` e `height` do
 //     fluff, DDL-0328): a faixa larga (os backgrounds, mediana 2,6 para 1) fica em cima com a
 //     altura dela, também no desktop; a alta (as classes, 0,78) ganha mais altura no celular
@@ -67,7 +67,7 @@ import Collapse from '../components/common/Collapse';
 import { metaChip } from '../components/common/metaChip';
 import { showImageViewer } from '../store/imageViewerStore';
 import { imgUrl } from '../components/common/media';
-import { useSwipe } from '../components/common/imageNav';
+import Carousel from '../components/common/Carousel';
 import useActiveInView from '../hooks/useActiveInView';
 import styles from './SelectorCarousel.module.css';
 
@@ -91,7 +91,7 @@ function artShape(entity, raw, db) {
 }
 
 /** Um cartão do carrossel. */
-function CarouselCard({ entity, db, raw, active, chosen, onPick, onChoose }) {
+function CarouselCard({ entity, db, raw, active, chosen, onChoose }) {
   const [more, setMore] = useState(false);
   const gallery = galleryOf(entity, raw, db);
   const meta = entity.meta?.(raw, db) ?? [];
@@ -179,9 +179,6 @@ function CarouselCard({ entity, db, raw, active, chosen, onPick, onChoose }) {
         )}
         {!teaser?.length && <DetailView entity={entity} raw={raw} db={db} hideHeader hideImage hideMeta />}
       </div>
-      {!active && (
-        <button type="button" className={styles.pick} onClick={onPick} aria-label={`Show ${raw.name}`} />
-      )}
     </article>
   );
 }
@@ -196,7 +193,6 @@ export default function SelectorCarousel({ entity, db, items, currentId, index, 
   const count = items.length;
   const at = Math.max(0, Math.min(index, count - 1));
   const go = (i) => onIndex(Math.max(0, Math.min(count - 1, i)));
-  const swipe = useSwipe(() => go(at - 1), () => go(at + 1));
   const stripRef = useRef(null);
   useActiveInView(stripRef, at);
   const dupNames = useMemo(() => {
@@ -213,55 +209,28 @@ export default function SelectorCarousel({ entity, db, items, currentId, index, 
   if (!count) return <p className={styles.empty}>Nothing to show.</p>;
   const cur = items[at];
 
-  const onKeyDown = (e) => {
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      go(at - 1);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      go(at + 1);
-    }
-  };
-
   return (
     <div className={styles.root}>
-      <div
-        className={styles.viewport}
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        data-own-swipe=""
-        aria-roledescription="carousel"
-        aria-label={`${entity.title}: ${at + 1} of ${count}`}
-        {...swipe}
-      >
-        <div className={styles.track} style={{ '--i': at }}>
-          {items.map((it, i) => (
-            <div key={it.id} className={styles.slot}>
-              {Math.abs(i - at) <= WINDOW && (
-                <CarouselCard
-                  entity={entity}
-                  db={db}
-                  raw={it.raw}
-                  active={i === at}
-                  chosen={it.id === currentId}
-                  onPick={() => go(i)}
-                  onChoose={i === at && onChoose ? () => onChoose(it.raw) : null}
-                />
-              )}
-            </div>
-          ))}
-        </div>
-        {at > 0 && (
-          <button type="button" className={`${styles.arrow} ${styles.prev}`} onClick={() => go(at - 1)} aria-label="Previous">
-            <Icon name="chevronLeft" />
-          </button>
+      <Carousel
+        className={styles.carousel}
+        count={count}
+        index={at}
+        onIndex={go}
+        near={WINDOW}
+        label={entity.title}
+        slotKey={(i) => items[i].id}
+        coverLabel={(i) => `Show ${items[i].raw.name}`}
+        renderSlot={(i, active) => (
+          <CarouselCard
+            entity={entity}
+            db={db}
+            raw={items[i].raw}
+            active={active}
+            chosen={items[i].id === currentId}
+            onChoose={active && onChoose ? () => onChoose(items[i].raw) : null}
+          />
         )}
-        {at < count - 1 && (
-          <button type="button" className={`${styles.arrow} ${styles.next}`} onClick={() => go(at + 1)} aria-label="Next">
-            <Icon name="chevronRight" />
-          </button>
-        )}
-      </div>
+      />
 
       <div className={styles.strip} ref={stripRef} data-wheel-x="" data-carousel-strip="">
         {items.map((it, i) => (

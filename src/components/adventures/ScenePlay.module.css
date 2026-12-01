@@ -4,9 +4,12 @@
  * CLASSES
  *   .columns, .main, .side: uma coluna; a partir de 1140 px, a página e o log ao lado (sticky).
  *   (Os tiles são os do jogador: PlayTiles com o CSS da ficha, DDL-0372.)
- *   .strip, .stripItem, .stripTurn, .stripSelected, .stripDown, .stripInit, .stripName: a faixa de
- *     iniciativa (InitiativeStrip).
+ *   .strip, .stripItem, .stripTurn, .stripSelected, .stripDown, .stripInit, .stripName, .stripLine: a faixa de
+ *     iniciativa (InitiativeStrip). .stripHp, .stripBars, .stripBar, .barOk, .barMid, .barLow, .stripDot: as barras de
+ *     PV e o ponto de condição da faixa da aba Turn (DDL-0388).
  *   .card, .cardTitle, .reading, .notes: o card Setting.
+ *   .turn, .turnCard, .turnActive, .turnHead, .turnName, .waitList: a aba Turn (TurnTab, DDL-0388): a coluna, o cartão de
+ *     cada lugar (o do centro com a borda de accent), a cabeça dos cartões de jogador e de espera, a lista de espera.
  *   .panel: o conteúdo das abas.
  *   .combatants, .combatant, .combatantTurn, .combatantDown, .initBadge, .combatantInfo,
  *     .combatantName, .ac: a lista dos combatentes.
@@ -86,6 +89,60 @@
   text-decoration: line-through;
 }
 
+.stripHp {
+  height: auto;
+  min-height: var(--control-h-sm);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px var(--space-3);
+  border-radius: var(--radius-control);
+}
+
+.stripLine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stripDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.stripBars {
+  display: flex;
+  gap: 3px;
+}
+
+.stripBar {
+  flex: 1;
+  min-width: 12px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.barOk,
+.barMid,
+.barLow {
+  display: block;
+  height: 100%;
+}
+.barOk {
+  background: var(--success);
+}
+.barMid {
+  background: var(--warning);
+}
+.barLow {
+  background: var(--danger);
+}
+
 .stripInit {
   font-weight: 700;
   color: var(--accent);
@@ -93,6 +150,54 @@
 
 .stripName {
   white-space: nowrap;
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.turnCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-layer);
+  background: var(--bg);
+  opacity: 0.55;
+  transition: opacity 0.32s ease, border-color 0.2s ease;
+}
+.turnActive {
+  opacity: 1;
+  border-color: var(--accent-border);
+}
+
+.turnHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.turnName {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-h);
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+.waitList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.waitList .rowActions {
+  padding: 0;
 }
 
 .card {

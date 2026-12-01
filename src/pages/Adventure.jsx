@@ -25,6 +25,8 @@
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0358, DDL-0359).
 //   - O menu sanduíche (AdventureMenu, DDL-0367) traz o export e o apagar da aventura e os itens de
 //     sempre (glossário, Settings com a fonte de dados, About, feedback).
+//   - Um combate em curso numa cena (useSceneCombat) põe o pod "Back to combat" (CombatReturn), que leva à aba Turn da
+//     cena: sair da cena não encerra o combate (DDL-0388).
 //   - Os personagens de jogador saíram (DDL-0363): do jogador o Party guarda só nome e nível
 //     (DDL-0364); o import de fichas volta com o multiplayer (o código está em `parked/`).
 // -----------------------------------------------------------------------------
@@ -36,6 +38,8 @@ import ModeSwitch from '../components/common/ModeSwitch';
 import TabBar from '../components/common/TabBar';
 import { confirm } from '../components/common/dialog';
 import AdventureMenu from '../components/adventures/AdventureMenu';
+import { CombatReturn } from '../components/play/CombatControls';
+import useSceneCombat from '../hooks/useSceneCombat';
 import { downloadAdventure } from '../hooks/useAdventureImport';
 import { fileToPortrait } from '../components/common/imageFile';
 import { showImageSource } from '../components/common/imageSourceDialog';
@@ -57,6 +61,7 @@ export default function Adventure() {
   const { id } = useParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const combatScene = useSceneCombat(id);
   const play = pathname.endsWith('/play');
   const experimental = useSettingsStore((s) => s.experimental);
   const loaded = useAdventureStore((s) => s.loaded);
@@ -195,6 +200,14 @@ export default function Adventure() {
         {tab === 'NPCs' && <NpcsTab adventureId={id} play={play} />}
         {tab === 'Monsters' && <MonstersTab adventure={adventure} play={play} saveNow={saveNow} />}
       </div>
+
+      {combatScene && (
+        <CombatReturn
+          round={combatScene.round}
+          label={`The combat in ${combatScene.name}`}
+          onClick={() => navigate(`/adventure/${id}/play/scene/${combatScene.id}`)}
+        />
+      )}
 
       <input
         ref={coverInput}

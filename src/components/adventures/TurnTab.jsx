@@ -1,0 +1,139 @@
+// =============================================================================
+// TurnTab: a aba Turn da cena em Play, o modo de combate do mestre (DDL-0388)
+// =============================================================================
+// O QUE FAZ
+//   O combate numa aba da cena (docs/DM-COMBAT-MODE-PROPOSAL.md, v2): a faixa de iniciativa com o PV de cada
+//   membro e, embaixo, o Carousel comum com um cartão por lugar da ordem, o da vez no centro. O cartão de um
+//   monstro ou NPC é a CreatureSheet no arranjo de turno; o de um jogador, o nome, a iniciativa e "Log what
+//   they did" (o painel curto de hoje; o cartão crescido é a fase CM2); no fim, "Not in the fight yet", os
+//   grupos fora da ordem com o "Join combat". Deslizar ou tocar a faixa só ESPIA: a vez muda pelo Next turn.
+//
+// FUNÇÕES
+//   TurnTab(props): a aba. `order` (as unidades da iniciativa), `index` (o cartão mostrado), `onIndex(i)`,
+//     `turnIndex`, `waiting` (os grupos fora da ordem), `cast`, `play`, `actions`, `isDown(group)`.
+//   PlayerCard(props): o cartão de um jogador. WaitingCard(props): o dos grupos fora da ordem. Os dois recebem a
+//     classe do cartão (`cls`: o do centro leva a borda de accent).
+//   unitGroup(cast, unit): o grupo da unidade e o membro em que a ficha abre.
+//
+// DECISÕES E ARMADILHAS
+//   - O índice mostrado mora na cena (ScenePlayView): o pod de turno, fora da aba, precisa saber que o mestre
+//     espia para oferecer "Back to <da vez>".
+//   - A unidade de um membro separado (`m:Ogre|XMM#2`, DDL-0376) abre a ficha do grupo já nesse membro; a do
+//     resto do grupo, no primeiro que ficou.
+//   - A ficha não vai por chave de grupo e sim da UNIDADE: duas unidades do mesmo grupo (o separado e o resto)
+//     são dois cartões.
+//   - O tour `scene-combat` aponta para esta faixa (a aba abre sozinha ao começar o combate).
+// -----------------------------------------------------------------------------
+
+import Button from '../common/Button';
+import Carousel from '../common/Carousel';
+import Tag from '../common/Tag';
+import CreatureSheet from './CreatureSheet';
+import InitiativeStrip from './InitiativeStrip';
+import { memberView } from '../../engine/sceneState';
+import { TUT } from '../../tutorial/anchors';
+import styles from './ScenePlay.module.css';
+
+/** O grupo da unidade e o membro em que a ficha abre. */
+function unitGroup(cast, unit) {
+  const group = cast.byId.get(unit.groupId ?? unit.id) ?? null;
+  const at = group ? Math.max(0, group.members.indexOf(unit.members[0])) : 0;
+  return { group, at };
+}
+
+/** O cartão de um jogador: o nome, a iniciativa e o registro do que ele fez. */
+function PlayerCard({ unit, state, actions, turn, cls }) {
+  return (
+    <div className={cls}>
+      <div className={styles.turnHead}>
+        <span className={styles.initBadge}>{state.initiative[unit.id] ?? '-'}</span>
+        <span className={styles.turnName}>{unit.name}</span>
+        <Tag>Player</Tag>
+        {turn && <Tag tone="accent">Turn</Tag>}
+      </div>
+      <p className={styles.muted}>The player rolls on their side. Log what they did: the targets, the damage, a saving throw or an effect.</p>
+      <Button variant="primary" onClick={() => actions.openPlayer(unit)}>Log what they did</Button>
+    </div>
+  );
+}
+
+/** O cartão dos grupos fora da ordem: reforços e a fase seguinte de um chefe. */
+function WaitingCard({ waiting, state, actions, cls }) {
+  return (
+    <div className={cls}>
+      <div className={styles.turnHead}>
+        <span className={styles.turnName}>Not in the fight yet</span>
+      </div>
+      <ul className={styles.waitList}>
+        {waiting.map((g) => (
+          <li key={g.id} className={styles.rowActions}>
+            <span>
+              {g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}
+              {g.kind !== 'player' && g.max != null && (
+                <span className={styles.muted}> · {g.members.map((m) => {
+                  const v = memberView(state, m, g.max);
+                  return v.down ? 'down' : `${v.current}/${v.max}`;
+                }).join(', ')}</span>
+              )}
+            </span>
+            <Button size="sm" variant="primary" onClick={() => actions.joinCombat(g)}>Join combat</Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * A aba Turn.
+ * @param {{ order: object[], index: number, onIndex: (i: number) => void, turnIndex: number, waiting: object[],
+ *   cast: object, play: object, actions: object, isDown: (group: object) => boolean }} props
+ */
+export default function TurnTab({ order, index, onIndex, turnIndex, waiting, cast, play, actions, isDown }) {
+  const { state } = play;
+  const count = order.length + (waiting.length ? 1 : 0);
+  const shownId = order[index]?.id ?? null;
+
+  const renderSlot = (i, active) => {
+    const cls = active ? `${styles.turnCard} ${styles.turnActive}` : styles.turnCard;
+    if (i >= order.length) return <WaitingCard waiting={waiting} state={state} actions={actions} cls={cls} />;
+    const unit = order[i];
+    if (unit.kind === 'player') return <PlayerCard unit={unit} state={state} actions={actions} turn={i === turnIndex} cls={cls} />;
+    const { group, at } = unitGroup(cast, unit);
+    if (!group?.stats) return <div className={cls}><p className={styles.muted}>{unit.name} is not in the current game data.</p></div>;
+    return (
+      <div className={cls}>
+        <CreatureSheet key={unit.id} layout="turn" group={group} initialMember={at} play={play} actions={actions} />
+      </div>
+    );
+  };
+
+  return (
+    <div className={styles.turn}>
+      <InitiativeStrip
+        order={order}
+        state={state}
+        turn={state.combat.turn}
+        selected={shownId !== state.combat.turn ? shownId : null}
+        isDown={isDown}
+        onPick={(u) => onIndex(order.findIndex((x) => x.id === u.id))}
+        tour={TUT.SCENE_STRIP}
+        hp
+      />
+      {count > 0 ? (
+        <Carousel
+          count={count}
+          index={index}
+          onIndex={onIndex}
+          fit="content"
+          near={1}
+          arrows={false}
+          label="Turn order"
+          slotKey={(i) => (i < order.length ? order[i].id : 'waiting')}
+          coverLabel={(i) => (i < order.length ? `Show ${order[i].name}` : 'Show who is not in the fight yet')}
+          renderSlot={renderSlot}
+        />
+      ) : <p className={styles.muted}>Nobody in the initiative order.</p>}
+    </div>
+  );
+}

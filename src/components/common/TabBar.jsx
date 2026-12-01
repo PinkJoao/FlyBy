@@ -15,8 +15,9 @@
 //     ocupar a linha quando cabem), `stick` (a barra gruda no alto ao rolar, na
 //     altura de --tabbar-top; DDL-0304, no desktop também desde o DDL-0306), `dock` (com `stick`: a
 //     mesma barra também gruda no PÉ da tela enquanto o lugar dela está abaixo, DDL-0311), `trailing` (um
-//     nó depois das abas: o "+" da classe), `ariaLabel`, `className`; o resto vai para o <nav> (data-tour
-//     e os data-flip da troca de modo).
+//     nó depois das abas: o "+" da classe), `ariaLabel`, `className`, `scrollSignal` (um valor que, ao mudar para um
+//     valor verdadeiro, rola até o topo da aba aberta, como o toque na aba ativa: a aba Turn ao começar um combate,
+//     DDL-0388); o resto vai para o <nav> (data-tour e os data-flip da troca de modo).
 //   useIndicator(navRef, active, deps): a posição e a largura do realce.
 //   useDocked(markRef, navRef, on): se a barra está presa ao pé da tela; publica a altura em --dock-h.
 //   scrollParent(el): o ancestral que rola, a raiz do IntersectionObserver.
@@ -122,8 +123,14 @@ function useDocked(markRef, navRef, on) {
 }
 
 /** A barra de abas: `main` (página) ou `sub` (dentro de uma aba). */
-export default function TabBar({ items, active, onChange, variant = 'main', fill = false, stick = false, dock = false, trailing, ariaLabel, className, ...rest }) {
+export default function TabBar({ items, active, onChange, variant = 'main', fill = false, stick = false, dock = false, trailing, ariaLabel, className, scrollSignal, ...rest }) {
   const navRef = useRef(null);
+  useEffect(() => {
+    if (!scrollSignal || !stick || !navRef.current) return undefined;
+    const nav = navRef.current;
+    const id = requestAnimationFrame(() => scrollToTabTop(nav));
+    return () => cancelAnimationFrame(id);
+  }, [scrollSignal, stick]);
   const markRef = useRef(null);
   const docked = useDocked(markRef, navRef, stick && dock);
   useActiveInView(navRef, active);

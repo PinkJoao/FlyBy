@@ -2,6 +2,7 @@
  * CombatControls.module.css: os comandos do combate por cima da tela
  * =============================================================================
  * CLASSES
+ *   .returnPod: o pod "Back to combat" fora da cena (deitado, CombatReturn, DDL-0388).
  *   .summons, .summonsFloat: a linha "Then: ..." dos summons (DDL-0193).
  *   .pod: o painel flutuante (borda redonda, fundo translúcido, desfoque, sombra),
  *     o MESMO no celular (em coluna) e no desktop (em linha).
@@ -185,4 +186,9 @@
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--bg-soft);
+}
+
+.returnPod {
+  flex-direction: row;
+  bottom: calc(24px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
 }

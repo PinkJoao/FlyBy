@@ -10,15 +10,17 @@
 //   - o card Setting (o texto para ler e as DM notes);
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
 //     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
-//   - as abas Combatants | Log | Treasure; a partir de 1140 px o log sai das abas e vira a coluna ao
-//     lado, como o histórico da ficha;
+//   - as abas Combatants | History | Treasure; a partir de 1140 px o histórico sai das abas e vira a coluna ao
+//     lado, como o histórico da ficha; enquanto o combate dura, a aba Turn entra na frente (TurnTab, o modo de
+//     combate, DDL-0388);
 //   - o pod de turno (Next turn, End combat, a rodada) enquanto o combate dura: fixo no celular, na base
 //     da coluna do log no desktop (como o CombatDock do jogador).
 //   Tocar num monstro ou NPC abre a ficha da criatura dentro da cena; num jogador, o painel curto.
 //
 // FUNÇÕES
 //   ScenePlayView(props): o corpo; por dentro, addEffect(name, rounds) e addCustomEffect() (os efeitos da cena),
-//     carryOf(g) e carryOver(g, m, c) (o estado de um NPC trazido de outra cena).
+//     carryOf(g) e carryOver(g, m, c) (o estado de um NPC trazido de outra cena), showIndex(i) (o cartão espiado
+//     na aba Turn).
 //   HpLine(props): o PV de cada membro de um grupo. fmt(n): o número com vírgulas.
 //
 // DECISÕES E ARMADILHAS
@@ -33,6 +35,10 @@
 //     posto no elenco depois) tem "Join combat" logo abaixo da linha dele (actions.joinCombat).
 //   - Um NPC desta cena ainda descansado que ficou ferido, caído ou com condição em outra cena da aventura mostra como
 //     ficou lá e "Carry over" (useNpcCarry, carryOverEvent): nada muda sem o toque do mestre.
+//   - A aba Turn (DDL-0388): começar o combate (ou abrir a cena com ele em curso) seleciona a aba e rola até ela
+//     (`scrollSignal` do TabBar); a troca é feita NO RENDER quando `combat` muda (o padrão do React para estado
+//     derivado), sem efeito. O cartão espiado guarda a vez E a rodada em que foi escolhido: com a vez nova, volta
+//     sozinho ao da vez (só a vez voltava a valer na rodada seguinte, na mesma vez). Espiando, o pod ganha "Back to <da vez>". Na aba Turn a faixa de cima some (a da aba tem o PV).
 //   - Os tours `scene-play` (com o log e o elenco carregados) e `scene-combat` (no primeiro combate) começam aqui.
 // -----------------------------------------------------------------------------
 
@@ -45,6 +51,7 @@ import { ActButton, ExpandTile, RollTile } from '../play/PlayTiles';
 import sheet from '../builder/StatsHeader.module.css';
 import tiles from '../play/PlayTiles.module.css';
 import InitiativeStrip from './InitiativeStrip';
+import TurnTab from './TurnTab';
 import SceneLog from './SceneLog';
 import { TreasureTab } from './SceneTabs';
 import { carryOverEvent, isFresh, memberOf, memberView, sceneConditionEvent, sceneEffectEvent, sceneOf } from '../../engine/sceneState';
@@ -94,9 +101,19 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const { db } = useData();
   const [tab, setTab] = useState('Combatants');
   const [picker, setPicker] = useState(null);
+  const [peek, setPeek] = useState(null);
+  const [seenCombat, setSeenCombat] = useState(false);
+  const [scrollSignal, setScrollSignal] = useState(0);
   const { state } = play;
   const carry = useNpcCarry({ scene, groups: cast.groups });
   const combatOn = !!state?.combat.on;
+  if (combatOn !== seenCombat) {
+    setSeenCombat(combatOn);
+    if (combatOn) {
+      setTab('Turn');
+      setScrollSignal((n) => n + 1);
+    }
+  }
   const ready = !!state && !cast.loading;
   useEffect(() => {
     if (!ready) return undefined;
@@ -123,7 +140,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const carryOver = (g, m, c) => play.record(carryOverEvent({ state, member: m, name: g.name, max: g.max, from: { scene: c.scene, state: c.state } }));
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
-  const tabs = wide ? ['Combatants', 'Treasure'] : ['Combatants', 'History', 'Treasure'];
+  const tabs = [...(combat ? ['Turn'] : []), 'Combatants', ...(wide ? [] : ['History']), 'Treasure'];
   const marks = sceneOf(state);
   const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
   /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
@@ -142,7 +159,20 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
     const rounds = Number.parseInt(r?.values?.rounds, 10);
     if (r?.action && name) addEffect(name, Number.isFinite(rounds) && rounds > 0 ? rounds : null);
   };
-  const shown = wide && tab === 'History' ? 'Combatants' : tab;
+  const shown = (wide && tab === 'History') || (!combat && tab === 'Turn') ? 'Combatants' : tab;
+  const order = actions.order;
+  const turnIndex = Math.max(0, order.findIndex((u) => u.id === state.combat.turn));
+  const waiting = combat
+    ? cast.groups.filter((g) => state.initiative[g.id] == null && !order.some((u) => u.groupId === g.id)
+      && (g.kind === 'player' || g.members.some((m) => !memberView(state, m, g.max).down)))
+    : [];
+  const turnKey = `${state.combat.round}|${state.combat.turn}`;
+  const peekIndex = peek && peek.turn === turnKey ? peek.index : null;
+  const turnShown = peekIndex ?? turnIndex;
+  const showIndex = (i) => setPeek(i === turnIndex ? null : { index: i, turn: turnKey });
+  const back = combat && shown === 'Turn' && peekIndex != null && order[turnIndex]
+    ? { label: `Back to ${order[turnIndex].name}`, onClick: () => setPeek(null) }
+    : null;
 
   const main = (
     <div className={styles.main}>
@@ -183,8 +213,8 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         )}
       </div>
 
-      {combat && (
-        <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} isDown={isDown} onPick={pick} tour={TUT.SCENE_STRIP} />
+      {combat && shown !== 'Turn' && (
+        <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} isDown={isDown} onPick={pick} />
       )}
 
       {(scene.setting || scene.notes) && (
@@ -221,9 +251,22 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         />
       </div>
 
-      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock />
+      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock scrollSignal={scrollSignal} />
 
       <div className={styles.panel}>
+        {shown === 'Turn' && (
+          <TurnTab
+            order={order}
+            index={turnShown}
+            onIndex={showIndex}
+            turnIndex={turnIndex}
+            waiting={waiting}
+            cast={cast}
+            play={play}
+            actions={actions}
+            isDown={isDown}
+          />
+        )}
         {shown === 'Combatants' && (
           list.length ? (
             <ul className={styles.combatants} data-tour={TUT.SCENE_COMBATANTS}>
@@ -274,7 +317,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         )}
       </div>
 
-      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} />}
+      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} back={back} />}
 
       {picker === 'condition' && (
         <SelectorPanel
@@ -311,7 +354,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
     <div className={styles.columns}>
       {main}
       <aside className={styles.side} data-tour={TUT.SCENE_LOG}>
-        <SceneLog play={play} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} /> : null} />
+        <SceneLog play={play} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} back={back} /> : null} />
       </aside>
     </div>
   );

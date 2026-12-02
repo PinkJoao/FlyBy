@@ -55,8 +55,22 @@
 //     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
 //       NPC alvo e um efeito neles).
+//     playerSaves(opts): as salvaguardas dos alvos do turno de um jogador, roladas antes de aplicar (a prévia mostra).
+//     playerResultEvent(opts): o turno de um jogador aplicado alvo por alvo (DDL-0389): o acerto, a salvaguarda, várias
+//       linhas de dano com tipos e os efeitos no acerto ou na falha. lastPlayerDc(doc, player): a última CD anotada dele.
+//     PLAYER_MODES: os jeitos (attack, save, damage, effect).
+//     coverOf(target): a cobertura que soma na CA e na salvaguarda de DES.
 //
 // DECISÕES E ARMADILHAS
+//   - O turno do jogador (playerResultEvent, DDL-0389): o jogador rola o ataque e o dano do lado dele; o mestre diz por
+//     alvo Hit, Miss ou Crit (o Crit só marca: o total do jogador já traz os dados dobrados). Cada linha de dano passa pelas
+//     defesas do alvo À PARTE (um ogro resistente a trovão toma a arma inteira e metade do trovão); a metade da salvaguarda
+//     vem antes da resistência, como no hurtEvent. A cobertura soma na CA (para o acerto pelo total) e na salvaguarda de
+//     DES. Os efeitos só caem em quem foi atingido (Attack), falhou (Save) ou em todos (Damage, Effect); uma condição que
+//     incapacita acaba a concentração do alvo. A Legendary Resistance (`lrKey` no resultado do alvo) gasta o uso e vale
+//     como sucesso. As salvaguardas são roladas ANTES (playerSaves), para a prévia ser o que vai ser gravado.
+//   - A CD do jogador não é guardada nele (DDL-0364): o evento leva `playerId` e `save`, e lastPlayerDc a lê de volta
+//     do histórico desta cena.
 //   - O redutor só aplica as operações que o evento leva; quem cria o evento lê o bloco (o máximo,
 //     as defesas, as recargas). O replay não muda se o bloco mudar depois (como o playState).
 //   - `hp` { member, damage, temp, max }: somas, com piso 0 no dano e no temporário; o criador prende
@@ -1023,4 +1037,130 @@ export function playerNoteEvent({ state, player, what, text = '', targets = [], 
     ops: [...(hits?.ops ?? []), ...marks],
     payload: { lines, logged: true, player, ...(hits?.payload.concentration ? { concentration: hits.payload.concentration } : {}) },
   }, now);
+}
+
+/** Os jeitos do turno de um jogador: atacou (acerto pela CA), pediu salvaguarda, causou dano direto, pôs um efeito. */
+export const PLAYER_MODES = ['attack', 'save', 'damage', 'effect'];
+
+/** A cobertura que soma na CA e na salvaguarda de DES. */
+const coverOf = (t) => num(t?.cover);
+
+/**
+ * As salvaguardas dos alvos de um jogador, roladas antes de aplicar.
+ * @param {{ state: object, targets: object[], ability: string, dc: number, rng?: Function }} opts
+ * @returns {Record<string, { saved: boolean, line: string, total: number }>}
+ */
+export function playerSaves({ state, targets, ability, dc, rng }) {
+  const out = {};
+  for (const t of targets.filter((x) => x.member)) {
+    const bonus = num(t.saveBonus) + (ability === 'dex' ? coverOf(t) : 0);
+    const r = memberSave({ name: t.name, ability, dc, bonus, view: memberView(state, t.member, t.max), rng });
+    out[t.member] = { saved: r.saved, line: r.line, total: r.rolls.total };
+  }
+  return out;
+}
+
+/**
+ * O turno de um jogador, aplicado alvo por alvo.
+ * @param {{ state: object, player: string, playerId?: string, what?: string, text?: string, mode: string,
+ *   targets: { member?: string, name: string, max?: number, defenses?: object, ac?: number, cover?: number }[],
+ *   damage?: { amount: number|string, type?: string }[], save?: { ability: string, dc: number, onSave: 'half'|'none' }|null,
+ *   outcomes?: Record<string, { hit?: 'hit'|'miss'|'crit', saved?: boolean, line?: string, lrKey?: string }>,
+ *   effects?: { kind: 'condition'|'effect', name: string, modifier?: object }[], now?: Date }} opts
+ */
+export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], now = new Date() }) {
+  const ops = [];
+  const lines = [];
+  const checks = [];
+  const parts = damage.map((d) => ({ amount: Math.max(0, Math.floor(num(d.amount))), type: d.type ?? '' })).filter((d) => d.amount > 0);
+  const others = targets.filter((x) => !x.member).map((x) => x.name);
+  if (text) lines.push(text);
+  if (mode === 'save' && save) lines.push(`DC ${num(save.dc)} ${String(save.ability).toUpperCase()} save${parts.length ? `, ${save.onSave === 'none' ? 'no damage' : 'half damage'} on a success` : ''}`);
+  for (const tg of targets.filter((x) => x.member)) {
+    const v = memberView(state, tg.member, tg.max);
+    const o = outcomes[tg.member] ?? {};
+    const saved = mode === 'save' && (!!o.saved || !!o.lrKey);
+    const affected = mode === 'attack' ? (o.hit ?? 'hit') !== 'miss' : true;
+    const head = [];
+    if (mode === 'attack') head.push(o.hit === 'miss' ? 'miss' : o.hit === 'crit' ? 'critical hit' : 'hit');
+    if (mode === 'save') head.push(o.lrKey ? `${o.line ? o.line.replace(/^[^:]*: /, '') : 'failed'}, Legendary Resistance: saved` : o.line ? o.line.replace(/^[^:]*: /, '') : saved ? 'saved' : 'failed');
+    if (o.lrKey) ops.push({ op: 'spend', member: tg.member, key: o.lrKey });
+    const defenses = effectiveDefenses({ defenses: tg.defenses ?? {} }, memberPlayState(v));
+    let taken = 0;
+    const pieces = [];
+    if (affected && mode !== 'effect') {
+      for (const d of parts) {
+        const base = saved ? (save?.onSave === 'none' ? 0 : saveDamage(d.amount, 'saved')) : d.amount;
+        const trait = traitFor({ defenses }, d.type);
+        const got = adjustDamage(base, trait);
+        taken += got;
+        const mark = trait ? { immune: 'immune', resist: 'resisted', vulnerable: 'vulnerable', 'resist+vulnerable': 'resisted, vulnerable' }[trait] : '';
+        pieces.push(`${got}${d.type ? ` ${d.type}` : ''}${mark ? ` (${mark})` : ''}`);
+      }
+    }
+    if (taken > 0) {
+      const toTemp = Math.min(v.temp, taken);
+      const toHp = Math.min(taken - toTemp, v.current);
+      ops.push({ op: 'hp', member: tg.member, damage: toHp, temp: -toTemp });
+      const to = Math.max(0, v.current - toHp);
+      head.push(`${pieces.join(' + ')}${pieces.length > 1 ? ` = ${taken}` : ''} damage${toTemp ? ` (${toTemp} from temporary)` : ''}, ${v.current} to ${to} HP${to === 0 ? ', down' : ''}`);
+      if (v.concentration) {
+        if (to === 0) {
+          ops.push(...endMemberConcentrationOps(state, tg.member));
+          head.push(`concentration on ${v.concentration.name} ends`);
+        } else {
+          checks.push({ member: tg.member, name: tg.name, spell: v.concentration.name, dc: concentrationDc(taken) });
+        }
+      }
+    } else if (affected && parts.length && mode !== 'effect') {
+      head.push(pieces.length ? `${pieces.join(' + ')}: no damage` : 'no damage');
+    }
+    const lands = mode === 'attack' ? affected : mode === 'save' ? !saved : true;
+    if (lands) {
+      let ended = false;
+      for (const e of effects) {
+        if (e.kind === 'condition') {
+          ops.push({ op: 'condition', member: tg.member, name: e.name, on: true });
+          if (!ended && v.concentration && incapacitates(e.name)) {
+            ops.push(...endMemberConcentrationOps(state, tg.member));
+            ended = true;
+          }
+        } else {
+          ops.push({ op: 'effect', member: tg.member, name: e.name, on: true, ...(e.modifier ? { modifier: e.modifier } : {}) });
+        }
+      }
+      if (effects.length) head.push(effects.map((e) => e.name).join(', '));
+      if (ended) head.push(`concentration on ${v.concentration.name} ends`);
+    }
+    lines.push(`${tg.name}: ${head.join('; ') || 'nothing'}`);
+  }
+  if (others.length) lines.push(`Also: ${others.join(', ')}`);
+  return makeEvent('note', {
+    label: `${player}: ${what || { attack: 'Attack', save: 'Saving throw', damage: 'Damage', effect: 'Effect' }[mode] || 'Turn'}`,
+    ops,
+    payload: {
+      lines,
+      logged: true,
+      player,
+      ...(playerId ? { playerId } : {}),
+      mode,
+      ...(save ? { save: { ability: save.ability, dc: num(save.dc), onSave: save.onSave } } : {}),
+      targets: targets.filter((x) => x.member).map((x) => x.member),
+      ...(checks.length ? { concentration: checks } : {}),
+    },
+  }, now);
+}
+
+/**
+ * A última CD que o mestre anotou para um jogador nesta cena (null sem nenhuma).
+ * @param {object} doc o documento de jogo da cena
+ * @param {string} player o id do jogador
+ */
+export function lastPlayerDc(doc, player) {
+  const events = (doc?.events ?? []).slice(0, doc?.cursor ?? 0);
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const p = events[i].payload ?? {};
+    if (p.playerId === player && p.save?.dc) return num(p.save.dc);
+  }
+  return null;
 }

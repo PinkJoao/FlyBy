@@ -10,7 +10,9 @@
 // FUNÇÕES
 //   useSceneActions({ play, cast }): { order, current, targets, startCombat, joinCombat(group), leaveCombat(unit), nextTurn, endCombat,
 //     openPlayer(group), rollTest(opts), rollMultiattack(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
-//     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member) }.
+//     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
+//     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
+//     previewPlayer(player, log), applyPlayer(player, log) } (o turno do jogador, DDL-0389).
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
 //     concentração que um card de dano ainda pede.
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i". signed(n): "+3".
@@ -27,8 +29,9 @@
 //     até o membro rolar depois dele ou deixar de se concentrar naquilo.
 //   - Uma magia do monstro tem a chave `membro|spell-<grupo>:<i>` (DDL-0379): o onDamage a acha no creatureSpells (com o
 //     db), e o card do Cast de uma magia de dano sem ataque ganha "Roll damage".
-//   - O painel do jogador fecha para escolher o efeito ({ pickEffect, draft }): o openPlayer abre o seletor da página
-//     (`effectPick`, desenhado pelo SceneOverlays) e reabre o painel com o rascunho e o causador.
+//   - O painel do jogador fecha para escolher uma condição ou um efeito ({ pick, draft }): o openPlayer abre o seletor da
+//     página (`effectPick`, desenhado pelo SceneOverlays) e reabre o painel com o rascunho e o escolhido. O painel recebe o
+//     próprio objeto de ações (`api`), o mesmo que o cartão da aba Turn usa.
 //   - O efeito do "Log what they did" (DDL-0380) vira o modificador do jogo pelo mesmo caminho do "Add effect" da ficha
 //     (effectModifier: o curado da magia, ou o efeito próprio preenchido com o nome e as rodadas).
 //   - O Multiattack (DDL-0383): rollMultiattack pergunta a forma quando há mais de uma (o `ask` com a escolha), abre
@@ -39,6 +42,12 @@
 //   - Reforços e troca de fase (DDL-0384): o começo do combate deixa de fora os grupos marcados "Not yet" (`waiting`); um
 //     grupo fora da ordem entra com joinCombat (rola, diz um número ou toma a iniciativa de outra unidade, e com
 //     "Takes the place" a outra sai, a vez inclusive); leaveCombat tira uma unidade da ordem (pergunta antes).
+//   - O turno do jogador (DDL-0389, PlayerComposer): os alvos levam a CA que vale agora (memberEffective) e o PV;
+//     rollPlayerSaves rola a de cada um (playerSaves, o bônus do bloco e a cobertura na de DES) e, para quem falha com
+//     Legendary Resistance sobrando, pergunta (o `ask`) se usa: sim marca `lrKey`, que o evento gasta. previewPlayer
+//     monta o evento sem gravar (as linhas são a prévia); applyPlayer acha o modificador de cada efeito escolhido
+//     (effectModifier, como o "Add effect" da ficha) e grava. O seletor da página (`effectPick`) serve aos efeitos e às
+//     condições (`kind`).
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
@@ -49,7 +58,9 @@ import { askRoll } from '../components/play/rollDialog';
 import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
+  lastPlayerDc, memberEffective, playerResultEvent, playerSaves,
 } from '../engine/sceneState';
+import { parseAction } from '../engine/creature';
 import { attackSteps } from '../engine/multiattack';
 import { applyEffects, sourceModifier, spellEffectChoice } from '../engine/playEffects';
 import { roundsOf, withRounds } from '../engine/playCombat';
@@ -140,7 +151,9 @@ export default function useSceneActions({ play, cast }) {
   };
 
   /** O seletor de efeitos na página (SceneOverlays); resolve com o causador escolhido, ou null. */
-  const pickEffectSource = (heading) => new Promise((resolve) => setEffectPick({ heading, resolve }));
+  const pickEffectSource = (heading) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'effect' }));
+  /** O seletor de condições na página; resolve com o nome escolhido, ou null. */
+  const pickCondition = (heading) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'condition' }));
   const closeEffectPick = (source) => {
     effectPick?.resolve(source);
     setEffectPick(null);
@@ -150,24 +163,17 @@ export default function useSceneActions({ play, cast }) {
     let draft = null;
     let res;
     for (;;) {
-      res = await askPlayer({
-        name: group.name,
-        combat: state.combat.on,
-        initiative: state.initiative[group.id] ?? null,
-        targets: targets.filter((t) => t.key !== group.id),
-        draft,
-      });
-      if (!res?.pickEffect) break;
-      const source = await pickEffectSource(`What did ${group.name} put on the targets?`);
-      draft = { ...res.draft, effect: source ?? res.draft.effect, text: res.draft.text || source?.name || '' };
+      res = await askPlayer({ name: group.name, player: group, actions: api, combat: state.combat.on, initiative: state.initiative[group.id] ?? null, draft });
+      if (!res?.pick) break;
+      const heading = `What did ${group.name} put on the targets?`;
+      const got = res.pick === 'condition' ? await pickCondition(heading) : await pickEffectSource(heading);
+      const item = got ? (res.pick === 'condition' ? { kind: 'condition', name: got } : { kind: 'effect', name: got.name, source: got }) : null;
+      const composer = res.draft.composer;
+      draft = { ...res.draft, composer: { ...composer, effects: item ? [...composer.effects, item] : composer.effects } };
     }
     if (!res) return;
     if (res.initiative != null) play.record(playerInitiativeEvent({ group: group.id, name: group.name, value: res.initiative }));
-    if (!res.log) return;
-    const effect = res.log.effect ? await effectModifier(res.log.effect) : null;
-    const save = res.log.save;
-    const withSave = save ? res.log.targets.map((t) => (t.member ? { ...t, saveBonus: saveBonusOf(cast.byId.get(t.member.replace(/#\d+$/, ''))?.stats, save.ability) } : t)) : res.log.targets;
-    play.record(playerNoteEvent({ state: play.state, player: group.name, ...res.log, targets: withSave, effect }));
+    if (res.log) await applyPlayer(group, res.log);
   };
 
   /** O modificador de um causador de efeito: o curado da magia, ou o efeito próprio preenchido (null se o mestre desistir). */
@@ -355,5 +361,61 @@ export default function useSceneActions({ play, cast }) {
     return group ? cast.memberName(group, member) : member;
   };
 
-  return { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin };
+  const groupOf = (member) => cast.byId.get(String(member).replace(/#\d+$/, ''));
+  /** Os alvos do turno de um jogador: os outros jogadores pelo nome, os membros vivos com a CA e o PV. */
+  const playerTargets = (player) => targets.filter((t) => t.key !== player.id).map((t) => {
+    if (!t.member) return t;
+    const g = groupOf(t.member);
+    const ac = g?.stats ? memberEffective(g.stats, memberView(state, t.member, g.max)).ac ?? g.ac : g?.ac;
+    return { ...t, ac: ac ?? null };
+  });
+  /** A última CD que o mestre anotou para o jogador nesta cena. */
+  const lastDc = (player) => lastPlayerDc(play.doc, player.id);
+  /** A Legendary Resistance de um membro: a chave do uso e quantos sobram (null sem ela). */
+  const resistanceOf = (member) => {
+    const g = groupOf(member);
+    const index = (g?.stats?.traits ?? []).findIndex((tr) => /^Legendary Resistance/i.test(tr.name) && parseAction(tr).perDay);
+    if (index < 0) return null;
+    const key = `day:traits:${index}`;
+    const left = parseAction(g.stats.traits[index]).perDay - (memberView(state, member, g.max).spent[key] ?? 0);
+    return left > 0 ? { key, left } : null;
+  };
+  /** Rola a salvaguarda de cada alvo e pergunta a Legendary Resistance de quem falha com usos sobrando. */
+  const rollPlayerSaves = async (list, ability, dc) => {
+    const withBonus = list.map((t) => ({ ...t, saveBonus: saveBonusOf(groupOf(t.member)?.stats, ability) }));
+    const out = playerSaves({ state, targets: withBonus, ability, dc });
+    for (const t of withBonus) {
+      const r = out[t.member];
+      const lr = r && !r.saved ? resistanceOf(t.member) : null;
+      if (!lr) continue;
+      const use = await ask({
+        title: 'Use Legendary Resistance?',
+        message: `${t.name} fails the ${ability.toUpperCase()} save (${r.total} against DC ${dc}). ${lr.left} ${lr.left === 1 ? 'use' : 'uses'} left today.`,
+        actions: [{ label: 'Let it fail', value: false }, { label: 'Use it', value: true, tone: 'primary' }],
+      });
+      if (use) out[t.member] = { ...r, lrKey: lr.key };
+    }
+    return out;
+  };
+  const resultOf = (player, log, effects) => playerResultEvent({
+    state, player: player.name, playerId: player.id, what: log.what, mode: log.mode, targets: log.targets,
+    damage: log.damage, save: log.save, outcomes: log.outcomes, effects,
+  });
+  /** As linhas que o turno do jogador vai gravar (a prévia). */
+  const previewPlayer = (player, log) => resultOf(player, log, log.effects.map((e) => ({ kind: e.kind, name: e.name }))).payload.lines;
+  /** Grava o turno do jogador: os efeitos viram modificadores do jogo como no "Add effect" da ficha. */
+  const applyPlayer = async (player, log) => {
+    const effects = [];
+    for (const e of log.effects) {
+      if (e.kind === 'condition') effects.push({ kind: 'condition', name: e.name });
+      else {
+        const modifier = await effectModifier(e.source ?? { name: e.name });
+        if (modifier) effects.push({ kind: 'effect', name: modifier.label ?? e.name, modifier });
+      }
+    }
+    play.record(resultOf(player, log, effects));
+  };
+
+  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer };
+  return api;
 }

@@ -7,11 +7,9 @@
 //   - StartCombatPanel: a iniciativa de cada jogador antes do combate (o número que ele disse, ou
 //     vazio para "Roll for them", um d20 puro); os monstros e NPCs rolam sozinhos, menos os marcados "Not in the fight
 //     yet" (reforços, a fase seguinte, DDL-0384). Fecha com { players: { [grupo]: número|null }, waiting: [grupo] }.
-//   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o
-//     combate, e "Log what they did" (o que, um texto, os alvos, o dano e o tipo; com dano num
-//     monstro ou NPC, "Apply" tira os PV, com a salvaguarda de cada um quando pedida (atributo, CD, metade ou nada,
-//     DDL-0383); um efeito, posto nos monstros e NPCs alvo, DDL-0380). Fecha com
-//     { initiative } ou { log } (o log leva `effect`, o causador escolhido), ou { pickEffect, draft } para escolher o efeito.
+//   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o combate, e o turno
+//     dele no PlayerComposer (o mesmo do cartão da aba Turn, DDL-0389). Fecha com { initiative } e/ou { log }, ou
+//     { pick, draft } para escolher uma condição ou um efeito no seletor da página.
 //   - ApplyPanel: o "Apply to" do dano de um monstro: os alvos, o número (o da rolagem), o tipo e a
 //     salvaguarda de metade. Fecha com { members, amount, type, save }.
 //
@@ -32,20 +30,15 @@
 import { useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
-import ChoiceChips from '../common/ChoiceChips';
 import PanelFoot from '../common/PanelFoot';
 import SegmentedControl from '../common/SegmentedControl';
-import Toggle from '../common/Toggle';
 import { useDialogClose } from '../common/dialogContext';
 import AmountStepper from '../play/AmountStepper';
+import PlayerComposer from './PlayerComposer';
 import DamageTypePicker from '../play/DamageTypePicker';
-import { DAMAGE_TYPES } from '../../engine/playEffects';
 import panel from '../play/PlayPanels.module.css';
 
-const WHAT = [['Attack', 'Attack'], ['Spell', 'Spell'], ['Other', 'Other']];
 const SAVES = [['none', 'No save'], ['saved', 'Saved'], ['failed', 'Failed']];
-const SAVE_ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: a.toUpperCase() }));
-const ON_SAVE = [['half', 'Half damage'], ['none', 'No damage']];
 
 /** Os alvos em chips: cada um liga e desliga. */
 function TargetChips({ targets, chosen, onToggle }) {
@@ -103,92 +96,30 @@ export function StartCombatPanel({ players, creatures = [] }) {
 }
 
 /**
- * O painel curto do jogador: a iniciativa no combate e o que ele fez.
- * @param {{ name: string, combat: boolean, initiative: number|null, targets: object[], draft?: object|null }} props
+ * O painel do jogador: a iniciativa (durante o combate) e o turno dele no PlayerComposer (DDL-0389).
+ * @param {{ player: object, actions: object, combat: boolean, initiative: number|null, draft?: object|null }} props
  */
-export function PlayerPanel({ name, combat, initiative, targets, draft = null }) {
+export function PlayerPanel({ player, actions, combat, initiative, draft = null }) {
   const close = useDialogClose();
   const [init, setInit] = useState(draft?.init ?? (initiative == null ? '' : String(initiative)));
-  const [what, setWhat] = useState(draft?.what ?? 'Attack');
-  const [text, setText] = useState(draft?.text ?? '');
-  const [chosen, setChosen] = useState(draft?.chosen ?? []);
-  const [amount, setAmount] = useState(draft?.amount ?? '');
-  const [type, setType] = useState(draft?.type ?? '');
-  const [apply, setApply] = useState(draft?.apply ?? true);
-  const [effect, setEffect] = useState(draft?.effect ?? null);
-  const [saving, setSaving] = useState(draft?.saving ?? false);
-  const [ability, setAbility] = useState(draft?.ability ?? 'dex');
-  const [dc, setDc] = useState(draft?.dc ?? '15');
-  const [onSave, setOnSave] = useState(draft?.onSave ?? 'half');
-  const dcN = Math.trunc(Number(dc) || 0);
-  const n = Math.max(0, Math.trunc(Number(amount) || 0));
-  const toggle = (key) => setChosen((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
-  const hitsCreature = chosen.some((k) => targets.find((t) => t.key === k)?.member);
   const initChanged = combat && init !== '' && Math.trunc(Number(init)) !== initiative;
-  const hasLog = text.trim() || chosen.length || n > 0 || effect;
-
   return (
-    <form
-      className={panel.form}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!hasLog && !initChanged) return;
-        close({
-          ...(initChanged ? { initiative: Math.trunc(Number(init)) } : {}),
-          ...(hasLog ? { log: { what, text: text.trim(), targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, apply: apply && hitsCreature, ...(effect && hitsCreature ? { effect } : {}), ...(saving && apply && hitsCreature && n > 0 && dcN > 0 ? { save: { ability, dc: dcN, onSave } } : {}) } } : {}),
-        });
-      }}
-    >
+    <div className={panel.form}>
       {combat && (
         <div className={panel.field}>
           <span className={panel.label}>Initiative</span>
-          <AmountStepper value={init} onChange={setInit} label={`${name} initiative`} min={null} autoFocus={false} />
+          <AmountStepper value={init} onChange={setInit} label={`${player.name} initiative`} min={null} autoFocus={false} />
         </div>
       )}
-      <div className={panel.field}>
-        <span className={panel.label}>Log what they did</span>
-        <SegmentedControl block ariaLabel="What they did" value={what} onChange={setWhat} options={WHAT} />
-        <input className={panel.input} value={text} placeholder="Longsword, Fireball, hid behind the cart..." aria-label="What they did, in words" onChange={(e) => setText(e.target.value)} />
-      </div>
-      {targets.length > 0 && (
-        <div className={panel.field}>
-          <span className={panel.label}>Targets</span>
-          <TargetChips targets={targets} chosen={chosen} onToggle={toggle} />
-        </div>
-      )}
-      <div className={panel.field}>
-        <span className={panel.label}>Damage (optional)</span>
-        <AmountStepper value={amount} onChange={setAmount} jumps={[5, 10]} label="Damage" autoFocus={false} />
-        {n > 0 && <DamageTypePicker types={DAMAGE_TYPES} value={type} onChange={(t) => setType(t === type ? '' : t)} />}
-        {n > 0 && hitsCreature && <Toggle checked={apply} onChange={setApply} label="Take it from the creatures' hit points" />}
-        {n > 0 && hitsCreature && apply && <Toggle checked={saving} onChange={setSaving} label="Each creature makes a saving throw" hint="The app rolls each one's save, with its conditions" />}
-      </div>
-      {n > 0 && hitsCreature && apply && saving && (
-        <div className={panel.field}>
-          <span className={panel.label}>Saving throw</span>
-          <ChoiceChips clearable={false} ariaLabel="Save ability" options={SAVE_ABILITIES} value={ability} onChange={setAbility} />
-          <SegmentedControl block ariaLabel="On a successful save" value={onSave} onChange={setOnSave} options={ON_SAVE} />
-        </div>
-      )}
-      {n > 0 && hitsCreature && apply && saving && (
-        <div className={panel.field}>
-          <span className={panel.label}>Save DC</span>
-          <AmountStepper value={dc} onChange={setDc} label="Save DC" autoFocus={false} />
-        </div>
-      )}
-      <div className={panel.field}>
-        <span className={panel.label}>Effect (optional)</span>
-        <div className={panel.chips}>
-          {effect
-            ? <Chip onRemove={() => setEffect(null)}>{effect.name}</Chip>
-            : <Chip add onClick={() => close({ pickEffect: true, draft: { init, what, text, chosen, amount, type, apply, effect, saving, ability, dc, onSave } })}>Effect</Chip>}
-        </div>
-        {effect && !hitsCreature && <span className={panel.note}>Pick a monster or NPC as a target to put the effect on it.</span>}
-      </div>
-      <PanelFoot>
-        <Button type="submit" variant="primary" disabled={!hasLog && !initChanged}>{hasLog ? 'Add to history' : 'Save'}</Button>
-      </PanelFoot>
-    </form>
+      <PlayerComposer
+        player={player}
+        actions={actions}
+        initial={draft?.composer ?? null}
+        extraDirty={initChanged}
+        onPick={(kind, composer) => close({ pick: kind, draft: { init, composer } })}
+        onDone={(log) => close({ ...(initChanged ? { initiative: Math.trunc(Number(init)) } : {}), ...(log ? { log } : {}) })}
+      />
+    </div>
   );
 }
 

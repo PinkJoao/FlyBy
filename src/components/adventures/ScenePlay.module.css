@@ -8,6 +8,9 @@
  *     iniciativa (InitiativeStrip). .stripHp, .stripBars, .stripBar, .barOk, .barMid, .barLow, .stripDot: as barras de
  *     PV e o ponto de condição da faixa da aba Turn (DDL-0388).
  *   .card, .cardTitle, .reading, .notes: o card Setting.
+ *   .composer, .saveRow, .targetRows, .targetRow, .targetName, .damageLine, .damageTop, .preview, .previewLine: o turno do
+ *     jogador (PlayerComposer, DDL-0389): a coluna, a CD com o sucesso, a linha de cada alvo (acerto e cobertura), cada
+ *     linha de dano e a prévia.
  *   .turn, .turnCard, .turnActive, .turnHead, .turnName, .waitList: a aba Turn (TurnTab, DDL-0388): a coluna, o cartão de
  *     cada lugar (o do centro com a borda de accent), a cabeça dos cartões de jogador e de espera, a lista de espera.
  *   .panel: o conteúdo das abas.
@@ -150,6 +153,76 @@
 
 .stripName {
   white-space: nowrap;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.saveRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.targetRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.targetRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.targetName {
+  flex: 1 1 100%;
+  color: var(--text-h);
+}
+
+.damageLine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.damageTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.preview {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3);
+  border-style: dashed;
+}
+
+.previewLine {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.turnHead button.initBadge {
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .turn {

@@ -22,6 +22,7 @@ import D20Overlay from '../../dice3d/D20Overlay';
 import DiceTrayOverlay from '../../dice3d/DiceTrayOverlay';
 import SelectorPanel from '../../selector/SelectorPanel';
 import effectSourceEntity from '../../selector/entities/effectSource';
+import conditionEntity from '../../selector/entities/condition';
 import { useData } from '../../data/dataContext';
 
 /** O causador escolhido só com o que o efeito precisa. */
@@ -39,11 +40,11 @@ export default function SceneOverlays({ actions }) {
         : <DiceTrayOverlay key={r.event.id} show={r.show} onDone={actions.closeRoll} />)}
       {pick && (
         <SelectorPanel
-          entity={effectSourceEntity}
+          entity={pick.kind === 'condition' ? conditionEntity : effectSourceEntity}
           db={db}
           currentId={null}
           heading={pick.heading}
-          onSelect={(source) => actions.closeEffectPick(sourceOf(source))}
+          onSelect={(source) => actions.closeEffectPick(pick.kind === 'condition' ? source.name : sourceOf(source))}
           onClose={() => actions.closeEffectPick(null)}
         />
       )}

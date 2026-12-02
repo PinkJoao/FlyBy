@@ -4,8 +4,8 @@
 // O QUE FAZ
 //   O combate numa aba da cena (docs/DM-COMBAT-MODE-PROPOSAL.md, v2): a faixa de iniciativa com o PV de cada
 //   membro e, embaixo, o Carousel comum com um cartão por lugar da ordem, o da vez no centro. O cartão de um
-//   monstro ou NPC é a CreatureSheet no arranjo de turno; o de um jogador, o nome, a iniciativa e "Log what
-//   they did" (o painel curto de hoje; o cartão crescido é a fase CM2); no fim, "Not in the fight yet", os
+//   monstro ou NPC é a CreatureSheet no arranjo de turno; o de um jogador, o nome, a iniciativa (o toque abre o painel
+//   dele) e o PlayerComposer aberto (CM2, DDL-0389); no fim, "Not in the fight yet", os
 //   grupos fora da ordem com o "Join combat". Deslizar ou tocar a faixa só ESPIA: a vez muda pelo Next turn.
 //
 // FUNÇÕES
@@ -29,6 +29,7 @@ import Button from '../common/Button';
 import Carousel from '../common/Carousel';
 import Tag from '../common/Tag';
 import CreatureSheet from './CreatureSheet';
+import PlayerComposer from './PlayerComposer';
 import InitiativeStrip from './InitiativeStrip';
 import { memberView } from '../../engine/sceneState';
 import { TUT } from '../../tutorial/anchors';
@@ -41,18 +42,19 @@ function unitGroup(cast, unit) {
   return { group, at };
 }
 
-/** O cartão de um jogador: o nome, a iniciativa e o registro do que ele fez. */
+/** O cartão de um jogador: o nome, a iniciativa (que abre o painel dele) e o turno no PlayerComposer. */
 function PlayerCard({ unit, state, actions, turn, cls }) {
   return (
     <div className={cls}>
       <div className={styles.turnHead}>
-        <span className={styles.initBadge}>{state.initiative[unit.id] ?? '-'}</span>
+        <button type="button" className={styles.initBadge} onClick={() => actions.openPlayer(unit)} title="Change the initiative" aria-label={`Initiative ${state.initiative[unit.id] ?? 'not set'}: change`}>
+          {state.initiative[unit.id] ?? '-'}
+        </button>
         <span className={styles.turnName}>{unit.name}</span>
         <Tag>Player</Tag>
         {turn && <Tag tone="accent">Turn</Tag>}
       </div>
-      <p className={styles.muted}>The player rolls on their side. Log what they did: the targets, the damage, a saving throw or an effect.</p>
-      <Button variant="primary" onClick={() => actions.openPlayer(unit)}>Log what they did</Button>
+      <PlayerComposer player={unit} actions={actions} onDone={(log) => (log ? actions.applyPlayer(unit, log) : null)} />
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
   rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent, damageRollEvent, memberRollEffects,
   exhaustionEvent, memberEffective, splitEvent, rejoinEvent, concentrationEvent, concentrationSaveEvent, concentratingOn,
   incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf, joinCombatEvent, leaveCombatEvent, carryOverEvent, isFresh, memberOf,
+  playerSaves, playerResultEvent, lastPlayerDc,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -287,6 +288,68 @@ describe('player notes', () => {
     s = apply(s, e);
     expect(memberView(s, 'm:Ogre|XMM#1', 59).current).toBe(51);
     expect(e.payload.lines).toEqual(['Longsword', 'Targets: Ogre 1, Bram', '8 slashing damage', 'Ogre 1: 8 damage, 59 to 51 HP']);
+  });
+});
+
+describe('the turn of a player (DDL-0389)', () => {
+  const ogre1 = { member: 'o1', name: 'Ogre 1', max: 59, defenses: { resist: ['thunder'] } };
+  const ogre2 = { member: 'o2', name: 'Ogre 2', max: 59, defenses: {} };
+
+  it('an attack hits or misses each target; each damage line meets the defenses on its own', () => {
+    let s = emptySceneState();
+    const e = playerResultEvent({
+      state: s, player: 'Bram', what: 'Booming Blade', mode: 'attack', targets: [ogre1, ogre2],
+      damage: [{ amount: 12, type: 'slashing' }, { amount: 5, type: 'thunder' }],
+      outcomes: { o1: { hit: 'hit' }, o2: { hit: 'miss' } },
+      effects: [{ kind: 'effect', name: 'Booming Blade', modifier: { label: 'Booming Blade', notes: ['If it moves: 2d8 thunder'] } }],
+    });
+    s = apply(s, e);
+    expect(memberView(s, 'o1', 59).current).toBe(45);
+    expect(memberView(s, 'o2', 59).current).toBe(59);
+    expect(memberView(s, 'o1', 59).effects).toEqual(['Booming Blade']);
+    expect(memberView(s, 'o2', 59).effects).toEqual([]);
+    expect(e.label).toBe('Bram: Booming Blade');
+    expect(e.payload.lines).toEqual([
+      'Ogre 1: hit; 12 slashing + 2 thunder (resisted) = 14 damage, 59 to 45 HP; Booming Blade',
+      'Ogre 2: miss',
+    ]);
+  });
+
+  it('a save rolls for each target (cover on DEX), halves on a success and puts the effect only on a failure', () => {
+    let s = emptySceneState();
+    const targets = [{ ...ogre1, saveBonus: -1 }, { ...ogre2, saveBonus: -1, cover: 5 }];
+    const outcomes = playerSaves({ state: s, targets, ability: 'dex', dc: 15, rng: rngOf([7, 11]) });
+    expect(outcomes.o1.saved).toBe(false);
+    expect(outcomes.o2).toMatchObject({ saved: true, total: 15 });
+    const e = playerResultEvent({
+      state: s, player: 'Aria', playerId: 'p:a', what: 'Fireball', mode: 'save', targets,
+      damage: [{ amount: 28, type: 'fire' }], save: { ability: 'dex', dc: 15, onSave: 'half' }, outcomes,
+      effects: [{ kind: 'condition', name: 'Prone' }],
+    });
+    s = apply(s, e);
+    expect(memberView(s, 'o1', 59)).toMatchObject({ current: 31, conditions: ['Prone'] });
+    expect(memberView(s, 'o2', 59)).toMatchObject({ current: 45, conditions: [] });
+    let doc = createSceneDoc('s1');
+    doc = recordEvent(doc, e).doc;
+    expect(lastPlayerDc(doc, 'p:a')).toBe(15);
+    expect(lastPlayerDc(doc, 'p:b')).toBe(null);
+  });
+
+  it('Legendary Resistance spends a use and counts as a success; an incapacitating condition ends concentration', () => {
+    let s = emptySceneState();
+    s = apply(s, { id: 'c', at: '', kind: 'note', label: '', ops: [{ op: 'concentration', member: 'o2', value: { name: 'Bless' } }], payload: {} });
+    const e = playerResultEvent({
+      state: s, player: 'Aria', what: 'Hold Monster', mode: 'save', targets: [ogre1, ogre2],
+      save: { ability: 'wis', dc: 15, onSave: 'none' },
+      outcomes: { o1: { saved: false, line: 'Ogre 1: WIS save 9 vs DC 15, failed', lrKey: 'day:traits:0' }, o2: { saved: false, line: 'Ogre 2: WIS save 4 vs DC 15, failed' } },
+      effects: [{ kind: 'condition', name: 'Paralyzed' }],
+    });
+    s = apply(s, e);
+    expect(memberView(s, 'o1', 59).conditions).toEqual([]);
+    expect(memberView(s, 'o1', 59).spent['day:traits:0']).toBe(1);
+    expect(memberView(s, 'o2', 59).conditions).toEqual(['Paralyzed']);
+    expect(memberView(s, 'o2', 59).concentration).toBe(null);
+    expect(e.payload.lines[1]).toContain('Legendary Resistance: saved');
   });
 });
 

@@ -10,11 +10,16 @@
  *   .chips: as imagens do mundo em Chips, com "+ Image".
  *   .field, .label, .text, .reading: um campo de texto, ou o texto lido (a cena em Play, SceneTabs).
  *   .party, .player, .input: a lista do grupo (nome e nível).
+ *   .start: o que fica no começo da linha numa coluna esticada (o botão Wants, knows, offers do Cast, DDL-0398).
  *
  * DECISÕES E ARMADILHAS
  *   - .field, .label, .text e .input são os da Biography da ficha por `composes` (DDL-0372): uma cópia tinha se
  *     afastado (o rótulo, o tamanho da fonte, a borda do foco).
  * -------------------------------------------------------------------------- */
+
+.start {
+  align-self: flex-start;
+}
 
 .stack {
   display: flex;

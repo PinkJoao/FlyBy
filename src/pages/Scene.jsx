@@ -218,7 +218,7 @@ export default function Scene() {
           <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Scene sections" stick dock data-tour={TUT.SCENE_TABS} />
           <div className={styles.panel}>
             {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}
-            {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} saveNow={saveNow} />}
+            {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} update={update} saveNow={saveNow} />}
             {tab === 'Treasure' && <TreasureTab scene={scene} play={play} saveNow={saveNow} />}
           </div>
         </>

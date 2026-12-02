@@ -55,7 +55,7 @@
 //     de um monstro na cena do mestre (DDL-0369). Os cards da cena usam as linhas do `payload.lines` no dano
 //     e no combate (e no Cast de uma magia do monstro, DDL-0379, e nos testes e ataques, como o "also uses" do
 //     Multiattack, DDL-0383), e três tipos novos: recharge, legendary e note
-//     (o que o mestre anotou de um jogador).
+//     (o que o mestre anotou de um jogador). A atitude e a Influence da cena (DDL-0397, DDL-0398) mostram as linhas também.
 //   - O card do DANO e da CURA tem "Reroll dice" quando há o que rolar de novo
 //     (`live.canRerollDice`, `live.onRerollDice`, DDL-0215).
 //   - O card do TESTE e do ATAQUE tem "Reroll" (DDL-0214): rola de novo pela regra de uma
@@ -113,6 +113,7 @@ const KIND_LABEL = {
   legendary: 'Legendary',
   note: 'Player',
   attitude: 'Attitude',
+  influence: 'Influence',
 };
 
 const CRIT_KINDS = new Set(['attack', 'damageRoll', 'use']);
@@ -256,6 +257,8 @@ function detailOf(event) {
       if (p.asked != null) lines.push(`Asked for ${Math.abs(p.asked)}, only ${Math.abs(p.delta)} possible`);
       break;
     case 'modifier':
+    case 'attitude':
+    case 'influence':
       for (const l of p.lines ?? []) if (typeof l === 'string') lines.push(l);
       break;
     default:

@@ -7,6 +7,7 @@
  *   .head, .name: a linha do nome (o nome é o botão que abre a ficha), a etiqueta e a CA.
  *   .foot: a linha de baixo, o alternador e os botões (que descem para a linha seguinte quando não cabem).
  *   .actions: os botões do cartão, à direita.
+ *   .talk, .talkRow: o que a criatura quer, sabe e oferece, o rótulo à esquerda e o texto ao lado (DDL-0398).
  *
  * DECISÕES E ARMADILHAS
  *   - O título segue o `.label` das abas da aventura (o tamanho e o peso dos rótulos de seção).
@@ -69,6 +70,30 @@
 }
 .name:hover {
   color: var(--accent);
+}
+
+.talk {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--fs-meta);
+}
+
+.talkRow {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.talkRow dt {
+  color: var(--text-muted);
+}
+
+.talkRow dd {
+  margin: 0;
+  color: var(--text);
+  white-space: pre-line;
 }
 
 .foot {

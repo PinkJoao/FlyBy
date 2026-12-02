@@ -5,7 +5,7 @@
 //   Prova o redutor, os grupos do elenco, a ordem de iniciativa, as condições na rolagem, o dano com
 //   defesas e temporário, o começo do turno (recarga e lendárias), o fim do combate, a concentração (DDL-0378)
 //   e a salvaguarda de cada alvo no registro do jogador (DDL-0383), os reforços, a troca de fase e o NPC entre cenas
-//   (DDL-0384), e a atitude de cada grupo (DDL-0397).
+//   (DDL-0384), a atitude de cada grupo (DDL-0397) e a Influence (DDL-0398).
 //
 // FUNÇÕES
 //   apply(state, event): aplica um evento; rngOf(values): dados fixos.
@@ -24,7 +24,7 @@ import {
   exhaustionEvent, memberEffective, splitEvent, rejoinEvent, concentrationEvent, concentrationSaveEvent, concentratingOn,
   incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf, joinCombatEvent, leaveCombatEvent, carryOverEvent, isFresh, memberOf,
   playerSaves, playerResultEvent, lastPlayerDc, offTurnReminders, repeatSaveEvent, pendingConcentrationChecks, combatSummary,
-  groupAttitude, isFoe, peopleOf, attitudeEvent,
+  groupAttitude, isFoe, peopleOf, attitudeEvent, influenceDc, influenceMode, influenceEvent, influenceFailures,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -88,6 +88,30 @@ describe('attitude (DDL-0397)', () => {
     const doc = { baseline: emptySceneState(), events: [], cursor: 0 };
     const sum = combatSummary({ doc, state: s, groups: groups.map((g) => ({ ...g, max: g.kind === 'monster' ? 11 : 9, xp: 50 })) });
     expect(sum.fallen.map((f) => [f.name, f.xp])).toEqual([['Goblin 1', 50], ['Bandit', 0]]);
+  });
+});
+
+describe('influence (DDL-0398)', () => {
+  const [mira] = sceneGroups({ participants: [{ kind: 'npc', ref: 'x', wants: 'Quiet streets' }] }, { party: [] }, npcs);
+
+  it('carries what the creature wants into the group, and the default DC and mode of the XPHB', () => {
+    expect(mira.talk).toEqual({ wants: 'Quiet streets' });
+    expect(influenceDc({ int: 11 })).toBe(15);
+    expect(influenceDc({ int: 18 })).toBe(18);
+    expect(influenceDc(null)).toBe(15);
+    expect([influenceMode('friendly'), influenceMode('indifferent'), influenceMode('hostile')]).toEqual(['advantage', null, 'disadvantage']);
+  });
+
+  it('records the attempt and reads back the ways that failed, until one of them succeeds', () => {
+    const fail = influenceEvent({ group: mira, player: 'Aria', skill: 'Intimidation', dc: 15, total: 9, success: false });
+    expect(fail.label).toBe('Aria: Influence Mira');
+    expect(fail.payload.lines).toEqual(['Intimidation 9 vs DC 15', 'Failed: wait 24 hours before trying this way again']);
+    let { doc } = recordEvent(createSceneDoc('s'), fail);
+    ({ doc } = recordEvent(doc, influenceEvent({ group: mira, player: 'Bram', skill: 'Persuasion', dc: 15, success: false })));
+    expect(influenceFailures(doc, mira)).toEqual(['Intimidation', 'Persuasion']);
+    ({ doc } = recordEvent(doc, influenceEvent({ group: mira, player: 'Bram', skill: 'Persuasion', dc: 15, total: 18, success: true })));
+    expect(influenceFailures(doc, mira)).toEqual(['Intimidation']);
+    expect(influenceFailures(undoEvent(doc).doc, mira)).toEqual(['Intimidation', 'Persuasion']);
   });
 });
 

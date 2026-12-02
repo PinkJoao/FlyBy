@@ -58,6 +58,8 @@
 //     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
 //     groupAttitude(state, group), isFoe(state, group), peopleOf(state, groups), attitudeEvent(opts): a atitude de um grupo
 //       agora (a do jogo, ou a de entrada), se ele é inimigo, quem vai na seção People, e a troca dela (DDL-0397).
+//     INFLUENCE_CHECKS, influenceDc(raw), influenceMode(attitude), influenceEvent(opts), influenceFailures(doc, group): a ação
+//       Influence do XPHB (as abordagens, a CD padrão do bloco, a vantagem pela atitude, o card e as abordagens que falharam; DDL-0398).
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
 //       NPC alvo e um efeito neles).
 //     playerSaves(opts): as salvaguardas dos alvos do turno de um jogador, roladas antes de aplicar (a prévia mostra).
@@ -75,6 +77,10 @@
 //     `attitude`, que guarda só a troca. É ela que monta a cena: inimigo é quem está Hostile (o tile Foes, o XP), e People é
 //     quem não está, MAIS quem entrou não hostil e azedou (fica ali com "Roll initiative", não some da seção). Todos rolam
 //     iniciativa ao começar o combate, aliado também; o XP do resumo do fim conta só quem caiu Hostile.
+//   - A Influence (DDL-0398): o jogador rola o teste do lado dele e diz o total (S3, DDL-0364); o mestre grava passou ou
+//     falhou. A CD padrão é 15 ou a INT do bloco, a maior; a atitude dá vantagem (Friendly) ou desvantagem (Hostile), o que o
+//     app LEMBRA ao mestre, sem rolar nada. O evento não tem op: a falha é lida de volta do histórico (influenceFailures),
+//     como a CD do jogador (lastPlayerDc); o XPHB diz esperar 24 horas para tentar do mesmo jeito, e o app não conta o tempo.
 //   - O card "Combat ends" leva o resumo em `payload.summary` (DDL-0392). ATENÇÃO: `ended` no payload de um card de
 //     combate é a LISTA dos efeitos que acabaram (o PlayHistory a percorre); um `ended: true` quebrava o histórico.
 //   - O turno do jogador (playerResultEvent, DDL-0389): o jogador rola o ataque e o dano do lado dele; o mestre diz por
@@ -163,7 +169,7 @@ import { makeEvent } from './playState';
 import { spellRecharges } from './creatureSpells';
 import { attackSteps } from './multiattack';
 import { bonusParts, d20Options, rngFor } from './playActions';
-import { ATTITUDES, attitudeOf as entryAttitude } from '../schema/adventure';
+import { ATTITUDES, attitudeOf as entryAttitude, talkOf } from '../schema/adventure';
 
 const PART_LABEL = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
 
@@ -326,6 +332,53 @@ export function attitudeEvent({ state, group, value, now = new Date() }) {
   }, now);
 }
 
+/** As abordagens da Influence (a tabela Influence Checks do XPHB): a perícia e o que ela é. */
+export const INFLUENCE_CHECKS = [
+  { skill: 'Persuasion', what: 'Persuading a creature that understands you' },
+  { skill: 'Deception', what: 'Deceiving a creature that understands you' },
+  { skill: 'Intimidation', what: 'Intimidating a creature' },
+  { skill: 'Performance', what: 'Amusing a creature' },
+  { skill: 'Animal Handling', what: 'Gently coaxing a Beast or Monstrosity' },
+];
+
+/** A CD padrão da Influence: 15 ou a Inteligência da criatura, a maior. */
+export function influenceDc(raw) {
+  return Math.max(15, Math.trunc(num(raw?.int)));
+}
+
+/** A vantagem ou a desvantagem do teste pela atitude (Friendly e Hostile no glossário do XPHB), ou null. */
+export function influenceMode(attitude) {
+  return attitude === 'friendly' ? 'advantage' : attitude === 'hostile' ? 'disadvantage' : null;
+}
+
+/**
+ * Uma tentativa de Influence: quem tentou, a abordagem, a CD, o total dito (se houver) e se passou.
+ * @param {{ group: object, player: string, skill: string, dc: number, total?: number|null, success: boolean, now?: Date }} opts
+ */
+export function influenceEvent({ group, player, skill, dc, total = null, success, now = new Date() }) {
+  const roll = `${skill}${total == null ? '' : ` ${total}`} vs DC ${dc}`;
+  return makeEvent('influence', {
+    label: `${player ? `${player}: ` : ''}Influence ${group.name}`,
+    ops: [],
+    payload: {
+      lines: [roll, success ? 'Succeeded: they do as urged' : 'Failed: wait 24 hours before trying this way again'],
+      influence: { group: group.id, skill, dc, total, success },
+    },
+  }, now);
+}
+
+/** As abordagens que falharam com um grupo nesta cena (lidas do histórico até o cursor), sem repetir. */
+export function influenceFailures(doc, group) {
+  const failed = [];
+  for (const e of (doc?.events ?? []).slice(0, doc?.cursor ?? 0)) {
+    const inf = e.payload?.influence;
+    if (!inf || inf.group !== group.id) continue;
+    const rest = failed.filter((s) => s !== inf.skill);
+    failed.splice(0, failed.length, ...(inf.success ? rest : [...rest, inf.skill]));
+  }
+  return failed;
+}
+
 /** Aplica todas as operações de um evento. */
 export function applySceneEvent(state, event) {
   return (event?.ops ?? []).reduce(applySceneOp, state);
@@ -369,11 +422,11 @@ export function sceneGroups(scene, adventure, npcs = []) {
       const npc = npcs.find((n) => n.id === p.ref);
       if (!npc) continue;
       const id = `n:${npc.id}`;
-      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, attitude: entryAttitude(p), members: [`${id}#1`] });
+      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, attitude: entryAttitude(p), talk: talkOf(p), members: [`${id}#1`] });
     } else if (p.kind === 'monster') {
       const id = `m:${p.ref.name}|${p.ref.source}`;
       const count = Math.max(1, num(p.count) || 1);
-      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, attitude: entryAttitude(p), members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
+      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, attitude: entryAttitude(p), talk: talkOf(p), members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
     }
   }
   return groups;

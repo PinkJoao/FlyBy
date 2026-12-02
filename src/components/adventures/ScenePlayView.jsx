@@ -11,7 +11,8 @@
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
 //     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
 //   - as abas Scene (só com gente que não é inimiga: a seção People do ScenePeople, DDL-0397) | Combatants | Setting |
-//     History | Treasure (o Setting, o texto para ler e as DM notes, é o SettingTab do
+//     History | Treasure; no cartão de cada pessoa, o "Influence" abre o askInfluence e grava o influenceEvent (DDL-0398)
+//     (o Setting, o texto para ler e as DM notes, é o SettingTab do
 //     Build só para ler; antes era um card sempre aberto que empurrava tudo para baixo, DDL-0393); a partir de 1140 px o histórico sai das abas e vira a coluna ao
 //     lado, como o histórico da ficha; enquanto o combate dura, a aba Turn entra na frente (TurnTab, o modo de
 //     combate, DDL-0388);
@@ -62,8 +63,10 @@ import SceneLog from './SceneLog';
 import { SettingTab, TreasureTab } from './SceneTabs';
 import ScenePeople, { HpLine } from './ScenePeople';
 import {
-  attitudeEvent, carryOverEvent, groupAttitude, isFoe, isFresh, memberOf, memberView, peopleOf, sceneConditionEvent, sceneEffectEvent, sceneOf,
+  attitudeEvent, carryOverEvent, groupAttitude, influenceDc, influenceEvent, influenceFailures, isFoe, isFresh, memberOf, memberView, peopleOf,
+  sceneConditionEvent, sceneEffectEvent, sceneOf,
 } from '../../engine/sceneState';
+import { askInfluence } from './sceneDialogs';
 import useNpcCarry from '../../hooks/useNpcCarry';
 import { roundsOf } from '../../engine/playCombat';
 import ConditionsCard from '../play/ConditionsCard';
@@ -295,6 +298,11 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
             onAttitude={(g, value) => play.record(attitudeEvent({ state, group: g, value }))}
             onOpen={onOpen}
             onRollInitiative={actions.startCombat}
+            failedOf={(g) => influenceFailures(play.doc, g)}
+            onInfluence={async (g) => {
+              const r = await askInfluence({ group: g, attitude: groupAttitude(state, g), players, dc: influenceDc(g.raw), failed: influenceFailures(play.doc, g) });
+              if (r) play.record(influenceEvent({ group: g, ...r }));
+            }}
           />
         )}
         {shown === 'Combatants' && (

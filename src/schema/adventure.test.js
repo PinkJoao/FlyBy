@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels, adventureFile, copyAdventureFile,
-  blankNpcBlock, attitudeOf, withAttitude,
+  blankNpcBlock, attitudeOf, withAttitude, talkOf,
 } from './adventure';
 import { creatureStats } from '../engine/creature';
 
@@ -89,6 +89,12 @@ describe('adventure schema', () => {
     expect(s.participants.map((p) => p.attitude)).toEqual(['indifferent', undefined, 'friendly', undefined]);
     expect(s.participants.map(attitudeOf)).toEqual(['indifferent', 'hostile', 'friendly', 'indifferent']);
     expect(withAttitude(s.participants[2], 'indifferent')).toEqual({ kind: 'npc', ref: 'n1' });
+  });
+
+  it('keeps what a participant wants, knows and offers, only when written (DDL-0398)', () => {
+    const s = migrateScene({ adventureId: 'a', participants: [{ kind: 'npc', ref: 'n1', wants: 'Quiet streets', knows: '  ', offers: 3 }] });
+    expect(s.participants[0]).toEqual({ kind: 'npc', ref: 'n1', wants: 'Quiet streets' });
+    expect(talkOf(s.participants[0])).toEqual({ wants: 'Quiet streets' });
   });
 
   it('creates a scene in the given order', () => {

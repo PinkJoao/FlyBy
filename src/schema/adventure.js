@@ -11,6 +11,7 @@
 //   participantOf(p), sceneItemOf(i): um participante ou item de cena válido, ou null.
 //   ATTITUDES, attitudeOf(p): as três atitudes do XPHB e a de um participante (a gravada, ou a padrão do tipo:
 //     monstro Hostile, NPC Indifferent; DDL-0397). withAttitude(p, attitude): o participante com outra atitude.
+//   TALK_FIELDS, talkOf(p): o que a criatura quer, sabe e oferece nesta cena (os textos não vazios; DDL-0398).
 //   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, o mundo e as imagens dele, as
 //     notas do mestre, o grupo, os monstros separados, datas).
 //   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364).
@@ -44,6 +45,8 @@
 //   - Participant.attitude (DDL-0397): `friendly`, `indifferent` ou `hostile`, a atitude com que a criatura ENTRA na cena,
 //     só no NPC e no monstro, e só gravada quando difere da padrão (monstro hostil, NPC indiferente): uma cena antiga sem
 //     o campo fica igual. A atitude durante o jogo é do documento de jogo (`attitudes` do sceneState).
+//   - Participant.wants / knows / offers (DDL-0398): o que o NPC ou o monstro quer, sabe e oferece NESTA cena (a mesma
+//     capitã sabe coisas diferentes em cenas diferentes); só os não vazios ficam gravados.
 //
 // DECISÕES E ARMADILHAS
 //   - O arquivo pode levar o histórico das cenas (`plays`, DDL-0380): a cópia troca o id da cena e as chaves dos NPCs
@@ -208,6 +211,14 @@ export function attitudeOf(p) {
   return p?.kind === 'monster' ? 'hostile' : 'indifferent';
 }
 
+/** O que uma criatura quer, sabe e oferece na cena. */
+export const TALK_FIELDS = ['wants', 'knows', 'offers'];
+
+/** Os textos de conversa não vazios de um participante. */
+export function talkOf(p) {
+  return Object.fromEntries(TALK_FIELDS.filter((k) => str(p?.[k]).trim()).map((k) => [k, p[k]]));
+}
+
 /** O participante com a atitude dele, gravada só quando não é a padrão do tipo. */
 export function withAttitude(p, attitude) {
   const plain = { ...p };
@@ -221,10 +232,10 @@ function participantOf(p) {
   if (p.kind === 'monster') {
     if (!p.ref || !str(p.ref.name)) return null;
     const count = Math.max(1, Math.floor(Number(p.count) || 1));
-    return withAttitude({ kind: 'monster', ref: { name: p.ref.name, source: str(p.ref.source) }, count }, p.attitude);
+    return withAttitude({ kind: 'monster', ref: { name: p.ref.name, source: str(p.ref.source) }, count, ...talkOf(p) }, p.attitude);
   }
   if (!str(p.ref)) return null;
-  return p.kind === 'npc' ? withAttitude({ kind: 'npc', ref: p.ref }, p.attitude) : { kind: p.kind, ref: p.ref };
+  return p.kind === 'npc' ? withAttitude({ kind: 'npc', ref: p.ref, ...talkOf(p) }, p.attitude) : { kind: p.kind, ref: p.ref };
 }
 
 /** Um item de cena válido, ou null. */

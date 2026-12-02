@@ -10,6 +10,7 @@
 //   askStartCombat(props), askPlayer(props), askApply(props): os três painéis.
 //   askPlayerAction(props): a janela por etapas de uma ação do jogador (PlayerActionPanel, DDL-0394), com o gasto no título.
 //   showCombatSummary(summary): o resumo do fim na janela de prévia; resolve 'treasure' ou 'done' (DDL-0392).
+//   askInfluence(props): a ação Influence sobre uma pessoa da cena (InfluencePanel, DDL-0398).
 //
 // DECISÕES E ARMADILHAS
 //   - Arquivo à parte por causa do react-refresh (um arquivo de componentes não exporta funções).
@@ -18,6 +19,7 @@
 import useDialogStore from '../../store/dialogStore';
 import { ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
 import PlayerActionPanel from './PlayerActionPanel';
+import InfluencePanel from './InfluencePanel';
 import { ECONOMY_NAME } from './composerDraft';
 
 /** Abre um painel num diálogo; resolve com o que o painel fechar, ou null. */
@@ -46,6 +48,11 @@ export function askPlayer({ name, ...props }) {
 /** A janela por etapas de uma ação do jogador; resolve { log }, { pick, scope, heading, draft } ou null. */
 export function askPlayerAction({ player, economy, ...props }) {
   return openPanel(`${player.name}: ${ECONOMY_NAME[economy] ?? 'Action'}`, <PlayerActionPanel player={player} economy={economy} {...props} />);
+}
+
+/** A Influence sobre uma pessoa da cena; resolve { player, skill, dc, total, success } ou null. */
+export function askInfluence({ group, ...props }) {
+  return openPanel(`Influence ${group.name}`, <InfluencePanel group={group} {...props} />);
 }
 
 /** O "Apply to" de um dano. */

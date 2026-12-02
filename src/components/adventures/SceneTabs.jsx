@@ -13,9 +13,12 @@
 //
 // FUNÇÕES
 //   SettingTab({ scene, play, update, saveNow }), CastTab({ scene, adventure, npcs, play,
-//   saveNow }), TreasureTab({ scene, play, saveNow }): as abas.
+//   update, saveNow }), TreasureTab({ scene, play, saveNow }): as abas.
+//   TalkNotes({ entry, name, onChange }): o que a criatura quer, sabe e oferece nesta cena, dobrado atrás de um botão
+//     (DDL-0398).
 //   monstersOf(scene): os participantes monstro; withMonsters(scene, list): a cena com outra lista.
-//   Dentro do CastTab: setAttitude(match, value), a atitude de um participante; foe(p), se ele conta no XP.
+//   Dentro do CastTab: setAttitude(match, value), a atitude de um participante; foe(p), se ele conta no XP;
+//   setTalk(entry, key, value), um texto de conversa (gravação adiada, como o texto do Setting).
 //   fmt(n): o número com separador de milhar; keyOf(r): "Nome|Fonte" de uma criatura ou item.
 //   XpStrip({ total, budget, hasTable }): a faixa do orçamento.
 //
@@ -30,6 +33,8 @@
 //   - Os cards usam o CSS da lista da Home e das abas da aventura (§6.4 do manual).
 //   - A atitude (DDL-0397): o XP da faixa soma só quem entra Hostile (o aliado não é encontro). O NPC escolhido vira um
 //     cartão com a atitude e o X; os outros NPCs ficam como Chips de pôr, como os monstros separados.
+//   - Wants / Knows / Offers (DDL-0398) ficam dobrados no cartão (três campos abertos em cada criatura empurravam o elenco
+//     para baixo); o botão diz quantos estão escritos, e abre sozinho quando algum já está.
 // -----------------------------------------------------------------------------
 
 import { TUT } from '../../tutorial/anchors';
@@ -50,7 +55,8 @@ import useBestiary from '../../hooks/useBestiary';
 import { useData } from '../../data/dataContext';
 import { budgetTable, creatureXp, difficulty, partyBudget } from '../../engine/encounterXp';
 import { applyCreaturePatch, patchFor } from '../../engine/creaturePatch';
-import { attitudeOf, withAttitude } from '../../schema/adventure';
+import { TALK_FIELDS, attitudeOf, talkOf, withAttitude } from '../../schema/adventure';
+import Collapse from '../common/Collapse';
 import AttitudeSwitch from './AttitudeSwitch';
 import tabs from './AdventureTabs.module.css';
 import roster from '../../pages/Home.module.css';
@@ -154,8 +160,40 @@ export function SettingTab({ scene, play, update, saveNow }) {
   );
 }
 
+const TALK_LABEL = { wants: 'Wants', knows: 'Knows', offers: 'Offers' };
+const TALK_HINT = { wants: 'What they are after here', knows: 'What they can tell, if convinced', offers: 'What they can give or trade' };
+
+/** O que a criatura quer, sabe e oferece nesta cena, dobrado atrás de um botão. */
+function TalkNotes({ entry, name, onChange }) {
+  const written = Object.keys(talkOf(entry)).length;
+  const [open, setOpen] = useState(written > 0);
+  return (
+    <>
+      <Button size="sm" variant="link" className={tabs.start} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        {`Wants, knows, offers${written ? ` (${written})` : ''}`}
+      </Button>
+      <Collapse open={open}>
+        <div className={tabs.stack}>
+          {TALK_FIELDS.map((k) => (
+            <label key={k} className={tabs.field}>
+              <span className={tabs.label}>{TALK_LABEL[k]}</span>
+              <AutoTextarea
+                className={tabs.text}
+                value={entry[k] ?? ''}
+                placeholder={TALK_HINT[k]}
+                aria-label={`${name}: ${TALK_LABEL[k]}`}
+                onChange={(e) => onChange(k, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      </Collapse>
+    </>
+  );
+}
+
 /** Quem está na cena, com o orçamento de XP. */
-export function CastTab({ scene, adventure, npcs, play, saveNow }) {
+export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
   const { db } = useData();
   const [picking, setPicking] = useState(false);
   const bestiary = useBestiary(true);
@@ -185,6 +223,8 @@ export function CastTab({ scene, adventure, npcs, play, saveNow }) {
     : null;
   /** A atitude de entrada de um participante (achado por `match`). */
   const setAttitude = (match, value) => saveNow({ participants: scene.participants.map((p) => (match(p) ? withAttitude(p, value) : p)) });
+  /** Um texto de conversa de um participante. */
+  const setTalk = (entry, key, value) => update({ participants: scene.participants.map((p) => (p === entry ? { ...p, [key]: value } : p)) });
 
   const setCount = (key, count) => saveNow({ participants: withMonsters(scene, monsters.map((p) => (keyOf(p.ref) === key ? { ...p, count } : p))) });
   const removeMonster = (key) => saveNow({ participants: withMonsters(scene, monsters.filter((p) => keyOf(p.ref) !== key)) });
@@ -228,6 +268,7 @@ export function CastTab({ scene, adventure, npcs, play, saveNow }) {
                       {play
                         ? <span className={`${roster.sub} ${roster.subPlain}`}>{attitudeOf(entry)}</span>
                         : <AttitudeSwitch value={attitudeOf(entry)} name={n.name || 'Unnamed'} onChange={(v) => setAttitude((p) => p === entry, v)} />}
+                      {!play && <TalkNotes entry={entry} name={n.name || 'Unnamed'} onChange={(k, v) => setTalk(entry, k, v)} />}
                     </span>
                   </div>
                   {!play && (
@@ -262,6 +303,7 @@ export function CastTab({ scene, adventure, npcs, play, saveNow }) {
                   <span className={roster.name}>{p.ref.name}{play ? ` x${p.count}` : ''}</span>
                   <span className={`${roster.sub} ${roster.subPlain}`}>{xp == null ? p.ref.source : `${fmt(xp)} XP each · ${p.ref.source}`}{play && !foe(p) ? ` · ${attitudeOf(p)}` : ''}</span>
                   {!play && <AttitudeSwitch value={attitudeOf(p)} name={p.ref.name} onChange={(v) => setAttitude((q) => q === p, v)} />}
+                  {!play && <TalkNotes entry={p} name={p.ref.name} onChange={(k, v) => setTalk(p, k, v)} />}
                 </span>
               </div>
               {!play && (

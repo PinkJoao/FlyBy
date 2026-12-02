@@ -13,7 +13,8 @@
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
 //     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
 //     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading), prepOf(entry, level, player) } (o turno do
-//     jogador, DDL-0389 e DDL-0390). Por dentro também: effectsOf e previewEffects (os efeitos do turno, com a concentração).
+//     jogador, DDL-0389 e DDL-0390), rollRepeatSave(member, label, name), reminders() (fora da vez, DDL-0391). Por dentro também:
+//     effectsOf e previewEffects (os efeitos do turno, com a concentração).
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
 //     concentração que um card de dano ainda pede.
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i". signed(n): "+3".
@@ -51,6 +52,9 @@
 //     condições e às fontes (`kind`). Com a fonte (DDL-0390), uma concentração ou uma salvaguarda que se repete põe as
 //     condições DENTRO de um efeito com o nome da fonte (`conditions`, `concentrationOf`, as notas da repetição e da etapa):
 //     o fim da concentração do jogador tira os dois. "O alvo escolhe" rola o atributo de bônus maior de cada monstro.
+//   - Reações (DDL-0391): o rollTest com `reaction` (o membro) grava o gasto junto da rolagem; o turno do jogador fora da vez
+//     vai com `reaction` (o painel recebe `offTurn`). Os lembretes (reminders) são o offTurnReminders do motor sobre o
+//     documento da cena; a salvaguarda que se repete rola direto, com o bônus do bloco, como as do turno do jogador.
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
@@ -61,7 +65,7 @@ import { askRoll } from '../components/play/rollDialog';
 import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
-  lastPlayerDc, memberEffective, playerResultEvent, playerSaves,
+  lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent,
 } from '../engine/sceneState';
 import { parseAction } from '../engine/creature';
 import { targetEffectsOf } from '../engine/targetEffects';
@@ -171,7 +175,7 @@ export default function useSceneActions({ play, cast }) {
     let draft = null;
     let res;
     for (;;) {
-      res = await askPlayer({ name: group.name, player: group, actions: api, combat: state.combat.on, initiative: state.initiative[group.id] ?? null, draft });
+      res = await askPlayer({ name: group.name, player: group, actions: api, combat: state.combat.on, initiative: state.initiative[group.id] ?? null, offTurn: state.combat.on && state.combat.turn !== group.id, draft });
       if (!res?.pick) break;
       const composer = res.draft.composer;
       if (res.pick === 'source') {
@@ -213,7 +217,7 @@ export default function useSceneActions({ play, cast }) {
    * Um teste de d20 de um membro, pelo diálogo de rolagem do jogador (Shift rola direto).
    * @param {{ title: string, label: string, kind: 'attack'|'check'|'save'|'initiative', bonus: number, ability?: string, view?: object, payload?: object, quick?: boolean }} opts
    */
-  const rollTest = async ({ title, label, kind, bonus, ability, view = {}, payload = {}, quick = false }) => {
+  const rollTest = async ({ title, label, kind, bonus, ability, view = {}, payload = {}, quick = false, reaction = null }) => {
     const marks = { exhaustion: view.exhaustion ?? 0, modifiers: view.modifiers ?? [] };
     const effects = memberRollEffects(view.conditions ?? [], { kind, ability }, marks);
     let options = {};
@@ -222,7 +226,7 @@ export default function useSceneActions({ play, cast }) {
       if (!res) return;
       options = { ...res, applied: applyEffects(effects, res.effectIds) };
     }
-    recordRoll(testEvent({ label, bonus, kind, ability, conditions: view.conditions ?? [], ...marks, options, payload }));
+    recordRoll(testEvent({ label: reaction && !/opportunity attack/i.test(label) ? `${label} (reaction)` : label, bonus, kind, ability, conditions: view.conditions ?? [], ...marks, options, payload, ops: reaction ? [reactionOp(reaction)] : [] }));
   };
 
   /**
@@ -432,7 +436,7 @@ export default function useSceneActions({ play, cast }) {
     const linked = !!(src && (conc || notes.length));
     const conditions = log.effects.filter((e) => e.kind === 'condition').map((e) => e.name);
     const out = linked
-      ? [{ kind: 'effect', name: src.name, modifier: makeModifier({ label: src.name, conditions, notes: [...notes, ...(conc ? [`Ends with ${player.name}'s concentration`] : [])], ...(conc ? { concentrationOf: conc } : {}) }) }]
+      ? [{ kind: 'effect', name: src.name, modifier: makeModifier({ label: src.name, conditions, notes: [...notes, ...(conc ? [`Ends with ${player.name}'s concentration`] : [])], ...(conc ? { concentrationOf: conc } : {}), ...(src.repeat && log.save ? { repeat: { ability: String(log.save.ability).slice(0, 3), dc: log.save.dc } } : {}), ...(src.stage ? { stage: src.stage } : {}) }) }]
       : conditions.map((name) => ({ kind: 'condition', name }));
     for (const e of log.effects.filter((x) => x.kind === 'effect')) {
       const modifier = e.modifier ? makeModifier({ ...e.modifier }) : await resolve(e);
@@ -444,6 +448,7 @@ export default function useSceneActions({ play, cast }) {
     state, player: player.name, playerId: player.id, what: log.what, mode: log.mode, targets: log.targets,
     damage: log.damage, save: log.save, outcomes: log.outcomes, effects,
     concentration: log.source?.concentration ? { name: log.source.name } : null,
+    reaction: !!log.reaction,
   });
   /** As linhas que o turno do jogador vai gravar (a prévia; o efeito escolhido no seletor só pelo nome). */
   const previewPlayer = (player, log) => resultOf(player, log, previewEffects(player, log)).payload.lines;
@@ -462,6 +467,16 @@ export default function useSceneActions({ play, cast }) {
     play.record(resultOf(player, log, effects));
   };
 
-  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf };
+  /** Rola a salvaguarda que um efeito repete no fim da vez do alvo (o lembrete da faixa fora da vez). */
+  const rollRepeatSave = (member, label, name) => {
+    const group = cast.byId.get(member.replace(/#\d+$/, ''));
+    const mod = (memberView(state, member, group?.max).modifiers ?? []).find((m) => m.label === label);
+    const bonus = saveBonusOf(group?.stats, mod?.repeat?.ability ?? 'wis');
+    recordRoll(repeatSaveEvent({ state, member, name, label, bonus }));
+  };
+  /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
+  const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u) });
+
+  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders };
   return api;
 }

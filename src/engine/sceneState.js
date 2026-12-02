@@ -59,6 +59,9 @@
 //     playerResultEvent(opts): o turno de um jogador aplicado alvo por alvo (DDL-0389): o acerto, a salvaguarda, várias
 //       linhas de dano com tipos e os efeitos no acerto ou na falha. lastPlayerDc(doc, player): a última CD anotada dele.
 //     PLAYER_MODES: os jeitos (attack, save, damage, effect).
+//     reactionOp(member): o gasto da reação. repeatSaveEvent(opts): a salvaguarda que um efeito repete no fim da vez.
+//     pendingConcentrationChecks(doc, state): os saves de concentração ainda pedidos. offTurnReminders(opts): o que lembrar
+//       fora da vez (lendárias, reações, concentração, a salvaguarda que se repete; DDL-0391).
 //     coverOf(target): a cobertura que soma na CA e na salvaguarda de DES.
 //
 // DECISÕES E ARMADILHAS
@@ -74,6 +77,14 @@
 //     tira o efeito E as condições dele. A concentração do jogador mora no membro com o id dele (`p:<id>`) só durante a
 //     cena, como a iniciativa (DDL-0364): `concentration` ({ name }) no playerResultEvent acaba a anterior (com o que
 //     dependia dela) e começa a nova.
+//   - As reações (DDL-0391): cada membro tem UMA, gasta pela chave `reaction` (reactionOp) quando o mestre usa uma linha da
+//     seção Reactions, uma magia de custo reação ou o ataque de oportunidade (o `ops` do testEvent, o `reaction` do
+//     spendEvent, o custo do grupo no castSpellEvent); o nextTurnEvent devolve no começo da vez do membro. O jogador não
+//     tem a reação guardada (DDL-0364): o turno dele fora da vez é gravado com `reaction` ("Aria (reaction): Shield").
+//   - O `concentration` do payload só é a lista de saves pedidos num dano; o cast grava `true` ali (pendingConcentrationChecks
+//     lê só listas: um `true` quebrava a cena inteira).
+//   - A salvaguarda que se repete mora no efeito (`repeat` { ability, dc }, `stage`): o offTurnReminders a lembra quando a vez
+//     do alvo acaba, até um repeatSaveEvent desse efeito depois da troca de vez.
 //   - A CD do jogador não é guardada nele (DDL-0364): o evento leva `playerId` e `save`, e lastPlayerDc a lê de volta
 //     do histórico desta cena.
 //   - O redutor só aplica as operações que o evento leva; quem cria o evento lê o bloco (o máximo,
@@ -461,7 +472,7 @@ export function memberRollEffects(conditions, roll, { exhaustion = 0, modifiers 
  * @param {{ label: string, bonus: number, kind: 'attack'|'check'|'save'|'initiative', ability?: string, conditions?: string[],
  *   exhaustion?: number, modifiers?: object[], options?: object, payload?: object, rng?: Function, now?: Date }} opts
  */
-export function testEvent({ label, bonus, kind, ability, conditions = [], exhaustion = 0, modifiers = [], options = {}, payload = {}, rng, now = new Date() }) {
+export function testEvent({ label, bonus, kind, ability, conditions = [], exhaustion = 0, modifiers = [], options = {}, payload = {}, ops = [], rng, now = new Date() }) {
   const applied = options.applied ?? applyEffects(memberRollEffects(conditions, { kind, ability }, { exhaustion, modifiers }));
   const rolls = d20Test({
     parts: [{ label: PART_LABEL[kind] ?? 'Modifier', formula: num(bonus) }, ...applied.parts, ...bonusParts(options)],
@@ -471,6 +482,7 @@ export function testEvent({ label, bonus, kind, ability, conditions = [], exhaus
   return makeEvent(kind === 'attack' ? 'attack' : 'check', {
     label,
     rolls,
+    ops,
     payload: { ...payload, mode: rolls.mode, effects: applied.labels, ...(applied.autoFail ? { autoFail: true } : {}) },
   }, now);
 }
@@ -822,8 +834,8 @@ export function memberEffective(stats, view) {
  * Usar uma ação com recarga ou com usos por dia: gasta, e o card diz a CD.
  * @param {{ member: string, name: string, action: object, section: string, index: number, now?: Date }} opts
  */
-export function spendEvent({ member, name, action, section, index, now = new Date() }) {
-  const ops = [];
+export function spendEvent({ member, name, action, section, index, reaction = false, now = new Date() }) {
+  const ops = reaction ? [reactionOp(member)] : [];
   if (action.recharge) ops.push({ op: 'spend', member, key: `recharge:${section}:${index}` });
   if (action.perDay) ops.push({ op: 'spend', member, key: `day:${section}:${index}` });
   return makeEvent('use', {
@@ -832,7 +844,7 @@ export function spendEvent({ member, name, action, section, index, now = new Dat
     payload: {
       ...(action.save ? { save: { dc: action.save.dc, abilities: [String(action.save.ability ?? '').toUpperCase()] } } : {}),
       types: action.damage?.map((d) => d.type).filter(Boolean) ?? [],
-      lines: [action.recharge ? 'Spent until it recharges' : action.perDay ? `${action.perDay} per day` : 'Used'].filter(Boolean),
+      lines: [action.recharge ? 'Spent until it recharges' : action.perDay ? `${action.perDay} per day` : 'Used', reaction ? 'Reaction' : ''].filter(Boolean),
       member,
       actionKey: `${section}:${index}`,
     },
@@ -850,6 +862,10 @@ export function castSpellEvent({ state, member, name, group, row, index, now = n
   if (use?.legendary) ops.push({ op: 'spend', member, key: 'legendary', amount: use.legendary });
   else if (use?.key) ops.push({ op: 'spend', member, key: use.key });
   const lines = [];
+  if (group.cost === 'reaction') {
+    ops.push(reactionOp(member));
+    lines.push('Reaction');
+  }
   if (use?.max) lines.push(`${Math.max(0, use.max - num(memberOf(state, member).spent[use.key]) - 1)} of ${use.max} left${use.pool ? ` for ${group.name.replace(/ *[(][^)]*[)]$/, '')}` : ''}`);
   if (use?.recharge) lines.push('Spent until it recharges');
   if (use?.legendary) lines.push(`${use.legendary} legendary action${use.legendary === 1 ? '' : 's'}`);
@@ -971,6 +987,7 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
         lines.push(`${who}: ${r.name} ${back ? 'recharged' : 'still spent'} (${roll.total})`);
         if (back) ops.push({ op: 'restore', member, key: r.key });
       }
+      if (v.spent.reaction) ops.push({ op: 'restore', member, key: 'reaction' });
       if (stats.legendaryActions && v.spent.legendary) {
         ops.push({ op: 'restore', member, key: 'legendary' });
         lines.push(`${who}: legendary actions back`);
@@ -1077,7 +1094,7 @@ export function playerSaves({ state, targets, ability, dc, rng }) {
  *   outcomes?: Record<string, { hit?: 'hit'|'miss'|'crit', saved?: boolean, line?: string, lrKey?: string }>,
  *   effects?: { kind: 'condition'|'effect', name: string, modifier?: object }[], concentration?: { name: string }|null, now?: Date }} opts
  */
-export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], concentration = null, now = new Date() }) {
+export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], concentration = null, reaction = false, now = new Date() }) {
   const ops = [];
   const lines = [];
   if (concentration && playerId) {
@@ -1157,13 +1174,14 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
   }
   if (others.length) lines.push(`Also: ${others.join(', ')}`);
   return makeEvent('note', {
-    label: `${player}: ${what || { attack: 'Attack', save: 'Saving throw', damage: 'Damage', effect: 'Effect' }[mode] || 'Turn'}`,
+    label: `${player}${reaction ? ' (reaction)' : ''}: ${what || { attack: 'Attack', save: 'Saving throw', damage: 'Damage', effect: 'Effect' }[mode] || 'Turn'}`,
     ops,
     payload: {
       lines,
       logged: true,
       player,
       ...(playerId ? { playerId } : {}),
+      ...(reaction ? { reaction: true } : {}),
       mode,
       ...(save ? { save: { ability: save.ability, dc: num(save.dc), onSave: save.onSave } } : {}),
       targets: targets.filter((x) => x.member).map((x) => x.member),
@@ -1184,4 +1202,102 @@ export function lastPlayerDc(doc, player) {
     if (p.playerId === player && p.save?.dc) return num(p.save.dc);
   }
   return null;
+}
+
+/** A operação que gasta a reação de um membro (volta no começo da vez dele, nextTurnEvent). */
+export const reactionOp = (member) => ({ op: 'spend', member, key: 'reaction' });
+
+/**
+ * A salvaguarda que um efeito repete no fim da vez do alvo (Hold Person, Sleep): no sucesso o efeito e as condições dele
+ * saem; na falha com etapa (`stage`, o Unconscious do Sleep) a condição seguinte entra e a etapa se gasta.
+ * @param {{ state: object, member: string, name: string, label: string, bonus: number, rng?: Function, now?: Date }} opts
+ */
+export function repeatSaveEvent({ state, member, name, label, bonus, rng, now = new Date() }) {
+  const v = memberView(state, member, 0);
+  const mod = (v.modifiers ?? []).find((m) => m.label === label);
+  const rep = mod?.repeat ?? { ability: 'wis', dc: 10 };
+  const r = memberSave({ name, ability: rep.ability, dc: rep.dc, bonus, view: v, rng });
+  const ops = [];
+  const lines = [r.line];
+  if (r.saved) {
+    ops.push({ op: 'effect', member, name: label, on: false });
+    for (const c of mod?.conditions ?? []) if (v.conditions.includes(c)) ops.push({ op: 'condition', member, name: c, on: false });
+    lines.push(`${label} ends`);
+  } else if (mod?.stage) {
+    ops.push({ op: 'condition', member, name: mod.stage, on: true });
+    ops.push({ op: 'effect', member, name: label, on: true, modifier: { ...mod, stage: null, conditions: [...(mod.conditions ?? []), mod.stage] } });
+    lines.push(`${name}: ${mod.stage}`);
+  }
+  return makeEvent('repeatSave', {
+    label: `${name}: ${label} save`,
+    rolls: r.rolls,
+    ops,
+    payload: { member, effect: label, saved: r.saved, lines },
+  }, now);
+}
+
+/**
+ * Os saves de concentração que os danos gravados ainda pedem (o membro ainda se concentra naquilo e ninguém rolou depois).
+ * @param {object} doc o documento de jogo da cena
+ * @param {object} state o estado atual
+ */
+export function pendingConcentrationChecks(doc, state) {
+  const events = (doc?.events ?? []).slice(0, doc?.cursor ?? 0);
+  const out = [];
+  events.forEach((e, i) => {
+    const checks = Array.isArray(e.payload?.concentration) ? e.payload.concentration : [];
+    for (const c of checks) {
+      const now = memberOf(state, c.member).concentration;
+      const rolled = events.slice(i + 1).some((x) => x.kind === 'concentrationCheck' && x.payload?.member === c.member);
+      if (now && now.name === c.spell && !rolled && !out.some((o) => o.member === c.member)) out.push(c);
+    }
+  });
+  return out;
+}
+
+/**
+ * O que lembrar fora da vez (a faixa acima do pod, DDL-0391): ações lendárias sobrando, reações do bloco ainda não gastas, os
+ * saves de concentração pendentes e as salvaguardas que se repetem no fim da vez que acabou.
+ * @param {{ state: object, doc: object, order: object[], statsOf: Function, maxOf: Function }} opts
+ * @returns {{ kind: 'legendary'|'reaction'|'concentration'|'repeat', key: string, label: string, unit?: object, member?: string, dc?: number, effect?: string }[]}
+ */
+export function offTurnReminders({ state, doc, order, statsOf, maxOf }) {
+  if (!state?.combat.on || !order.length) return [];
+  const out = [];
+  const at = order.findIndex((u) => u.id === state.combat.turn);
+  const events = (doc?.events ?? []).slice(0, doc?.cursor ?? 0);
+  const lastTurn = events.map((e) => e.kind).lastIndexOf('combat');
+  const sinceTurn = lastTurn === -1 ? events : events.slice(lastTurn + 1);
+  const prev = at > 0 ? order[at - 1] : at === 0 ? order[order.length - 1] : null;
+  for (const u of order) {
+    if (u.kind === 'player') continue;
+    const stats = statsOf(u);
+    if (!stats) continue;
+    const alive = u.members.filter((m) => !memberView(state, m, maxOf(u)).down);
+    if (!alive.length || u.id === state.combat.turn) continue;
+    if (stats.legendaryActions > 0) {
+      const left = Math.max(...alive.map((m) => stats.legendaryActions - num(memberView(state, m, maxOf(u)).spent.legendary)));
+      if (left > 0) out.push({ kind: 'legendary', key: `legendary:${u.id}`, label: `${u.name} · ${left} legendary`, unit: u });
+    }
+    if (stats.reactions?.length && alive.some((m) => !memberView(state, m, maxOf(u)).spent.reaction)) {
+      out.push({ kind: 'reaction', key: `reaction:${u.id}`, label: `${u.name} · ${String(stats.reactions[0].name).replace(/\s*\{@[^}]*\}/g, '').trim()}`, unit: u });
+    }
+  }
+  for (const c of pendingConcentrationChecks(doc, state)) {
+    out.push({ kind: 'concentration', key: `concentration:${c.member}`, label: `${c.name} · concentration DC ${c.dc}`, member: c.member, dc: c.dc });
+  }
+  if (prev && prev.kind !== 'player') {
+    for (const m of prev.members) {
+      const v = memberView(state, m, maxOf(prev));
+      if (v.down) continue;
+      for (const mod of v.modifiers ?? []) {
+        if (!mod.repeat) continue;
+        const done = sinceTurn.some((e) => e.kind === 'repeatSave' && e.payload?.member === m && e.payload?.effect === mod.label);
+        if (done) continue;
+        const who = prev.split ? prev.name : memberLabel(prev, m);
+        out.push({ kind: 'repeat', key: `repeat:${m}:${mod.label}`, label: `${who} · ${mod.label} save (${String(mod.repeat.ability).toUpperCase()} ${mod.repeat.dc})`, member: m, effect: mod.label, name: who });
+      }
+    }
+  }
+  return out;
 }

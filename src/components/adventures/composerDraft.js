@@ -8,7 +8,7 @@
 //   e volta com ele; com o objeto, o mesmo preenchimento vale nos dois lugares.
 //
 // FUNÇÕES
-//   emptyDraft(dc): o rascunho vazio, com a CD lembrada.
+//   emptyDraft(dc, reaction): o rascunho vazio, com a CD lembrada e a reação ligada fora da vez do jogador (DDL-0391).
 //   withSource(draft, entry, prep): a fonte aplicada (o nome, o jeito, a salvaguarda, os danos, os efeitos, as
 //     sugestões, a concentração); os alvos ficam.
 //   withLevel(draft, prep, level): o círculo trocado (só os dados das linhas mudam; os totais digitados ficam).
@@ -24,8 +24,9 @@
 // -----------------------------------------------------------------------------
 
 /** O rascunho vazio, com a CD lembrada. */
-export function emptyDraft(dc = 15) {
+export function emptyDraft(dc = 15, reaction = false) {
   return {
+    reaction,
     mode: 'attack', what: '', chosen: [], cover: {}, hits: {}, total: '', ability: 'dex', dc: String(dc), onSave: 'half',
     damage: [{ amount: '', type: '' }], effects: [], outcomes: null, source: null, level: null, concentrate: false,
   };
@@ -91,6 +92,7 @@ export function logOf(draft, targets) {
       ? Object.fromEntries(creatures.map((t) => [t.member, { hit: hitOf(draft, t) }]))
       : draft.mode === 'save' ? draft.outcomes ?? {} : {},
     effects: draft.effects,
+    reaction: !!draft.reaction,
     source: draft.source ? { name: draft.source.name, concentration: draft.concentrate, repeat: draft.source.repeat, stage: draft.source.stage } : null,
   };
 }

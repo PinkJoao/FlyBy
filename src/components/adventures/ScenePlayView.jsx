@@ -39,6 +39,8 @@
 //     (`scrollSignal` do TabBar); a troca é feita NO RENDER quando `combat` muda (o padrão do React para estado
 //     derivado), sem efeito. O cartão espiado guarda a vez E a rodada em que foi escolhido: com a vez nova, volta
 //     sozinho ao da vez (só a vez voltava a valer na rodada seguinte, na mesma vez). Espiando, o pod ganha "Back to <da vez>". Na aba Turn a faixa de cima some (a da aba tem o PV).
+//   - Fora da vez (DDL-0391): os lembretes (actions.reminders) vão ao pod como Chips: lendárias e reações espiam o cartão
+//     da criatura (e voltam à aba Turn), concentração e a salvaguarda que se repete rolam na hora.
 //   - Os tours `scene-play` (com o log e o elenco carregados) e `scene-combat` (no primeiro combate) começam aqui.
 // -----------------------------------------------------------------------------
 
@@ -170,6 +172,16 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const peekIndex = peek && peek.turn === turnKey ? peek.index : null;
   const turnShown = peekIndex ?? turnIndex;
   const showIndex = (i) => setPeek(i === turnIndex ? null : { index: i, turn: turnKey });
+  const reminders = combat ? actions.reminders().map((x) => ({
+    key: x.key,
+    label: x.label,
+    onClick: x.kind === 'concentration' ? () => actions.concentrationSave(x.member, x.dc)
+      : x.kind === 'repeat' ? () => actions.rollRepeatSave(x.member, x.effect, x.name)
+        : () => {
+          setTab('Turn');
+          showIndex(order.findIndex((u) => u.id === x.unit.id));
+        },
+  })) : [];
   const back = combat && shown === 'Turn' && peekIndex != null && order[turnIndex]
     ? { label: `Back to ${order[turnIndex].name}`, onClick: () => setPeek(null) }
     : null;
@@ -317,7 +329,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         )}
       </div>
 
-      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} back={back} />}
+      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} back={back} reminders={reminders} />}
 
       {picker === 'condition' && (
         <SelectorPanel
@@ -354,7 +366,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
     <div className={styles.columns}>
       {main}
       <aside className={styles.side} data-tour={TUT.SCENE_LOG}>
-        <SceneLog play={play} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} back={back} /> : null} />
+        <SceneLog play={play} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} back={back} reminders={reminders} /> : null} />
       </aside>
     </div>
   );

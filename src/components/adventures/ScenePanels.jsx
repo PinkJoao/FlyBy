@@ -97,9 +97,9 @@ export function StartCombatPanel({ players, creatures = [] }) {
 
 /**
  * O painel do jogador: a iniciativa (durante o combate) e o turno dele no PlayerComposer (DDL-0389).
- * @param {{ player: object, actions: object, combat: boolean, initiative: number|null, draft?: object|null }} props
+ * @param {{ player: object, actions: object, combat: boolean, initiative: number|null, offTurn?: boolean, draft?: object|null }} props
  */
-export function PlayerPanel({ player, actions, combat, initiative, draft = null }) {
+export function PlayerPanel({ player, actions, combat, initiative, offTurn = false, draft = null }) {
   const close = useDialogClose();
   const [init, setInit] = useState(draft?.init ?? (initiative == null ? '' : String(initiative)));
   const initChanged = combat && init !== '' && Math.trunc(Number(init)) !== initiative;
@@ -115,6 +115,7 @@ export function PlayerPanel({ player, actions, combat, initiative, draft = null 
         player={player}
         actions={actions}
         initial={draft?.composer ?? null}
+        offTurn={offTurn}
         extraDirty={initChanged}
         onPick={(kind, composer) => close({ pick: kind, draft: { init, composer } })}
         onDone={(log) => close({ ...(initChanged ? { initiative: Math.trunc(Number(init)) } : {}), ...(log ? { log } : {}) })}

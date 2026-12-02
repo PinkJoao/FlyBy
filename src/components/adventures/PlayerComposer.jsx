@@ -17,7 +17,8 @@
 // FUNÇÕES
 //   PlayerComposer(props): o compositor. `player`, `actions` (useSceneActions), `initial` (o rascunho que volta depois de
 //     escolher no diálogo), `onPick(kind, draft)` (só no diálogo: fecha para o seletor da página), `onDone(log)`,
-//     `extraDirty` (o painel tem outra mudança, a iniciativa), `submitLabel`.
+//     `extraDirty` (o painel tem outra mudança, a iniciativa), `submitLabel`, `offTurn` (fora da vez do jogador: "As a
+//     reaction" vem ligado e o card grava "(reaction)", DDL-0391).
 //   TypeLine(props): uma linha de dano (o total, o tipo e o dado). cap(s): a inicial maiúscula.
 //
 // DECISÕES E ARMADILHAS
@@ -74,11 +75,11 @@ function TypeLine({ line, index, onChange, onRemove }) {
 /**
  * O turno de um jogador.
  * @param {{ player: object, actions: object, initial?: object|null, onPick?: Function|null, onDone: (log: object|null) => void,
- *   extraDirty?: boolean, submitLabel?: string }} props
+ *   extraDirty?: boolean, submitLabel?: string, offTurn?: boolean }} props
  */
-export default function PlayerComposer({ player, actions, initial = null, onPick = null, onDone, extraDirty = false, submitLabel }) {
+export default function PlayerComposer({ player, actions, initial = null, onPick = null, onDone, extraDirty = false, submitLabel, offTurn = false }) {
   const targets = actions.playerTargets(player);
-  const [d, setD] = useState(() => initial ?? emptyDraft(actions.lastDc(player) ?? 15));
+  const [d, setD] = useState(() => initial ?? emptyDraft(actions.lastDc(player) ?? 15, offTurn));
   const [busy, setBusy] = useState(false);
   const set = (fields, keepSaves = false) => setD((cur) => ({ ...cur, ...fields, ...(keepSaves ? {} : { outcomes: null }) }));
 
@@ -119,7 +120,7 @@ export default function PlayerComposer({ player, actions, initial = null, onPick
     setBusy(true);
     try {
       await onDone(log);
-      setD(emptyDraft(Number(d.dc) || 15));
+      setD(emptyDraft(Number(d.dc) || 15, offTurn));
     } finally {
       setBusy(false);
     }
@@ -148,6 +149,9 @@ export default function PlayerComposer({ player, actions, initial = null, onPick
         )}
         {d.source?.note && <span className={panel.note}>{d.source.note}</span>}
         <SegmentedControl block ariaLabel="How it works" value={d.mode} onChange={(mode) => set({ mode })} options={MODES} />
+        {offTurn && (
+          <Toggle checked={!!d.reaction} onChange={(reaction) => set({ reaction }, true)} label="As a reaction" hint={`Not ${player.name}'s turn: an opportunity attack, Shield, Counterspell`} size="sm" />
+        )}
       </div>
 
       {targets.length > 0 && (

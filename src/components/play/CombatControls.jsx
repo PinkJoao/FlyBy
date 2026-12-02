@@ -17,7 +17,9 @@
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
 //   TurnFloat(props), TurnDock(props): só os comandos de turno, para a cena do mestre (DDL-0369): fixos
 //     no celular, na base da coluna do log no desktop. `back` ({ label, onClick }) põe "Back to <da vez>" ao
-//     lado, quando a aba Turn espia outro cartão (DDL-0388), dentro de um pod: o dock não recebe toque fora deles.
+//     lado, quando a aba Turn espia outro cartão (DDL-0388), dentro de um pod: o dock não recebe toque fora deles. `reminders`
+//     ([{ key, label, onClick }]) são os Chips do que lembrar fora da vez (DDL-0391): na coluna da esquerda no celular, numa
+//     linha em cima do dock no desktop.
 //   CombatReturn(props): fora da cena, o pod com a rodada e "Back to combat", que leva de volta à aba Turn (DDL-0388).
 //   TurnButtons(props): Next turn e End combat, nos dois lugares.
 //   SummonsLine(props): "Then: ..." com os summons ativos e a regra de turno de cada um.
@@ -38,6 +40,7 @@
 
 import { createPortal } from 'react-dom';
 import Button from '../common/Button';
+import Chip from '../common/Chip';
 import Icon from '../common/Icon';
 import styles from './CombatControls.module.css';
 
@@ -113,14 +116,16 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
 /**
  * Só a coluna da direita (a rodada, a próxima vez e encerrar), fixa na tela: a cena do mestre (DDL-0369),
  * que não tem gastos de turno próprios.
- * @param {{ round: number, onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null }} props
+ * @param {{ round: number, onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null,
+ *   reminders?: { key: string, label: string, onClick: Function }[] }} props
  */
-export function TurnFloat({ round, onNextTurn, onEndCombat, back = null }) {
+export function TurnFloat({ round, onNextTurn, onEndCombat, back = null, reminders = [] }) {
   return createPortal(
     <>
-      {back && (
-        <div className={`${styles.pod} ${styles.float} ${styles.left} motion-page`}>
-          <Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button>
+      {(back || reminders.length > 0) && (
+        <div className={`${styles.float} ${styles.left} ${styles.reminders} motion-page`}>
+          {reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>)}
+          {back && <span className={styles.pod}><Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button></span>}
         </div>
       )}
       <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
@@ -148,11 +153,17 @@ export function CombatReturn({ round, label, onClick }) {
 
 /**
  * No desktop, na cena do mestre: só o painel de turno, na base da coluna do log (DDL-0369).
- * @param {{ onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null }} props
+ * @param {{ onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null,
+ *   reminders?: { key: string, label: string, onClick: Function }[] }} props
  */
-export function TurnDock({ onNextTurn, onEndCombat, back = null }) {
+export function TurnDock({ onNextTurn, onEndCombat, back = null, reminders = [] }) {
   return (
-    <div className={styles.dock}>
+    <div className={reminders.length ? `${styles.dock} ${styles.dockWrap}` : styles.dock}>
+      {reminders.length > 0 && (
+        <div className={styles.reminderRow}>
+          {reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>)}
+        </div>
+      )}
       {back ? <span className={styles.pod}><Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button></span> : <span />}
       <span className={styles.pod}>
         <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />

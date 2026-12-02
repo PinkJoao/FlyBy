@@ -23,7 +23,7 @@ import {
   rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent, damageRollEvent, memberRollEffects,
   exhaustionEvent, memberEffective, splitEvent, rejoinEvent, concentrationEvent, concentrationSaveEvent, concentratingOn,
   incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf, joinCombatEvent, leaveCombatEvent, carryOverEvent, isFresh, memberOf,
-  playerSaves, playerResultEvent, lastPlayerDc,
+  playerSaves, playerResultEvent, lastPlayerDc, offTurnReminders, repeatSaveEvent, pendingConcentrationChecks,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -368,6 +368,68 @@ describe('the source of a player turn (DDL-0390)', () => {
     s = apply(s, concentrationEvent({ state: s, member: 'p:a', name: 'Aria' }));
     expect(memberOf(s, 'p:a').concentration).toBe(null);
     expect(memberView(s, 'o1', 59)).toMatchObject({ conditions: [], effects: [] });
+  });
+});
+
+describe('off the turn: reactions, reminders and saves that repeat (DDL-0391)', () => {
+  const ogres = { id: 'm:Ogre|XMM', kind: 'monster', name: 'Ogre', members: ['m:Ogre|XMM#1', 'm:Ogre|XMM#2'], max: 59 };
+  const knight = { id: 'm:Knight|XMM', kind: 'monster', name: 'Knight', members: ['m:Knight|XMM#1'], max: 52 };
+  const aria = { id: 'p:a', kind: 'player', name: 'Aria', members: [] };
+  const stats = { 'm:Ogre|XMM': { legendaryActions: 0, reactions: [] }, 'm:Knight|XMM': { legendaryActions: 3, reactions: [{ name: 'Parry' }] } };
+  const statsOf = (u) => stats[u.groupId ?? u.id];
+  const maxOf = (u) => u.max ?? 0;
+  const groups = [ogres, knight, aria];
+  const combatAt = (turn) => ({ ...emptySceneState(), initiative: { 'm:Ogre|XMM': 15, 'm:Knight|XMM': 12, 'p:a': 5 }, combat: { on: true, round: 1, turn } });
+
+  it('a reaction is spent by a reaction action and comes back at the start of the creature turn', () => {
+    let s = combatAt('p:a');
+    s = apply(s, spendEvent({ member: 'm:Knight|XMM#1', name: 'Knight', action: { name: 'Parry' }, section: 'reactions', index: 0, reaction: true }));
+    expect(memberView(s, 'm:Knight|XMM#1', 52).spent.reaction).toBe(1);
+    const order = initiativeOrder(s, groups);
+    expect(offTurnReminders({ state: s, doc: null, order, statsOf, maxOf }).map((r) => r.key)).toEqual(['legendary:m:Knight|XMM']);
+    s = apply(s, nextTurnEvent({ state: s, groups, statsOf, maxOf }));
+    s = apply(s, nextTurnEvent({ state: s, groups, statsOf, maxOf }));
+    expect(s.combat.turn).toBe('m:Knight|XMM');
+    expect(memberView(s, 'm:Knight|XMM#1', 52).spent.reaction).toBeUndefined();
+  });
+
+  it('a save that repeats is reminded when the turn of the target ends, and the success ends the effect and its conditions', () => {
+    let s = combatAt('m:Ogre|XMM');
+    const modifier = { label: 'Hold Person', conditions: ['Paralyzed'], repeat: { ability: 'wis', dc: 15 } };
+    s = apply(s, { ops: [{ op: 'effect', member: 'm:Ogre|XMM#1', name: 'Hold Person', on: true, modifier }, { op: 'condition', member: 'm:Ogre|XMM#1', name: 'Paralyzed', on: true }] });
+    let doc = createSceneDoc('s1');
+    const turn = nextTurnEvent({ state: s, groups, statsOf, maxOf });
+    doc = recordEvent(doc, turn).doc;
+    s = apply(s, turn);
+    const order = initiativeOrder(s, groups);
+    const due = offTurnReminders({ state: s, doc, order, statsOf, maxOf }).find((r) => r.kind === 'repeat');
+    expect(due).toMatchObject({ member: 'm:Ogre|XMM#1', effect: 'Hold Person', label: 'Ogre 1 · Hold Person save (WIS 15)' });
+    const save = repeatSaveEvent({ state: s, member: 'm:Ogre|XMM#1', name: 'Ogre 1', label: 'Hold Person', bonus: 0, rng: rngOf([18]) });
+    doc = recordEvent(doc, save).doc;
+    s = apply(s, save);
+    expect(memberView(s, 'm:Ogre|XMM#1', 59)).toMatchObject({ conditions: [], effects: [] });
+    expect(offTurnReminders({ state: s, doc, order, statsOf, maxOf }).some((r) => r.kind === 'repeat')).toBe(false);
+  });
+
+  it('a failed save with a stage puts the next condition (Sleep: Unconscious)', () => {
+    let s = combatAt('m:Knight|XMM');
+    const modifier = { label: 'Sleep', conditions: ['Incapacitated'], repeat: { ability: 'wis', dc: 15 }, stage: 'Unconscious' };
+    s = apply(s, { ops: [{ op: 'effect', member: 'm:Ogre|XMM#2', name: 'Sleep', on: true, modifier }, { op: 'condition', member: 'm:Ogre|XMM#2', name: 'Incapacitated', on: true }] });
+    s = apply(s, repeatSaveEvent({ state: s, member: 'm:Ogre|XMM#2', name: 'Ogre 2', label: 'Sleep', bonus: 0, rng: rngOf([3]) }));
+    expect(memberView(s, 'm:Ogre|XMM#2', 59).conditions).toEqual(['Incapacitated', 'Unconscious']);
+  });
+
+  it('a pending concentration save stays in the reminders until it is rolled', () => {
+    let s = combatAt('p:a');
+    s = apply(s, { ops: [{ op: 'concentration', member: 'm:Knight|XMM#1', value: { name: 'Bless' } }] });
+    let doc = createSceneDoc('s1');
+    const hit = hurtEvent({ state: s, targets: [{ member: 'm:Knight|XMM#1', name: 'Knight', max: 52 }], amount: 12 });
+    doc = recordEvent(doc, { id: 'cast', at: '', kind: 'cast', label: 'Knight casts Bless', payload: { concentration: true }, ops: [] }).doc;
+    doc = recordEvent(doc, hit).doc;
+    s = apply(s, hit);
+    const order = initiativeOrder(s, groups);
+    expect(offTurnReminders({ state: s, doc, order, statsOf, maxOf }).find((r) => r.kind === 'concentration')).toMatchObject({ member: 'm:Knight|XMM#1', dc: 10 });
+    expect(pendingConcentrationChecks(doc, s)).toHaveLength(1);
   });
 });
 

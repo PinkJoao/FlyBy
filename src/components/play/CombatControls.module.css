@@ -2,6 +2,8 @@
  * CombatControls.module.css: os comandos do combate por cima da tela
  * =============================================================================
  * CLASSES
+ *   .reminders, .reminderRow, .dockWrap: os Chips do que lembrar fora da vez (DDL-0391): a coluna fixa do celular, a linha
+ *     em cima do dock no desktop (o dock quebra a linha).
  *   .returnPod: o pod "Back to combat" fora da cena (deitado, CombatReturn, DDL-0388).
  *   .summons, .summonsFloat: a linha "Then: ..." dos summons (DDL-0193).
  *   .pod: o painel flutuante (borda redonda, fundo translúcido, desfoque, sombra),
@@ -191,4 +193,27 @@
 .returnPod {
   flex-direction: row;
   bottom: calc(24px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+}
+
+.reminders {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: calc(100vw - 96px);
+}
+.reminders > * {
+  pointer-events: auto;
+}
+
+.dockWrap {
+  flex-wrap: wrap;
+}
+
+.reminderRow {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  pointer-events: auto;
 }

@@ -22,6 +22,8 @@
 //     resto do grupo, no primeiro que ficou.
 //   - A ficha não vai por chave de grupo e sim da UNIDADE: duas unidades do mesmo grupo (o separado e o resto)
 //     são dois cartões.
+//   - Fora da vez do jogador, o compositor vem com "As a reaction" ligado (DDL-0391); a chave muda com a vez, para o
+//     rascunho começar certo quando a vez chega.
 //   - A concentração do jogador (DDL-0390) aparece no cartão dele como Chip; o X acaba a concentração e, com ela, os
 //     efeitos e as condições que ela sustentava nos monstros (concentrationEvent).
 //   - O tour `scene-combat` aponta para esta faixa (a aba abre sozinha ao começar o combate).
@@ -65,7 +67,7 @@ function PlayerCard({ unit, state, play, actions, turn, cls }) {
           </Chip>
         </div>
       )}
-      <PlayerComposer player={unit} actions={actions} onDone={(log) => (log ? actions.applyPlayer(unit, log) : null)} />
+      <PlayerComposer key={turn ? 'turn' : 'off'} player={unit} actions={actions} offTurn={!turn} onDone={(log) => (log ? actions.applyPlayer(unit, log) : null)} />
     </div>
   );
 }

@@ -54,6 +54,10 @@
 //     enquanto a página vive (`openAbilities`). Medido no Ogre a 375 px: na ordem da página o primeiro Attack ficava a
 //     1.109 px do topo da aba; as ações vêm antes do que não é da vez. O tour `creature-play` só começa na página da
 //     criatura.
+//   - As reações (DDL-0391): em combate, a seção Reactions leva a Tag "Reaction used" depois do gasto, cada linha dela gasta
+//     a reação (o Attack pelo `reaction` do rollTest, o Use, que aparece mesmo sem usos por dia, pelo spendEvent), e uma
+//     seção "Opportunity attack" com o primeiro ataque corpo a corpo do bloco (`melee`) gasta a reação também. Usar com a
+//     reação gasta continua possível: a Tag avisa, não trava.
 //   - Num grupo em combate, "Own initiative" separa o membro escolhido (rola a iniciativa dele, turno próprio) e "Back
 //     to the group" o devolve (actions.split / rejoin, M10). `initialMember` abre a ficha nele (a faixa leva ao membro).
 //   - Em combate, "Leave combat" tira da ordem a unidade da ficha (o grupo, ou o membro separado) e "Join combat" põe o
@@ -172,7 +176,7 @@ function ActionRow({ action, section, sectionLabel, source, spent, used, onAttac
     ...(onMulti ? [{ key: 'multi', label: 'Roll attacks', run: onMulti, primary: true, title: 'Roll every attack of the Multiattack' }] : []),
     ...(action.attack && action.attack.bonus != null ? [{ key: 'attack', label: `Attack ${signed(action.attack.bonus)}`, run: onAttack, primary: true }] : []),
     ...(action.damage.length ? [{ key: 'damage', label: damage, run: onDamage, title: `Roll ${damage}` }] : []),
-    ...((action.recharge || action.perDay) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
+    ...((action.recharge || action.perDay || (section === 'reactions' && !action.attack)) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
     ...(action.recharge && spent ? [{ key: 'recharge', label: 'Roll recharge', run: onRecharge }] : []),
   ];
   const preview = () => showFeatureText(
@@ -381,6 +385,9 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const saveOf = (ab) => (stats.saves?.[ab] != null ? numberOf(stats.saves[ab]) : stats.mods[ab]);
   const abilityRows = ABILITIES.map((ab) => ({ ability: ab, score: stats.scores[ab], mod: stats.mods[ab], save: saveOf(ab), saveProf: stats.saves?.[ab] != null }));
 
+  const meleeIndex = stats.actions.findIndex((a) => a.attack?.kind?.includes('melee'));
+  const melee = meleeIndex >= 0 ? { action: stats.actions[meleeIndex], index: meleeIndex } : null;
+  const reactionTag = state.combat.on && v.spent.reaction ? <Tag tone="danger">Reaction used</Tag> : null;
   const sections = [['actions', 'Actions'], ['bonus', 'Bonus Actions'], ['reactions', 'Reactions'], ['legendary', 'Legendary Actions']]
     .filter(([k]) => stats[k]?.length);
   const doc = play.doc;
@@ -562,6 +569,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
             <section key={key} className={rows.panel}>
               <div className={rows.panelHead}>
                 <span className={rows.panelTitle}>{label}</span>
+                {key === 'reactions' && reactionTag}
               </div>
               <ul className={rows.list}>
                 {stats[key].map((a, i) => {
@@ -576,9 +584,9 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                       source={stats.source}
                       spent={!!v.spent[`recharge:${key}:${i}`]}
                       used={v.spent[`day:${key}:${i}`] ?? 0}
-                      onAttack={(e) => roll('attack', named.name, a.attack.bonus, { payload: { attackKey, name: named.name } }, !!e?.shiftKey)}
+                      onAttack={(e) => roll('attack', named.name, a.attack.bonus, { payload: { attackKey, name: named.name }, ...(key === 'reactions' ? { reaction: member } : {}) }, !!e?.shiftKey)}
                       onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
-                      onUse={() => play.record(spendEvent({ member, name: who, action: named, section: key, index: i }))}
+                      onUse={() => play.record(spendEvent({ member, name: who, action: named, section: key, index: i, reaction: key === 'reactions' }))}
                       onRecharge={() => play.record(rechargeEvent({ member, name: who, action: named, key: `recharge:${key}:${i}` }))}
                       onMulti={key === 'actions' && plan?.index === i ? (e) => actions.rollMultiattack({ member, name: who, stats, plan, view: v, quick: !!e?.shiftKey }) : null}
                     />
@@ -587,6 +595,29 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
               </ul>
             </section>
           )) : <p className={styles.muted}>This creature has no actions.</p>
+        )}
+        {tab === 'Actions' && state.combat.on && melee && (
+          <section className={rows.panel}>
+            <div className={rows.panelHead}>
+              <span className={rows.panelTitle}>Opportunity attack</span>
+              {reactionTag}
+            </div>
+            <ul className={rows.list}>
+              <ActionRow
+                action={{ ...melee.action, name: `Opportunity attack: ${clean(melee.action.name)}` }}
+                section="reactions"
+                sectionLabel="Reaction"
+                source={stats.source}
+                spent={false}
+                used={0}
+                onAttack={(e) => roll('attack', `Opportunity attack: ${clean(melee.action.name)}`, melee.action.attack.bonus, { payload: { attackKey: `${member}|actions:${melee.index}`, name: clean(melee.action.name) }, reaction: member }, !!e?.shiftKey)}
+                onDamage={(e) => actions.onDamage(`${member}|actions:${melee.index}`, { quick: !!e?.shiftKey })}
+                onUse={() => {}}
+                onRecharge={() => {}}
+                onMulti={null}
+              />
+            </ul>
+          </section>
         )}
         {tab === 'Features' && (
           stats.traits.length ? (

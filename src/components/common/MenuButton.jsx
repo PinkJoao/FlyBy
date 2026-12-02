@@ -20,6 +20,8 @@
 //   - Na horizontal fica preso à janela: o filtro do jogo mora à direita da busca e o
 //     menu alinhado ao começo dele saía pela borda (DDL-0317).
 //   - O menu renderiza assim que abre, escondido, para medir antes de decidir.
+//   - `buttonLabel` é o nome acessível do gatilho quando o texto dele não basta (o ChoiceMenuButton: "Damage type: Fire",
+//     não só "Fire", DDL-0395).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -37,11 +39,12 @@ const MARGIN = 8;
  * @param {Array<{label: string, sub?: string, onClick?: () => void, href?: string, disabled?: boolean, danger?: boolean, title?: string}>} props.items
  * @param {string} [props.buttonClassName]
  * @param {string} [props.buttonTitle]
+ * @param {string} [props.buttonLabel]
  * @param {'left'|'right'} [props.align]
  * @param {string} [props.dataTour]
  * @param {import('react').ReactNode} props.children
  */
-export default function MenuButton({ items, buttonClassName, buttonTitle, align = 'right', dataTour, children }) {
+export default function MenuButton({ items, buttonClassName, buttonTitle, buttonLabel, align = 'right', dataTour, children }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
@@ -88,6 +91,7 @@ export default function MenuButton({ items, buttonClassName, buttonTitle, align 
         type="button"
         className={buttonClassName}
         title={buttonTitle}
+        aria-label={buttonLabel}
         data-tour={dataTour}
         aria-haspopup="menu"
         aria-expanded={open}

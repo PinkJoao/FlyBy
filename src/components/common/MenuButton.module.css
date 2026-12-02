@@ -6,6 +6,10 @@
  *   .itemDanger: ação destrutiva (Delete), vermelha, e o hover não usa o accent.
  *   .itemChoice, .itemCheck, .itemText: item de escolha única, com o check numa
  *     coluna fixa à esquerda (o texto não pula quando a marca muda).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O menu fica acima dos diálogos (z-index 1100 contra 1000): um ChoiceMenuButton dentro de uma janela abre por
+ *     cima dela (DDL-0395).
  * -------------------------------------------------------------------------- */
 
 .menu {
@@ -19,7 +23,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  z-index: 200;
+  /* ATENÇÃO: acima dos diálogos (1000) e abaixo do visualizador de imagem (1200): um menu aberto dentro de uma janela
+     (o tipo de dano da janela do jogador, DDL-0395) ficava atrás dela. */
+  z-index: 1100;
 }
 
 .item {

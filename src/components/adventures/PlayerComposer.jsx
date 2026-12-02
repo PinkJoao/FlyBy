@@ -30,7 +30,8 @@
 //   - Sem `onPick` (o cartão da aba Turn), os seletores abrem direto na página (actions.pickSource, pickCondition,
 //     pickEffectSource): o cartão não está num diálogo. No diálogo, o seletor ficaria embaixo dele (o caminho do DDL-0380).
 //   - Mudar o jeito, os alvos, o atributo, a CD, a cobertura ou a fonte apaga as salvaguardas já roladas.
-//   - O tipo escolhido vira uma Chip com X; sem tipo, o DamageTypePicker com os 13 (ou os que a fonte deixa).
+//   - O tipo é uma lista suspensa (ChoiceMenuButton, DDL-0395, pedido do dono: as 13 pílulas tomavam a janela), com
+//     "No type" primeiro (o dano sem tipo vale, DDL-0220) e os 13 tipos, ou só os que a fonte deixa escolher.
 //   - Nada do jogador é guardado (DDL-0364): a CD lembrada vem do histórico (actions.lastDc); a concentração dele vive
 //     na cena só enquanto dura.
 // -----------------------------------------------------------------------------
@@ -39,12 +40,12 @@ import { useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
 import ChoiceChips from '../common/ChoiceChips';
+import ChoiceMenuButton from '../common/ChoiceMenuButton';
 import Icon from '../common/Icon';
 import PickerField from '../common/PickerField';
 import SegmentedControl from '../common/SegmentedControl';
 import Toggle from '../common/Toggle';
 import AmountStepper from '../play/AmountStepper';
-import DamageTypePicker from '../play/DamageTypePicker';
 import { DAMAGE_TYPES } from '../../engine/playEffects';
 import { emptyDraft, hitOf, logOf, withLevel, withSource } from './composerDraft';
 import sourceEntity from '../../selector/entities/source';
@@ -71,9 +72,14 @@ export function TypeLine({ line, index, onChange, onRemove }) {
           <Button icon size="sm" onClick={onRemove} aria-label="Remove this damage" title="Remove this damage"><Icon name="close" /></Button>
         )}
       </div>
-      {line.type
-        ? <div className={panel.chips}><Chip active onRemove={() => onChange({ ...line, type: '' })} removeLabel="Change the type">{cap(line.type)}</Chip></div>
-        : <DamageTypePicker types={line.typeOptions ?? DAMAGE_TYPES} value="" onChange={(type) => onChange({ ...line, type })} />}
+      <ChoiceMenuButton
+        icon="hurt"
+        label="Damage type"
+        className={styles.typeMenu}
+        options={[{ value: '', label: 'No type' }, ...(line.typeOptions ?? DAMAGE_TYPES).map((t) => ({ value: t, label: cap(t) }))]}
+        value={line.type ?? ''}
+        onChange={(type) => onChange({ ...line, type })}
+      />
     </div>
   );
 }

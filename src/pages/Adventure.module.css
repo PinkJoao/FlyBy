@@ -7,7 +7,7 @@
  *   .top, .mode, .grow: o voltar, o Build | Play no centro (a cena e a criatura, como na ficha) e o menu à
  *   direita; a aventura não tem Build | Play (DDL-0393) e põe o .grow no lugar dele.
  *   (A identidade é o IdentityBlock da ficha, DDL-0372.)
- *   .sceneArt: o carrossel de imagens da cena (Scene.jsx usa este CSS), na largura da coluna.
+ *   .imageCount: o número de imagens no canto da imagem da cena (Scene.jsx usa este CSS, DDL-0395).
  *   .panel: o conteúdo da aba aberta.
  *   .muted: o "Loading…".
  * -------------------------------------------------------------------------- */
@@ -54,9 +54,17 @@
   opacity: 0.7;
 }
 
-.sceneArt {
-  width: 100%;
-  max-width: 520px;
-  border-radius: var(--radius-layer);
-  overflow: hidden;
+.imageCount {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
 }

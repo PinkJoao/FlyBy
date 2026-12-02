@@ -45,6 +45,7 @@ export default function ChoiceMenuButton({ icon, label, options, value, onChange
     <MenuButton
       buttonClassName={cls}
       buttonTitle={`${label}: ${active?.label}`}
+      buttonLabel={`${label}: ${active?.label}`}
       align="left"
       items={options.map((o) => ({
         label: o.label,

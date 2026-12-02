@@ -4,17 +4,20 @@
 // O QUE FAZ
 //   Rotas `/adventure/:id/scene/:sid` (Build) e `/adventure/:id/play/scene/:sid` (Play), abertas
 //   pela aba Scenes da aventura. A M2b do docs/FUTURE-DM-AND-MULTIPLAYER.md: o topo com o voltar e
-//   o Build | Play, a identidade (o carrossel de imagens das espécies, o nome, a aventura) e as abas
+//   o Build | Play, a identidade (a primeira imagem no lugar do retrato, o nome, a aventura) e as abas
 //   Setting, Cast e Treasure (SceneTabs). Em Play, a página de jogo da cena (ScenePlayView, a M4):
 //   os tiles, a iniciativa, os combatentes, o log com desfazer e o tesouro, sobre o documento de jogo
 //   da cena (useScenePlay), que fica salvo com ela.
 //
 // FUNÇÕES
 //   Scene(): a página. Por dentro: update (texto, gravação adiada), saveNow (listas, na hora),
-//     askDelete e switchMode.
+//     addImage, openImage (o escolhedor), viewImages (o visualizador com todas), askDelete e switchMode.
 //
 // DECISÕES E ARMADILHAS
-//   - O nome e a linha da aventura são o IdentityBlock da ficha (DDL-0372), editável nos dois modos; as imagens, o carrossel.
+//   - O nome e a linha da aventura são o IdentityBlock da ficha (DDL-0372), editável nos dois modos. As imagens vão como a
+//     capa da aventura e o retrato do personagem (DDL-0395): a primeira no lugar do retrato, com o número de imagens no canto
+//     quando há mais de uma; o toque abre o visualizador com todas (Add image, Remove), ou o escolhedor sem nenhuma. O
+//     carrossel grande saiu (tomava a altura da tela no celular).
 //   - A cena só é editada aqui, então o estado local é a verdade e o banco recebe a cena inteira:
 //     o texto espera 400 ms parado (como a aventura), o resto grava na hora, e sair grava o que esperava.
 //   - O modo vem do endereço e fica lembrado como o último do mestre (`setDmMode`): a aventura não tem Build | Play
@@ -30,7 +33,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
-import ImageCarousel from '../components/common/ImageCarousel';
+import { fileToPortrait } from '../components/common/imageFile';
+import { showImageSource } from '../components/common/imageSourceDialog';
+import { portraitFromText } from '../components/common/portraitChoice';
 import ModeSwitch from '../components/common/ModeSwitch';
 import TabBar from '../components/common/TabBar';
 import { confirm } from '../components/common/dialog';
@@ -48,6 +53,7 @@ import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import { TUT } from '../tutorial/anchors';
 import { maybeStartTutorial } from '../store/tutorialStore';
+import { showImageViewer } from '../store/imageViewerStore';
 import SceneOverlays from '../components/adventures/SceneOverlays';
 import styles from './Adventure.module.css';
 
@@ -70,6 +76,7 @@ export default function Scene() {
   const [tab, setTab] = useState('Setting');
   const timer = useRef(null);
   const pending = useRef(null);
+  const imageInput = useRef(null);
 
   useEffect(() => {
     if (!loaded) load();
@@ -128,6 +135,20 @@ export default function Scene() {
     saveScene(next);
   };
 
+  const addImage = (src) => src && saveNow({ images: [...scene.images, src] });
+  const openImage = () =>
+    showImageSource({
+      title: 'Add image',
+      onUpload: () => imageInput.current?.click(),
+      onUseUrl: async (text) => addImage((await portraitFromText(text)).portrait),
+      onImage: async (file) => addImage(await fileToPortrait(file).catch(() => null)),
+    });
+  const viewImages = () =>
+    showImageViewer(scene.images.map((src, i) => ({ src, alt: `Scene image ${i + 1}` })), 0, [
+      { label: 'Add image', onClick: openImage },
+      { label: 'Remove', tone: 'danger', onClick: (_, i) => saveNow({ images: scene.images.filter((__, j) => j !== i) }) },
+    ]);
+
   const askDelete = async () => {
     const ok = await confirm({
       title: 'Delete scene',
@@ -155,12 +176,28 @@ export default function Scene() {
         <AdventureMenu items={[{ label: 'Delete scene', danger: true, onClick: askDelete }]} />
       </header>
 
-      {scene.images.length > 0 && (
-        <div className={styles.sceneArt}>
-          <ImageCarousel images={scene.images.map((src, i) => ({ src, alt: `Scene image ${i + 1}` }))} />
-        </div>
-      )}
       <IdentityBlock
+        image={scene.images[0] ?? null}
+        imageAlt="Scene image"
+        imageTitle={scene.images.length ? `View ${scene.images.length === 1 ? 'the image' : `the ${scene.images.length} images`}` : 'Add an image'}
+        icon="addImage"
+        onImage={scene.images.length ? viewImages : openImage}
+        imageExtra={(
+          <>
+            {scene.images.length > 1 && <span className={styles.imageCount} aria-hidden="true">{scene.images.length}</span>}
+            <input
+              ref={imageInput}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) addImage(await fileToPortrait(file).catch(() => null));
+              }}
+            />
+          </>
+        )}
         name={scene.name}
         onName={(name) => update({ name })}
         placeholder="Untitled scene"

@@ -10,7 +10,8 @@
 //   - a faixa de iniciativa durante o combate;
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
 //     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
-//   - as abas Scene (só com gente que não é inimiga: a seção People do ScenePeople, DDL-0397) | Combatants | Setting |
+//   - as abas Scene (com gente que não é inimiga, a seção People do ScenePeople, DDL-0397, ou com segredos, a seção
+//     Secrets do SceneSecrets e o tile "x of y found", DDL-0399) | Combatants | Setting |
 //     History | Treasure; no cartão de cada pessoa, o "Influence" abre o askInfluence e grava o influenceEvent (DDL-0398)
 //     (o Setting, o texto para ler e as DM notes, é o SettingTab do
 //     Build só para ler; antes era um card sempre aberto que empurrava tudo para baixo, DDL-0393); a partir de 1140 px o histórico sai das abas e vira a coluna ao
@@ -62,11 +63,13 @@ import TurnTab from './TurnTab';
 import SceneLog from './SceneLog';
 import { SettingTab, TreasureTab } from './SceneTabs';
 import ScenePeople, { HpLine } from './ScenePeople';
+import SceneSecrets from './SceneSecrets';
+import adv from './AdventureTabs.module.css';
 import {
   attitudeEvent, carryOverEvent, groupAttitude, influenceDc, influenceEvent, influenceFailures, isFoe, isFresh, memberOf, memberView, peopleOf,
-  sceneConditionEvent, sceneEffectEvent, sceneOf,
+  sceneConditionEvent, sceneEffectEvent, sceneOf, secretEvent, secretFound, secretTally, snippet,
 } from '../../engine/sceneState';
-import { askInfluence } from './sceneDialogs';
+import { askInfluence, askSecret } from './sceneDialogs';
 import useNpcCarry from '../../hooks/useNpcCarry';
 import { roundsOf } from '../../engine/playCombat';
 import ConditionsCard from '../play/ConditionsCard';
@@ -134,6 +137,8 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
     .join(' · ');
   const players = cast.groups.filter((g) => g.kind === 'player');
   const items = scene.items.reduce((s, i) => s + (i.quantity ?? 1), 0);
+  const secrets = scene.secrets ?? [];
+  const tally = secretTally(state, secrets);
   const combat = state.combat.on;
   const list = combat ? [...actions.order, ...cast.groups.filter((g) => state.initiative[g.id] == null)] : cast.groups;
   /** O estado de outra cena que um NPC desta ainda não tem (o membro daqui descansado). */
@@ -141,7 +146,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const carryOver = (g, m, c) => play.record(carryOverEvent({ state, member: m, name: g.name, max: g.max, from: { scene: c.scene, state: c.state } }));
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
-  const tabs = [...(combat ? ['Turn'] : []), ...(people.length ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
+  const tabs = [...(combat ? ['Turn'] : []), ...(people.length || secrets.length ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
   const marks = sceneOf(state);
   const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
   /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
@@ -208,6 +213,16 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
               <div className={sheet.breakRow} key={g.id}>
                 <span className={sheet.bName}>{g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}</span>
                 <span className={sheet.bVal}>{groupAttitude(state, g)}</span>
+              </div>
+            ))}
+          </ExpandTile>
+        )}
+        {secrets.length > 0 && (
+          <ExpandTile value={`${tally.found} of ${tally.total}`} label="Secrets" title="The clues found so far">
+            {secrets.map((x) => (
+              <div className={sheet.breakRow} key={x.id}>
+                <span className={sheet.bName}>{snippet(x.text, 32)}</span>
+                <span className={sheet.bVal}>{secretFound(state, x.id) ? 'found' : ''}</span>
               </div>
             ))}
           </ExpandTile>
@@ -291,19 +306,36 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
           />
         )}
         {shown === 'Scene' && (
-          <ScenePeople
-            people={people}
-            state={state}
-            combat={combat}
-            onAttitude={(g, value) => play.record(attitudeEvent({ state, group: g, value }))}
-            onOpen={onOpen}
-            onRollInitiative={actions.startCombat}
-            failedOf={(g) => influenceFailures(play.doc, g)}
-            onInfluence={async (g) => {
-              const r = await askInfluence({ group: g, attitude: groupAttitude(state, g), players, dc: influenceDc(g.raw), failed: influenceFailures(play.doc, g) });
-              if (r) play.record(influenceEvent({ group: g, ...r }));
-            }}
-          />
+          <div className={adv.stack}>
+            {people.length > 0 && (
+              <ScenePeople
+                people={people}
+                state={state}
+                combat={combat}
+                onAttitude={(g, value) => play.record(attitudeEvent({ state, group: g, value }))}
+                onOpen={onOpen}
+                onRollInitiative={actions.startCombat}
+                failedOf={(g) => influenceFailures(play.doc, g)}
+                onInfluence={async (g) => {
+                  const r = await askInfluence({ group: g, attitude: groupAttitude(state, g), players, dc: influenceDc(g.raw), failed: influenceFailures(play.doc, g) });
+                  if (r) play.record(influenceEvent({ group: g, ...r }));
+                }}
+              />
+            )}
+            {secrets.length > 0 && (
+              <SceneSecrets
+                secrets={secrets}
+                groups={cast.groups}
+                state={state}
+                onCheck={async (x) => {
+                  const r = await askSecret({ secret: x, players });
+                  if (r) play.record(secretEvent({ secret: x, ...r }));
+                }}
+                onReveal={(x, fromName) => play.record(secretEvent({ secret: x, outcome: 'found', fromName }))}
+                onHide={(x) => play.record(secretEvent({ secret: x, outcome: 'hidden' }))}
+              />
+            )}
+          </div>
         )}
         {shown === 'Combatants' && (
           list.length ? (

@@ -532,7 +532,7 @@ const sceneBuild = {
     {
       anchor: TUT.SCENE_TABS,
       title: 'Preparing a scene',
-      body: 'Setting is the text to read aloud, the images to show and your notes; Cast is who is in it; Treasure is what can be found.',
+      body: 'Setting is the text to read aloud, the images to show and your notes; Cast is who is in it; Secrets are the clues and discoveries, each found by a check or told by someone; Treasure is what can be found.',
       placement: 'top',
     },
     {
@@ -564,6 +564,13 @@ const scenePlay = {
       anchor: TUT.SCENE_PEOPLE,
       title: 'People',
       body: 'Everyone who is not a foe, with their attitude. Change it as the talk goes; set someone to Hostile and they count as a foe, with Roll initiative right on their card.',
+      placement: 'top',
+      optional: true,
+    },
+    {
+      anchor: TUT.SCENE_SECRETS,
+      title: 'Secrets',
+      body: 'The clues of this scene. Roll for it takes the totals the players say against the DC; Revealed marks what someone told them.',
       placement: 'top',
       optional: true,
     },

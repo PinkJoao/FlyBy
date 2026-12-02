@@ -12,6 +12,8 @@
 //   ATTITUDES, attitudeOf(p): as três atitudes do XPHB e a de um participante (a gravada, ou a padrão do tipo:
 //     monstro Hostile, NPC Indifferent; DDL-0397). withAttitude(p, attitude): o participante com outra atitude.
 //   TALK_FIELDS, talkOf(p): o que a criatura quer, sabe e oferece nesta cena (os textos não vazios; DDL-0398).
+//   SECRET_WAYS, createSecret(opts), secretOf(s): um segredo da cena (uma descoberta ou uma pista), achado por um teste ou
+//     dito por uma pessoa da cena (DDL-0399); o válido, ou null.
 //   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, o mundo e as imagens dele, as
 //     notas do mestre, o grupo, os monstros separados, datas).
 //   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364).
@@ -24,7 +26,7 @@
 //     bestiário com patch, um bloco próprio feito em branco, ou um personagem do lado Characters).
 //   blankNpcBlock(name): o bloco de partida de um NPC em branco (DDL-0377).
 //   createScene(adventureId, opts), migrateScene(raw): uma cena (cenário, imagens,
-//     participantes, itens, se já foi jogada, as DM notes da cena), na ordem da aventura.
+//     participantes, itens, os segredos, se já foi jogada, as DM notes da cena), na ordem da aventura.
 //
 // CAMPOS (as regras que o tipo sozinho não diz)
 //   - Adventure.notes são as DM notes, mostradas dentro da aba World (E1, DDL-0362); Adventure.world é o
@@ -47,10 +49,15 @@
 //     o campo fica igual. A atitude durante o jogo é do documento de jogo (`attitudes` do sceneState).
 //   - Participant.wants / knows / offers (DDL-0398): o que o NPC ou o monstro quer, sabe e oferece NESTA cena (a mesma
 //     capitã sabe coisas diferentes em cenas diferentes); só os não vazios ficam gravados.
+//   - Scene.secrets (DDL-0399): `{ id, text, way, skill, dc, passive, from }`, as descobertas e as pistas numa lista só.
+//     `way` 'check' é achado por um teste (`skill` pelo nome, `dc`, e `passive` quando a pontuação passiva basta);
+//     'person' é dito por alguém do elenco (`from`, o id do grupo: "n:<npcId>" ou "m:<nome>|<fonte>"). Os campos do outro
+//     jeito ficam guardados (trocar de jeito e voltar não perde a CD). Achado ou não é do documento de jogo.
 //
 // DECISÕES E ARMADILHAS
 //   - O arquivo pode levar o histórico das cenas (`plays`, DDL-0380): a cópia troca o id da cena e as chaves dos NPCs
-//     ("n:<id>") pelos ids novos no documento inteiro; o histórico de uma cena que não veio fica de fora.
+//     ("n:<id>") pelos ids novos no documento inteiro; o histórico de uma cena que não veio fica de fora. O `from` de um
+//     segredo troca do mesmo jeito, e o de um NPC que não veio fica vazio.
 //   - Datas em ISO (como o personagem): ordenar compara pelo Date.parse, nunca pela
 //     subtração das strings (pages/roster.js).
 //   - O migrate coage cada campo: um arquivo de aventura de outro aparelho (A5) pode
@@ -238,6 +245,29 @@ function participantOf(p) {
   return p.kind === 'npc' ? withAttitude({ kind: 'npc', ref: p.ref, ...talkOf(p) }, p.attitude) : { kind: p.kind, ref: p.ref };
 }
 
+/** Os dois jeitos de achar um segredo: um teste, ou alguém da cena que conta. */
+export const SECRET_WAYS = ['check', 'person'];
+
+/** Um segredo novo (a CD 15 é a Moderate do XPHB). */
+export function createSecret({ text = '', way = 'check', skill = 'Investigation', dc = 15, passive = false, from = null } = {}) {
+  return { id: makeId(), text, way, skill, dc, passive, from };
+}
+
+/** Um segredo de cena válido, ou null. */
+export function secretOf(s) {
+  if (!s || typeof s !== 'object') return null;
+  const dc = Math.trunc(Number(s.dc));
+  return {
+    id: str(s.id) || makeId(),
+    text: str(s.text),
+    way: SECRET_WAYS.includes(s.way) ? s.way : 'check',
+    skill: str(s.skill) || 'Investigation',
+    dc: Number.isFinite(dc) && dc > 0 ? Math.min(dc, 40) : 15,
+    passive: s.passive === true,
+    from: str(s.from) || null,
+  };
+}
+
 /** Um item de cena válido, ou null. */
 function sceneItemOf(i) {
   if (!i || !str(i.name)) return null;
@@ -266,6 +296,7 @@ export function createScene(adventureId, { name = '', order = 0 } = {}) {
     images: [],
     participants: [],
     items: [],
+    secrets: [],
   };
 }
 
@@ -285,6 +316,7 @@ export function migrateScene(raw) {
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
     participants: arr(src.participants).map(participantOf).filter(Boolean),
     items: arr(src.items).map(sceneItemOf).filter(Boolean),
+    secrets: arr(src.secrets).map(secretOf).filter(Boolean),
   };
 }
 
@@ -321,9 +353,14 @@ export function copyAdventureFile(file) {
     const participants = sc.participants
       .map((p) => (p.kind === 'npc' ? (npcIds.has(p.ref) ? { ...p, ref: npcIds.get(p.ref) } : null) : p))
       .filter(Boolean);
+    const secrets = sc.secrets.map((x) => {
+      if (!x.from?.startsWith('n:')) return x;
+      const npc = npcIds.get(x.from.slice(2));
+      return { ...x, from: npc ? `n:${npc}` : null };
+    });
     const id = makeId();
     sceneIds.set(sc.id, id);
-    return { ...sc, id, adventureId: adventure.id, participants };
+    return { ...sc, id, adventureId: adventure.id, participants, secrets };
   });
   const plays = arr(file.plays)
     .filter((p) => p && typeof p === 'object' && sceneIds.has(p.sceneId) && Array.isArray(p.events))

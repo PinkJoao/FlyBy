@@ -11,7 +11,8 @@
 //   - `combat`: `{ on, round, turn }`, o turno pelo id do grupo;
 //   - `scene`: as condições da própria cena pela chave (`{ name, source }`: luz, visão, terreno, um perigo do
 //     ambiente) e os efeitos dela (`{ label, rounds?, startRound?, notes? }`: uma área de magia, um fenômeno), DDL-0381;
-//   - `attitudes`: a atitude de um grupo mudada durante o jogo (`friendly`, `indifferent`, `hostile`), DDL-0397.
+//   - `attitudes`: a atitude de um grupo mudada durante o jogo (`friendly`, `indifferent`, `hostile`), DDL-0397;
+//   - `secrets`: os segredos da cena já achados, pelo id, com quem achou (`{ by: [nomes] }`; vazio = o grupo), DDL-0399.
 //   Os GRUPOS vêm do elenco da cena (sceneGroups): um grupo por monstro (com um membro por
 //   cópia), um por NPC e um por jogador (sem membro: do jogador nada é guardado além da iniciativa).
 //
@@ -60,6 +61,8 @@
 //       agora (a do jogo, ou a de entrada), se ele é inimigo, quem vai na seção People, e a troca dela (DDL-0397).
 //     INFLUENCE_CHECKS, influenceDc(raw), influenceMode(attitude), influenceEvent(opts), influenceFailures(doc, group): a ação
 //       Influence do XPHB (as abordagens, a CD padrão do bloco, a vantagem pela atitude, o card e as abordagens que falharam; DDL-0398).
+//     secretFound(state, id), secretTally(state, secrets), secretEvent(opts), snippet(text): um segredo achado (e por quem),
+//       quantos foram achados, o card de achado, perdido ou escondido de novo, e o começo do texto para o rótulo (DDL-0399).
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
 //       NPC alvo e um efeito neles).
 //     playerSaves(opts): as salvaguardas dos alvos do turno de um jogador, roladas antes de aplicar (a prévia mostra).
@@ -81,6 +84,9 @@
 //     falhou. A CD padrão é 15 ou a INT do bloco, a maior; a atitude dá vantagem (Friendly) ou desvantagem (Hostile), o que o
 //     app LEMBRA ao mestre, sem rolar nada. O evento não tem op: a falha é lida de volta do histórico (influenceFailures),
 //     como a CD do jogador (lastPlayerDc); o XPHB diz esperar 24 horas para tentar do mesmo jeito, e o app não conta o tempo.
+//   - Os segredos (DDL-0399): o jogador rola do lado dele e diz o total, como na Influence; o card guarda cada total contra
+//     a CD e só quem passou entra em `by`. "Missed" grava o card sem op (ninguém achou, o mestre lembra quem tentou). O texto
+//     do segredo não vai ao estado: o card leva o começo dele no rótulo, e o resto é da cena em Build.
 //   - O card "Combat ends" leva o resumo em `payload.summary` (DDL-0392). ATENÇÃO: `ended` no payload de um card de
 //     combate é a LISTA dos efeitos que acabaram (o PlayHistory a percorre); um `ended: true` quebrava o histórico.
 //   - O turno do jogador (playerResultEvent, DDL-0389): o jogador rola o ataque e o dano do lado dele; o mestre diz por
@@ -182,7 +188,7 @@ const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 
 /** O estado de uma cena sem nada jogado. */
 export function emptySceneState() {
-  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] }, attitudes: {} };
+  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] }, attitudes: {}, secrets: {} };
 }
 
 /** Um membro sem dano, sem marcas e sem gasto. */
@@ -268,6 +274,12 @@ export function applySceneOp(state, op) {
       if (ATTITUDES.includes(op.value)) attitudes[op.group] = op.value;
       else delete attitudes[op.group];
       return { ...state, attitudes };
+    }
+    case 'secret': {
+      const secrets = { ...(state.secrets ?? {}) };
+      if (op.found) secrets[op.id] = { by: Array.isArray(op.by) ? [...op.by] : [] };
+      else delete secrets[op.id];
+      return { ...state, secrets };
     }
     case 'combat': {
       const combat = { ...state.combat };
@@ -379,6 +391,42 @@ export function influenceFailures(doc, group) {
   return failed;
 }
 
+/** Um segredo achado (`{ by }`), ou null. */
+export function secretFound(state, id) {
+  return state?.secrets?.[id] ?? null;
+}
+
+/** Quantos segredos da cena já foram achados. */
+export function secretTally(state, secrets) {
+  return { found: (secrets ?? []).filter((x) => secretFound(state, x.id)).length, total: (secrets ?? []).length };
+}
+
+/** O começo de um texto, numa linha, para um rótulo. */
+export function snippet(text, max = 48) {
+  const line = String(text ?? '').split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? '';
+  if (!line) return 'a secret';
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+
+/**
+ * Um segredo achado, perdido (ninguém passou) ou escondido de novo, com os totais ditos contra a CD.
+ * @param {{ secret: object, outcome: 'found'|'missed'|'hidden', by?: string[], checks?: { player: string, total: number }[],
+ *   fromName?: string|null, now?: Date }} opts
+ */
+export function secretEvent({ secret, outcome, by = [], checks = [], fromName = null, now = new Date() }) {
+  const lines = checks.map((c) => `${c.player}: ${secret.skill} ${c.total} vs DC ${secret.dc}, ${c.total >= secret.dc ? 'found it' : 'missed it'}`);
+  if (outcome === 'found') {
+    if (fromName) lines.push(`From ${fromName}`);
+    if (!checks.length || !by.length) lines.push(by.length ? `Found by ${by.join(', ')}` : 'Found by the party');
+  } else if (outcome === 'hidden') lines.push('Not found after all');
+  const verb = { found: 'Found', missed: 'Missed', hidden: 'Hidden again' }[outcome];
+  return makeEvent('secret', {
+    label: `${verb}: ${snippet(secret.text)}`,
+    ops: outcome === 'missed' ? [] : [{ op: 'secret', id: secret.id, found: outcome === 'found', by }],
+    payload: { lines, secret: { id: secret.id, outcome, by } },
+  }, now);
+}
+
 /** Aplica todas as operações de um evento. */
 export function applySceneEvent(state, event) {
   return (event?.ops ?? []).reduce(applySceneOp, state);
@@ -400,6 +448,7 @@ export function normalizeSceneDoc(raw, sceneId) {
     combat: { ...base.combat, ...(b.combat && typeof b.combat === 'object' ? b.combat : {}) },
     scene: sceneOf(b),
     attitudes: b.attitudes && typeof b.attitudes === 'object' ? { ...b.attitudes } : {},
+    secrets: b.secrets && typeof b.secrets === 'object' ? { ...b.secrets } : {},
   };
   const events = Array.isArray(raw.events) ? raw.events.filter((e) => e && typeof e === 'object') : [];
   const cursor = clamp(Number.isInteger(raw.cursor) ? raw.cursor : events.length, 0, events.length);

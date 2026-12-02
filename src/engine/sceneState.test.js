@@ -25,6 +25,7 @@ import {
   incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf, joinCombatEvent, leaveCombatEvent, carryOverEvent, isFresh, memberOf,
   playerSaves, playerResultEvent, lastPlayerDc, offTurnReminders, repeatSaveEvent, pendingConcentrationChecks, combatSummary,
   groupAttitude, isFoe, peopleOf, attitudeEvent, influenceDc, influenceMode, influenceEvent, influenceFailures,
+  secretEvent, secretFound, secretTally, snippet,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -112,6 +113,38 @@ describe('influence (DDL-0398)', () => {
     ({ doc } = recordEvent(doc, influenceEvent({ group: mira, player: 'Bram', skill: 'Persuasion', dc: 15, total: 18, success: true })));
     expect(influenceFailures(doc, mira)).toEqual(['Intimidation']);
     expect(influenceFailures(undoEvent(doc).doc, mira)).toEqual(['Intimidation', 'Persuasion']);
+  });
+});
+
+describe('secrets (DDL-0399)', () => {
+  const runes = { id: 'r', text: ['The runes on the altar', 'spell a name'].join(String.fromCharCode(10)), skill: 'Arcana', dc: 13 };
+  const ledger = { id: 'l', text: 'The ledger is forged', skill: 'Investigation', dc: 15 };
+
+  it('marks who passed, keeps every total on the card, and undoes', () => {
+    const found = secretEvent({ secret: runes, outcome: 'found', by: ['Aria'], checks: [{ player: 'Aria', total: 14 }, { player: 'Bram', total: 9 }] });
+    expect(found.label).toBe('Found: The runes on the altar');
+    expect(found.payload.lines).toEqual(['Aria: Arcana 14 vs DC 13, found it', 'Bram: Arcana 9 vs DC 13, missed it']);
+    let { doc } = recordEvent(createSceneDoc('s'), found);
+    expect(secretFound(currentSceneState(doc), 'r')).toEqual({ by: ['Aria'] });
+    expect(secretTally(currentSceneState(doc), [runes, ledger])).toEqual({ found: 1, total: 2 });
+    ({ doc } = recordEvent(doc, secretEvent({ secret: runes, outcome: 'hidden' })));
+    expect(secretFound(currentSceneState(doc), 'r')).toBeNull();
+    expect(secretFound(currentSceneState(undoEvent(doc).doc), 'r')).toEqual({ by: ['Aria'] });
+  });
+
+  it('a miss records the card with no change, and a person tells the whole party', () => {
+    const miss = secretEvent({ secret: ledger, outcome: 'missed', checks: [{ player: 'Bram', total: 11 }] });
+    expect(miss.ops).toEqual([]);
+    expect(miss.label).toBe('Missed: The ledger is forged');
+    const told = secretEvent({ secret: ledger, outcome: 'found', fromName: 'Hesk' });
+    expect(told.payload.lines).toEqual(['From Hesk', 'Found by the party']);
+    expect(secretFound(applySceneEvent(emptySceneState(), told), 'l')).toEqual({ by: [] });
+    expect(normalizeSceneDoc({ baseline: { secrets: { l: { by: [] } } } }, 's').baseline.secrets).toEqual({ l: { by: [] } });
+  });
+
+  it('cuts a long first line for the label', () => {
+    expect(snippet('')).toBe('a secret');
+    expect(snippet('x'.repeat(60))).toHaveLength(48);
   });
 });
 

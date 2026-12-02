@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels, adventureFile, copyAdventureFile,
-  blankNpcBlock, attitudeOf, withAttitude, talkOf,
+  blankNpcBlock, attitudeOf, withAttitude, talkOf, createSecret, secretOf,
 } from './adventure';
 import { creatureStats } from '../engine/creature';
 
@@ -97,6 +97,16 @@ describe('adventure schema', () => {
     expect(talkOf(s.participants[0])).toEqual({ wants: 'Quiet streets' });
   });
 
+  it('keeps the secrets of a scene, coerced, with both ways stored (DDL-0399)', () => {
+    expect(createScene('a').secrets).toEqual([]);
+    expect(createSecret({ text: 'Forged' })).toMatchObject({ text: 'Forged', way: 'check', skill: 'Investigation', dc: 15, passive: false, from: null });
+    const s = migrateScene({ secrets: [{ id: 'x', text: 'Runes', way: 'person', skill: 'Arcana', dc: '99', passive: 'yes', from: 'n:a' }, null, { text: 'Bare', dc: -2 }] });
+    expect(s.secrets[0]).toEqual({ id: 'x', text: 'Runes', way: 'person', skill: 'Arcana', dc: 40, passive: false, from: 'n:a' });
+    expect(s.secrets[1]).toMatchObject({ text: 'Bare', way: 'check', skill: 'Investigation', dc: 15 });
+    expect(s.secrets[1].id).toBeTruthy();
+    expect(secretOf('nope')).toBeNull();
+  });
+
   it('creates a scene in the given order', () => {
     expect(createScene('a', { name: 'Ambush', order: 2 })).toMatchObject({ adventureId: 'a', name: 'Ambush', order: 2 });
   });
@@ -141,6 +151,14 @@ describe('adventure schema', () => {
     expect(copy.npcs[0].adventureId).toBe(copy.adventure.id);
     expect(copy.scenes[0].adventureId).toBe(copy.adventure.id);
     expect(copy.scenes[0].participants).toEqual([{ kind: 'npc', ref: copy.npcs[0].id }, { kind: 'monster', ref: { name: 'Ogre', source: 'XMM' }, count: 2 }]);
+  });
+
+  it('remaps who tells a secret, and drops an NPC that did not come (DDL-0399)', () => {
+    const adv = createAdventure({ name: 'Keep' });
+    const npc = createNpc(adv.id, { name: 'Sildar' });
+    const secrets = [`n:${npc.id}`, 'n:gone', 'm:Ogre|XMM'].map((from) => ({ ...createSecret({ way: 'person' }), from }));
+    const copy = copyAdventureFile(adventureFile(adv, [{ ...createScene(adv.id), secrets }], [npc]));
+    expect(copy.scenes[0].secrets.map((x) => x.from)).toEqual([`n:${copy.npcs[0].id}`, null, 'm:Ogre|XMM']);
   });
 
   it('carries the history of the scenes with the new scene and NPC ids (DDL-0380)', () => {

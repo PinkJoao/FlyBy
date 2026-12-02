@@ -5,7 +5,7 @@
 //   Rotas `/adventure/:id/scene/:sid` (Build) e `/adventure/:id/play/scene/:sid` (Play), abertas
 //   pela aba Scenes da aventura. A M2b do docs/FUTURE-DM-AND-MULTIPLAYER.md: o topo com o voltar e
 //   o Build | Play, a identidade (a primeira imagem no lugar do retrato, o nome, a aventura) e as abas
-//   Setting, Cast e Treasure (SceneTabs). Em Play, a página de jogo da cena (ScenePlayView, a M4):
+//   Setting, Cast, Secrets (SceneSecrets, DDL-0399) e Treasure (SceneTabs). Em Play, a página de jogo da cena (ScenePlayView, a M4):
 //   os tiles, a iniciativa, os combatentes, o log com desfazer e o tesouro, sobre o documento de jogo
 //   da cena (useScenePlay), que fica salvo com ela.
 //
@@ -41,6 +41,7 @@ import TabBar from '../components/common/TabBar';
 import { confirm } from '../components/common/dialog';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import { CastTab, SettingTab, TreasureTab } from '../components/adventures/SceneTabs';
+import { SecretsTab } from '../components/adventures/SceneSecrets';
 import IdentityBlock from '../components/builder/IdentityBlock';
 import ScenePlayView from '../components/adventures/ScenePlayView';
 import { getScene, listNpcs, removeScene, saveScene } from '../data/adventureRepo';
@@ -58,7 +59,7 @@ import SceneOverlays from '../components/adventures/SceneOverlays';
 import styles from './Adventure.module.css';
 
 const SAVE_DELAY = 400;
-const TABS = ['Setting', 'Cast', 'Treasure'];
+const TABS = ['Setting', 'Cast', 'Secrets', 'Treasure'];
 
 export default function Scene() {
   const { id, sid } = useParams();
@@ -219,6 +220,7 @@ export default function Scene() {
           <div className={styles.panel}>
             {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}
             {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} update={update} saveNow={saveNow} />}
+            {tab === 'Secrets' && <SecretsTab scene={scene} adventure={adventure} npcs={npcs} update={update} saveNow={saveNow} />}
             {tab === 'Treasure' && <TreasureTab scene={scene} play={play} saveNow={saveNow} />}
           </div>
         </>

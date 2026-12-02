@@ -1,32 +1,34 @@
 // =============================================================================
-// PlayerComposer: o turno de um jogador, montado pelo mestre (o modo de combate, CM2, DDL-0389)
+// PlayerComposer: o turno de um jogador, montado pelo mestre (o modo de combate, CM2 e CM3, DDL-0389 e DDL-0390)
 // =============================================================================
 // O QUE FAZ
-//   O que um jogador fez na vez dele, com as peças dos painéis do play mode (docs/DM-COMBAT-MODE-PROPOSAL.md §5.3):
-//   - "What was it?" (um texto: Longsword, Fireball);
-//   - o jeito no alternador: Attack (o jogador rolou o ataque; o mestre marca Hit, Miss ou Crit por alvo, ou digita o
-//     total do jogador e o app compara com a CA), Save (os seis atributos, a CD, Half ou None no sucesso; o app rola a
-//     salvaguarda de cada alvo e pergunta a Legendary Resistance), Damage (dano sem acerto) e Effect (só o efeito);
-//   - os alvos em Chips com a CA e o PV no `count`; a cobertura de cada alvo (no Attack e na salvaguarda de DES);
-//   - as linhas de dano: o total e o tipo de cada uma ("+ Damage" põe outra: a arma e o trovão do Booming Blade);
-//   - os efeitos no acerto ou na falha: condições e efeitos pelos seletores de sempre;
-//   - a prévia por alvo (as linhas que o card vai ter) e o botão que aplica.
+//   O que um jogador fez na vez dele, com as peças dos painéis do play mode (docs/DM-COMBAT-MODE-PROPOSAL.md §5.3 e §5.5):
+//   - "What was it?": um texto, ou a FONTE escolhida na lista (o SelectorPanel com a entity `source`: uma magia, Grapple,
+//     Shove, uma manobra), que preenche o resto; o círculo da magia; a nota da fonte;
+//   - o jeito no alternador: Attack (o total do jogador contra a CA, ou Hit, Miss e Crit por alvo), Save (os seis
+//     atributos, ou "o alvo escolhe"; a CD; Half ou None no sucesso; o app rola a de cada alvo e pergunta a Legendary
+//     Resistance), Damage e Effect;
+//   - os alvos em Chips com a CA e o PV; a cobertura por alvo;
+//   - as linhas de dano: o total, o tipo (os da fonte, quando ela deixa escolher) e o dado ao lado;
+//   - os efeitos no acerto ou na falha, as condições que a fonte sugere, a concentração do jogador;
+//   - a prévia ("What happens") e o botão que aplica.
 //   Mora no cartão do jogador da aba Turn e no painel do jogador (o mesmo componente nos dois lugares).
 //
 // FUNÇÕES
-//   PlayerComposer(props): o compositor. `player` (o grupo do jogador), `actions` (useSceneActions), `initial` (o
-//     rascunho que volta depois de escolher um efeito no diálogo), `onPick(kind, draft)` (só no diálogo: fecha para o
-//     seletor da página), `onDone(log)`, `extraDirty` (o painel tem outra mudança, a iniciativa), `submitLabel`.
-//   TypeLine(props): uma linha de dano (o total e o tipo).
+//   PlayerComposer(props): o compositor. `player`, `actions` (useSceneActions), `initial` (o rascunho que volta depois de
+//     escolher no diálogo), `onPick(kind, draft)` (só no diálogo: fecha para o seletor da página), `onDone(log)`,
+//     `extraDirty` (o painel tem outra mudança, a iniciativa), `submitLabel`.
+//   TypeLine(props): uma linha de dano (o total, o tipo e o dado). cap(s): a inicial maiúscula.
 //
 // DECISÕES E ARMADILHAS
-//   - Sem `onPick` (o cartão da aba Turn), os seletores abrem direto na página (actions.pickCondition,
-//     actions.pickEffectSource): o cartão não está num diálogo. No diálogo, o seletor ficaria embaixo dele, então o
-//     painel fecha com o rascunho e volta (o caminho do DDL-0380).
-//   - Mudar o jeito, os alvos, o atributo, a CD ou a cobertura apaga as salvaguardas já roladas: a prévia é sempre o que
-//     vai ser gravado.
-//   - O tipo escolhido vira uma Chip com X (a escolhida removível); sem tipo, o DamageTypePicker com os 13.
-//   - Nada do jogador é guardado (DDL-0364): a CD que volta preenchida é lida do histórico (actions.lastDc).
+//   - O estado é UM rascunho (composerDraft.js): o diálogo devolve-o para escolher no seletor da página e volta com ele, e
+//     a fonte se aplica pelas mesmas funções nos dois lugares.
+//   - Sem `onPick` (o cartão da aba Turn), os seletores abrem direto na página (actions.pickSource, pickCondition,
+//     pickEffectSource): o cartão não está num diálogo. No diálogo, o seletor ficaria embaixo dele (o caminho do DDL-0380).
+//   - Mudar o jeito, os alvos, o atributo, a CD, a cobertura ou a fonte apaga as salvaguardas já roladas.
+//   - O tipo escolhido vira uma Chip com X; sem tipo, o DamageTypePicker com os 13 (ou os que a fonte deixa).
+//   - Nada do jogador é guardado (DDL-0364): a CD lembrada vem do histórico (actions.lastDc); a concentração dele vive
+//     na cena só enquanto dura.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -35,9 +37,11 @@ import Chip from '../common/Chip';
 import ChoiceChips from '../common/ChoiceChips';
 import Icon from '../common/Icon';
 import SegmentedControl from '../common/SegmentedControl';
+import Toggle from '../common/Toggle';
 import AmountStepper from '../play/AmountStepper';
 import DamageTypePicker from '../play/DamageTypePicker';
 import { DAMAGE_TYPES } from '../../engine/playEffects';
+import { emptyDraft, hitOf, logOf, withLevel, withSource } from './composerDraft';
 import panel from '../play/PlayPanels.module.css';
 import styles from './ScenePlay.module.css';
 
@@ -47,20 +51,22 @@ const ON_SAVE = [['half', 'Half'], ['none', 'None']];
 const HITS = [['hit', 'Hit'], ['miss', 'Miss'], ['crit', 'Crit']];
 const COVER = [['0', 'No cover'], ['2', '+2'], ['5', '+5']];
 const EFFECT_WHEN = { attack: 'On a hit', save: 'On a failed save', damage: 'On the targets', effect: 'On the targets' };
+const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
 
-/** Uma linha de dano: o total e o tipo. */
+/** Uma linha de dano: o total, o tipo e o dado. */
 function TypeLine({ line, index, onChange, onRemove }) {
   return (
     <div className={styles.damageLine}>
       <div className={styles.damageTop}>
         <AmountStepper value={line.amount} onChange={(amount) => onChange({ ...line, amount })} jumps={[5, 10]} label={`Damage ${index + 1}`} autoFocus={false} />
+        {line.dice && <span className={panel.note}>{line.dice}</span>}
         {onRemove && (
           <Button icon size="sm" onClick={onRemove} aria-label="Remove this damage" title="Remove this damage"><Icon name="close" /></Button>
         )}
       </div>
       {line.type
-        ? <div className={panel.chips}><Chip active onRemove={() => onChange({ ...line, type: '' })} removeLabel="Change the type">{line.type.replace(/^./, (c) => c.toUpperCase())}</Chip></div>
-        : <DamageTypePicker types={DAMAGE_TYPES} value="" onChange={(type) => onChange({ ...line, type })} />}
+        ? <div className={panel.chips}><Chip active onRemove={() => onChange({ ...line, type: '' })} removeLabel="Change the type">{cap(line.type)}</Chip></div>
+        : <DamageTypePicker types={line.typeOptions ?? DAMAGE_TYPES} value="" onChange={(type) => onChange({ ...line, type })} />}
     </div>
   );
 }
@@ -72,78 +78,40 @@ function TypeLine({ line, index, onChange, onRemove }) {
  */
 export default function PlayerComposer({ player, actions, initial = null, onPick = null, onDone, extraDirty = false, submitLabel }) {
   const targets = actions.playerTargets(player);
-  const [mode, setModeRaw] = useState(initial?.mode ?? 'attack');
-  const [what, setWhat] = useState(initial?.what ?? '');
-  const [chosen, setChosenRaw] = useState(initial?.chosen ?? []);
-  const [cover, setCoverRaw] = useState(initial?.cover ?? {});
-  const [hits, setHits] = useState(initial?.hits ?? {});
-  const [total, setTotal] = useState(initial?.total ?? '');
-  const [ability, setAbilityRaw] = useState(initial?.ability ?? 'dex');
-  const [dc, setDcRaw] = useState(initial?.dc ?? String(actions.lastDc(player) ?? 15));
-  const [onSave, setOnSave] = useState(initial?.onSave ?? 'half');
-  const [damage, setDamage] = useState(initial?.damage ?? [{ amount: '', type: '' }]);
-  const [effects, setEffects] = useState(initial?.effects ?? []);
-  const [outcomes, setOutcomes] = useState(initial?.outcomes ?? null);
+  const [d, setD] = useState(() => initial ?? emptyDraft(actions.lastDc(player) ?? 15));
   const [busy, setBusy] = useState(false);
+  const set = (fields, keepSaves = false) => setD((cur) => ({ ...cur, ...fields, ...(keepSaves ? {} : { outcomes: null }) }));
 
-  const clearSaves = () => setOutcomes(null);
-  const setMode = (v) => { setModeRaw(v); clearSaves(); };
-  const setAbility = (v) => { setAbilityRaw(v); clearSaves(); };
-  const setDc = (v) => { setDcRaw(v); clearSaves(); };
-  const setCover = (key, v) => { setCoverRaw((c) => ({ ...c, [key]: Number(v) })); clearSaves(); };
-  const toggle = (key) => {
-    setChosenRaw((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
-    clearSaves();
-  };
-
-  const picked = chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean);
-  const creatures = picked.filter((t) => t.member).map((t) => ({ ...t, cover: cover[t.key] ?? 0 }));
-  const totalN = String(total).trim() === '' ? null : Math.trunc(Number(total) || 0);
-  const hitOf = (t) => hits[t.key] ?? (totalN != null ? (totalN >= (t.ac ?? 0) + (t.cover ?? 0) ? 'hit' : 'miss') : 'hit');
-  const dcN = Math.trunc(Number(dc) || 0);
-  const lines = mode === 'effect' ? [] : damage.filter((d) => Math.trunc(Number(d.amount) || 0) > 0);
-  const draft = { mode, what, chosen, cover, hits, total, ability, dc, onSave, damage, effects, outcomes };
-  const log = {
-    mode,
-    what: what.trim(),
-    targets: picked.map((t) => (t.member ? { ...t, cover: cover[t.key] ?? 0 } : t)),
-    damage: lines.map((d) => ({ amount: Math.trunc(Number(d.amount) || 0), type: d.type })),
-    save: mode === 'save' ? { ability, dc: dcN, onSave } : null,
-    outcomes: mode === 'attack'
-      ? Object.fromEntries(creatures.map((t) => [t.member, { hit: hitOf(t) }]))
-      : mode === 'save' ? outcomes ?? {} : {},
-    effects,
-  };
-  const needsSaves = mode === 'save' && creatures.length > 0 && !outcomes;
+  const log = logOf(d, targets);
+  const creatures = log.targets.filter((t) => t.member);
+  const needsSaves = d.mode === 'save' && creatures.length > 0 && !d.outcomes;
   const preview = creatures.length && !needsSaves ? actions.previewPlayer(player, log) : [];
-  const applies = creatures.length > 0 && (lines.length > 0 || effects.length > 0);
-  const hasLog = !!(log.what || picked.length || lines.length || effects.length);
+  const applies = creatures.length > 0 && (log.damage.length > 0 || log.effects.length > 0);
+  const hasLog = !!(log.what || log.targets.length || log.damage.length || log.effects.length);
+  const toggle = (key) => set({ chosen: d.chosen.includes(key) ? d.chosen.filter((k) => k !== key) : [...d.chosen, key] });
+  const suggestions = (d.source?.choices ?? []).filter((c) => !d.effects.some((e) => e.name === c));
 
-  const addEffect = async (kind) => {
-    if (onPick) return onPick(kind, draft);
-    const res = kind === 'condition'
-      ? await actions.pickCondition(`What did ${player.name} put on the targets?`)
-      : await actions.pickEffectSource(`What did ${player.name} put on the targets?`);
-    if (res) setEffects((cur) => [...cur, kind === 'condition' ? { kind, name: res } : { kind, name: res.name, source: res }]);
+  const pick = async (kind) => {
+    if (onPick) return onPick(kind, d);
+    const heading = kind === 'source' ? `What did ${player.name} use?` : `What did ${player.name} put on the targets?`;
+    if (kind === 'source') {
+      const entry = await actions.pickSource(heading);
+      if (entry) setD((cur) => (entry.kind === 'other' ? { ...cur, source: null } : withSource(cur, entry, actions.prepOf(entry, null, player))));
+      return null;
+    }
+    const res = kind === 'condition' ? await actions.pickCondition(heading) : await actions.pickEffectSource(heading);
+    if (res) setD((cur) => ({ ...cur, effects: [...cur.effects, kind === 'condition' ? { kind, name: res } : { kind, name: res.name, source: res }] }));
     return null;
   };
+  const changeLevel = (level) => setD((cur) => withLevel(cur, actions.prepOf(cur.source.entry, Number(level), player), Number(level)));
   const rollSaves = async () => {
     setBusy(true);
     try {
-      setOutcomes(await actions.rollPlayerSaves(creatures, ability, dcN));
+      const outcomes = await actions.rollPlayerSaves(creatures, d.ability, log.save.dc, log.abilities);
+      setD((cur) => ({ ...cur, outcomes }));
     } finally {
       setBusy(false);
     }
-  };
-  const reset = () => {
-    setWhat('');
-    setChosenRaw([]);
-    setCoverRaw({});
-    setHits({});
-    setTotal('');
-    setDamage([{ amount: '', type: '' }]);
-    setEffects([]);
-    setOutcomes(null);
   };
   const submit = async () => {
     if (needsSaves) return rollSaves();
@@ -151,7 +119,7 @@ export default function PlayerComposer({ player, actions, initial = null, onPick
     setBusy(true);
     try {
       await onDone(log);
-      reset();
+      setD(emptyDraft(Number(d.dc) || 15));
     } finally {
       setBusy(false);
     }
@@ -162,8 +130,24 @@ export default function PlayerComposer({ player, actions, initial = null, onPick
     <div className={styles.composer}>
       <div className={panel.field}>
         <span className={panel.label}>What was it?</span>
-        <input className={panel.input} value={what} placeholder="Longsword, Fireball, Grapple..." aria-label="What they used" onChange={(e) => setWhat(e.target.value)} />
-        <SegmentedControl block ariaLabel="How it works" value={mode} onChange={setMode} options={MODES} />
+        <input className={panel.input} value={d.what} placeholder="Longsword, Fireball, Grapple..." aria-label="What they used" onChange={(e) => set({ what: e.target.value }, true)} />
+        <div className={panel.chips}>
+          {d.source
+            ? <Chip active onRemove={() => set({ source: null, level: null }, true)} removeLabel="Not from the list">{d.source.name}</Chip>
+            : <Chip add onClick={() => pick('source')}>From the list</Chip>}
+        </div>
+        {d.source?.levels && <span className={panel.label}>Cast at level</span>}
+        {d.source?.levels && (
+          <ChoiceChips
+            clearable={false}
+            ariaLabel="Spell level"
+            options={Array.from({ length: 10 - d.source.levels.min }, (_, i) => ({ value: String(d.source.levels.min + i), label: String(d.source.levels.min + i) }))}
+            value={String(d.level ?? d.source.levels.min)}
+            onChange={changeLevel}
+          />
+        )}
+        {d.source?.note && <span className={panel.note}>{d.source.note}</span>}
+        <SegmentedControl block ariaLabel="How it works" value={d.mode} onChange={(mode) => set({ mode })} options={MODES} />
       </div>
 
       {targets.length > 0 && (
@@ -171,7 +155,7 @@ export default function PlayerComposer({ player, actions, initial = null, onPick
           <span className={panel.label}>Targets</span>
           <div className={panel.chips}>
             {targets.map((t) => (
-              <Chip key={t.key} active={chosen.includes(t.key)} onClick={() => toggle(t.key)} count={t.member ? `AC ${t.ac ?? '-'} · ${t.hp}` : undefined}>
+              <Chip key={t.key} active={d.chosen.includes(t.key)} onClick={() => toggle(t.key)} count={t.member ? `AC ${t.ac ?? '-'} · ${t.hp}` : undefined}>
                 {t.name}
               </Chip>
             ))}
@@ -179,67 +163,77 @@ export default function PlayerComposer({ player, actions, initial = null, onPick
         </div>
       )}
 
-      {mode === 'attack' && creatures.length > 0 && (
+      {d.mode === 'attack' && creatures.length > 0 && (
         <div className={panel.field}>
           <span className={panel.label}>The player&apos;s total (optional)</span>
-          <AmountStepper value={total} onChange={setTotal} label="The player's attack total" min={null} autoFocus={false} />
+          <AmountStepper value={d.total} onChange={(total) => set({ total }, true)} label="The player's attack total" min={null} autoFocus={false} />
         </div>
       )}
 
-      {mode === 'save' && (
+      {d.mode === 'save' && (
         <div className={panel.field}>
           <span className={panel.label}>Saving throw</span>
-          <ChoiceChips clearable={false} ariaLabel="Save ability" options={ABILITIES} value={ability} onChange={setAbility} />
+          {d.source?.abilities
+            ? <span className={panel.note}>{`The target chooses: ${d.source.abilities.map((a) => a.toUpperCase()).join(' or ')}. The app rolls the better one of each creature.`}</span>
+            : <ChoiceChips clearable={false} ariaLabel="Save ability" options={ABILITIES} value={d.ability} onChange={(ability) => set({ ability })} />}
           <div className={styles.saveRow}>
-            <AmountStepper value={dc} onChange={setDc} label="Save DC" autoFocus={false} />
-            <SegmentedControl ariaLabel="On a successful save" value={onSave} onChange={setOnSave} options={ON_SAVE} />
+            <AmountStepper value={d.dc} onChange={(dc) => set({ dc })} label="Save DC" autoFocus={false} />
+            <SegmentedControl ariaLabel="On a successful save" value={d.onSave} onChange={(onSave) => set({ onSave }, true)} options={ON_SAVE} />
           </div>
           <span className={panel.note}>DC, then what a success does to the damage. The effects below land only on a failure.</span>
         </div>
       )}
 
-      {creatures.length > 0 && (mode === 'attack' || (mode === 'save' && ability === 'dex')) && (
+      {creatures.length > 0 && (d.mode === 'attack' || (d.mode === 'save' && (d.ability === 'dex' || d.source?.abilities?.includes('dex')))) && (
         <div className={panel.field}>
-          <span className={panel.label}>{mode === 'attack' ? 'Each target' : 'Cover'}</span>
+          <span className={panel.label}>{d.mode === 'attack' ? 'Each target' : 'Cover'}</span>
           <ul className={styles.targetRows}>
             {creatures.map((t) => (
               <li key={t.key} className={styles.targetRow}>
                 <span className={styles.targetName}>{t.name}<span className={styles.muted}> · AC {(t.ac ?? 0) + (t.cover ?? 0)}</span></span>
-                {mode === 'attack' && (
-                  <SegmentedControl size="sm" ariaLabel={`${t.name}: hit or miss`} value={hitOf(t)} onChange={(v) => setHits((h) => ({ ...h, [t.key]: v }))} options={HITS} />
+                {d.mode === 'attack' && (
+                  <SegmentedControl size="sm" ariaLabel={`${t.name}: hit or miss`} value={hitOf(d, t)} onChange={(v) => set({ hits: { ...d.hits, [t.key]: v } }, true)} options={HITS} />
                 )}
-                <SegmentedControl size="sm" ariaLabel={`${t.name}: cover`} value={String(t.cover ?? 0)} onChange={(v) => setCover(t.key, v)} options={COVER} />
+                <SegmentedControl size="sm" ariaLabel={`${t.name}: cover`} value={String(t.cover ?? 0)} onChange={(v) => set({ cover: { ...d.cover, [t.key]: Number(v) } })} options={COVER} />
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      {mode !== 'effect' && (
+      {d.mode !== 'effect' && (
         <div className={panel.field}>
-          <span className={panel.label}>{mode === 'attack' ? 'Damage on a hit' : 'Damage'}</span>
-          {damage.map((line, i) => (
+          <span className={panel.label}>{d.mode === 'attack' ? 'Damage on a hit' : 'Damage'}</span>
+          {d.damage.map((line, i) => (
             <TypeLine
               key={i}
               line={line}
               index={i}
-              onChange={(next) => setDamage((cur) => cur.map((d, j) => (j === i ? next : d)))}
-              onRemove={damage.length > 1 ? () => setDamage((cur) => cur.filter((_, j) => j !== i)) : null}
+              onChange={(next) => set({ damage: d.damage.map((x, j) => (j === i ? next : x)) }, true)}
+              onRemove={d.damage.length > 1 || d.source ? () => set({ damage: d.damage.filter((_, j) => j !== i) }, true) : null}
             />
           ))}
-          <div className={panel.chips}><Chip add onClick={() => setDamage((cur) => [...cur, { amount: '', type: '' }])}>Damage</Chip></div>
+          <div className={panel.chips}><Chip add onClick={() => set({ damage: [...d.damage, { amount: '', type: '' }] }, true)}>Damage</Chip></div>
         </div>
       )}
 
       <div className={panel.field}>
-        <span className={panel.label}>{EFFECT_WHEN[mode]}</span>
+        <span className={panel.label}>{EFFECT_WHEN[d.mode]}</span>
         <div className={panel.chips}>
-          {effects.map((e, i) => (
-            <Chip key={`${e.name}-${i}`} onRemove={() => setEffects((cur) => cur.filter((_, j) => j !== i))}>{e.name}</Chip>
+          {d.effects.map((e, i) => (
+            <Chip key={`${e.name}-${i}`} onRemove={() => set({ effects: d.effects.filter((_, j) => j !== i) }, true)}>{e.name}</Chip>
           ))}
-          <Chip add onClick={() => addEffect('condition')}>Condition</Chip>
-          <Chip add onClick={() => addEffect('effect')}>Effect</Chip>
+          {suggestions.map((c) => (
+            <Chip key={`s-${c}`} add onClick={() => set({ effects: [...d.effects, { kind: 'condition', name: c }] }, true)}>{c}</Chip>
+          ))}
+          <Chip add onClick={() => pick('condition')}>Condition</Chip>
+          <Chip add onClick={() => pick('effect')}>Effect</Chip>
         </div>
+        {d.source?.repeat && <span className={panel.note}>It repeats the save at the end of each of its turns; the effect says so on its card.</span>}
+        {d.source?.stage && <span className={panel.note}>{`Fails again: ${d.source.stage}.`}</span>}
+        {d.source?.concentration && (
+          <Toggle checked={d.concentrate} onChange={(concentrate) => set({ concentrate }, true)} label={`${player.name} concentrates on it`} hint="The effects end with the concentration" size="sm" />
+        )}
       </div>
 
       {preview.length > 0 && (

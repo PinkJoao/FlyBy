@@ -69,6 +69,11 @@
 //     DES. Os efeitos só caem em quem foi atingido (Attack), falhou (Save) ou em todos (Damage, Effect); uma condição que
 //     incapacita acaba a concentração do alvo. A Legendary Resistance (`lrKey` no resultado do alvo) gasta o uso e vale
 //     como sucesso. As salvaguardas são roladas ANTES (playerSaves), para a prévia ser o que vai ser gravado.
+//   - A fonte (DDL-0390): um efeito pode levar `conditions` (as condições que ele põe, o Paralyzed do Hold Person) e
+//     `concentrationOf`; o playerResultEvent põe as condições junto, e o fim da concentração (endMemberConcentrationOps)
+//     tira o efeito E as condições dele. A concentração do jogador mora no membro com o id dele (`p:<id>`) só durante a
+//     cena, como a iniciativa (DDL-0364): `concentration` ({ name }) no playerResultEvent acaba a anterior (com o que
+//     dependia dela) e começa a nova.
 //   - A CD do jogador não é guardada nele (DDL-0364): o evento leva `playerId` e `save`, e lastPlayerDc a lê de volta
 //     do histórico desta cena.
 //   - O redutor só aplica as operações que o evento leva; quem cria o evento lê o bloco (o máximo,
@@ -301,7 +306,7 @@ export function currentSceneState(doc) {
  * @returns {{ id: string, kind: 'player'|'npc'|'monster', name: string, ref: object|string, members: string[] }[]}
  */
 export function sceneGroups(scene, adventure, npcs = []) {
-  const groups = (adventure?.party ?? []).map((p) => ({ id: `p:${p.id}`, kind: 'player', name: p.name || 'Unnamed player', ref: p.id, members: [] }));
+  const groups = (adventure?.party ?? []).map((p) => ({ id: `p:${p.id}`, kind: 'player', name: p.name || 'Unnamed player', ref: p.id, level: p.level ?? null, members: [] }));
   for (const p of scene?.participants ?? []) {
     if (p.kind === 'npc') {
       const npc = npcs.find((n) => n.id === p.ref);
@@ -721,7 +726,11 @@ export function endMemberConcentrationOps(state, member) {
   if (!memberOf(state, member).concentration) return [];
   const ops = [{ op: 'concentration', member, value: null }];
   for (const [id, m] of Object.entries(state.members ?? {})) {
-    for (const mod of m.modifiers ?? []) if (mod.concentrationOf === member) ops.push({ op: 'effect', member: id, name: mod.label, on: false });
+    for (const mod of m.modifiers ?? []) {
+      if (mod.concentrationOf !== member) continue;
+      ops.push({ op: 'effect', member: id, name: mod.label, on: false });
+      for (const c of mod.conditions ?? []) if ((m.conditions ?? []).includes(c)) ops.push({ op: 'condition', member: id, name: c, on: false });
+    }
   }
   return ops;
 }
@@ -1066,11 +1075,16 @@ export function playerSaves({ state, targets, ability, dc, rng }) {
  *   targets: { member?: string, name: string, max?: number, defenses?: object, ac?: number, cover?: number }[],
  *   damage?: { amount: number|string, type?: string }[], save?: { ability: string, dc: number, onSave: 'half'|'none' }|null,
  *   outcomes?: Record<string, { hit?: 'hit'|'miss'|'crit', saved?: boolean, line?: string, lrKey?: string }>,
- *   effects?: { kind: 'condition'|'effect', name: string, modifier?: object }[], now?: Date }} opts
+ *   effects?: { kind: 'condition'|'effect', name: string, modifier?: object }[], concentration?: { name: string }|null, now?: Date }} opts
  */
-export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], now = new Date() }) {
+export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], concentration = null, now = new Date() }) {
   const ops = [];
   const lines = [];
+  if (concentration && playerId) {
+    const was = memberOf(state, playerId).concentration;
+    ops.push(...endMemberConcentrationOps(state, playerId), { op: 'concentration', member: playerId, value: { name: concentration.name } });
+    lines.push(`${player} concentrates on ${concentration.name}${was ? ` (${was.name} ends)` : ''}`);
+  }
   const checks = [];
   const parts = damage.map((d) => ({ amount: Math.max(0, Math.floor(num(d.amount))), type: d.type ?? '' })).filter((d) => d.amount > 0);
   const others = targets.filter((x) => !x.member).map((x) => x.name);
@@ -1127,9 +1141,16 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
           }
         } else {
           ops.push({ op: 'effect', member: tg.member, name: e.name, on: true, ...(e.modifier ? { modifier: e.modifier } : {}) });
+          for (const c of e.modifier?.conditions ?? []) {
+            ops.push({ op: 'condition', member: tg.member, name: c, on: true });
+            if (!ended && v.concentration && incapacitates(c)) {
+              ops.push(...endMemberConcentrationOps(state, tg.member));
+              ended = true;
+            }
+          }
         }
       }
-      if (effects.length) head.push(effects.map((e) => e.name).join(', '));
+      if (effects.length) head.push(effects.map((e) => (e.modifier?.conditions?.length ? `${e.name} (${e.modifier.conditions.join(', ')})` : e.name)).join(', '));
       if (ended) head.push(`concentration on ${v.concentration.name} ends`);
     }
     lines.push(`${tg.name}: ${head.join('; ') || 'nothing'}`);

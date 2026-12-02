@@ -22,16 +22,19 @@
 //     resto do grupo, no primeiro que ficou.
 //   - A ficha não vai por chave de grupo e sim da UNIDADE: duas unidades do mesmo grupo (o separado e o resto)
 //     são dois cartões.
+//   - A concentração do jogador (DDL-0390) aparece no cartão dele como Chip; o X acaba a concentração e, com ela, os
+//     efeitos e as condições que ela sustentava nos monstros (concentrationEvent).
 //   - O tour `scene-combat` aponta para esta faixa (a aba abre sozinha ao começar o combate).
 // -----------------------------------------------------------------------------
 
 import Button from '../common/Button';
 import Carousel from '../common/Carousel';
+import Chip from '../common/Chip';
 import Tag from '../common/Tag';
 import CreatureSheet from './CreatureSheet';
 import PlayerComposer from './PlayerComposer';
 import InitiativeStrip from './InitiativeStrip';
-import { memberView } from '../../engine/sceneState';
+import { concentrationEvent, memberOf, memberView } from '../../engine/sceneState';
 import { TUT } from '../../tutorial/anchors';
 import styles from './ScenePlay.module.css';
 
@@ -43,7 +46,8 @@ function unitGroup(cast, unit) {
 }
 
 /** O cartão de um jogador: o nome, a iniciativa (que abre o painel dele) e o turno no PlayerComposer. */
-function PlayerCard({ unit, state, actions, turn, cls }) {
+function PlayerCard({ unit, state, play, actions, turn, cls }) {
+  const conc = memberOf(state, unit.id).concentration;
   return (
     <div className={cls}>
       <div className={styles.turnHead}>
@@ -54,6 +58,13 @@ function PlayerCard({ unit, state, actions, turn, cls }) {
         <Tag>Player</Tag>
         {turn && <Tag tone="accent">Turn</Tag>}
       </div>
+      {conc && (
+        <div className={styles.turnRow}>
+          <Chip active onRemove={() => play.record(concentrationEvent({ state, member: unit.id, name: unit.name }))} removeLabel={`End ${unit.name}'s concentration`}>
+            {`Concentrating: ${conc.name}`}
+          </Chip>
+        </div>
+      )}
       <PlayerComposer player={unit} actions={actions} onDone={(log) => (log ? actions.applyPlayer(unit, log) : null)} />
     </div>
   );
@@ -100,7 +111,7 @@ export default function TurnTab({ order, index, onIndex, turnIndex, waiting, cas
     const cls = active ? `${styles.turnCard} ${styles.turnActive}` : styles.turnCard;
     if (i >= order.length) return <WaitingCard waiting={waiting} state={state} actions={actions} cls={cls} />;
     const unit = order[i];
-    if (unit.kind === 'player') return <PlayerCard unit={unit} state={state} actions={actions} turn={i === turnIndex} cls={cls} />;
+    if (unit.kind === 'player') return <PlayerCard unit={unit} state={state} play={play} actions={actions} turn={i === turnIndex} cls={cls} />;
     const { group, at } = unitGroup(cast, unit);
     if (!group?.stats) return <div className={cls}><p className={styles.muted}>{unit.name} is not in the current game data.</p></div>;
     return (

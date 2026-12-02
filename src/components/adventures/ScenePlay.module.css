@@ -11,7 +11,7 @@
  *   .composer, .saveRow, .targetRows, .targetRow, .targetName, .damageLine, .damageTop, .preview, .previewLine: o turno do
  *     jogador (PlayerComposer, DDL-0389): a coluna, a CD com o sucesso, a linha de cada alvo (acerto e cobertura), cada
  *     linha de dano e a prévia.
- *   .turn, .turnCard, .turnActive, .turnHead, .turnName, .waitList: a aba Turn (TurnTab, DDL-0388): a coluna, o cartão de
+ *   .turn, .turnCard, .turnActive, .turnHead, .turnRow, .turnName, .waitList: a aba Turn (TurnTab, DDL-0388): a coluna, o cartão de
  *     cada lugar (o do centro com a borda de accent), a cabeça dos cartões de jogador e de espera, a lista de espera.
  *   .panel: o conteúdo das abas.
  *   .combatants, .combatant, .combatantTurn, .combatantDown, .initBadge, .combatantInfo,
@@ -250,6 +250,12 @@
 .turnHead {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+}
+
+.turnRow {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 

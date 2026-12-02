@@ -353,6 +353,24 @@ describe('the turn of a player (DDL-0389)', () => {
   });
 });
 
+describe('the source of a player turn (DDL-0390)', () => {
+  it('Hold Person: the player concentrates, the target gets the effect with its condition, and both end with the concentration', () => {
+    let s = emptySceneState();
+    const target = { member: 'o1', name: 'Ogre 1', max: 59, defenses: {} };
+    const modifier = { label: 'Hold Person', conditions: ['Paralyzed'], concentrationOf: 'p:a', notes: ['WIS save DC 15 at the end of each of its turns ends it'] };
+    s = apply(s, playerResultEvent({
+      state: s, player: 'Aria', playerId: 'p:a', what: 'Hold Person', mode: 'save', targets: [target],
+      save: { ability: 'wis', dc: 15, onSave: 'none' }, outcomes: { o1: { saved: false, line: 'Ogre 1: WIS save 4 vs DC 15, failed' } },
+      effects: [{ kind: 'effect', name: 'Hold Person', modifier }], concentration: { name: 'Hold Person' },
+    }));
+    expect(memberOf(s, 'p:a').concentration).toEqual({ name: 'Hold Person' });
+    expect(memberView(s, 'o1', 59)).toMatchObject({ conditions: ['Paralyzed'], effects: ['Hold Person'] });
+    s = apply(s, concentrationEvent({ state: s, member: 'p:a', name: 'Aria' }));
+    expect(memberOf(s, 'p:a').concentration).toBe(null);
+    expect(memberView(s, 'o1', 59)).toMatchObject({ conditions: [], effects: [] });
+  });
+});
+
 describe('the document', () => {
   it('records, undoes and normalizes', () => {
     let doc = createSceneDoc('s1');

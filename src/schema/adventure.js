@@ -9,6 +9,8 @@
 // FUNÇÕES
 //   str(v, d), arr(v), now(), clampLevel(n), patchOf(p): a coerção de texto, lista, nível (1 a 20) e patch, e a data em ISO.
 //   participantOf(p), sceneItemOf(i): um participante ou item de cena válido, ou null.
+//   ATTITUDES, attitudeOf(p): as três atitudes do XPHB e a de um participante (a gravada, ou a padrão do tipo:
+//     monstro Hostile, NPC Indifferent; DDL-0397). withAttitude(p, attitude): o participante com outra atitude.
 //   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, o mundo e as imagens dele, as
 //     notas do mestre, o grupo, os monstros separados, datas).
 //   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364).
@@ -39,6 +41,9 @@
 //   - Scene.participants: `{ kind: 'character'|'npc'|'monster', ref, count }`; `ref` é o
 //     id do personagem ou do NPC, ou `{ name, source }` do monstro; `count` só no monstro.
 //     Scene.items: `{ name, source, quantity, givenTo }` (o tesouro, A3).
+//   - Participant.attitude (DDL-0397): `friendly`, `indifferent` ou `hostile`, a atitude com que a criatura ENTRA na cena,
+//     só no NPC e no monstro, e só gravada quando difere da padrão (monstro hostil, NPC indiferente): uma cena antiga sem
+//     o campo fica igual. A atitude durante o jogo é do documento de jogo (`attitudes` do sceneState).
 //
 // DECISÕES E ARMADILHAS
 //   - O arquivo pode levar o histórico das cenas (`plays`, DDL-0380): a cópia troca o id da cena e as chaves dos NPCs
@@ -194,15 +199,32 @@ export function migrateNpc(raw) {
 
 const PARTICIPANT_KINDS = new Set(['character', 'npc', 'monster']);
 
+/** As três atitudes de uma criatura (o glossário do XPHB). */
+export const ATTITUDES = ['friendly', 'indifferent', 'hostile'];
+
+/** A atitude com que um participante entra na cena: a gravada, ou monstro hostil e NPC indiferente. */
+export function attitudeOf(p) {
+  if (ATTITUDES.includes(p?.attitude)) return p.attitude;
+  return p?.kind === 'monster' ? 'hostile' : 'indifferent';
+}
+
+/** O participante com a atitude dele, gravada só quando não é a padrão do tipo. */
+export function withAttitude(p, attitude) {
+  const plain = { ...p };
+  delete plain.attitude;
+  return ATTITUDES.includes(attitude) && attitude !== attitudeOf(plain) ? { ...plain, attitude } : plain;
+}
+
 /** Um participante de cena válido, ou null. */
 function participantOf(p) {
   if (!p || !PARTICIPANT_KINDS.has(p.kind)) return null;
   if (p.kind === 'monster') {
     if (!p.ref || !str(p.ref.name)) return null;
     const count = Math.max(1, Math.floor(Number(p.count) || 1));
-    return { kind: 'monster', ref: { name: p.ref.name, source: str(p.ref.source) }, count };
+    return withAttitude({ kind: 'monster', ref: { name: p.ref.name, source: str(p.ref.source) }, count }, p.attitude);
   }
-  return str(p.ref) ? { kind: p.kind, ref: p.ref } : null;
+  if (!str(p.ref)) return null;
+  return p.kind === 'npc' ? withAttitude({ kind: 'npc', ref: p.ref }, p.attitude) : { kind: p.kind, ref: p.ref };
 }
 
 /** Um item de cena válido, ou null. */

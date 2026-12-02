@@ -5,7 +5,7 @@
 //   Prova o redutor, os grupos do elenco, a ordem de iniciativa, as condições na rolagem, o dano com
 //   defesas e temporário, o começo do turno (recarga e lendárias), o fim do combate, a concentração (DDL-0378)
 //   e a salvaguarda de cada alvo no registro do jogador (DDL-0383), os reforços, a troca de fase e o NPC entre cenas
-//   (DDL-0384).
+//   (DDL-0384), e a atitude de cada grupo (DDL-0397).
 //
 // FUNÇÕES
 //   apply(state, event): aplica um evento; rngOf(values): dados fixos.
@@ -24,6 +24,7 @@ import {
   exhaustionEvent, memberEffective, splitEvent, rejoinEvent, concentrationEvent, concentrationSaveEvent, concentratingOn,
   incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf, joinCombatEvent, leaveCombatEvent, carryOverEvent, isFresh, memberOf,
   playerSaves, playerResultEvent, lastPlayerDc, offTurnReminders, repeatSaveEvent, pendingConcentrationChecks, combatSummary,
+  groupAttitude, isFoe, peopleOf, attitudeEvent,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -46,6 +47,47 @@ describe('sceneGroups', () => {
     expect(groups[2].members).toEqual(['m:Ogre|XMM#1', 'm:Ogre|XMM#2']);
     expect(groups[3]).toMatchObject({ kind: 'npc', name: 'Mira', members: ['n:x#1'] });
     expect(groups[0].members).toEqual([]);
+  });
+});
+
+describe('attitude (DDL-0397)', () => {
+  const groups = sceneGroups({ participants: [
+    { kind: 'monster', ref: { name: 'Goblin', source: 'XMM' }, count: 2 },
+    { kind: 'monster', ref: { name: 'Bandit', source: 'XMM' }, count: 1, attitude: 'indifferent' },
+    { kind: 'npc', ref: 'x' },
+  ] }, adventure, npcs);
+  const [, , goblins, bandit, mira] = groups;
+
+  it('enters with the attitude of the cast: monsters hostile, NPCs indifferent', () => {
+    const s = emptySceneState();
+    expect([goblins, bandit, mira].map((g) => groupAttitude(s, g))).toEqual(['hostile', 'indifferent', 'indifferent']);
+    expect(groupAttitude(s, groups[0])).toBe(null);
+    expect(groups.filter((g) => isFoe(s, g)).map((g) => g.name)).toEqual(['Goblin']);
+    expect(peopleOf(s, groups).map((g) => g.name)).toEqual(['Bandit', 'Mira']);
+  });
+
+  it('a change is recorded, undone with the event, and keeps the soured one among the people', () => {
+    let s = emptySceneState();
+    const ev = attitudeEvent({ state: s, group: bandit, value: 'hostile' });
+    expect(ev.label).toBe('Bandit: Indifferent to Hostile');
+    s = apply(s, ev);
+    expect(isFoe(s, bandit)).toBe(true);
+    expect(peopleOf(s, groups).map((g) => g.name)).toEqual(['Bandit', 'Mira']);
+    s = apply(s, attitudeEvent({ state: s, group: goblins, value: 'friendly' }));
+    expect(peopleOf(s, groups).map((g) => g.name)).toEqual(['Goblin', 'Bandit', 'Mira']);
+    const { doc } = recordEvent(createSceneDoc('s'), ev);
+    expect(isFoe(currentSceneState(doc), bandit)).toBe(true);
+    expect(isFoe(currentSceneState(undoEvent(doc).doc), bandit)).toBe(false);
+    expect(normalizeSceneDoc({ ...doc, baseline: { ...doc.baseline, attitudes: { [bandit.id]: 'hostile' } } }, 's').baseline.attitudes).toEqual({ [bandit.id]: 'hostile' });
+  });
+
+  it('the end of combat gives XP only for the foes that fell', () => {
+    let s = emptySceneState();
+    s = apply(s, startCombatEvent({ state: s, groups, rng: rngOf([10, 10, 10, 10, 10, 10]) }));
+    s = apply(s, hurtEvent({ state: s, targets: [{ member: `${goblins.id}#1`, name: 'Goblin', max: 11 }, { member: `${bandit.id}#1`, name: 'Bandit', max: 11 }], amount: 20 }));
+    const doc = { baseline: emptySceneState(), events: [], cursor: 0 };
+    const sum = combatSummary({ doc, state: s, groups: groups.map((g) => ({ ...g, max: g.kind === 'monster' ? 11 : 9, xp: 50 })) });
+    expect(sum.fallen.map((f) => [f.name, f.xp])).toEqual([['Goblin 1', 50], ['Bandit', 0]]);
   });
 });
 

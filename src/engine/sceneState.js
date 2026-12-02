@@ -10,7 +10,8 @@
 //   - `initiative`: a iniciativa de cada grupo, só enquanto o combate dura (DDL-0364);
 //   - `combat`: `{ on, round, turn }`, o turno pelo id do grupo;
 //   - `scene`: as condições da própria cena pela chave (`{ name, source }`: luz, visão, terreno, um perigo do
-//     ambiente) e os efeitos dela (`{ label, rounds?, startRound?, notes? }`: uma área de magia, um fenômeno), DDL-0381.
+//     ambiente) e os efeitos dela (`{ label, rounds?, startRound?, notes? }`: uma área de magia, um fenômeno), DDL-0381;
+//   - `attitudes`: a atitude de um grupo mudada durante o jogo (`friendly`, `indifferent`, `hostile`), DDL-0397.
 //   Os GRUPOS vêm do elenco da cena (sceneGroups): um grupo por monstro (com um membro por
 //   cópia), um por NPC e um por jogador (sem membro: do jogador nada é guardado além da iniciativa).
 //
@@ -55,6 +56,8 @@
 //     dele no card (DDL-0392).
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
 //     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
+//     groupAttitude(state, group), isFoe(state, group), peopleOf(state, groups), attitudeEvent(opts): a atitude de um grupo
+//       agora (a do jogo, ou a de entrada), se ele é inimigo, quem vai na seção People, e a troca dela (DDL-0397).
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
 //       NPC alvo e um efeito neles).
 //     playerSaves(opts): as salvaguardas dos alvos do turno de um jogador, roladas antes de aplicar (a prévia mostra).
@@ -68,6 +71,10 @@
 //     coverOf(target): a cobertura que soma na CA e na salvaguarda de DES.
 //
 // DECISÕES E ARMADILHAS
+//   - A atitude (DDL-0397): o grupo entra com a do elenco (`group.attitude`, schema/adventure) e o jogo a muda pelo op
+//     `attitude`, que guarda só a troca. É ela que monta a cena: inimigo é quem está Hostile (o tile Foes, o XP), e People é
+//     quem não está, MAIS quem entrou não hostil e azedou (fica ali com "Roll initiative", não some da seção). Todos rolam
+//     iniciativa ao começar o combate, aliado também; o XP do resumo do fim conta só quem caiu Hostile.
 //   - O card "Combat ends" leva o resumo em `payload.summary` (DDL-0392). ATENÇÃO: `ended` no payload de um card de
 //     combate é a LISTA dos efeitos que acabaram (o PlayHistory a percorre); um `ended: true` quebrava o histórico.
 //   - O turno do jogador (playerResultEvent, DDL-0389): o jogador rola o ataque e o dano do lado dele; o mestre diz por
@@ -156,6 +163,7 @@ import { makeEvent } from './playState';
 import { spellRecharges } from './creatureSpells';
 import { attackSteps } from './multiattack';
 import { bonusParts, d20Options, rngFor } from './playActions';
+import { ATTITUDES, attitudeOf as entryAttitude } from '../schema/adventure';
 
 const PART_LABEL = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
 
@@ -168,7 +176,7 @@ const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 
 /** O estado de uma cena sem nada jogado. */
 export function emptySceneState() {
-  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] } };
+  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] }, attitudes: {} };
 }
 
 /** Um membro sem dano, sem marcas e sem gasto. */
@@ -249,6 +257,12 @@ export function applySceneOp(state, op) {
       const effects = op.on ? [...rest, { ...(op.effect ?? {}), label: String(op.name) }] : rest;
       return { ...state, scene: { ...sceneOf(state), effects } };
     }
+    case 'attitude': {
+      const attitudes = { ...(state.attitudes ?? {}) };
+      if (ATTITUDES.includes(op.value)) attitudes[op.group] = op.value;
+      else delete attitudes[op.group];
+      return { ...state, attitudes };
+    }
     case 'combat': {
       const combat = { ...state.combat };
       for (const k of ['on', 'round', 'turn']) if (k in op) combat[k] = op[k];
@@ -286,6 +300,32 @@ export function sceneEffectEvent({ name, on, rounds = null, notes = [], combat =
   }, now);
 }
 
+/** A atitude de um grupo agora: a mudada no jogo, ou a de entrada (o jogador não tem). */
+export function groupAttitude(state, group) {
+  if (!group || group.kind === 'player') return null;
+  return state?.attitudes?.[group.id] ?? group.attitude ?? (group.kind === 'monster' ? 'hostile' : 'indifferent');
+}
+
+/** Um monstro ou NPC hostil agora. */
+export function isFoe(state, group) {
+  return groupAttitude(state, group) === 'hostile';
+}
+
+/** Quem vai na seção People: quem não está hostil, e quem entrou não hostil e azedou. */
+export function peopleOf(state, groups) {
+  return groups.filter((g) => g.kind !== 'player' && (!isFoe(state, g) || groupAttitude(null, g) !== 'hostile'));
+}
+
+/** A troca de atitude de um grupo. */
+export function attitudeEvent({ state, group, value, now = new Date() }) {
+  const from = groupAttitude(state, group);
+  return makeEvent('attitude', {
+    label: `${group.name}: ${cap(from)} to ${cap(value)}`,
+    ops: [{ op: 'attitude', group: group.id, value }],
+    payload: { lines: [value === 'hostile' ? 'Now a foe' : from === 'hostile' ? 'No longer a foe' : 'Attitude changed'], attitude: { from, to: value } },
+  }, now);
+}
+
 /** Aplica todas as operações de um evento. */
 export function applySceneEvent(state, event) {
   return (event?.ops ?? []).reduce(applySceneOp, state);
@@ -306,6 +346,7 @@ export function normalizeSceneDoc(raw, sceneId) {
     initiative: b.initiative && typeof b.initiative === 'object' ? { ...b.initiative } : {},
     combat: { ...base.combat, ...(b.combat && typeof b.combat === 'object' ? b.combat : {}) },
     scene: sceneOf(b),
+    attitudes: b.attitudes && typeof b.attitudes === 'object' ? { ...b.attitudes } : {},
   };
   const events = Array.isArray(raw.events) ? raw.events.filter((e) => e && typeof e === 'object') : [];
   const cursor = clamp(Number.isInteger(raw.cursor) ? raw.cursor : events.length, 0, events.length);
@@ -328,11 +369,11 @@ export function sceneGroups(scene, adventure, npcs = []) {
       const npc = npcs.find((n) => n.id === p.ref);
       if (!npc) continue;
       const id = `n:${npc.id}`;
-      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, members: [`${id}#1`] });
+      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, attitude: entryAttitude(p), members: [`${id}#1`] });
     } else if (p.kind === 'monster') {
       const id = `m:${p.ref.name}|${p.ref.source}`;
       const count = Math.max(1, num(p.count) || 1);
-      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
+      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, attitude: entryAttitude(p), members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
     }
   }
   return groups;
@@ -1044,7 +1085,7 @@ export function combatSummary({ doc, state, groups }) {
     for (const m of g.members) {
       const v = memberView(state, m, g.max);
       const name = memberLabel(g, m);
-      if (v.down && !(before && memberView(before, m, g.max).down)) fallen.push({ member: m, name, xp: num(g.xp) });
+      if (v.down && !(before && memberView(before, m, g.max).down)) fallen.push({ member: m, name, xp: isFoe(state, g) ? num(g.xp) : 0 });
       if (g.kind === 'npc') npcs.push({ member: m, name, current: v.current, max: v.max, down: v.down, conditions: [...v.conditions] });
     }
   }

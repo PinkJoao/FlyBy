@@ -4,12 +4,14 @@
 // O QUE FAZ
 //   O corpo da página da cena em Play (DM-DESIGN-PROPOSAL §4.2), no desenho da página de jogo do
 //   jogador:
-//   - os tiles Players, Foes (os vivos de todos e o XP), Treasure e Initiative ("Roll initiative"
-//     antes; a vez e a rodada durante);
+//   - os tiles pelo que a cena tem (DDL-0397): Players sempre; People com quem não é inimigo; Foes (os vivos dos
+//     hostis e o XP deles) e Initiative ("Roll initiative" antes; a vez e a rodada durante) só com inimigo ou em
+//     combate; Treasure só com tesouro;
 //   - a faixa de iniciativa durante o combate;
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
 //     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
-//   - as abas Combatants | Setting | History | Treasure (o Setting, o texto para ler e as DM notes, é o SettingTab do
+//   - as abas Scene (só com gente que não é inimiga: a seção People do ScenePeople, DDL-0397) | Combatants | Setting |
+//     History | Treasure (o Setting, o texto para ler e as DM notes, é o SettingTab do
 //     Build só para ler; antes era um card sempre aberto que empurrava tudo para baixo, DDL-0393); a partir de 1140 px o histórico sai das abas e vira a coluna ao
 //     lado, como o histórico da ficha; enquanto o combate dura, a aba Turn entra na frente (TurnTab, o modo de
 //     combate, DDL-0388);
@@ -21,10 +23,12 @@
 //   ScenePlayView(props): o corpo; por dentro, addEffect(name, rounds) e addCustomEffect() (os efeitos da cena),
 //     carryOf(g) e carryOver(g, m, c) (o estado de um NPC trazido de outra cena), showIndex(i) (o cartão espiado
 //     na aba Turn).
-//   HpLine(props): o PV de cada membro de um grupo. fmt(n): o número com vírgulas.
+//   fmt(n): o número com vírgulas. O PV em linha (HpLine) vem do ScenePeople.
 //
 // DECISÕES E ARMADILHAS
 //   - O estado é o do documento de jogo da cena (useScenePlay); nada aqui muda a cena em Build.
+//   - A aba inicial é a primeira que existe fora a Turn (Scene se houver gente, senão Combatants); uma aba que deixou de
+//     existir (a Turn no fim do combate) cai nela. A atitude não mexe na ordem de iniciativa: todos rolam, aliado também.
 //   - Antes do combate a lista segue o elenco; durante, a ordem de iniciativa (o empate pelo bônus).
 //   - Um grupo sem bloco na fonte atual aparece com o aviso, sem PV.
 //   - Os tiles são os do jogador (ExpandTile e RollTile do PlayTiles, com o CSS da ficha, DDL-0372): cada um abre a lista
@@ -56,7 +60,10 @@ import InitiativeStrip from './InitiativeStrip';
 import TurnTab from './TurnTab';
 import SceneLog from './SceneLog';
 import { SettingTab, TreasureTab } from './SceneTabs';
-import { carryOverEvent, isFresh, memberOf, memberView, sceneConditionEvent, sceneEffectEvent, sceneOf } from '../../engine/sceneState';
+import ScenePeople, { HpLine } from './ScenePeople';
+import {
+  attitudeEvent, carryOverEvent, groupAttitude, isFoe, isFresh, memberOf, memberView, peopleOf, sceneConditionEvent, sceneEffectEvent, sceneOf,
+} from '../../engine/sceneState';
 import useNpcCarry from '../../hooks/useNpcCarry';
 import { roundsOf } from '../../engine/playCombat';
 import ConditionsCard from '../play/ConditionsCard';
@@ -76,24 +83,6 @@ import styles from './ScenePlay.module.css';
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
 
-/** O PV de cada membro de um grupo, em linha. */
-function HpLine({ group, state }) {
-  if (!group.stats) return <span className={styles.muted}>Not in the current game data</span>;
-  return (
-    <span className={styles.hpLine}>
-      {group.members.map((m, i) => {
-        const v = memberView(state, m, group.max);
-        const marks = [...(v.concentration ? [`Concentrating on ${v.concentration.name}`] : []), ...v.conditions, ...v.effects];
-        return (
-          <span key={m} className={v.down ? `${styles.hp} ${styles.hpDown}` : styles.hp} title={marks.join(', ') || undefined}>
-            {group.members.length > 1 ? `${i + 1}: ` : ''}{v.down ? 'down' : `${v.current}/${v.max}`}{v.temp ? ` +${v.temp}` : ''}{marks.length ? ' *' : ''}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
 /**
  * A cena em Play.
  * @param {{ scene: object, play: object, cast: object, actions: object, onOpen: (group: object) => void }} props
@@ -101,7 +90,7 @@ function HpLine({ group, state }) {
 export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const wide = useMediaQuery(WIDE_QUERY);
   const { db } = useData();
-  const [tab, setTab] = useState('Combatants');
+  const [tab, setTab] = useState(null);
   const [picker, setPicker] = useState(null);
   const [peek, setPeek] = useState(null);
   const [seenCombat, setSeenCombat] = useState(false);
@@ -130,9 +119,16 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   if (!state) return <p className={styles.muted}>Loading…</p>;
 
   const creatures = cast.groups.filter((g) => g.kind !== 'player');
-  const members = creatures.flatMap((g) => g.members.map((m) => memberView(state, m, g.max)));
+  const foes = creatures.filter((g) => isFoe(state, g));
+  const people = peopleOf(state, cast.groups);
+  const members = foes.flatMap((g) => g.members.map((m) => memberView(state, m, g.max)));
   const alive = members.filter((v) => !v.down).length;
-  const xp = creatures.reduce((s, g) => s + (g.xp ?? 0) * g.members.length, 0);
+  const xp = foes.reduce((s, g) => s + (g.xp ?? 0) * g.members.length, 0);
+  const moods = ['friendly', 'indifferent', 'hostile']
+    .map((a) => [a, people.filter((g) => groupAttitude(state, g) === a).length])
+    .filter(([, n]) => n)
+    .map(([a, n]) => `${n} ${a}`)
+    .join(' · ');
   const players = cast.groups.filter((g) => g.kind === 'player');
   const items = scene.items.reduce((s, i) => s + (i.quantity ?? 1), 0);
   const combat = state.combat.on;
@@ -142,7 +138,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const carryOver = (g, m, c) => play.record(carryOverEvent({ state, member: m, name: g.name, max: g.max, from: { scene: c.scene, state: c.state } }));
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
-  const tabs = [...(combat ? ['Turn'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
+  const tabs = [...(combat ? ['Turn'] : []), ...(people.length ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
   const marks = sceneOf(state);
   const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
   /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
@@ -161,7 +157,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
     const rounds = Number.parseInt(r?.values?.rounds, 10);
     if (r?.action && name) addEffect(name, Number.isFinite(rounds) && rounds > 0 ? rounds : null);
   };
-  const shown = (wide && tab === 'History') || (!combat && tab === 'Turn') ? 'Combatants' : tab;
+  const shown = tabs.includes(tab) ? tab : tabs.find((t) => t !== 'Turn');
   const order = actions.order;
   const turnIndex = Math.max(0, order.findIndex((u) => u.id === state.combat.turn));
   const waiting = combat
@@ -203,14 +199,27 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
             </div>
           )) : <p className={sheet.emptyNote}>Add players in the Party tab.</p>}
         </ExpandTile>
-        <ExpandTile value={cast.loading ? '…' : `${alive} of ${members.length}`} label="Foes" note={xp ? `${fmt(xp)} XP` : null} title="The monsters and NPCs still standing">
-          {creatures.length ? creatures.map((g) => (
+        {people.length > 0 && (
+          <ExpandTile value={people.length} label="People" note={moods || null} title="Who is here and how they feel">
+            {people.map((g) => (
+              <div className={sheet.breakRow} key={g.id}>
+                <span className={sheet.bName}>{g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}</span>
+                <span className={sheet.bVal}>{groupAttitude(state, g)}</span>
+              </div>
+            ))}
+          </ExpandTile>
+        )}
+        {(foes.length > 0 || combat) && (
+        <ExpandTile value={cast.loading ? '…' : `${alive} of ${members.length}`} label="Foes" note={xp ? `${fmt(xp)} XP` : null} title="The hostile creatures still standing">
+          {foes.length ? foes.map((g) => (
             <div className={sheet.breakRow} key={g.id}>
               <span className={sheet.bName}>{g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}</span>
               <span className={sheet.bVal}>{g.members.filter((m) => memberView(state, m, g.max).down).length ? `${g.members.filter((m) => memberView(state, m, g.max).down).length} down` : ''}</span>
             </div>
-          )) : <p className={sheet.emptyNote}>Add creatures in the Cast of the scene (Build).</p>}
+          )) : <p className={sheet.emptyNote}>Nobody hostile right now.</p>}
         </ExpandTile>
+        )}
+        {items > 0 && (
         <ExpandTile value={items} label="Treasure" title="What can be found here">
           {scene.items.length ? scene.items.map((it, i) => (
             <div className={sheet.breakRow} key={`${it.name}-${i}`}>
@@ -219,6 +228,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
             </div>
           )) : <p className={sheet.emptyNote}>Add treasure in Build.</p>}
         </ExpandTile>
+        )}
         {combat ? (
           <ExpandTile value={actions.current ? state.initiative[actions.current.id] : '-'} label={`${actions.current?.name ?? 'Initiative'} · round ${state.combat.round}`} title="The turn">
             <div className={tiles.acts}>
@@ -226,7 +236,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
               <ActButton icon="endCombat" tone="hurt" label="End combat" onClick={endCombat} />
             </div>
           </ExpandTile>
-        ) : (
+        ) : foes.length > 0 && (
           <RollTile value="d20" label="Roll initiative" title="Roll initiative and start combat" onRoll={actions.startCombat} />
         )}
       </div>
@@ -277,6 +287,16 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
             isDown={isDown}
           />
         )}
+        {shown === 'Scene' && (
+          <ScenePeople
+            people={people}
+            state={state}
+            combat={combat}
+            onAttitude={(g, value) => play.record(attitudeEvent({ state, group: g, value }))}
+            onOpen={onOpen}
+            onRollInitiative={actions.startCombat}
+          />
+        )}
         {shown === 'Combatants' && (
           list.length ? (
             <ul className={styles.combatants} data-tour={TUT.SCENE_COMBATANTS}>
@@ -292,6 +312,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
                       <span className={styles.combatantName}>
                         {g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}
                         {g.kind === 'player' ? <Tag>Player</Tag> : g.kind === 'npc' ? <Tag>NPC</Tag> : null}
+                        {g.kind !== 'player' && !isFoe(state, g) && <Tag tone="success">{groupAttitude(state, g)}</Tag>}
                         {g.id === state.combat.turn && <Tag tone="accent">Turn</Tag>}
                       </span>
                       {g.kind === 'player'

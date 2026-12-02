@@ -7,13 +7,15 @@
 //   - Setting: o texto para ler em voz alta, as imagens (o carrossel fica na identidade da
 //     página) e as DM notes da cena.
 //   - Cast: o orçamento de XP (encounterXp), os jogadores do grupo, os NPCs da aventura e os
-//     monstros com quantidade (os separados na aventura primeiro, depois o seletor).
+//     monstros com quantidade (os separados na aventura primeiro, depois o seletor), cada NPC e monstro com a atitude
+//     com que entra na cena (DDL-0397).
 //   - Treasure: os itens, pela loja (o seletor de itens), com quantidade.
 //
 // FUNÇÕES
 //   SettingTab({ scene, play, update, saveNow }), CastTab({ scene, adventure, npcs, play,
 //   saveNow }), TreasureTab({ scene, play, saveNow }): as abas.
 //   monstersOf(scene): os participantes monstro; withMonsters(scene, list): a cena com outra lista.
+//   Dentro do CastTab: setAttitude(match, value), a atitude de um participante; foe(p), se ele conta no XP.
 //   fmt(n): o número com separador de milhar; keyOf(r): "Nome|Fonte" de uma criatura ou item.
 //   XpStrip({ total, budget, hasTable }): a faixa do orçamento.
 //
@@ -26,6 +28,8 @@
 //   - O orçamento vem dos dados configurados (budgetTable); sem a tabela do XDMG (só o SRD) a faixa
 //     mostra a soma e diz de onde vem o resto.
 //   - Os cards usam o CSS da lista da Home e das abas da aventura (§6.4 do manual).
+//   - A atitude (DDL-0397): o XP da faixa soma só quem entra Hostile (o aliado não é encontro). O NPC escolhido vira um
+//     cartão com a atitude e o X; os outros NPCs ficam como Chips de pôr, como os monstros separados.
 // -----------------------------------------------------------------------------
 
 import { TUT } from '../../tutorial/anchors';
@@ -46,6 +50,8 @@ import useBestiary from '../../hooks/useBestiary';
 import { useData } from '../../data/dataContext';
 import { budgetTable, creatureXp, difficulty, partyBudget } from '../../engine/encounterXp';
 import { applyCreaturePatch, patchFor } from '../../engine/creaturePatch';
+import { attitudeOf, withAttitude } from '../../schema/adventure';
+import AttitudeSwitch from './AttitudeSwitch';
 import tabs from './AdventureTabs.module.css';
 import roster from '../../pages/Home.module.css';
 
@@ -171,10 +177,14 @@ export function CastTab({ scene, adventure, npcs, play, saveNow }) {
     const base = n.block ?? (n.creature ? pickCreature(bestiary.list, n.creature.name, n.creature.source) : null);
     return base ? creatureXp(applyCreaturePatch(base, n.patch)) : 0;
   };
+  const foe = (p) => attitudeOf(p) === 'hostile';
+  const npcEntry = (id) => scene.participants.find((p) => p.kind === 'npc' && p.ref === id);
   const total = ready
-    ? monsters.reduce((sum, p) => sum + (xpOf(p.ref) ?? 0) * p.count, 0)
-      + npcs.filter((n) => npcIds.includes(n.id)).reduce((sum, n) => sum + npcXp(n), 0)
+    ? monsters.filter(foe).reduce((sum, p) => sum + (xpOf(p.ref) ?? 0) * p.count, 0)
+      + npcs.filter((n) => npcIds.includes(n.id) && foe(npcEntry(n.id))).reduce((sum, n) => sum + npcXp(n), 0)
     : null;
+  /** A atitude de entrada de um participante (achado por `match`). */
+  const setAttitude = (match, value) => saveNow({ participants: scene.participants.map((p) => (match(p) ? withAttitude(p, value) : p)) });
 
   const setCount = (key, count) => saveNow({ participants: withMonsters(scene, monsters.map((p) => (keyOf(p.ref) === key ? { ...p, count } : p))) });
   const removeMonster = (key) => saveNow({ participants: withMonsters(scene, monsters.filter((p) => keyOf(p.ref) !== key)) });
@@ -206,13 +216,37 @@ export function CastTab({ scene, adventure, npcs, play, saveNow }) {
 
       <span className={tabs.label}>NPCs</span>
       {npcs.length ? (
-        <div className={tabs.chips}>
-          {npcs.map((n) => (
-            play
-              ? npcIds.includes(n.id) && <Chip key={n.id}>{n.name || 'Unnamed'}</Chip>
-              : <Chip key={n.id} active={npcIds.includes(n.id)} onClick={() => toggleNpc(n.id)}>{n.name || 'Unnamed'}</Chip>
-          ))}
-        </div>
+        <>
+          <ul className={roster.list}>
+            {npcs.filter((n) => npcIds.includes(n.id)).map((n) => {
+              const entry = npcEntry(n.id);
+              return (
+                <li key={n.id} className={roster.card}>
+                  <div className={roster.cardMain}>
+                    <span className={roster.info}>
+                      <span className={roster.name}>{n.name || 'Unnamed'}</span>
+                      {play
+                        ? <span className={`${roster.sub} ${roster.subPlain}`}>{attitudeOf(entry)}</span>
+                        : <AttitudeSwitch value={attitudeOf(entry)} name={n.name || 'Unnamed'} onChange={(v) => setAttitude((p) => p === entry, v)} />}
+                    </span>
+                  </div>
+                  {!play && (
+                    <div className={roster.cardActions}>
+                      <Button size="sm" icon onClick={() => toggleNpc(n.id)} title={`Take ${n.name || 'this NPC'} out of the scene`} aria-label={`Take ${n.name || 'this NPC'} out of the scene`}>
+                        <Icon name="close" />
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {!play && npcs.some((n) => !npcIds.includes(n.id)) && (
+            <div className={tabs.chips}>
+              {npcs.filter((n) => !npcIds.includes(n.id)).map((n) => <Chip key={n.id} add onClick={() => toggleNpc(n.id)}>{n.name || 'Unnamed'}</Chip>)}
+            </div>
+          )}
+        </>
       ) : (
         <p className={tabs.muted}>No NPCs in this adventure yet.</p>
       )}
@@ -226,7 +260,8 @@ export function CastTab({ scene, adventure, npcs, play, saveNow }) {
               <div className={roster.cardMain}>
                 <span className={roster.info}>
                   <span className={roster.name}>{p.ref.name}{play ? ` x${p.count}` : ''}</span>
-                  <span className={`${roster.sub} ${roster.subPlain}`}>{xp == null ? p.ref.source : `${fmt(xp)} XP each · ${p.ref.source}`}</span>
+                  <span className={`${roster.sub} ${roster.subPlain}`}>{xp == null ? p.ref.source : `${fmt(xp)} XP each · ${p.ref.source}`}{play && !foe(p) ? ` · ${attitudeOf(p)}` : ''}</span>
+                  {!play && <AttitudeSwitch value={attitudeOf(p)} name={p.ref.name} onChange={(v) => setAttitude((q) => q === p, v)} />}
                 </span>
               </div>
               {!play && (

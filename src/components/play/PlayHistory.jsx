@@ -112,6 +112,7 @@ const KIND_LABEL = {
   recharge: 'Recharge',
   legendary: 'Legendary',
   note: 'Player',
+  attitude: 'Attitude',
 };
 
 const CRIT_KINDS = new Set(['attack', 'damageRoll', 'use']);

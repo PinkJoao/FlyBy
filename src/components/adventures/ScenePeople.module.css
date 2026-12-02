@@ -1,0 +1,88 @@
+/* =============================================================================
+ * ScenePeople.module.css: a seção People da aba Scene (DDL-0397)
+ * =============================================================================
+ * CLASSES
+ *   .section, .heading, .list: a seção, o título e a lista de cartões.
+ *   .person: o cartão de um grupo (a superfície do Card); .hostile: o que azedou, com a borda do perigo.
+ *   .head, .name: a linha do nome (o nome é o botão que abre a ficha), a etiqueta e a CA.
+ *   .foot: a linha de baixo, o alternador e os botões (que descem para a linha seguinte quando não cabem).
+ *   .actions: os botões do cartão, à direita.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O título segue o `.label` das abas da aventura (o tamanho e o peso dos rótulos de seção).
+ * ----------------------------------------------------------------------------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.person {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.hostile {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
+.head {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.name {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-h);
+  cursor: pointer;
+  text-align: left;
+  margin-right: auto;
+}
+.name:hover {
+  color: var(--accent);
+}
+
+.foot {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

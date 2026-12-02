@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels, adventureFile, copyAdventureFile,
-  blankNpcBlock,
+  blankNpcBlock, attitudeOf, withAttitude,
 } from './adventure';
 import { creatureStats } from '../engine/creature';
 
@@ -74,6 +74,21 @@ describe('adventure schema', () => {
     ]);
     expect(s.items).toEqual([{ name: 'Potion of Healing', source: '', quantity: 2, givenTo: null }]);
     expect(s.images).toEqual(['data:x']);
+  });
+
+  it('keeps the attitude of a participant only when it is not the default of its kind (DDL-0397)', () => {
+    const s = migrateScene({
+      adventureId: 'a',
+      participants: [
+        { kind: 'monster', ref: { name: 'Bandit', source: 'XMM' }, count: 1, attitude: 'indifferent' },
+        { kind: 'monster', ref: { name: 'Goblin', source: 'XMM' }, count: 1, attitude: 'hostile' },
+        { kind: 'npc', ref: 'n1', attitude: 'friendly' },
+        { kind: 'npc', ref: 'n2', attitude: 'grumpy' },
+      ],
+    });
+    expect(s.participants.map((p) => p.attitude)).toEqual(['indifferent', undefined, 'friendly', undefined]);
+    expect(s.participants.map(attitudeOf)).toEqual(['indifferent', 'hostile', 'friendly', 'indifferent']);
+    expect(withAttitude(s.participants[2], 'indifferent')).toEqual({ kind: 'npc', ref: 'n1' });
   });
 
   it('creates a scene in the given order', () => {

@@ -551,7 +551,7 @@ const scenePlay = {
     {
       anchor: TUT.SCENE_TILES,
       title: 'Running the scene',
-      body: 'Who is at the table, the foes still standing and their XP, the treasure, and Roll initiative to start a fight.',
+      body: 'The tiles follow what the scene has: who is at the table, the people and how they feel, the foes still standing and their XP, the treasure, and Roll initiative when someone is hostile.',
       placement: 'bottom',
     },
     {
@@ -561,10 +561,18 @@ const scenePlay = {
       placement: 'top',
     },
     {
+      anchor: TUT.SCENE_PEOPLE,
+      title: 'People',
+      body: 'Everyone who is not a foe, with their attitude. Change it as the talk goes; set someone to Hostile and they count as a foe, with Roll initiative right on their card.',
+      placement: 'top',
+      optional: true,
+    },
+    {
       anchor: TUT.SCENE_COMBATANTS,
       title: 'Combatants',
       body: 'Tap a monster or NPC to open its sheet. Tap a player to log what they did, like an attack and its damage, or to set their initiative.',
       placement: 'top',
+      optional: true,
     },
     {
       anchor: TUT.SCENE_LOG,

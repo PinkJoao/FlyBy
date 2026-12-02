@@ -588,12 +588,21 @@ const sceneCombat = {
     {
       anchor: TUT.SCENE_STRIP,
       title: 'Initiative',
-      body: 'The order of the fight. The one whose turn it is stands out; tap anyone to open them.',
+      body: 'The order of the fight, with the hit points of each monster. The one whose turn it is stands out; tap anyone to look at their card.',
       placement: 'bottom',
     },
     {
+      anchor: TUT.SCENE_TURN_CARDS,
+      title: 'One card per turn',
+      body: 'The card in the middle is whose turn it is. A monster opens on its actions; a player logs what they did, with the targets, their AC and hit points, the save and the damage. Swipe to look at another card: the turn does not change.',
+      placement: 'top',
+    },
+    {
+      anchor: TUT.SCENE_TURN_POD,
+      optional: true,
       title: 'Next turn',
-      body: 'Press Next turn to pass to the next one. When a monster\'s turn starts, its recharges roll and its legendary actions come back by themselves. End combat forgets the initiative; hit points and conditions stay.',
+      body: 'Next turn passes the turn: recharges roll, legendary actions and reactions come back. Reminders of what happens off the turn show beside it. End combat shows a summary: who fell, the XP and the hit points of the NPCs.',
+      placement: 'top',
     },
   ],
 };

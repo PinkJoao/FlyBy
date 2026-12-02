@@ -12,9 +12,11 @@
 //     { pick, draft } para escolher uma condição ou um efeito no seletor da página.
 //   - ApplyPanel: o "Apply to" do dano de um monstro: os alvos, o número (o da rolagem), o tipo e a
 //     salvaguarda de metade. Fecha com { members, amount, type, save }.
+//   - CombatSummaryPanel: o resumo do fim do combate, na janela de prévia (DDL-0392).
 //
 // FUNÇÕES
-//   StartCombatPanel(props), PlayerPanel(props), ApplyPanel(props): os painéis.
+//   StartCombatPanel(props), PlayerPanel(props), ApplyPanel(props), CombatSummaryPanel(props): os painéis.
+//   SummaryRow(props): uma linha do resumo, o nome e o valor.
 //   TargetChips(props): os alvos em chips (os membros vivos, e os jogadores quando `players`).
 //
 // DECISÕES E ARMADILHAS
@@ -159,5 +161,52 @@ export function ApplyPanel({ amount, types, targets }) {
         <Button type="submit" variant="danger" disabled={!chosen.length || n <= 0}>Apply</Button>
       </PanelFoot>
     </form>
+  );
+}
+
+/** Uma linha do resumo: o nome à esquerda e o valor à direita. */
+function SummaryRow({ name, value }) {
+  return (
+    <div className={panel.stepRow}>
+      <span>{name}</span>
+      <span className={panel.label}>{value}</span>
+    </div>
+  );
+}
+
+/**
+ * O resumo do fim do combate (combatSummary, DDL-0392): as rodadas, quem caiu com o XP de cada um, o XP dividido pelos
+ * jogadores e os PV de cada NPC que lutou.
+ * @param {{ summary: object }} props
+ */
+export function CombatSummaryPanel({ summary }) {
+  const s = summary;
+  const fmt = (n) => n.toLocaleString('en-US');
+  return (
+    <div className={panel.form}>
+      <SummaryRow name="Rounds" value={s.rounds} />
+      <div className={panel.field}>
+        <span className={panel.label}>Fell in this fight</span>
+        {s.fallen.length
+          ? s.fallen.map((f) => <SummaryRow key={f.member} name={f.name} value={f.xp ? `${fmt(f.xp)} XP` : ''} />)
+          : <p className={panel.note}>Nobody.</p>}
+      </div>
+      {s.xp > 0 && (
+        <div className={panel.field}>
+          <span className={panel.label}>Experience</span>
+          <SummaryRow name="Total" value={`${fmt(s.xp)} XP`} />
+          {s.each != null && <SummaryRow name={`Each of ${s.players} player${s.players === 1 ? '' : 's'}`} value={`${fmt(s.each)} XP`} />}
+        </div>
+      )}
+      {s.npcs.length > 0 && (
+        <div className={panel.field}>
+          <span className={panel.label}>NPCs</span>
+          {s.npcs.map((n) => (
+            <SummaryRow key={n.member} name={n.name} value={`${n.down ? 'Down' : `${n.current}/${n.max} HP`}${n.conditions.length ? ` · ${n.conditions.join(', ')}` : ''}`} />
+          ))}
+          <p className={panel.note}>What carries over to the next scene: the NPC list there offers "Carry over".</p>
+        </div>
+      )}
+    </div>
   );
 }

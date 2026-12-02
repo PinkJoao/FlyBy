@@ -182,6 +182,12 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
           showIndex(order.findIndex((u) => u.id === x.unit.id));
         },
   })) : [];
+  /** End combat e, depois do resumo, a aba Treasure quando o mestre pede. */
+  const endCombat = async () => {
+    if ((await actions.endCombat()) !== 'treasure') return;
+    setTab('Treasure');
+    setScrollSignal((k) => k + 1);
+  };
   const back = combat && shown === 'Turn' && peekIndex != null && order[turnIndex]
     ? { label: `Back to ${order[turnIndex].name}`, onClick: () => setPeek(null) }
     : null;
@@ -217,7 +223,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
           <ExpandTile value={actions.current ? state.initiative[actions.current.id] : '-'} label={`${actions.current?.name ?? 'Initiative'} · round ${state.combat.round}`} title="The turn">
             <div className={tiles.acts}>
               <ActButton icon="nextTurn" label="Next turn" onClick={actions.nextTurn} />
-              <ActButton icon="endCombat" tone="hurt" label="End combat" onClick={actions.endCombat} />
+              <ActButton icon="endCombat" tone="hurt" label="End combat" onClick={endCombat} />
             </div>
           </ExpandTile>
         ) : (
@@ -329,7 +335,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         )}
       </div>
 
-      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} back={back} reminders={reminders} />}
+      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={endCombat} back={back} reminders={reminders} dataTour={TUT.SCENE_TURN_POD} />}
 
       {picker === 'condition' && (
         <SelectorPanel
@@ -366,7 +372,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
     <div className={styles.columns}>
       {main}
       <aside className={styles.side} data-tour={TUT.SCENE_LOG}>
-        <SceneLog play={play} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} back={back} reminders={reminders} /> : null} />
+        <SceneLog play={play} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={endCombat} back={back} reminders={reminders} dataTour={TUT.SCENE_TURN_POD} /> : null} />
       </aside>
     </div>
   );

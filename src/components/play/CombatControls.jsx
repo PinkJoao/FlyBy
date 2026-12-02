@@ -117,9 +117,9 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
  * Só a coluna da direita (a rodada, a próxima vez e encerrar), fixa na tela: a cena do mestre (DDL-0369),
  * que não tem gastos de turno próprios.
  * @param {{ round: number, onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null,
- *   reminders?: { key: string, label: string, onClick: Function }[] }} props
+ *   reminders?: { key: string, label: string, onClick: Function }[], dataTour?: string }} props
  */
-export function TurnFloat({ round, onNextTurn, onEndCombat, back = null, reminders = [] }) {
+export function TurnFloat({ round, onNextTurn, onEndCombat, back = null, reminders = [], dataTour }) {
   return createPortal(
     <>
       {(back || reminders.length > 0) && (
@@ -128,7 +128,7 @@ export function TurnFloat({ round, onNextTurn, onEndCombat, back = null, reminde
           {back && <span className={styles.pod}><Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button></span>}
         </div>
       )}
-      <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
+      <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`} data-tour={dataTour}>
         <RoundBadge round={round} compact />
         <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
       </div>
@@ -154,9 +154,9 @@ export function CombatReturn({ round, label, onClick }) {
 /**
  * No desktop, na cena do mestre: só o painel de turno, na base da coluna do log (DDL-0369).
  * @param {{ onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null,
- *   reminders?: { key: string, label: string, onClick: Function }[] }} props
+ *   reminders?: { key: string, label: string, onClick: Function }[], dataTour?: string }} props
  */
-export function TurnDock({ onNextTurn, onEndCombat, back = null, reminders = [] }) {
+export function TurnDock({ onNextTurn, onEndCombat, back = null, reminders = [], dataTour }) {
   return (
     <div className={reminders.length ? `${styles.dock} ${styles.dockWrap}` : styles.dock}>
       {reminders.length > 0 && (
@@ -165,7 +165,7 @@ export function TurnDock({ onNextTurn, onEndCombat, back = null, reminders = [] 
         </div>
       )}
       {back ? <span className={styles.pod}><Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button></span> : <span />}
-      <span className={styles.pod}>
+      <span className={styles.pod} data-tour={dataTour}>
         <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
       </span>
     </div>

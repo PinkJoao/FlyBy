@@ -54,6 +54,8 @@
 //     enquanto a página vive (`openAbilities`). Medido no Ogre a 375 px: na ordem da página o primeiro Attack ficava a
 //     1.109 px do topo da aba; as ações vêm antes do que não é da vez. O tour `creature-play` só começa na página da
 //     criatura.
+//   - O último card no arranjo de turno (DDL-0392): fora no desktop largo (a coluna do histórico está ao lado) e quando é
+//     do turno ("Combat starts", a vez de outro): no celular fica, com os botões dele ("Roll damage", "Apply to").
 //   - As reações (DDL-0391): em combate, a seção Reactions leva a Tag "Reaction used" depois do gasto, cada linha dela gasta
 //     a reação (o Attack pelo `reaction` do rollTest, o Use, que aparece mesmo sem usos por dia, pelo spendEvent), e uma
 //     seção "Opportunity attack" com o primeiro ataque corpo a corpo do bloco (`melee`) gasta a reação também. Usar com a
@@ -97,6 +99,8 @@ import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
 import PlayHistory from '../play/PlayHistory';
+import useMediaQuery from '../../hooks/useMediaQuery';
+import { WIDE_QUERY } from '../../breakpoints';
 import { askHeal, askHurt, askModifier } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
@@ -283,6 +287,7 @@ function TraitRow({ trait, source, used, onUse }) {
  */
 export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page' }) {
   const turnLayout = layout === 'turn';
+  const wide = useMediaQuery(WIDE_QUERY);
   const [abilitiesOpen, setAbilitiesOpen] = useState(() => openAbilities.has(group.id));
   const toggleAbilities = () => {
     if (abilitiesOpen) openAbilities.delete(group.id);
@@ -391,7 +396,8 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const sections = [['actions', 'Actions'], ['bonus', 'Bonus Actions'], ['reactions', 'Reactions'], ['legendary', 'Legendary Actions']]
     .filter(([k]) => stats[k]?.length);
   const doc = play.doc;
-  const latest = doc && doc.cursor > 0 ? { ...doc, events: [doc.events[doc.cursor - 1]], cursor: 1 } : null;
+  const last = doc && doc.cursor > 0 ? doc.events[doc.cursor - 1] : null;
+  const latest = last && !(turnLayout && (wide || last.kind === 'combat')) ? { ...doc, events: [last], cursor: 1 } : null;
   const profs = profsOf(stats, saveOf);
   const spellGroups = creatureSpells(stats, db);
   /** Quantos usos sobram de uma magia (null à vontade): o pool, a magia, a recarga ou as ações lendárias. */

@@ -60,12 +60,12 @@
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
-import { askApply, askPlayer, askStartCombat } from '../components/adventures/sceneDialogs';
+import { askApply, askPlayer, askStartCombat, showCombatSummary } from '../components/adventures/sceneDialogs';
 import { askRoll } from '../components/play/rollDialog';
 import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
-  lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent,
+  lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
 } from '../engine/sceneState';
 import { parseAction } from '../engine/creature';
 import { targetEffectsOf } from '../engine/targetEffects';
@@ -157,7 +157,10 @@ export default function useSceneActions({ play, cast }) {
 
   const endCombat = async () => {
     const ok = await confirm({ title: 'End combat', message: 'End the combat? The initiative of everyone is forgotten; hit points and conditions stay.', confirmLabel: 'End combat' });
-    if (ok) play.record(endCombatEvent({ state }));
+    if (!ok) return null;
+    const summary = combatSummary({ doc: play.doc, state, groups: cast.groups });
+    play.record(endCombatEvent({ state, summary }));
+    return showCombatSummary(summary);
   };
 
   /** O seletor de efeitos na página (SceneOverlays); resolve com o causador escolhido, ou null. */

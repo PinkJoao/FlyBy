@@ -21,7 +21,7 @@
 //   - Só as vagas perto do centro (`near`) são desenhadas; as outras são quadros vazios do mesmo tamanho, para
 //     o trilho não pular e listas longas (as 179 espécies) não pesarem.
 //   - O vizinho é coberto por um botão transparente que o traz ao centro: os controles de dentro dele não
-//     recebem clique nem foco (`inert`).
+//     recebem clique nem foco (`inert`); o do centro leva `data-active` (os testes de interface o acham por ele).
 //   - `data-own-swipe` na janela: a troca de abas da página (useSwipeNav) não pega o deslize do carrossel. O
 //     deslize do próprio carrossel ignora o que começa numa faixa que rola de lado (`data-wheel-x`) ou num
 //     campo, e pede um gesto mais de lado que de pé.
@@ -97,7 +97,7 @@ export default function Carousel({ count, index, onIndex, renderSlot, slotKey = 
           return (
             <div key={slotKey(i)} className={active ? `${styles.slot} ${styles.slotActive}` : styles.slot}>
               {drawn && (
-                <div className={styles.inner} inert={active ? undefined : true}>
+                <div className={styles.inner} inert={active ? undefined : true} data-active={active ? '' : undefined}>
                   {renderSlot(i, active)}
                 </div>
               )}

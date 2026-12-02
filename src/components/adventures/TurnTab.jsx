@@ -26,7 +26,7 @@
 //     rascunho começar certo quando a vez chega.
 //   - A concentração do jogador (DDL-0390) aparece no cartão dele como Chip; o X acaba a concentração e, com ela, os
 //     efeitos e as condições que ela sustentava nos monstros (concentrationEvent).
-//   - O tour `scene-combat` aponta para esta faixa (a aba abre sozinha ao começar o combate).
+//   - O tour `scene-combat` aponta para esta faixa e para o carrossel (a aba abre sozinha ao começar o combate; DDL-0392).
 // -----------------------------------------------------------------------------
 
 import Button from '../common/Button';
@@ -136,6 +136,7 @@ export default function TurnTab({ order, index, onIndex, turnIndex, waiting, cas
         hp
       />
       {count > 0 ? (
+        <div data-tour={TUT.SCENE_TURN_CARDS}>
         <Carousel
           count={count}
           index={index}
@@ -148,6 +149,7 @@ export default function TurnTab({ order, index, onIndex, turnIndex, waiting, cas
           coverLabel={(i) => (i < order.length ? `Show ${order[i].name}` : 'Show who is not in the fight yet')}
           renderSlot={renderSlot}
         />
+        </div>
       ) : <p className={styles.muted}>Nobody in the initiative order.</p>}
     </div>
   );

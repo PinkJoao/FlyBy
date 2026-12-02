@@ -51,6 +51,8 @@
 //     spendEvent(opts), rechargeEvent(opts), legendaryEvent(opts): gastar e recuperar.
 //     castSpellEvent(opts): uma magia lançada (o uso, a concentração; DDL-0379).
 //     startCombatEvent(opts), nextTurnEvent(opts), endCombatEvent(opts): o combate.
+//   combatSummary(opts): o resumo do fim (rodadas, quem caiu, o XP dividido, os PV dos NPCs); summaryLines(summary): as linhas
+//     dele no card (DDL-0392).
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
 //     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
@@ -65,6 +67,8 @@
 //     coverOf(target): a cobertura que soma na CA e na salvaguarda de DES.
 //
 // DECISÕES E ARMADILHAS
+//   - O card "Combat ends" leva o resumo em `payload.summary` (DDL-0392). ATENÇÃO: `ended` no payload de um card de
+//     combate é a LISTA dos efeitos que acabaram (o PlayHistory a percorre); um `ended: true` quebrava o histórico.
 //   - O turno do jogador (playerResultEvent, DDL-0389): o jogador rola o ataque e o dano do lado dele; o mestre diz por
 //     alvo Hit, Miss ou Crit (o Crit só marca: o total do jogador já traz os dados dobrados). Cada linha de dano passa pelas
 //     defesas do alvo À PARTE (um ogro resistente a trovão toma a arma inteira e metade do trovão); a metade da salvaguarda
@@ -1018,12 +1022,54 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
   }, now);
 }
 
-/** Fim do combate: a iniciativa de todos é esquecida. */
-export function endCombatEvent({ state, now = new Date() }) {
+/**
+ * O resumo do fim do combate (K6, DDL-0392): as rodadas, quem caiu neste combate (quem já estava caído no começo não conta), o XP
+ * dos que caíram dividido pelos jogadores da cena e os PV de cada NPC que lutou (o que o "Carry over" leva adiante).
+ * @param {{ doc: object, state: object, groups: object[] }} opts os grupos do elenco (com `xp` e `max`, useSceneCast)
+ * @returns {{ rounds: number, fallen: { member: string, name: string, xp: number }[], xp: number, players: number, each: number|null, npcs: { member: string, name: string, current: number, max: number, down: boolean, conditions: string[] }[] }}
+ */
+export function combatSummary({ doc, state, groups }) {
+  const events = (doc?.events ?? []).slice(0, doc?.cursor ?? 0);
+  const start = events.map((e) => !!e.payload?.started).lastIndexOf(true);
+  const before = start === -1 ? null : events.slice(0, start).reduce(applySceneEvent, doc.baseline);
+  const fought = new Set(Object.keys(state.initiative ?? {}));
+  for (const e of start === -1 ? [] : events.slice(start)) for (const op of e.ops ?? []) if (op.op === 'initiative') fought.add(op.group);
+  const fallen = [];
+  const npcs = [];
+  for (const g of groups) {
+    if (g.kind === 'player') continue;
+    const inFight = fought.has(g.id) || g.members.some((m) => fought.has(m));
+    if (!inFight) continue;
+    for (const m of g.members) {
+      const v = memberView(state, m, g.max);
+      const name = memberLabel(g, m);
+      if (v.down && !(before && memberView(before, m, g.max).down)) fallen.push({ member: m, name, xp: num(g.xp) });
+      if (g.kind === 'npc') npcs.push({ member: m, name, current: v.current, max: v.max, down: v.down, conditions: [...v.conditions] });
+    }
+  }
+  const players = groups.filter((g) => g.kind === 'player').length;
+  const xp = fallen.reduce((n, f) => n + f.xp, 0);
+  return { rounds: num(state.combat?.round), fallen, xp, players, each: players ? Math.floor(xp / players) : null, npcs };
+}
+
+/** As linhas do resumo, para o card do histórico. */
+export function summaryLines(summary) {
+  const s = summary;
+  const lines = [`After ${s.rounds} round${s.rounds === 1 ? '' : 's'}`];
+  if (s.fallen.length) lines.push(`Fell: ${s.fallen.map((f) => f.name).join(', ')}`);
+  if (s.xp) lines.push(`XP: ${s.xp.toLocaleString('en-US')}${s.each != null ? ` (${s.each.toLocaleString('en-US')} each for ${s.players} player${s.players === 1 ? '' : 's'})` : ''}`);
+  for (const n of s.npcs) lines.push(`${n.name}: ${n.down ? 'down' : `${n.current}/${n.max} HP`}${n.conditions.length ? `, ${n.conditions.join(', ')}` : ''}`);
+  return lines;
+}
+
+/** Fim do combate: a iniciativa de todos é esquecida; com `summary` (combatSummary), o card leva o resumo. */
+export function endCombatEvent({ state, summary = null, now = new Date() }) {
   return makeEvent('combat', {
     label: 'Combat ends',
     ops: [{ op: 'combat', on: false, round: 0, turn: null }],
-    payload: { lines: [`After ${state.combat.round} round${state.combat.round === 1 ? '' : 's'}`] },
+    payload: summary
+      ? { summary, lines: summaryLines(summary) }
+      : { lines: [`After ${state.combat.round} round${state.combat.round === 1 ? '' : 's'}`] },
   }, now);
 }
 

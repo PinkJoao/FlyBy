@@ -23,7 +23,7 @@ import {
   rechargeEvent, sceneGroups, startCombatEvent, testEvent, spendEvent, damageRollEvent, memberRollEffects,
   exhaustionEvent, memberEffective, splitEvent, rejoinEvent, concentrationEvent, concentrationSaveEvent, concentratingOn,
   incapacitates, sceneConditionEvent, sceneEffectEvent, sceneOf, joinCombatEvent, leaveCombatEvent, carryOverEvent, isFresh, memberOf,
-  playerSaves, playerResultEvent, lastPlayerDc, offTurnReminders, repeatSaveEvent, pendingConcentrationChecks,
+  playerSaves, playerResultEvent, lastPlayerDc, offTurnReminders, repeatSaveEvent, pendingConcentrationChecks, combatSummary,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -624,5 +624,34 @@ describe('reinforcements, a new phase and an NPC between scenes (DDL-0384)', () 
     expect(memberView(s, 'n:x#1', 65)).toMatchObject({ current: 15, conditions: ['Prone'] });
     expect(e.label).toBe('Mira: as in The mine');
     expect(e.payload.lines).toEqual(['15/65 HP', 'Prone']);
+  });
+});
+
+describe('the end of combat', () => {
+  it('sums the rounds, who fell in this fight, the XP split by the players and the NPC hit points', () => {
+    const groups = [
+      { id: 'p:a', kind: 'player', name: 'Aria', members: [] },
+      { id: 'p:b', kind: 'player', name: 'Bram', members: [] },
+      { id: 'm:Ogre|XMM', kind: 'monster', name: 'Ogre', members: ['m:Ogre|XMM#1', 'm:Ogre|XMM#2', 'm:Ogre|XMM#3'], max: 59, xp: 450 },
+      { id: 'n:x', kind: 'npc', name: 'Mira', members: ['n:x#1'], max: 11, xp: 25 },
+      { id: 'm:Goblin|XMM', kind: 'monster', name: 'Goblin', members: ['m:Goblin|XMM#1'], max: 7, xp: 50 },
+    ];
+    const hurt = (st, member, max, amount) => hurtEvent({ state: st, targets: [{ member, name: member, max }], amount });
+    let doc = createSceneDoc('s1');
+    const rec = (e) => { doc = recordEvent(doc, e).doc; return currentSceneState(doc); };
+    let s = rec(hurt(currentSceneState(doc), 'm:Ogre|XMM#3', 59, 60));
+    s = rec(startCombatEvent({ state: s, groups: groups.slice(0, 4), bonus: { 'm:Ogre|XMM': 0, 'n:x': 0 }, players: { 'p:a': 20, 'p:b': 2 }, rng: rngOf([10, 10]) }));
+    s = rec(hurt(s, 'm:Ogre|XMM#1', 59, 70));
+    s = rec(hurt(s, 'm:Ogre|XMM#2', 59, 70));
+    s = rec(hurt(s, 'n:x#1', 11, 4));
+    s = rec(hurt(s, 'm:Goblin|XMM#1', 7, 9));
+    s = rec(nextTurnEvent({ state: s, groups: groups.slice(0, 4), bonus: { 'm:Ogre|XMM': 0, 'n:x': 0 }, statsOf: () => null, maxOf: () => 0 }));
+    const sum = combatSummary({ doc, state: s, groups });
+    expect(sum.fallen.map((f) => f.name)).toEqual(['Ogre 1', 'Ogre 2']);
+    expect(sum).toMatchObject({ xp: 900, players: 2, each: 450 });
+    expect(sum.npcs).toEqual([{ member: 'n:x#1', name: 'Mira', current: 7, max: 11, down: false, conditions: [] }]);
+    const end = endCombatEvent({ state: s, summary: sum });
+    expect(end.payload.lines).toEqual(['After 1 round', 'Fell: Ogre 1, Ogre 2', 'XP: 900 (450 each for 2 players)', 'Mira: 7/11 HP']);
+    expect(apply(s, end).combat.on).toBe(false);
   });
 });

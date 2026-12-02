@@ -3,8 +3,9 @@
 // =============================================================================
 // O QUE FAZ
 //   O que um jogador fez na vez dele, com as peças dos painéis do play mode (docs/DM-COMBAT-MODE-PROPOSAL.md §5.3 e §5.5):
-//   - "What was it?": um texto, ou a FONTE escolhida na lista (o SelectorPanel com a entity `source`: uma magia, Grapple,
-//     Shove, uma manobra), que preenche o resto; o círculo da magia; a nota da fonte;
+//   - "What was it?": o campo do seletor (PickerField com a entity `source`: uma magia, Grapple, Shove, uma manobra), que
+//     preenche o resto, marcado em "Custom" por padrão (DDL-0393); com Custom, um nome livre embaixo; o círculo da
+//     magia; a nota da fonte;
 //   - o jeito no alternador: Attack (o total do jogador contra a CA, ou Hit, Miss e Crit por alvo), Save (os seis
 //     atributos, ou "o alvo escolhe"; a CD; Half ou None no sucesso; o app rola a de cada alvo e pergunta a Legendary
 //     Resistance), Damage e Effect;
@@ -24,6 +25,7 @@
 // DECISÕES E ARMADILHAS
 //   - O estado é UM rascunho (composerDraft.js): o diálogo devolve-o para escolher no seletor da página e volta com ele, e
 //     a fonte se aplica pelas mesmas funções nos dois lugares.
+//   - O PickerField abre o seletor pelo `onOpen` (o da página, não o próprio): no diálogo, o painel próprio ficaria embaixo.
 //   - Sem `onPick` (o cartão da aba Turn), os seletores abrem direto na página (actions.pickSource, pickCondition,
 //     pickEffectSource): o cartão não está num diálogo. No diálogo, o seletor ficaria embaixo dele (o caminho do DDL-0380).
 //   - Mudar o jeito, os alvos, o atributo, a CD, a cobertura ou a fonte apaga as salvaguardas já roladas.
@@ -37,12 +39,15 @@ import Button from '../common/Button';
 import Chip from '../common/Chip';
 import ChoiceChips from '../common/ChoiceChips';
 import Icon from '../common/Icon';
+import PickerField from '../common/PickerField';
 import SegmentedControl from '../common/SegmentedControl';
 import Toggle from '../common/Toggle';
 import AmountStepper from '../play/AmountStepper';
 import DamageTypePicker from '../play/DamageTypePicker';
 import { DAMAGE_TYPES } from '../../engine/playEffects';
 import { emptyDraft, hitOf, logOf, withLevel, withSource } from './composerDraft';
+import sourceEntity from '../../selector/entities/source';
+import { useData } from '../../data/dataContext';
 import panel from '../play/PlayPanels.module.css';
 import styles from './ScenePlay.module.css';
 
@@ -78,6 +83,7 @@ function TypeLine({ line, index, onChange, onRemove }) {
  *   extraDirty?: boolean, submitLabel?: string, offTurn?: boolean }} props
  */
 export default function PlayerComposer({ player, actions, initial = null, onPick = null, onDone, extraDirty = false, submitLabel, offTurn = false }) {
+  const { db } = useData();
   const targets = actions.playerTargets(player);
   const [d, setD] = useState(() => initial ?? emptyDraft(actions.lastDc(player) ?? 15, offTurn));
   const [busy, setBusy] = useState(false);
@@ -96,7 +102,7 @@ export default function PlayerComposer({ player, actions, initial = null, onPick
     if (onPick) return onPick(kind, d);
     const heading = kind === 'source' ? `What did ${player.name} use?` : `What did ${player.name} put on the targets?`;
     if (kind === 'source') {
-      const entry = await actions.pickSource(heading);
+      const entry = await actions.pickSource(heading, d.source?.entry?.id);
       if (entry) setD((cur) => (entry.kind === 'other' ? { ...cur, source: null } : withSource(cur, entry, actions.prepOf(entry, null, player))));
       return null;
     }
@@ -131,12 +137,17 @@ export default function PlayerComposer({ player, actions, initial = null, onPick
     <div className={styles.composer}>
       <div className={panel.field}>
         <span className={panel.label}>What was it?</span>
-        <input className={panel.input} value={d.what} placeholder="Longsword, Fireball, Grapple..." aria-label="What they used" onChange={(e) => set({ what: e.target.value }, true)} />
-        <div className={panel.chips}>
-          {d.source
-            ? <Chip active onRemove={() => set({ source: null, level: null }, true)} removeLabel="Not from the list">{d.source.name}</Chip>
-            : <Chip add onClick={() => pick('source')}>From the list</Chip>}
-        </div>
+        <PickerField
+          entity={sourceEntity}
+          db={db}
+          current={d.source ? { label: d.source.name, id: d.source.entry?.id } : { label: 'Custom', source: 'By hand' }}
+          showInfo={!!d.source}
+          onOpen={() => pick('source')}
+          onClear={d.source ? () => set({ source: null, level: null }, true) : undefined}
+        />
+        {!d.source && (
+          <input className={panel.input} value={d.what} placeholder="Name: Longsword, Sneak Attack..." aria-label="What they used" onChange={(e) => set({ what: e.target.value }, true)} />
+        )}
         {d.source?.levels && <span className={panel.label}>Cast at level</span>}
         {d.source?.levels && (
           <ChoiceChips

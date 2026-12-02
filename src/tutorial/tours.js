@@ -518,15 +518,9 @@ const adventure = {
       body: 'This is the DM side of FlyBy: a screen for running the game at the table. Each player keeps their own sheet; here you keep the world, the scenes, the monsters and NPCs, and what happened.',
     },
     {
-      anchor: TUT.MODE_SWITCH,
-      title: 'Build and Play',
-      body: 'Build is where you prepare: write, add scenes, pick monsters, edit a stat block. Play is what you use at the table. The mode follows you into scenes and creatures.',
-      placement: 'bottom',
-    },
-    {
       anchor: TUT.ADV_TABS,
       title: 'The parts of the adventure',
-      body: 'Scenes in the order you plan to play them; the Monsters and NPCs of the adventure; the Party, only names and levels for the XP budget; and the World, with your DM notes.',
+      body: 'Scenes in the order you plan to play them; the Monsters and NPCs of the adventure; the Party, only names and levels for the XP budget; and the World, with your DM notes. A scene or a creature has Build, to prepare it, and Play, for the table; the next one you open keeps the last mode you used.',
       placement: 'top',
     },
   ],

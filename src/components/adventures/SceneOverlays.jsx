@@ -44,7 +44,7 @@ export default function SceneOverlays({ actions }) {
         <SelectorPanel
           entity={pick.kind === 'condition' ? conditionEntity : pick.kind === 'source' ? sourceEntity : effectSourceEntity}
           db={db}
-          currentId={null}
+          currentId={pick.currentId ?? null}
           heading={pick.heading}
           onSelect={(source) => actions.closeEffectPick(pick.kind === 'condition' ? source.name : pick.kind === 'source' ? source : sourceOf(source))}
           onClose={() => actions.closeEffectPick(null)}

@@ -4,19 +4,20 @@
 // O QUE FAZ
 //   O que o jogador usou na vez dele, no SelectorPanel de sempre: as magias que atingem outros (salvaguarda, ataque,
 //   dano ou condição no dado, ou curadas no TARGET_EFFECTS), as ações da mesa (Grapple, Shove) e as features e opções
-//   curadas (Stunning Strike, as manobras), mais "Other" fixo no topo para preencher à mão. Escolhida, o
+//   curadas (Stunning Strike, as manobras), mais "Custom" fixo no topo para preencher à mão (o padrão do campo, DDL-0393). Escolhida, o
 //   PlayerComposer se preenche pelo targetEffectsOf (engine/targetEffects.js).
 //
 // FUNÇÕES
 //   targetsOthers(raw): a magia atinge outros (salvaguarda, ataque, dano ou condição no dado, ou curada).
 //   prepLine(e): a linha do card ("DEX save, half · fire"), pelo preparo no círculo da magia.
-//   sourceOf(e): o que o targetEffectsOf recebe ({ kind: 'spell', raw } ou { kind: 'curated', key }), null para Other.
+//   sourceOf(e): o que o targetEffectsOf recebe ({ kind: 'spell', raw } ou { kind: 'curated', key }), null para Custom.
 //
 // DECISÕES E ARMADILHAS
 //   - A lista sai do índice do glossário (como a effectSource): as magias com a edição 2024 na frente e a prévia de
 //     cada uma. Uma entrada curada acha a prévia no glossário pelo nome (a feature, a manobra); as ações da mesa, que no
 //     2024 vivem no Unarmed Strike, mostram a regra do Unarmed Strike.
-//   - "Other" é sintética e `pinned` (o Custom dos backgrounds, DDL-0328): fica no topo, fora dos filtros.
+//   - "Custom" (`kind: 'other'`, o id `source:other`, CUSTOM_SOURCE_ID) é sintética e `pinned` (o Custom dos backgrounds,
+//     DDL-0328): fica no topo, fora dos filtros, e é o que o campo mostra sem fonte escolhida.
 //   - A lista é guardada por db (LIST_CACHE), como a das condições e a dos efeitos.
 // -----------------------------------------------------------------------------
 
@@ -24,7 +25,8 @@ import { glossaryIndexFor } from '../../components/common/glossaryIndex';
 import { TARGET_EFFECTS, curatedSources, targetEffectsOf } from '../../engine/targetEffects';
 
 const LIST_CACHE = new WeakMap();
-const KIND_LABEL = { spell: 'Spell', action: 'Action', feature: 'Feature', other: 'Manual' };
+const KIND_LABEL = { spell: 'Spell', action: 'Action', feature: 'Feature', other: 'Custom' };
+export const CUSTOM_SOURCE_ID = 'source:other';
 
 /** A magia atinge outros: salvaguarda, ataque, dano ou condição no dado, ou curada. */
 export function targetsOthers(raw) {
@@ -32,7 +34,7 @@ export function targetsOthers(raw) {
     || TARGET_EFFECTS[String(raw?.name ?? '').toLowerCase()]);
 }
 
-/** O que o targetEffectsOf recebe, null para Other. */
+/** O que o targetEffectsOf recebe, null para Custom. */
 export function sourceOf(e) {
   if (e.kind === 'spell') return { kind: 'spell', raw: e.raw };
   if (e.kind === 'curated') return { kind: 'curated', key: e.key };
@@ -72,7 +74,7 @@ const sourceEntity = {
           categoryLabel: KIND_LABEL[c.kind], glossary: found, level: null,
         };
       });
-      const other = { id: 'source:other', name: 'Other', source: '', subtitle: 'By hand', searchText: 'other', kind: 'other', categoryLabel: KIND_LABEL.other, level: null };
+      const other = { id: CUSTOM_SOURCE_ID, name: 'Custom', source: '', subtitle: '', searchText: 'custom other', kind: 'other', categoryLabel: KIND_LABEL.other, level: null };
       LIST_CACHE.set(db, [other, ...curated, ...spells]);
     }
     return LIST_CACHE.get(db);
@@ -85,7 +87,7 @@ const sourceEntity = {
     label: 'Actions first',
     defaultDir: 'asc',
     dirLabels: ['Actions first', 'Spells first'],
-    keyOf: (e) => ['Manual', 'Action', 'Feature', 'Spell'].indexOf(e.categoryLabel),
+    keyOf: (e) => ['Custom', 'Action', 'Feature', 'Spell'].indexOf(e.categoryLabel),
   },
 
   sorts: [

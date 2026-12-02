@@ -17,10 +17,12 @@
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
 //   TurnFloat(props), TurnDock(props): só os comandos de turno, para a cena do mestre (DDL-0369): fixos
 //     no celular, na base da coluna do log no desktop. `back` ({ label, onClick }) põe "Back to <da vez>" ao
-//     lado, quando a aba Turn espia outro cartão (DDL-0388), dentro de um pod: o dock não recebe toque fora deles. `reminders`
+//     lado, quando a aba Turn espia outro cartão (DDL-0388), como um pod que é ele mesmo o botão (BackPod): o dock não
+//     recebe toque fora deles. `reminders`
 //     ([{ key, label, onClick }]) são os Chips do que lembrar fora da vez (DDL-0391): na coluna da esquerda no celular, numa
 //     linha em cima do dock no desktop.
 //   CombatReturn(props): fora da cena, o pod com a rodada e "Back to combat", que leva de volta à aba Turn (DDL-0388).
+//   BackPod(props): o "Back to ..." (o pod inteiro é o botão, com a seta e o nome cortado com reticências).
 //   TurnButtons(props): Next turn e End combat, nos dois lugares.
 //   SummonsLine(props): "Then: ..." com os summons ativos e a regra de turno de cada um.
 //   SLOTS: os três gastos, com o rótulo e o ícone; `available` diz quais ainda dão.
@@ -36,10 +38,11 @@
 //   - O CombatFloat vai por PORTAL para o body: dentro da página, um ancestral com
 //     transform (o FLIP da troca de modo, o deslize das abas) prenderia o fixed.
 //   - Sem o tracker de iniciativa: o card de iniciativa já mostra.
+//   - Voltar é o próprio pod (BackPod, CombatReturn), nunca um Button dentro de um pod: o botão quadrado com borda dentro
+//     da pílula com borda dava duas molduras e dois raios (DDL-0393).
 // -----------------------------------------------------------------------------
 
 import { createPortal } from 'react-dom';
-import Button from '../common/Button';
 import Chip from '../common/Chip';
 import Icon from '../common/Icon';
 import styles from './CombatControls.module.css';
@@ -125,7 +128,7 @@ export function TurnFloat({ round, onNextTurn, onEndCombat, back = null, reminde
       {(back || reminders.length > 0) && (
         <div className={`${styles.float} ${styles.left} ${styles.reminders} motion-page`}>
           {reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>)}
-          {back && <span className={styles.pod}><Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button></span>}
+          {back && <BackPod {...back} />}
         </div>
       )}
       <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`} data-tour={dataTour}>
@@ -143,11 +146,21 @@ export function TurnFloat({ round, onNextTurn, onEndCombat, back = null, reminde
  */
 export function CombatReturn({ round, label, onClick }) {
   return createPortal(
-    <div className={`${styles.pod} ${styles.float} ${styles.right} ${styles.returnPod} motion-page`}>
+    <button type="button" className={`${styles.pod} ${styles.backPod} ${styles.float} ${styles.right} ${styles.returnPod} motion-page`} onClick={onClick} title={label}>
       <RoundBadge round={round} compact />
-      <Button size="sm" variant="primary" onClick={onClick} title={label}>Back to combat</Button>
-    </div>,
+      <span className={styles.backLabel}>Back to combat</span>
+    </button>,
     document.body,
+  );
+}
+
+/** "Back to ...": o pod inteiro é o botão. */
+function BackPod({ label, onClick }) {
+  return (
+    <button type="button" className={`${styles.pod} ${styles.backPod}`} onClick={onClick} title={label}>
+      <Icon name="chevronLeft" />
+      <span className={styles.backLabel}>{label}</span>
+    </button>
   );
 }
 
@@ -164,7 +177,7 @@ export function TurnDock({ onNextTurn, onEndCombat, back = null, reminders = [],
           {reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>)}
         </div>
       )}
-      {back ? <span className={styles.pod}><Button size="sm" variant="primary" onClick={back.onClick}>{back.label}</Button></span> : <span />}
+      {back ? <BackPod {...back} /> : <span />}
       <span className={styles.pod} data-tour={dataTour}>
         <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
       </span>

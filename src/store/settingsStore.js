@@ -19,6 +19,8 @@
 //   experimental: os recursos ainda em desenvolvimento ligados (DDL-0111); o play mode saiu dele no lançamento
 //   (DDL-0283), e hoje mostra os personagens de teste e o lado Adventures da Home (DDL-0358). Desligado por padrão.
 //   homeMode: o lado da tela inicial, 'characters' (o padrão) ou 'adventures' (o FlyBy do mestre, DDL-0358).
+//   dmMode: o último modo do mestre numa cena ou criatura, 'build' (o padrão) ou 'play' (DDL-0393): a página
+//   da aventura não tem mais alternador e abre cenas e criaturas nesse modo.
 //   diceAnimation: a animação dos dados do play mode (src/dice3d, DDL-0152): 'all'
 //   (o padrão desde o DDL-0158: o d20 em destaque e a bandeja com os outros dados),
 //   'd20' ou 'off'. `diceChosen` marca a escolha feita à mão: sem ela, a leitura
@@ -44,7 +46,8 @@
 //     desenvolvimento; setDiceAnimation(value) muda a animação dos dados;
 //     setDiceSound(on) liga ou desliga os sons deles; setPhysicalDice(value) os
 //     dados da mesa; setTrackAmmo(on) a contagem de munição; setSelectorView(type,
-//     view) lembra o modo de um tipo de seletor; setHomeMode(mode) o lado da Home.
+//     view) lembra o modo de um tipo de seletor; setHomeMode(mode) o lado da Home;
+//     setDmMode(mode) o último modo do mestre.
 // -----------------------------------------------------------------------------
 
 import { create } from 'zustand';
@@ -54,7 +57,7 @@ import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, selectorView: {}, homeMode: 'characters' };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
 
 function load() {
   try {
@@ -64,6 +67,7 @@ function load() {
     if (!['off', 'd20', 'all'].includes(saved.physicalDice)) saved.physicalDice = 'off';
     if (!saved.selectorView || typeof saved.selectorView !== 'object') saved.selectorView = {};
     if (!['characters', 'adventures'].includes(saved.homeMode)) saved.homeMode = 'characters';
+    if (!['build', 'play'].includes(saved.dmMode)) saved.dmMode = 'build';
     return { ...saved, pdf: normalizePdfOptions(saved.pdf), playHistory: normalizeLimits(saved.playHistory) };
   } catch {
     return { ...DEFAULTS, pdf: normalizePdfOptions(), playHistory: normalizeLimits() };
@@ -72,7 +76,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, selectorView: state.selectorView ?? {}, homeMode: state.homeMode }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -127,6 +131,14 @@ const useSettingsStore = create((set, get) => ({
   /** O lado da tela inicial: 'characters' ou 'adventures'. */
   setHomeMode: (homeMode) => {
     set({ homeMode: homeMode === 'adventures' ? 'adventures' : 'characters' });
+    persist(get());
+  },
+
+  /** Lembra o último modo do mestre numa cena ou criatura ('build' ou 'play'). */
+  setDmMode: (dmMode) => {
+    const next = dmMode === 'play' ? 'play' : 'build';
+    if (get().dmMode === next) return;
+    set({ dmMode: next });
     persist(get());
   },
 

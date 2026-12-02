@@ -2,19 +2,20 @@
 // AdventureTabs: as abas da página da aventura (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   O conteúdo das cinco abas da aventura (DDL-0361, DDL-0364), nos dois modos: Build edita,
-//   Play mostra para consulta na mesa.
-//   - Scenes: as cenas em ordem (a tabela `scenes`); em Build, criar, renomear, subir,
-//     descer, marcar como jogada e apagar; em Play, a próxima a jogar em destaque.
+//   O conteúdo das cinco abas da aventura (DDL-0361, DDL-0364), sempre editável: a página da aventura não tem
+//   mais Build | Play (DDL-0393), só as cenas e as criaturas têm.
+//   - Scenes: as cenas em ordem (a tabela `scenes`): criar, renomear, subir, descer, marcar como jogada e
+//     apagar; a próxima a jogar em destaque.
 //   - World: o texto do cenário da campanha, as imagens (carrossel) e as DM notes.
 //   - Party: os jogadores, só nome e nível (DDL-0364).
 //   - NPCs: os NPCs da aventura (a tabela `npcs`), escolhidos no bestiário; tocar abre o bloco.
 //   - Monsters: os monstros que o mestre separou antes de pôr nas cenas.
 //
 // FUNÇÕES
-//   ScenesTab({ adventureId, play }), WorldTab({ adventure, play, update, saveNow }),
-//   PartyTab({ adventure, play, update }), NpcsTab({ adventureId, play }),
-//   MonstersTab({ adventure, play, saveNow }): as abas.
+//   ScenesTab({ adventureId }), WorldTab({ adventure, update, saveNow }),
+//   PartyTab({ adventure, update }), NpcsTab({ adventureId }),
+//   MonstersTab({ adventure, saveNow }): as abas.
+//   useModePrefix(): '/play' ou '' para os links de cena e criatura, pelo último modo do mestre.
 //   useCreatures(): o bestiário sob demanda para o seletor.
 //   CreatureRow({ name, sub, onOpen, menu }): o card de uma criatura (NPC ou monstro).
 //   askText(title, label, current): pergunta um texto; null se cancelou.
@@ -22,8 +23,9 @@
 // DECISÕES E ARMADILHAS
 //   - Os cards usam o CSS da lista da Home (§6.4 do manual: o que parece a lista usa o CSS dela).
 //   - Tocar num NPC ou monstro abre a página dele (Creature.jsx, DDL-0368): em Build o bloco, em Play a
-//     ficha de play mode.
-//   - Tocar numa cena abre a página dela no mesmo modo (Scene.jsx, DDL-0366).
+//     ficha de play mode. Tocar numa cena abre a página dela (Scene.jsx, DDL-0366). As duas abrem no último
+//     modo que o mestre usou numa cena ou criatura (`dmMode` do settingsStore, DDL-0393): na mesa, a cena
+//     seguinte já abre em Play.
 //   - Monsters mostra também os monstros das cenas ("In: <cena>"), que só saem tirando-os da cena.
 //   - Um NPC ou monstro com o bloco mudado (M5) diz "edited"; tirar um monstro mudado pede confirmação.
 //   - "+ Blank NPC" (DDL-0377) cria um NPC com o bloco de partida (blankNpcBlock) e abre o editor dele em Build.
@@ -53,6 +55,7 @@ import { useData } from '../../data/dataContext';
 import { listNpcs, listScenes, removeNpc, removeScene, saveNpc, saveScene } from '../../data/adventureRepo';
 import { blankNpcBlock, createNpc, createPlayer, createScene } from '../../schema/adventure';
 import { isEmptyPatch } from '../../engine/creaturePatch';
+import useSettingsStore from '../../store/settingsStore';
 import roster from '../../pages/Home.module.css';
 import styles from './AdventureTabs.module.css';
 
@@ -71,8 +74,14 @@ async function askText(title, label, current = '') {
   return (res.values.value ?? '').trim();
 }
 
+/** '/play' ou '' para abrir uma cena ou criatura no último modo do mestre. */
+function useModePrefix() {
+  return useSettingsStore((s) => s.dmMode) === 'play' ? '/play' : '';
+}
+
 /** As cenas da aventura, em ordem. */
-export function ScenesTab({ adventureId, play }) {
+export function ScenesTab({ adventureId }) {
+  const prefix = useModePrefix();
   const navigate = useNavigate();
   const [scenes, setScenes] = useState(null);
   const reload = useCallback(() => listScenes(adventureId).then(setScenes), [adventureId]);
@@ -124,7 +133,7 @@ export function ScenesTab({ adventureId, play }) {
   return (
     <div className={styles.stack}>
       {scenes.length === 0 && (
-        <p className={styles.muted}>{play ? 'No scenes yet. Write them in Build.' : 'No scenes yet. A scene is a place, a moment or an encounter.'}</p>
+        <p className={styles.muted}>No scenes yet. A scene is a place, a moment or an encounter.</p>
       )}
       <ul className={roster.list}>
         {scenes.map((s, i) => {
@@ -132,7 +141,7 @@ export function ScenesTab({ adventureId, play }) {
           const isNext = s === next;
           return (
             <li key={s.id} className={`${roster.card} ${s.played ? styles.played : ''} ${isNext ? styles.next : ''}`}>
-              <button type="button" className={roster.cardMain} onClick={() => navigate(`/adventure/${adventureId}${play ? '/play' : ''}/scene/${s.id}`)}>
+              <button type="button" className={roster.cardMain} onClick={() => navigate(`/adventure/${adventureId}${prefix}/scene/${s.id}`)}>
                 <span className={roster.info}>
                   <span className={styles.titleRow}>
                     <span className={roster.name}>{i + 1}. {s.name || 'Untitled scene'}</span>
@@ -142,38 +151,34 @@ export function ScenesTab({ adventureId, play }) {
                   <span className={`${roster.sub} ${roster.subPlain}`}>{line || 'No setting written yet'}</span>
                 </span>
               </button>
-              {!play && (
-                <div className={roster.cardActions}>
-                  <MenuButton
-                    buttonClassName={buttonClass({ icon: true, size: 'sm' })}
-                    buttonTitle="Scene options"
-                    items={[
-                      { label: 'Rename', onClick: () => rename(s) },
-                      ...(i > 0 ? [{ label: 'Move up', onClick: () => move(i, -1) }] : []),
-                      ...(i < scenes.length - 1 ? [{ label: 'Move down', onClick: () => move(i, 1) }] : []),
-                      { label: s.played ? 'Mark as not played' : 'Mark as played', onClick: () => togglePlayed(s) },
-                      { label: 'Delete', danger: true, onClick: () => askRemove(s) },
-                    ]}
-                  >
-                    <span aria-hidden="true"><Icon name="more" /></span>
-                  </MenuButton>
-                </div>
-              )}
+              <div className={roster.cardActions}>
+                <MenuButton
+                  buttonClassName={buttonClass({ icon: true, size: 'sm' })}
+                  buttonTitle="Scene options"
+                  items={[
+                    { label: 'Rename', onClick: () => rename(s) },
+                    ...(i > 0 ? [{ label: 'Move up', onClick: () => move(i, -1) }] : []),
+                    ...(i < scenes.length - 1 ? [{ label: 'Move down', onClick: () => move(i, 1) }] : []),
+                    { label: s.played ? 'Mark as not played' : 'Mark as played', onClick: () => togglePlayed(s) },
+                    { label: 'Delete', danger: true, onClick: () => askRemove(s) },
+                  ]}
+                >
+                  <span aria-hidden="true"><Icon name="more" /></span>
+                </MenuButton>
+              </div>
             </li>
           );
         })}
       </ul>
-      {!play && (
-        <Button onPage onClick={add}>
-          <Icon name="plus" /> New scene
-        </Button>
-      )}
+      <Button onPage onClick={add}>
+        <Icon name="plus" /> New scene
+      </Button>
     </div>
   );
 }
 
 /** O mundo da campanha: o texto, as imagens e as notas do mestre. */
-export function WorldTab({ adventure, play, update, saveNow }) {
+export function WorldTab({ adventure, update, saveNow }) {
   const images = adventure.images;
   const addImage = (src) => src && saveNow({ images: [...images, src] });
   const removeImage = (i) => saveNow({ images: images.filter((_, j) => j !== i) });
@@ -188,57 +193,47 @@ export function WorldTab({ adventure, play, update, saveNow }) {
   return (
     <div className={styles.stack}>
       {images.length > 0 && <ImageCarousel images={images.map((src, i) => ({ src, alt: `World image ${i + 1}` }))} />}
-      {!play && (
-        <div className={styles.chips}>
-          {images.map((src, i) => (
-            <Chip key={`${i}-${src.slice(-12)}`} onRemove={() => removeImage(i)}>Image {i + 1}</Chip>
-          ))}
-          <Chip add onClick={pick}>Image</Chip>
-          <input
-            id="adventure-world-image"
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) addImage(await fileToPortrait(file).catch(() => null));
-            }}
-          />
-        </div>
-      )}
+      <div className={styles.chips}>
+        {images.map((src, i) => (
+          <Chip key={`${i}-${src.slice(-12)}`} onRemove={() => removeImage(i)}>Image {i + 1}</Chip>
+        ))}
+        <Chip add onClick={pick}>Image</Chip>
+        <input
+          id="adventure-world-image"
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) addImage(await fileToPortrait(file).catch(() => null));
+          }}
+        />
+      </div>
       <label className={styles.field}>
         <span className={styles.label}>The world</span>
-        {play ? (
-          <p className={styles.reading}>{adventure.world || 'Nothing written yet.'}</p>
-        ) : (
-          <AutoTextarea
-            className={styles.text}
-            value={adventure.world}
-            placeholder="The tone, the places, the factions, what the players know…"
-            onChange={(e) => update({ world: e.target.value })}
-          />
-        )}
+        <AutoTextarea
+          className={styles.text}
+          value={adventure.world}
+          placeholder="The tone, the places, the factions, what the players know…"
+          onChange={(e) => update({ world: e.target.value })}
+        />
       </label>
       <label className={styles.field}>
         <span className={styles.label}>DM notes (only you)</span>
-        {play ? (
-          <p className={styles.reading}>{adventure.notes || 'No notes.'}</p>
-        ) : (
-          <AutoTextarea
-            className={styles.text}
-            value={adventure.notes}
-            placeholder="Secrets, hooks, what happens if…"
-            onChange={(e) => update({ notes: e.target.value })}
-          />
-        )}
+        <AutoTextarea
+          className={styles.text}
+          value={adventure.notes}
+          placeholder="Secrets, hooks, what happens if…"
+          onChange={(e) => update({ notes: e.target.value })}
+        />
       </label>
     </div>
   );
 }
 
 /** O grupo: só nome e nível de cada jogador (DDL-0364). */
-export function PartyTab({ adventure, play, update }) {
+export function PartyTab({ adventure, update }) {
   const party = adventure.party;
   const set = (id, patch) => update({ party: party.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const add = () => update({ party: [...party, createPlayer({ level: party[party.length - 1]?.level ?? 1 })] });
@@ -247,38 +242,26 @@ export function PartyTab({ adventure, play, update }) {
   return (
     <div className={styles.stack}>
       <p className={styles.muted}>Only names and levels: each player keeps their own sheet at the table.</p>
-      {party.length === 0 && play && <p className={styles.muted}>No players yet. Add them in Build.</p>}
       <ul className={styles.party}>
         {party.map((p) => (
           <li key={p.id} className={styles.player}>
-            {play ? (
-              <>
-                <span className={styles.playerName}>{p.name || 'Unnamed player'}</span>
-                <span className={styles.muted}>Level {p.level}</span>
-              </>
-            ) : (
-              <>
-                <input
-                  className={styles.input}
-                  value={p.name}
-                  placeholder="Player or character name"
-                  aria-label="Player name"
-                  onChange={(e) => set(p.id, { name: e.target.value })}
-                />
-                <Stepper value={p.level} min={1} max={20} onChange={(level) => set(p.id, { level })} ariaLabel="Level" size="sm" />
-                <Button icon size="sm" title="Remove player" aria-label={`Remove ${p.name || 'player'}`} onClick={() => remove(p.id)}>
-                  <Icon name="trash" />
-                </Button>
-              </>
-            )}
+            <input
+              className={styles.input}
+              value={p.name}
+              placeholder="Player or character name"
+              aria-label="Player name"
+              onChange={(e) => set(p.id, { name: e.target.value })}
+            />
+            <Stepper value={p.level} min={1} max={20} onChange={(level) => set(p.id, { level })} ariaLabel="Level" size="sm" />
+            <Button icon size="sm" title="Remove player" aria-label={`Remove ${p.name || 'player'}`} onClick={() => remove(p.id)}>
+              <Icon name="trash" />
+            </Button>
           </li>
         ))}
       </ul>
-      {!play && (
-        <Button onPage onClick={add}>
-          <Icon name="plus" /> Player
-        </Button>
-      )}
+      <Button onPage onClick={add}>
+        <Icon name="plus" /> Player
+      </Button>
     </div>
   );
 }
@@ -315,8 +298,9 @@ function CreatureRow({ name, sub, onOpen, menu }) {
 }
 
 /** Os NPCs da aventura. */
-export function NpcsTab({ adventureId, play }) {
+export function NpcsTab({ adventureId }) {
   const navigate = useNavigate();
+  const prefix = useModePrefix();
   const [npcs, setNpcs] = useState(null);
   const [picking, setPicking] = useState(false);
   const { bestiary, creatureDb, want } = useCreatures();
@@ -348,31 +332,29 @@ export function NpcsTab({ adventureId, play }) {
 
   return (
     <div className={styles.stack}>
-      {npcs.length === 0 && <p className={styles.muted}>{play ? 'No NPCs yet. Add them in Build.' : 'An NPC starts from a stat block of the bestiary with its own name, or blank, with a plain stat block you fill in.'}</p>}
+      {npcs.length === 0 && <p className={styles.muted}>An NPC starts from a stat block of the bestiary with its own name, or blank, with a plain stat block you fill in.</p>}
       <ul className={roster.list}>
         {npcs.map((n) => (
           <CreatureRow
             key={n.id}
             name={n.name}
             sub={n.creature ? `${n.creature.name} · ${n.creature.source}${isEmptyPatch(n.patch) ? '' : ' · edited'}` : n.block ? `Custom stat block${isEmptyPatch(n.patch) ? '' : ' · edited'}` : 'No stat block'}
-            onOpen={() => navigate(`/adventure/${adventureId}${play ? '/play' : ''}/creature/npc/${n.id}`)}
-            menu={play ? null : [
+            onOpen={() => navigate(`/adventure/${adventureId}${prefix}/creature/npc/${n.id}`)}
+            menu={[
               { label: 'Rename', onClick: () => rename(n) },
               { label: 'Delete', danger: true, onClick: () => askRemove(n) },
             ]}
           />
         ))}
       </ul>
-      {!play && (
-        <div className={styles.buttons}>
-          <Button onPage onClick={() => { want(); setPicking(true); }}>
-            <Icon name="plus" /> NPC
-          </Button>
-          <Button onPage onClick={addBlank} title="An NPC with a plain stat block you fill in">
-            <Icon name="plus" /> Blank NPC
-          </Button>
-        </div>
-      )}
+      <div className={styles.buttons}>
+        <Button onPage onClick={() => { want(); setPicking(true); }}>
+          <Icon name="plus" /> NPC
+        </Button>
+        <Button onPage onClick={addBlank} title="An NPC with a plain stat block you fill in">
+          <Icon name="plus" /> Blank NPC
+        </Button>
+      </div>
       {picking && (
         <SelectorPanel
           entity={creatureEntity}
@@ -393,8 +375,9 @@ export function NpcsTab({ adventureId, play }) {
 }
 
 /** Os monstros que o mestre separou para a aventura. */
-export function MonstersTab({ adventure, play, saveNow }) {
+export function MonstersTab({ adventure, saveNow }) {
   const navigate = useNavigate();
+  const prefix = useModePrefix();
   const [picking, setPicking] = useState(false);
   const [scenes, setScenes] = useState([]);
   useEffect(() => {
@@ -402,7 +385,7 @@ export function MonstersTab({ adventure, play, saveNow }) {
   }, [adventure.id]);
   const { bestiary, creatureDb, want } = useCreatures();
   const monsters = adventure.monsters;
-  const openPage = (ref) => navigate(`/adventure/${adventure.id}${play ? '/play' : ''}/creature/monster/${encodeURIComponent(`${ref.name}|${ref.source}`)}`);
+  const openPage = (ref) => navigate(`/adventure/${adventure.id}${prefix}/creature/monster/${encodeURIComponent(`${ref.name}|${ref.source}`)}`);
   const keyOf = (m) => `${m.name}|${m.source}`;
   const chosen = new Set(monsters.map(keyOf));
   const remove = async (key) => {
@@ -432,18 +415,16 @@ export function MonstersTab({ adventure, play, saveNow }) {
             name={m.name}
             sub={`${m.source}${m.patch ? ' · edited' : ''}${where(keyOf(m))}`}
             onOpen={() => openPage(m)}
-            menu={play ? null : [{ label: 'Remove', danger: true, onClick: () => remove(keyOf(m)) }]}
+            menu={[{ label: 'Remove', danger: true, onClick: () => remove(keyOf(m)) }]}
           />
         ))}
         {fromScenes.map(([k, v]) => (
           <CreatureRow key={k} name={v.ref.name} sub={`${v.ref.source}${where(k)}`} onOpen={() => openPage(v.ref)} />
         ))}
       </ul>
-      {!play && (
-        <Button onPage onClick={() => { want(); setPicking(true); }}>
-          <Icon name="plus" /> Monster
-        </Button>
-      )}
+      <Button onPage onClick={() => { want(); setPicking(true); }}>
+        <Icon name="plus" /> Monster
+      </Button>
       {picking && (
         <SelectorPanel
           entity={creatureEntity}

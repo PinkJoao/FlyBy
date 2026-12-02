@@ -5,6 +5,8 @@
  *   .reminders, .reminderRow, .dockWrap: os Chips do que lembrar fora da vez (DDL-0391): a coluna fixa do celular, a linha
  *     em cima do dock no desktop (o dock quebra a linha).
  *   .returnPod: o pod "Back to combat" fora da cena (deitado, CombatReturn, DDL-0388).
+ *   .backPod, .backLabel: o pod que é ele mesmo o botão de voltar (BackPod, CombatReturn; DDL-0393): sem moldura dentro
+ *     da moldura, o texto no accent e cortado com reticências.
  *   .summons, .summonsFloat: a linha "Then: ..." dos summons (DDL-0193).
  *   .pod: o painel flutuante (borda redonda, fundo translúcido, desfoque, sombra),
  *     o MESMO no celular (em coluna) e no desktop (em linha).
@@ -216,4 +218,39 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   pointer-events: auto;
+}
+
+.backPod {
+  appearance: none;
+  font: inherit;
+  min-height: 44px;
+  max-width: calc(100vw - 96px);
+  padding: 6px 16px 6px 10px;
+  gap: 6px;
+  color: var(--accent);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.backPod:hover {
+  border-color: var(--accent-border);
+}
+
+.backPod:active {
+  transform: scale(0.96);
+}
+
+.backPod:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.backLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

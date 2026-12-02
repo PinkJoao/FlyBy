@@ -12,7 +12,8 @@
 //   PickerField(props): o campo. `autoOpen` abre uma vez ao montar ("adicionar
 //     multiclasse"), `onClose` avisa o cancelamento, `initialFilterState` vai para
 //     o painel. `locked` (o talento que um background pronto dá, DDL-0328) mostra o
-//     escolhido sem abrir nem limpar; o info fica.
+//     escolhido sem abrir nem limpar; o info fica. `onOpen` troca o painel próprio pelo de quem chama (o seletor que
+//     precisa abrir na página, fora de um diálogo: a fonte do turno do jogador, DDL-0393); sem `onClear`, sem o X.
 //
 // DECISÕES E ARMADILHAS
 //   - `choiceId` passa ao SelectorPanel (`data-choice`, a U3 confere a lista com o motor, DDL-0349).
@@ -37,7 +38,8 @@ import { alert } from './dialog';
  * @param {?{label:string, source?:string, id?:string}} props.current
  * @param {string} props.placeholder
  * @param {(raw:object)=>void} props.onSelect
- * @param {()=>void} props.onClear
+ * @param {()=>void} [props.onClear]
+ * @param {()=>void} [props.onOpen]
  * @param {(raw:object)=>boolean} [props.exclude]
  * @param {boolean} [props.showInfo=true]
  * @param {boolean} [props.autoOpen]
@@ -61,6 +63,7 @@ export default function PickerField({
   locked = false,
   lockedHint,
   choiceId,
+  onOpen,
 }) {
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
@@ -89,7 +92,7 @@ export default function PickerField({
         <button
           type="button"
           className={locked ? `${styles.trigger} ${styles.locked}` : styles.trigger}
-          onClick={locked ? showLock : () => setOpen(true)}
+          onClick={locked ? showLock : onOpen ?? (() => setOpen(true))}
           aria-disabled={locked || undefined}
           title={locked ? lockedHint : undefined}
         >
@@ -112,7 +115,7 @@ export default function PickerField({
             <Icon name="lock" />
           </Button>
         )}
-        {current && !locked && (
+        {current && !locked && onClear && (
           <Button icon className={styles.clearX} onClick={onClear} aria-label="Clear" title="Clear">
             <Icon name="close" />
           </Button>

@@ -2,15 +2,14 @@
 // Adventure: a página de uma aventura (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   Rotas `/adventure/:id` (Build) e `/adventure/:id/play` (Play), abertas pelo lado
-//   Adventures da Home. A M2a do docs/FUTURE-DM-AND-MULTIPLAYER.md, no desenho do
-//   docs/DM-DESIGN-PROPOSAL.md: o topo com o voltar e o Build | Play da ficha, a identidade
-//   (capa, nome, "4 players · level 5 · 3 scenes") e as cinco abas (AdventureTabs):
-//   Scenes, Monsters, NPCs, Party, World (a ordem do dono, DDL-0371). Build edita, Play mostra para a mesa.
+//   Rota `/adventure/:id`, aberta pelo lado Adventures da Home. A M2a do docs/FUTURE-DM-AND-MULTIPLAYER.md, no
+//   desenho do docs/DM-DESIGN-PROPOSAL.md: o topo com o voltar e o menu, a identidade (capa, nome,
+//   "4 players · level 5") e as cinco abas (AdventureTabs): Scenes, Monsters, NPCs, Party, World (a ordem do
+//   dono, DDL-0371), sempre editáveis.
 //
 // FUNÇÕES
 //   Adventure(): a página. Por dentro: update (muda campos de texto e agenda a gravação),
-//     saveNow (grava na hora: capa, imagens, monstros), setCover, openCover, viewCover, askDelete, switchMode.
+//     saveNow (grava na hora: capa, imagens, monstros), setCover, openCover, viewCover, askDelete.
 //
 // DECISÕES E ARMADILHAS
 //   - A identidade é o IdentityBlock da ficha (DDL-0372): a capa no lugar do retrato (tocar com capa abre o
@@ -20,8 +19,8 @@
 //     caminho (a capa, um monstro) enquanto a gravação esperava voltaria atrás.
 //   - A gravação espera 400 ms parada (e grava ao sair): gravar a cada tecla subiria a
 //     aventura ao topo da lista e refaria o carimbo a cada letra.
-//   - O modo vem do endereço e trocar usa `replace`, como a página do personagem: o voltar do
-//     celular sai da aventura, não passeia entre Build e Play. A aba aberta fica ao trocar.
+//   - Sem Build | Play aqui (DDL-0393): o Play só escondia a edição, sem mudar o que a página faz. As cenas e as
+//     criaturas abrem no último modo do mestre (`dmMode`). O endereço antigo `/adventure/:id/play` volta para cá.
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0358, DDL-0359).
 //   - O menu sanduíche (AdventureMenu, DDL-0367) traz o export e o apagar da aventura e os itens de
 //     sempre (glossário, Settings com a fonte de dados, About, feedback).
@@ -34,7 +33,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
-import ModeSwitch from '../components/common/ModeSwitch';
 import TabBar from '../components/common/TabBar';
 import { confirm } from '../components/common/dialog';
 import AdventureMenu from '../components/adventures/AdventureMenu';
@@ -62,7 +60,6 @@ export default function Adventure() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const combatScene = useSceneCombat(id);
-  const play = pathname.endsWith('/play');
   const experimental = useSettingsStore((s) => s.experimental);
   const loaded = useAdventureStore((s) => s.loaded);
   const load = useAdventureStore((s) => s.load);
@@ -94,6 +91,7 @@ export default function Adventure() {
   }, [id, save]);
 
   if (!experimental) return <Navigate to="/" replace />;
+  if (pathname.endsWith('/play')) return <Navigate to={`/adventure/${id}`} replace />;
   if (!loaded) return <div className={styles.page}><p className={styles.muted}>Loading…</p></div>;
   if (!stored) return <Navigate to="/" replace />;
 
@@ -155,8 +153,6 @@ export default function Adventure() {
     navigate('/', { replace: true });
   };
 
-  const switchMode = (next) => navigate(`/adventure/${id}${next === 'play' ? '/play' : ''}`, { replace: true });
-
   const players = adventure.party.length;
   const summary = [
     players ? `${players} player${players === 1 ? '' : 's'}` : 'No players yet',
@@ -167,9 +163,7 @@ export default function Adventure() {
     <div className={`${styles.page} motion-page`}>
       <header className={styles.top}>
         <BackButton to="/" label="adventures" />
-        <div className={styles.mode}>
-          <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} dataTour={TUT.MODE_SWITCH} />
-        </div>
+        <div className={styles.grow} />
         <AdventureMenu
           items={[
             { label: 'Export adventure', sub: 'FlyBy adventure file, with scenes, NPCs and images', onClick: () => downloadAdventure(id) },
@@ -194,11 +188,11 @@ export default function Adventure() {
       <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Adventure sections" stick dock data-tour={TUT.ADV_TABS} />
 
       <div className={styles.panel}>
-        {tab === 'Scenes' && <ScenesTab adventureId={id} play={play} />}
-        {tab === 'World' && <WorldTab adventure={adventure} play={play} update={update} saveNow={saveNow} />}
-        {tab === 'Party' && <PartyTab adventure={adventure} play={play} update={update} />}
-        {tab === 'NPCs' && <NpcsTab adventureId={id} play={play} />}
-        {tab === 'Monsters' && <MonstersTab adventure={adventure} play={play} saveNow={saveNow} />}
+        {tab === 'Scenes' && <ScenesTab adventureId={id} />}
+        {tab === 'World' && <WorldTab adventure={adventure} update={update} saveNow={saveNow} />}
+        {tab === 'Party' && <PartyTab adventure={adventure} update={update} />}
+        {tab === 'NPCs' && <NpcsTab adventureId={id} />}
+        {tab === 'Monsters' && <MonstersTab adventure={adventure} saveNow={saveNow} />}
       </div>
 
       {combatScene && (

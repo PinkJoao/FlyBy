@@ -23,7 +23,8 @@
 //     traz o bloco próprio (`npc.block`, DDL-0377) e não depende do bestiário.
 //   - Na cena, o `gid` pode ser um membro separado (`m:Ogre|XMM#2`, DDL-0376): a página abre o grupo dele já nesse
 //     membro (`initialMember`).
-//   - O modo vem do endereço e viaja, como na aventura e na cena (DDL-0361); o voltar sobe um nível.
+//   - O modo vem do endereço e fica lembrado como o último do mestre (`setDmMode`, DDL-0393: a aventura não tem
+//     Build | Play e abre as criaturas nesse modo); o voltar sobe um nível.
 //   - Os hooks rodam sempre (cena ou não): sem `sid`, o useScenePlay vive na memória e o elenco é o
 //     de uma criatura só (soloCast).
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
@@ -74,6 +75,10 @@ export default function Creature() {
   const inScene = !!sid;
   const play = inScene || pathname.includes('/play/');
   const experimental = useSettingsStore((s) => s.experimental);
+  const setDmMode = useSettingsStore((s) => s.setDmMode);
+  useEffect(() => {
+    setDmMode(play ? 'play' : 'build');
+  }, [play, setDmMode]);
   const loaded = useAdventureStore((s) => s.loaded);
   const load = useAdventureStore((s) => s.load);
   const adventure = useAdventureStore((s) => s.adventures.find((a) => a.id === id) ?? null);
@@ -127,7 +132,7 @@ export default function Creature() {
 
   if (!experimental) return <Navigate to="/" replace />;
   if (kind === 'npc' && npc === null) return <Navigate to={`/adventure/${id}`} replace />;
-  if (inScene && scene === null) return <Navigate to={`/adventure/${id}/play`} replace />;
+  if (inScene && scene === null) return <Navigate to={`/adventure/${id}`} replace />;
 
   const unitId = inScene ? decodeURIComponent(gid ?? '') : 'solo';
   const groupId = cast.byId.has(unitId) ? unitId : unitId.replace(/#\d+$/, '');
@@ -201,7 +206,7 @@ export default function Creature() {
     if (g.kind === 'player') actions.openPlayer(g);
     else if (g.id !== unitId) navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`, { replace: true });
   };
-  const back = inScene ? `/adventure/${id}/play/scene/${sid}` : `/adventure/${id}${play ? '/play' : ''}`;
+  const back = inScene ? `/adventure/${id}/play/scene/${sid}` : `/adventure/${id}`;
 
   const state = doc.state;
   const combat = inScene && state?.combat.on;

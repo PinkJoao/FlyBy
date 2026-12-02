@@ -4,7 +4,8 @@
  * CLASSES
  *   .page: a coluna central, na largura da ficha (760 px).
  *   .pageWide: a cena e a criatura em Play a partir de 1140 px, com o log numa coluna ao lado (DDL-0369).
- *   .top, .mode: o voltar, o Build | Play no centro (como na ficha) e o menu sanduíche à direita.
+ *   .top, .mode, .grow: o voltar, o Build | Play no centro (a cena e a criatura, como na ficha) e o menu à
+ *   direita; a aventura não tem Build | Play (DDL-0393) e põe o .grow no lugar dele.
  *   (A identidade é o IdentityBlock da ficha, DDL-0372.)
  *   .sceneArt: o carrossel de imagens da cena (Scene.jsx usa este CSS), na largura da coluna.
  *   .panel: o conteúdo da aba aberta.
@@ -35,6 +36,10 @@
   flex: 1;
   display: flex;
   justify-content: center;
+}
+
+.grow {
+  flex: 1;
 }
 
 

@@ -7,10 +7,10 @@
 //   - os tiles Players, Foes (os vivos de todos e o XP), Treasure e Initiative ("Roll initiative"
 //     antes; a vez e a rodada durante);
 //   - a faixa de iniciativa durante o combate;
-//   - o card Setting (o texto para ler e as DM notes);
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
 //     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
-//   - as abas Combatants | History | Treasure; a partir de 1140 px o histórico sai das abas e vira a coluna ao
+//   - as abas Combatants | Setting | History | Treasure (o Setting, o texto para ler e as DM notes, é o SettingTab do
+//     Build só para ler; antes era um card sempre aberto que empurrava tudo para baixo, DDL-0393); a partir de 1140 px o histórico sai das abas e vira a coluna ao
 //     lado, como o histórico da ficha; enquanto o combate dura, a aba Turn entra na frente (TurnTab, o modo de
 //     combate, DDL-0388);
 //   - o pod de turno (Next turn, End combat, a rodada) enquanto o combate dura: fixo no celular, na base
@@ -55,7 +55,7 @@ import tiles from '../play/PlayTiles.module.css';
 import InitiativeStrip from './InitiativeStrip';
 import TurnTab from './TurnTab';
 import SceneLog from './SceneLog';
-import { TreasureTab } from './SceneTabs';
+import { SettingTab, TreasureTab } from './SceneTabs';
 import { carryOverEvent, isFresh, memberOf, memberView, sceneConditionEvent, sceneEffectEvent, sceneOf } from '../../engine/sceneState';
 import useNpcCarry from '../../hooks/useNpcCarry';
 import { roundsOf } from '../../engine/playCombat';
@@ -142,7 +142,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const carryOver = (g, m, c) => play.record(carryOverEvent({ state, member: m, name: g.name, max: g.max, from: { scene: c.scene, state: c.state } }));
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
-  const tabs = [...(combat ? ['Turn'] : []), 'Combatants', ...(wide ? [] : ['History']), 'Treasure'];
+  const tabs = [...(combat ? ['Turn'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
   const marks = sceneOf(state);
   const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
   /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
@@ -235,14 +235,6 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
         <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} isDown={isDown} onPick={pick} />
       )}
 
-      {(scene.setting || scene.notes) && (
-        <div className={styles.card}>
-          <span className={styles.cardTitle}>Setting</span>
-          {scene.setting && <p className={styles.reading}>{scene.setting}</p>}
-          {scene.notes && <p className={styles.notes}><strong>DM notes:</strong> {scene.notes}</p>}
-        </div>
-      )}
-
       <div className={sheetStyles.pair} data-tour={TUT.SCENE_MARKS}>
         <ConditionsCard
           title="Scene conditions"
@@ -329,6 +321,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
           ) : <p className={styles.muted}>Nobody in this scene yet. Add players in the Party tab and creatures in the Cast of the scene (Build).</p>
         )}
         {shown === 'History' && <SceneLog play={play} actions={actions} />}
+        {shown === 'Setting' && <SettingTab scene={scene} play />}
         {shown === 'Treasure' && <TreasureTab scene={scene} play />}
         {!combat && shown === 'Combatants' && list.length > 0 && (
           <Button onPage variant="primary" onClick={actions.startCombat} disabled={cast.loading}>Roll initiative</Button>

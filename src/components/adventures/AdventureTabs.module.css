@@ -8,8 +8,8 @@
  *   .titleRow: o nome da cena com as Tags (Played, Next).
  *   .played, .next: a cena jogada (apagada) e a próxima (com a borda do accent).
  *   .chips: as imagens do mundo em Chips, com "+ Image".
- *   .field, .label, .text, .reading: um campo de texto (Build) ou o texto lido (Play).
- *   .party, .player, .playerName, .input: a lista do grupo (nome e nível).
+ *   .field, .label, .text, .reading: um campo de texto, ou o texto lido (a cena em Play, SceneTabs).
+ *   .party, .player, .input: a lista do grupo (nome e nível).
  *
  * DECISÕES E ARMADILHAS
  *   - .field, .label, .text e .input são os da Biography da ficha por `composes` (DDL-0372): uma cópia tinha se
@@ -83,12 +83,6 @@
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control-h);
-}
-
-.playerName {
-  flex: 1;
-  color: var(--text-h);
-  font-weight: 600;
 }
 
 .input {

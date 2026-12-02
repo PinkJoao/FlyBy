@@ -17,7 +17,8 @@
 //   - O nome e a linha da aventura são o IdentityBlock da ficha (DDL-0372), editável nos dois modos; as imagens, o carrossel.
 //   - A cena só é editada aqui, então o estado local é a verdade e o banco recebe a cena inteira:
 //     o texto espera 400 ms parado (como a aventura), o resto grava na hora, e sair grava o que esperava.
-//   - O modo vem do endereço e viaja: o voltar leva à aventura no mesmo modo (DDL-0361).
+//   - O modo vem do endereço e fica lembrado como o último do mestre (`setDmMode`): a aventura não tem Build | Play
+//     (DDL-0393) e abre a próxima cena nesse modo; o voltar leva à aventura.
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 //   - O tour `scene-build` começa aqui; o `scene-play` no ScenePlayView, só com o log e o elenco carregados (antes,
 //     o tour media os tiles ainda sem a página de jogo e acendia o lugar errado, DDL-0371).
@@ -62,6 +63,7 @@ export default function Scene() {
   const loaded = useAdventureStore((s) => s.loaded);
   const load = useAdventureStore((s) => s.load);
   const adventure = useAdventureStore((s) => s.adventures.find((a) => a.id === id) ?? null);
+  const setDmMode = useSettingsStore((s) => s.setDmMode);
 
   const [scene, setScene] = useState(undefined);
   const [npcs, setNpcs] = useState([]);
@@ -72,6 +74,10 @@ export default function Scene() {
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
+
+  useEffect(() => {
+    setDmMode(play ? 'play' : 'build');
+  }, [play, setDmMode]);
 
   useEffect(() => {
     let live = true;
@@ -133,7 +139,7 @@ export default function Scene() {
     clearTimeout(timer.current);
     pending.current = null;
     await removeScene(sid);
-    navigate(`/adventure/${id}${play ? '/play' : ''}`, { replace: true });
+    navigate(`/adventure/${id}`, { replace: true });
   };
 
   const switchMode = (next) =>
@@ -142,7 +148,7 @@ export default function Scene() {
   return (
     <div className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`}>
       <header className={styles.top}>
-        <BackButton to={`/adventure/${id}${play ? '/play' : ''}`} label="adventure" />
+        <BackButton to={`/adventure/${id}`} label="adventure" />
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} dataTour={TUT.MODE_SWITCH} />
         </div>

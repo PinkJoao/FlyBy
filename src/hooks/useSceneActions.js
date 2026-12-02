@@ -12,7 +12,7 @@
 //     openPlayer(group), rollTest(opts), rollMultiattack(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
 //     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
-//     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading), prepOf(entry, level, player) } (o turno do
+//     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading, currentId), prepOf(entry, level, player) } (o turno do
 //     jogador, DDL-0389 e DDL-0390), rollRepeatSave(member, label, name), reminders() (fora da vez, DDL-0391). Por dentro também:
 //     effectsOf e previewEffects (os efeitos do turno, com a concentração).
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
@@ -81,6 +81,7 @@ import { ask, confirm } from '../components/common/dialog';
 import { d20Show, shouldAnimate, shouldTray, trayShow } from '../dice3d/rollShow';
 import { reducedMotion } from '../motion';
 import useSettingsStore from '../store/settingsStore';
+import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 const PART_TITLE = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
@@ -167,8 +168,8 @@ export default function useSceneActions({ play, cast }) {
   const pickEffectSource = (heading) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'effect' }));
   /** O seletor de condições na página; resolve com o nome escolhido, ou null. */
   const pickCondition = (heading) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'condition' }));
-  /** O seletor de fontes na página (o turno do jogador, DDL-0390); resolve com a entrada escolhida, ou null. */
-  const pickSource = (heading) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'source' }));
+  /** O seletor de fontes na página (o turno do jogador, DDL-0390); marca a atual (Custom sem fonte, DDL-0393). */
+  const pickSource = (heading, currentId = CUSTOM_SOURCE_ID) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'source', currentId }));
   const closeEffectPick = (source) => {
     effectPick?.resolve(source);
     setEffectPick(null);
@@ -182,7 +183,7 @@ export default function useSceneActions({ play, cast }) {
       if (!res?.pick) break;
       const composer = res.draft.composer;
       if (res.pick === 'source') {
-        const entry = await pickSource(`What did ${group.name} use?`);
+        const entry = await pickSource(`What did ${group.name} use?`, composer.source?.entry?.id);
         const next = !entry ? composer : entry.kind === 'other' ? { ...composer, source: null } : withSource(composer, entry, prepOf(entry, null, group));
         draft = { ...res.draft, composer: next };
         continue;

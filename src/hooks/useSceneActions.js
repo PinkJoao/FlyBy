@@ -12,7 +12,8 @@
 //     openPlayer(group), rollTest(opts), rollMultiattack(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
 //     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
-//     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading, currentId), prepOf(entry, level, player) } (o turno do
+//     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading, currentId, scope), prepOf(entry, level, player),
+//     logPlayerAction(player, economy) } (o turno do
 //     jogador, DDL-0389 e DDL-0390), rollRepeatSave(member, label, name), reminders() (fora da vez, DDL-0391). Por dentro também:
 //     effectsOf e previewEffects (os efeitos do turno, com a concentração).
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
@@ -55,12 +56,16 @@
 //   - Reações (DDL-0391): o rollTest com `reaction` (o membro) grava o gasto junto da rolagem; o turno do jogador fora da vez
 //     vai com `reaction` (o painel recebe `offTurn`). Os lembretes (reminders) são o offTurnReminders do motor sobre o
 //     documento da cena; a salvaguarda que se repete rola direto, com o bônus do bloco, como as do turno do jogador.
+//   - A janela por etapas do jogador (DDL-0394): logPlayerAction(player, economy) abre o PlayerActionPanel com o gasto do turno
+//     (Action, Bonus action, Free action, Reaction); como o painel do jogador, ele fecha para o seletor da página ({ pick,
+//     scope, draft }) e volta com o rascunho; uma fonte escolhida entra por withPicked (a do glossário e Custom perguntam o
+//     jeito). O gasto vai no `economy` do evento, que o rótulo diz.
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
-import { askApply, askPlayer, askStartCombat, showCombatSummary } from '../components/adventures/sceneDialogs';
+import { askApply, askPlayer, askPlayerAction, askStartCombat, showCombatSummary } from '../components/adventures/sceneDialogs';
 import { askRoll } from '../components/play/rollDialog';
 import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent,
@@ -70,7 +75,7 @@ import {
 import { parseAction } from '../engine/creature';
 import { targetEffectsOf } from '../engine/targetEffects';
 import { sourceOf } from '../selector/entities/source';
-import { withSource } from '../components/adventures/composerDraft';
+import { withPicked, withSource } from '../components/adventures/composerDraft';
 import { attackSteps } from '../engine/multiattack';
 import { applyEffects, makeModifier, sourceModifier, spellEffectChoice } from '../engine/playEffects';
 import { roundsOf, withRounds } from '../engine/playCombat';
@@ -169,7 +174,7 @@ export default function useSceneActions({ play, cast }) {
   /** O seletor de condições na página; resolve com o nome escolhido, ou null. */
   const pickCondition = (heading) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'condition' }));
   /** O seletor de fontes na página (o turno do jogador, DDL-0390); marca a atual (Custom sem fonte, DDL-0393). */
-  const pickSource = (heading, currentId = CUSTOM_SOURCE_ID) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'source', currentId }));
+  const pickSource = (heading, currentId = CUSTOM_SOURCE_ID, scope = null) => new Promise((resolve) => setEffectPick({ heading, resolve, kind: 'source', currentId, scope }));
   const closeEffectPick = (source) => {
     effectPick?.resolve(source);
     setEffectPick(null);
@@ -453,6 +458,7 @@ export default function useSceneActions({ play, cast }) {
     damage: log.damage, save: log.save, outcomes: log.outcomes, effects,
     concentration: log.source?.concentration ? { name: log.source.name } : null,
     reaction: !!log.reaction,
+    economy: log.economy ?? null,
   });
   /** As linhas que o turno do jogador vai gravar (a prévia; o efeito escolhido no seletor só pelo nome). */
   const previewPlayer = (player, log) => resultOf(player, log, previewEffects(player, log)).payload.lines;
@@ -471,6 +477,29 @@ export default function useSceneActions({ play, cast }) {
     play.record(resultOf(player, log, effects));
   };
 
+  /** A janela por etapas de uma ação do jogador (DDL-0394): reabre depois de cada escolha no seletor da página. */
+  const logPlayerAction = async (group, economy) => {
+    let draft = null;
+    for (;;) {
+      const res = await askPlayerAction({ player: group, economy, actions: api, draft });
+      if (!res) return;
+      if (res.log) {
+        await applyPlayer(group, res.log);
+        return;
+      }
+      const cur = res.draft;
+      if (res.pick === 'source') {
+        const entry = await pickSource(res.heading, cur.source?.entry?.id ?? CUSTOM_SOURCE_ID, res.scope ?? null);
+        draft = entry ? withPicked(cur, entry, sourceOf(entry) ? prepOf(entry, null, group) : null) : cur;
+        continue;
+      }
+      const heading = `What did ${group.name} put on the targets?`;
+      const got = res.pick === 'condition' ? await pickCondition(heading) : await pickEffectSource(heading);
+      const item = got ? (res.pick === 'condition' ? { kind: 'condition', name: got } : { kind: 'effect', name: got.name, source: got }) : null;
+      draft = { ...cur, effects: item ? [...cur.effects, item] : cur.effects };
+    }
+  };
+
   /** Rola a salvaguarda que um efeito repete no fim da vez do alvo (o lembrete da faixa fora da vez). */
   const rollRepeatSave = (member, label, name) => {
     const group = cast.byId.get(member.replace(/#\d+$/, ''));
@@ -481,6 +510,6 @@ export default function useSceneActions({ play, cast }) {
   /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
   const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u) });
 
-  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders };
+  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction };
   return api;
 }

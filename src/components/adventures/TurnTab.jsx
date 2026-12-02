@@ -5,7 +5,8 @@
 //   O combate numa aba da cena (docs/DM-COMBAT-MODE-PROPOSAL.md, v2): a faixa de iniciativa com o PV de cada
 //   membro e, embaixo, o Carousel comum com um cartão por lugar da ordem, o da vez no centro. O cartão de um
 //   monstro ou NPC é a CreatureSheet no arranjo de turno; o de um jogador, o nome, a iniciativa (o toque abre o painel
-//   dele) e o PlayerComposer aberto (CM2, DDL-0389); no fim, "Not in the fight yet", os
+//   dele) e os botões Action, Bonus action, Free action e Reaction, cada um abrindo a janela por etapas
+//   (PlayerActionPanel, DDL-0394); no fim, "Not in the fight yet", os
 //   grupos fora da ordem com o "Join combat". Deslizar ou tocar a faixa só ESPIA: a vez muda pelo Next turn.
 //
 // FUNÇÕES
@@ -22,8 +23,8 @@
 //     resto do grupo, no primeiro que ficou.
 //   - A ficha não vai por chave de grupo e sim da UNIDADE: duas unidades do mesmo grupo (o separado e o resto)
 //     são dois cartões.
-//   - Fora da vez do jogador, o compositor vem com "As a reaction" ligado (DDL-0391); a chave muda com a vez, para o
-//     rascunho começar certo quando a vez chega.
+//   - O gasto do turno é o botão que o mestre toca (DDL-0394), não a vez: a Reaction grava "(reaction)" e gasta a reação
+//     dos monstros só pelo que eles fazem; o jogador não tem gasto guardado (DDL-0364).
 //   - A concentração do jogador (DDL-0390) aparece no cartão dele como Chip; o X acaba a concentração e, com ela, os
 //     efeitos e as condições que ela sustentava nos monstros (concentrationEvent).
 //   - O tour `scene-combat` aponta para esta faixa e para o carrossel (a aba abre sozinha ao começar o combate; DDL-0392).
@@ -34,11 +35,15 @@ import Carousel from '../common/Carousel';
 import Chip from '../common/Chip';
 import Tag from '../common/Tag';
 import CreatureSheet from './CreatureSheet';
-import PlayerComposer from './PlayerComposer';
+import Icon from '../common/Icon';
+import { ECONOMY_NAME } from './composerDraft';
+import econ from '../play/econ.module.css';
 import InitiativeStrip from './InitiativeStrip';
 import { concentrationEvent, memberOf, memberView } from '../../engine/sceneState';
 import { TUT } from '../../tutorial/anchors';
 import styles from './ScenePlay.module.css';
+
+const ECONOMY = ['action', 'bonus', 'free', 'reaction'];
 
 /** O grupo da unidade e o membro em que a ficha abre. */
 function unitGroup(cast, unit) {
@@ -47,7 +52,7 @@ function unitGroup(cast, unit) {
   return { group, at };
 }
 
-/** O cartão de um jogador: o nome, a iniciativa (que abre o painel dele) e o turno no PlayerComposer. */
+/** O cartão de um jogador: o nome, a iniciativa (que abre o painel dele) e os quatro botões do turno. */
 function PlayerCard({ unit, state, play, actions, turn, cls }) {
   const conc = memberOf(state, unit.id).concentration;
   return (
@@ -67,7 +72,14 @@ function PlayerCard({ unit, state, play, actions, turn, cls }) {
           </Chip>
         </div>
       )}
-      <PlayerComposer key={turn ? 'turn' : 'off'} player={unit} actions={actions} offTurn={!turn} onDone={(log) => (log ? actions.applyPlayer(unit, log) : null)} />
+      <div className={styles.econGrid}>
+        {ECONOMY.map((e) => (
+          <Button key={e} className={`${styles.econBtn} ${econ[e] ?? ''}`} onClick={() => actions.logPlayerAction(unit, e)}>
+            <Icon name="plus" />
+            {ECONOMY_NAME[e]}
+          </Button>
+        ))}
+      </div>
     </div>
   );
 }

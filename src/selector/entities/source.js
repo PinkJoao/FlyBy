@@ -10,7 +10,10 @@
 // FUNÇÕES
 //   targetsOthers(raw): a magia atinge outros (salvaguarda, ataque, dano ou condição no dado, ou curada).
 //   prepLine(e): a linha do card ("DEX save, half · fire"), pelo preparo no círculo da magia.
-//   sourceOf(e): o que o targetEffectsOf recebe ({ kind: 'spell', raw } ou { kind: 'curated', key }), null para Custom.
+//   sourceOf(e): o que o targetEffectsOf recebe ({ kind: 'spell', raw } ou { kind: 'curated', key }), null para Custom e para
+//     uma feature do glossário sem registro (o mestre diz como ela funciona).
+//   spellSourceEntity, featureSourceEntity: as variantes das janelas por etapas do turno do jogador (DDL-0394): Cast só com as
+//     magias; Feature com as curadas e as features de classe e de subclasse, as opções de classe e os talentos do glossário.
 //
 // DECISÕES E ARMADILHAS
 //   - A lista sai do índice do glossário (como a effectSource): as magias com a edição 2024 na frente e a prévia de
@@ -18,13 +21,16 @@
 //     2024 vivem no Unarmed Strike, mostram a regra do Unarmed Strike.
 //   - "Custom" (`kind: 'other'`, o id `source:other`, CUSTOM_SOURCE_ID) é sintética e `pinned` (o Custom dos backgrounds,
 //     DDL-0328): fica no topo, fora dos filtros, e é o que o campo mostra sem fonte escolhida.
-//   - A lista é guardada por db (LIST_CACHE), como a das condições e a dos efeitos.
+//   - A lista é guardada por db (LIST_CACHE), como a das condições e a dos efeitos; cada variante tem a sua (FEATURE_CACHE).
+//   - Uma feature do glossário (`kind: 'glossary'`) não tem preparo: escolhida, a janela pergunta o jeito com o nome dela.
 // -----------------------------------------------------------------------------
 
 import { glossaryIndexFor } from '../../components/common/glossaryIndex';
 import { TARGET_EFFECTS, curatedSources, targetEffectsOf } from '../../engine/targetEffects';
 
 const LIST_CACHE = new WeakMap();
+const FEATURE_CACHE = new WeakMap();
+const FEATURE_CATEGORIES = ['Class Feature', 'Subclass Feature', 'Feature Option', 'Feat'];
 const KIND_LABEL = { spell: 'Spell', action: 'Action', feature: 'Feature', other: 'Custom' };
 export const CUSTOM_SOURCE_ID = 'source:other';
 
@@ -44,7 +50,7 @@ export function sourceOf(e) {
 /** A linha do card: o jeito, a salvaguarda e os tipos. */
 export function prepLine(e) {
   const src = sourceOf(e);
-  if (!src) return 'Fill it in by hand';
+  if (!src) return e.kind === 'glossary' ? e.categoryLabel : 'Fill it in by hand';
   const p = targetEffectsOf(src, { casterLevel: 1 });
   const how = p.mode === 'save' && p.save
     ? `${p.save.chooses ? p.save.abilities.map((a) => a.toUpperCase()).join(' or ') : p.save.ability.toUpperCase()} save${p.damage.length ? `, ${p.save.onSave === 'half' ? 'half' : 'none'} on a success` : ''}`
@@ -127,6 +133,39 @@ const sourceEntity = {
     meta: prepLine(e),
     badges: [e.categoryLabel],
   }),
+};
+
+/** Cast: Custom e as magias que atingem outros (DDL-0394). */
+export const spellSourceEntity = {
+  ...sourceEntity,
+  type: 'source-spell',
+  title: 'Which spell?',
+  list: (db) => sourceEntity.list(db).filter((e) => e.kind === 'other' || e.kind === 'spell'),
+  naturalSort: { value: 'level', label: 'Spell level', defaultDir: 'asc', keyOf: (e) => (e.kind === 'other' ? -1 : e.level) },
+  sorts: [],
+  filters: sourceEntity.filters.filter((f) => f.id !== 'category'),
+};
+
+/** Feature: Custom, as curadas e as features de classe, de subclasse, as opções de classe e os talentos do glossário (DDL-0394). */
+export const featureSourceEntity = {
+  ...sourceEntity,
+  type: 'source-feature',
+  title: 'Which feature?',
+  list: (db) => {
+    if (!db) return [];
+    if (!FEATURE_CACHE.has(db)) {
+      const base = sourceEntity.list(db).filter((e) => e.kind === 'other' || (e.kind === 'curated' && e.categoryLabel === 'Feature'));
+      const curated = new Set(base.map((e) => e.name.toLowerCase()));
+      const more = glossaryIndexFor(db).entries
+        .filter((e) => FEATURE_CATEGORIES.includes(e.categoryLabel) && !curated.has(String(e.name).toLowerCase()))
+        .map((e) => ({ ...e, id: `glossary:${e.id}`, kind: 'glossary', glossary: e, level: null, subtitle: e.subtitle ?? e.source }));
+      FEATURE_CACHE.set(db, [...base, ...more]);
+    }
+    return FEATURE_CACHE.get(db);
+  },
+  naturalSort: { value: 'name', label: 'Name', defaultDir: 'asc', keyOf: (e) => (e.kind === 'other' ? '' : `${e.kind === 'curated' ? 0 : 1}${e.name}`) },
+  sorts: [],
+  filters: sourceEntity.filters.filter((f) => f.id !== 'level'),
 };
 
 export default sourceEntity;

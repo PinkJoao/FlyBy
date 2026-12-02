@@ -7,7 +7,8 @@
 //     play mode do jogador abre no `record` do Play.jsx (DDL-0375).
 //   - O seletor de efeitos que o painel do jogador pede (`actions.effectPick`, DDL-0380), resolvido pelo
 //     `actions.closeEffectPick` com o causador escolhido (ou null); com `kind` "condition" o seletor de condições (o nome)
-//     e com "source" o de fontes do turno do jogador (a entrada inteira, DDL-0390).
+//     e com "source" o de fontes do turno do jogador (a entrada inteira, DDL-0390); `scope` "spell" ou "feature" troca pela
+//     variante da janela por etapas (spellSourceEntity, featureSourceEntity, DDL-0394).
 //
 // FUNÇÕES
 //   SceneOverlays({ actions }): os overlays, ou nada quando não há o que mostrar.
@@ -24,11 +25,12 @@ import DiceTrayOverlay from '../../dice3d/DiceTrayOverlay';
 import SelectorPanel from '../../selector/SelectorPanel';
 import effectSourceEntity from '../../selector/entities/effectSource';
 import conditionEntity from '../../selector/entities/condition';
-import sourceEntity from '../../selector/entities/source';
+import sourceEntity, { featureSourceEntity, spellSourceEntity } from '../../selector/entities/source';
 import { useData } from '../../data/dataContext';
 
 /** O causador escolhido só com o que o efeito precisa. */
 const sourceOf = (source) => ({ name: source.name, kind: source.kind, categoryLabel: source.categoryLabel, duration: source.raw?.duration ?? null });
+const SOURCE_BY_SCOPE = { spell: spellSourceEntity, feature: featureSourceEntity };
 
 /** Os dados da última rolagem e o seletor de efeitos pedido pelo painel do jogador. */
 export default function SceneOverlays({ actions }) {
@@ -42,7 +44,7 @@ export default function SceneOverlays({ actions }) {
         : <DiceTrayOverlay key={r.event.id} show={r.show} onDone={actions.closeRoll} />)}
       {pick && (
         <SelectorPanel
-          entity={pick.kind === 'condition' ? conditionEntity : pick.kind === 'source' ? sourceEntity : effectSourceEntity}
+          entity={pick.kind === 'condition' ? conditionEntity : pick.kind === 'source' ? SOURCE_BY_SCOPE[pick.scope] ?? sourceEntity : effectSourceEntity}
           db={db}
           currentId={pick.currentId ?? null}
           heading={pick.heading}

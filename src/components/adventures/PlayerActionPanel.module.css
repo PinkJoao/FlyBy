@@ -1,0 +1,30 @@
+/* =============================================================================
+ * PlayerActionPanel.module.css: a janela por etapas de uma ação do jogador (DDL-0394)
+ * =============================================================================
+ * CLASSES
+ *   .on: a linha marcada (um alvo escolhido), com a borda e o fundo do accent.
+ *   .value: a CA do alvo à direita da linha, grande (o mestre compara com o d20 do jogador).
+ *   .what: o nome da ação acima dos alvos.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As linhas são o `.pick` do ActionPanel do play mode (a mesma peça de escolher um jeito); aqui só a marca e a CA.
+ * ----------------------------------------------------------------------------- */
+
+.on {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.value {
+  flex: none;
+  font-size: var(--fs-field);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.what {
+  margin: 0;
+  font-weight: 700;
+  color: var(--accent);
+}

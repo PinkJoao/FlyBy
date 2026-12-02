@@ -8,6 +8,7 @@
 // FUNÇÕES
 //   openPanel(title, content): abre um painel num diálogo.
 //   askStartCombat(props), askPlayer(props), askApply(props): os três painéis.
+//   askPlayerAction(props): a janela por etapas de uma ação do jogador (PlayerActionPanel, DDL-0394), com o gasto no título.
 //   showCombatSummary(summary): o resumo do fim na janela de prévia; resolve 'treasure' ou 'done' (DDL-0392).
 //
 // DECISÕES E ARMADILHAS
@@ -16,6 +17,8 @@
 
 import useDialogStore from '../../store/dialogStore';
 import { ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
+import PlayerActionPanel from './PlayerActionPanel';
+import { ECONOMY_NAME } from './composerDraft';
 
 /** Abre um painel num diálogo; resolve com o que o painel fechar, ou null. */
 function openPanel(title, content) {
@@ -38,6 +41,11 @@ export function askStartCombat(props) {
 /** O painel curto de um jogador. */
 export function askPlayer({ name, ...props }) {
   return openPanel(name, <PlayerPanel name={name} {...props} />);
+}
+
+/** A janela por etapas de uma ação do jogador; resolve { log }, { pick, scope, heading, draft } ou null. */
+export function askPlayerAction({ player, economy, ...props }) {
+  return openPanel(`${player.name}: ${ECONOMY_NAME[economy] ?? 'Action'}`, <PlayerActionPanel player={player} economy={economy} {...props} />);
 }
 
 /** O "Apply to" de um dano. */

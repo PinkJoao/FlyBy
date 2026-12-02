@@ -58,7 +58,8 @@
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
 //       NPC alvo e um efeito neles).
 //     playerSaves(opts): as salvaguardas dos alvos do turno de um jogador, roladas antes de aplicar (a prévia mostra).
-//     playerResultEvent(opts): o turno de um jogador aplicado alvo por alvo (DDL-0389): o acerto, a salvaguarda, várias
+//     playerResultEvent(opts): o turno de um jogador aplicado alvo por alvo (DDL-0389; `economy`, o gasto do turno que o rótulo
+//     diz, DDL-0394): o acerto, a salvaguarda, várias
 //       linhas de dano com tipos e os efeitos no acerto ou na falha. lastPlayerDc(doc, player): a última CD anotada dele.
 //     PLAYER_MODES: os jeitos (attack, save, damage, effect).
 //     reactionOp(member): o gasto da reação. repeatSaveEvent(opts): a salvaguarda que um efeito repete no fim da vez.
@@ -1132,15 +1133,20 @@ export function playerSaves({ state, targets, ability, dc, rng }) {
   return out;
 }
 
+/** O que o card do jogador diz depois do nome, pelo gasto do turno (DDL-0394); a ação comum não diz nada. */
+const ECONOMY_TAG = { bonus: ' (bonus action)', free: ' (free action)', reaction: ' (reaction)' };
+
 /**
  * O turno de um jogador, aplicado alvo por alvo.
  * @param {{ state: object, player: string, playerId?: string, what?: string, text?: string, mode: string,
  *   targets: { member?: string, name: string, max?: number, defenses?: object, ac?: number, cover?: number }[],
  *   damage?: { amount: number|string, type?: string }[], save?: { ability: string, dc: number, onSave: 'half'|'none' }|null,
  *   outcomes?: Record<string, { hit?: 'hit'|'miss'|'crit', saved?: boolean, line?: string, lrKey?: string }>,
- *   effects?: { kind: 'condition'|'effect', name: string, modifier?: object }[], concentration?: { name: string }|null, now?: Date }} opts
+ *   effects?: { kind: 'condition'|'effect', name: string, modifier?: object }[], concentration?: { name: string }|null,
+ *   economy?: 'action'|'bonus'|'free'|'reaction'|null, now?: Date }} opts
  */
-export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], concentration = null, reaction = false, now = new Date() }) {
+export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], concentration = null, reaction = false, economy = null, now = new Date() }) {
+  const spent = economy ?? (reaction ? 'reaction' : null);
   const ops = [];
   const lines = [];
   if (concentration && playerId) {
@@ -1220,14 +1226,15 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
   }
   if (others.length) lines.push(`Also: ${others.join(', ')}`);
   return makeEvent('note', {
-    label: `${player}${reaction ? ' (reaction)' : ''}: ${what || { attack: 'Attack', save: 'Saving throw', damage: 'Damage', effect: 'Effect' }[mode] || 'Turn'}`,
+    label: `${player}${ECONOMY_TAG[spent] ?? ''}: ${what || { attack: 'Attack', save: 'Saving throw', damage: 'Damage', effect: 'Effect' }[mode] || 'Turn'}`,
     ops,
     payload: {
       lines,
       logged: true,
       player,
       ...(playerId ? { playerId } : {}),
-      ...(reaction ? { reaction: true } : {}),
+      ...(spent === 'reaction' ? { reaction: true } : {}),
+      ...(spent ? { economy: spent } : {}),
       mode,
       ...(save ? { save: { ability: save.ability, dc: num(save.dc), onSave: save.onSave } } : {}),
       targets: targets.filter((x) => x.member).map((x) => x.member),

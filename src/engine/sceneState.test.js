@@ -335,6 +335,17 @@ describe('the turn of a player (DDL-0389)', () => {
     expect(lastPlayerDc(doc, 'p:b')).toBe(null);
   });
 
+  it('the label says the turn cost the DM picked (DDL-0394)', () => {
+    const s = emptySceneState();
+    const of = (economy, reaction = false) => playerResultEvent({ state: s, player: 'Aria', what: 'Fireball', mode: 'damage', economy, reaction }).label;
+    expect(of('action')).toBe('Aria: Fireball');
+    expect(of('bonus')).toBe('Aria (bonus action): Fireball');
+    expect(of('free')).toBe('Aria (free action): Fireball');
+    expect(of('reaction')).toBe('Aria (reaction): Fireball');
+    expect(of(null, true)).toBe('Aria (reaction): Fireball');
+    expect(playerResultEvent({ state: s, player: 'Aria', mode: 'damage', economy: 'bonus' }).payload.economy).toBe('bonus');
+  });
+
   it('Legendary Resistance spends a use and counts as a success; an incapacitating condition ends concentration', () => {
     let s = emptySceneState();
     s = apply(s, { id: 'c', at: '', kind: 'note', label: '', ops: [{ op: 'concentration', member: 'o2', value: { name: 'Bless' } }], payload: {} });

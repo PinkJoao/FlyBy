@@ -20,7 +20,8 @@
 //     escolher no diálogo), `onPick(kind, draft)` (só no diálogo: fecha para o seletor da página), `onDone(log)`,
 //     `extraDirty` (o painel tem outra mudança, a iniciativa), `submitLabel`, `offTurn` (fora da vez do jogador: "As a
 //     reaction" vem ligado e o card grava "(reaction)", DDL-0391).
-//   TypeLine(props): uma linha de dano (o total, o tipo e o dado). cap(s): a inicial maiúscula.
+//   TypeLine(props): uma linha de dano (o total, o tipo e o dado), também da janela por etapas (DDL-0394). cap(s): a inicial
+//     maiúscula.
 //
 // DECISÕES E ARMADILHAS
 //   - O estado é UM rascunho (composerDraft.js): o diálogo devolve-o para escolher no seletor da página e volta com ele, e
@@ -60,7 +61,7 @@ const EFFECT_WHEN = { attack: 'On a hit', save: 'On a failed save', damage: 'On 
 const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
 
 /** Uma linha de dano: o total, o tipo e o dado. */
-function TypeLine({ line, index, onChange, onRemove }) {
+export function TypeLine({ line, index, onChange, onRemove }) {
   return (
     <div className={styles.damageLine}>
       <div className={styles.damageTop}>

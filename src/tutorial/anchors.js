@@ -89,6 +89,7 @@ export const TUT = {
   SCENE_STRIP: 'scene-strip',
   SCENE_TURN_CARDS: 'scene-turn-cards',
   SCENE_TURN_POD: 'scene-turn-pod',
+  COMBAT_HISTORY: 'combat-history',
   CREATURE_TILES: 'creature-tiles',
   CREATURE_ACTIONS: 'creature-actions',
   CREATURE_EDIT: 'creature-edit',

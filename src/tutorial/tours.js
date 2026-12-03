@@ -619,6 +619,13 @@ const sceneCombat = {
       body: 'Next turn passes the turn: recharges roll, legendary actions and reactions come back. Reminders of what happens off the turn show beside it. End combat is in the menu: a summary of who fell, the XP and the hit points of the NPCs.',
       placement: 'bottom',
     },
+    {
+      anchor: TUT.COMBAT_HISTORY,
+      title: 'History',
+      body: 'Every roll and every turn of the fight, with undo and redo. All shows the whole fight; the name beside it shows only what the creature you are looking at did and what was done to it.',
+      placement: 'auto',
+      optional: true,
+    },
   ],
 };
 

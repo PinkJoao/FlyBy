@@ -15,7 +15,8 @@
 //     os pontos de profundidade quando há outra janela embaixo, `buried` guarda a
 //     janela de baixo (sem véu nem moldura à vista), `fit` ajusta a largura ao
 //     conteúdo (até `maxWidth`), `drawer` faz dela a gaveta do celular (só onde a
-//     tela de trás importa), `z` e `maxWidth` ajustam a pilha e a largura,
+//     tela de trás importa), `side` a gaveta da direita fora do celular (a altura toda,
+//     `maxWidth` de largura; o histórico do combate no laptop, DDL-0410), `z` e `maxWidth` ajustam a pilha e a largura,
 //     `cardRef` recebe o foco, `role` e `onKeyDown` vão para a janela.
 //   PreviewLayer(props): a camada declarativa: portal, voltar do celular, saída
 //     animada (EXIT_MS) e então `onClose`.
@@ -53,6 +54,7 @@ export function PreviewFrame({
   onBack,
   depth = 0,
   drawer = false,
+  side = false,
   fit = false,
   z = 110,
   maxWidth = 560,
@@ -64,15 +66,16 @@ export function PreviewFrame({
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
   const sheet = drawer && phone;
+  const aside = side && !phone;
   const ownRef = useRef(null);
   const ref = cardRef ?? ownRef;
   useEffect(() => {
     if (!cardRef) ownRef.current?.focus();
   }, [cardRef]);
-  const layerCls = [styles.layer, sheet ? styles.layerSheet : null, closing ? styles.layerClosing : null, buried ? styles.layerBuried : null]
+  const layerCls = [styles.layer, sheet ? styles.layerSheet : null, aside ? styles.layerSide : null, closing ? styles.layerClosing : null, buried ? styles.layerBuried : null]
     .filter(Boolean)
     .join(' ');
-  const cardCls = [styles.card, sheet ? styles.cardSheet : null, fit ? styles.cardFit : null, depth > 0 && !sheet ? styles.cardStacked : null]
+  const cardCls = [styles.card, sheet ? styles.cardSheet : null, aside ? styles.cardSide : null, fit ? styles.cardFit : null, depth > 0 && !sheet && !aside ? styles.cardStacked : null]
     .filter(Boolean)
     .join(' ');
   return (

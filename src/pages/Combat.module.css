@@ -7,7 +7,8 @@
  *   .top, .title, .titleMain, .titleSub, .chips, .grow, .keep: a linha de cima (.keep: o que não encolhe) (o voltar, o título, a rodada, os lembretes,
  *     o histórico no laptop e no celular, Next turn, o menu).
  *   .chipRow: os lembretes no celular, numa linha embaixo da de cima.
- *   .zones3, .zones2, .zones1: as zonas (lista, ficha, histórico; lista e ficha; só a ficha).
+ *   .zones3, .zones2, .zones1: as zonas (lista, ficha, histórico; lista e ficha, com o histórico na gaveta da direita,
+ *     DDL-0410; só a ficha).
  *   .listZone, .center, .logZone: as zonas, com a borda entre elas.
  *   .focusHead: o topo do centro ("Their turn", ou "Not their turn" com "Back to <quem age>").
  *   .player, .playerHead, .ini, .playerName: o cartão do jogador.
@@ -146,10 +147,6 @@
 .logZone {
   border-left: 1px solid var(--border);
   padding: var(--space-3);
-}
-
-.zones2 .logZone {
-  border-left: none;
 }
 
 .zones1 .logZone {

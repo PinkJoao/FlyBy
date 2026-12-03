@@ -16,6 +16,8 @@
  *     a janela no centro, no celular e no desktop, DDL-0303) e a saída animada;
  *     .cardFit ajusta a largura ao conteúdo (aviso, pergunta, painel); .layerSheet e
  *     .cardSheet são a gaveta do celular, só quando pedida (a prop drawer).
+ *   .layerSide, .cardSide: a gaveta da direita fora do celular (a prop side): a altura toda, entra e sai pela direita
+ *     (o histórico do combate no laptop, DDL-0410).
  *   .layerBuried: a janela de baixo de uma pilha, guardada sem véu.
  *   .cardStacked: a janela aberta sobre outra entra deslizando da direita, como uma
  *     página seguinte (DDL-0309, U7); a primeira cresce no lugar (card-in).
@@ -203,6 +205,23 @@
   min-width: min(320px, calc(100vw - 24px));
 }
 
+.layerSide {
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 0;
+}
+.cardSide {
+  max-height: none;
+  max-width: min(var(--preview-max, 560px), 100vw);
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  background: var(--bg);
+  animation: side-in var(--dur-slide) var(--ease);
+}
+.layerSide.layerClosing .cardSide {
+  animation: side-out var(--dur-exit) ease forwards;
+}
+
 .layerBuried {
   background: transparent;
   animation: none;
@@ -301,6 +320,16 @@
   to {
     opacity: 0;
     transform: translateY(6px) scale(0.98);
+  }
+}
+@keyframes side-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes side-out {
+  to {
+    transform: translateX(100%);
   }
 }
 @keyframes sheet-in {

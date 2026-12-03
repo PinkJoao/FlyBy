@@ -9,7 +9,8 @@
 //   - A partir de 1140 px, três zonas: a lista de iniciativa (InitiativeList) à esquerda, a ficha do ator em foco no
 //     centro (a CreatureSheet no arranjo de turno, ou o cartão do jogador com os quatro botões do turno) e o histórico da
 //     cena (SceneLog) à direita.
-//   - De 761 a 1139 px, a lista e a ficha; o histórico troca de lugar com a ficha pelo botão "History" da linha de cima.
+//   - De 761 a 1139 px (a CP4, DDL-0410), a lista e a ficha; o histórico abre pelo botão "History" da linha de cima na
+//     gaveta da direita (PreviewLayer `side`), por cima da ficha, que fica no lugar.
 //   - Até 760 px (a CP2, DDL-0408): a ficha na largura toda; em cima, presos ao rolar, a linha de cima sem o título (o
 //     voltar, a rodada curta, os botões da lista e do histórico, Next turn e o menu), a faixa de iniciativa com o PV
 //     (InitiativeStrip) e os lembretes numa linha. A lista completa (os membros, quem está de fora com o "Join combat") e
@@ -19,7 +20,7 @@
 //
 // FUNÇÕES
 //   Combat(): a página. Por dentro: pick(unit, member) (o foco), list(inDrawer) (a lista, na zona ou na gaveta), endCombat() (o resumo e a volta à cena, na aba
-//     Treasure quando o mestre pede), nextTurn(), isDown(unit).
+//     Treasure quando o mestre pede), isDown(unit).
 //   PlayerFocus(props): o cartão do jogador no centro: a iniciativa (o toque abre o painel dele), a concentração em Chip
 //     (o X acaba com ela e com o que ela sustentava) e os quatro botões do turno (EconomyButtons, a janela por etapas).
 //
@@ -37,7 +38,9 @@
 //     list": a faixa continua na página como "Initiative order".
 //   - O alternador do histórico começa em All (C4) e fica como o mestre deixou ao trocar de ator e ao fechar e abrir a
 //     gaveta (o estado é desta página, `logFocus`); o nome do lado direito segue o ator em foco.
-//   - O tour `scene-combat` começa aqui (a lista, a ficha, o Next turn), não mais na cena.
+//   - O tour `scene-combat` começa aqui (a lista, a ficha, o Next turn e o histórico), não mais na cena. O passo do
+//     histórico (COMBAT_HISTORY) é a zona da direita a partir de 1140 px e o botão History abaixo disso: a mesma chave nos
+//     dois, o tour acende o que está à vista.
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 // -----------------------------------------------------------------------------
 
@@ -106,7 +109,6 @@ export default function Combat() {
   const [scene, setScene] = useState(undefined);
   const [npcs, setNpcs] = useState([]);
   const [focus, setFocus] = useState(null);
-  const [view, setView] = useState('sheet');
   const [ending, setEnding] = useState(false);
   const [drawer, setDrawer] = useState(null);
   const [logFocus, setLogFocus] = useState(false);
@@ -159,7 +161,6 @@ export default function Combat() {
   /** O ator em foco (e, num grupo, o membro). */
   const pick = (u, m = null) => {
     setFocus({ unit: u.id, member: m, turn: turnKey });
-    setView('sheet');
   };
   const isDown = (u) => u.members.length > 0 && u.members.every((m) => memberView(state, m, u.max).down);
   const waiting = cast.groups.filter((g) => state.initiative[g.id] == null && !order.some((u) => u.groupId === g.id)
@@ -174,10 +175,6 @@ export default function Combat() {
           if (u) pick(u);
         },
   }));
-  const nextTurn = () => {
-    actions.nextTurn();
-    setView('sheet');
-  };
   /** End combat: o resumo e a volta à cena (na aba Treasure quando o mestre pede). */
   const endCombat = async () => {
     setEnding(true);
@@ -196,14 +193,12 @@ export default function Combat() {
       : group?.stats ? <CreatureSheet key={`${unit.id}|${member ?? ''}`} layout="turn" group={group} initialMember={at} play={doc} actions={actions} />
         : <p className={styles.muted}>{unit.name} is not in the current game data.</p>;
   const chips = reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
-  const showSheet = phone || wide || view === 'sheet';
   const logFilter = unit ? {
     name: member ? actions.nameOf(member) : unit.name,
     show: (e) => eventAbout(eventActors(e, cast.groups), unit, member),
     on: logFocus,
     onToggle: setLogFocus,
   } : null;
-  const showLog = wide || (!phone && view === 'history');
   /** A lista de iniciativa (na zona da esquerda, ou na gaveta do celular, que fecha ao escolher). */
   const list = (inDrawer) => (
     <InitiativeList
@@ -242,18 +237,21 @@ export default function Combat() {
             <Icon name="viewList" />
             {waiting.length > 0 && <span className={styles.badge} aria-hidden="true">{waiting.length}</span>}
           </Button>
-          <Button icon onClick={() => setDrawer('history')} aria-label="History" title="History">
+          <Button icon onClick={() => setDrawer('history')} aria-label="History" title="History" data-tour={TUT.COMBAT_HISTORY}>
             <Icon name="history" />
           </Button>
         </>
       )}
       {!phone && !wide && (
-        <Button size="sm" onClick={() => setView(view === 'history' ? 'sheet' : 'history')} aria-pressed={view === 'history'}>
-          {view === 'history' ? 'Sheet' : 'History'}
-        </Button>
+        <span className={styles.keep} data-tour={TUT.COMBAT_HISTORY}>
+          <Button size="sm" onClick={() => setDrawer('history')}>
+            <Icon name="history" />
+            History
+          </Button>
+        </span>
       )}
       <span className={styles.keep} data-tour={TUT.SCENE_TURN_POD}>
-        <Button variant="primary" size="sm" onClick={nextTurn}>Next turn</Button>
+        <Button variant="primary" size="sm" onClick={actions.nextTurn}>Next turn</Button>
       </span>
       <AdventureMenu items={[{ label: 'End combat', sub: 'A summary: who fell, the XP and the hit points of the NPCs', onClick: endCombat }]} />
     </header>
@@ -271,24 +269,22 @@ export default function Combat() {
 
       <div className={wide ? styles.zones3 : phone ? styles.zones1 : styles.zones2}>
         {!phone && <div className={styles.listZone}>{list(false)}</div>}
-        {showSheet && (
-          <section className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS}>
-            {unit && (
-              <div className={styles.focusHead}>
-                {looking ? (
-                  <>
-                    <Tag dim>Not their turn</Tag>
-                    <span className={styles.grow} />
-                    <Button size="sm" onClick={() => setFocus(null)}>{`Back to ${turnUnit.name}`}</Button>
-                  </>
-                ) : <Tag tone="accent">Their turn</Tag>}
-              </div>
-            )}
-            {center}
-          </section>
-        )}
-        {showLog && (
-          <aside className={styles.logZone}>
+        <section className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS}>
+          {unit && (
+            <div className={styles.focusHead}>
+              {looking ? (
+                <>
+                  <Tag dim>Not their turn</Tag>
+                  <span className={styles.grow} />
+                  <Button size="sm" onClick={() => setFocus(null)}>{`Back to ${turnUnit.name}`}</Button>
+                </>
+              ) : <Tag tone="accent">Their turn</Tag>}
+            </div>
+          )}
+          {center}
+        </section>
+        {wide && (
+          <aside className={styles.logZone} data-tour={TUT.COMBAT_HISTORY}>
             <SceneLog play={doc} actions={actions} focus={logFilter} />
           </aside>
         )}
@@ -299,8 +295,8 @@ export default function Combat() {
           {list(true)}
         </PreviewLayer>
       )}
-      {phone && drawer === 'history' && (
-        <PreviewLayer drawer title="History" onClose={() => setDrawer(null)}>
+      {!wide && drawer === 'history' && (
+        <PreviewLayer drawer side maxWidth={380} title="History" onClose={() => setDrawer(null)}>
           <SceneLog play={doc} actions={actions} title={null} focus={logFilter} />
         </PreviewLayer>
       )}

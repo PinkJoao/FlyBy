@@ -320,7 +320,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   ].filter(Boolean).join(' · ');
 
   const target = () => ({ member, name: who, max: group.max, defenses: group.defenses });
-  const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, view: v, quick, ...extra });
+  const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, view: v, quick, ...extra, payload: { member, ...(extra.payload ?? {}) } });
   const eff = memberEffective(stats, v);
   const combatNow = state.combat.on ? state.combat : null;
   const hurt = async () => {

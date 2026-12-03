@@ -14,6 +14,8 @@
 //     voltar, a rodada curta, os botões da lista e do histórico, Next turn e o menu), a faixa de iniciativa com o PV
 //     (InitiativeStrip) e os lembretes numa linha. A lista completa (os membros, quem está de fora com o "Join combat") e
 //     o histórico abrem na gaveta de baixo do app (PreviewLayer `drawer`: o puxador, arrastar para fechar).
+//   - O histórico leva o alternador "All | <ator>" (a CP3, DDL-0409): ligado, só os cards em que o ator em foco age ou é
+//     alvo (eventActors e eventAbout do motor); o membro escolhido de um grupo filtra só ele, o grupo inteiro filtra todos.
 //
 // FUNÇÕES
 //   Combat(): a página. Por dentro: pick(unit, member) (o foco), list(inDrawer) (a lista, na zona ou na gaveta), endCombat() (o resumo e a volta à cena, na aba
@@ -33,6 +35,8 @@
 //     seletor no celular também sobe de baixo. Escolher alguém na gaveta da lista fecha a gaveta e mostra a ficha; o botão da
 //     lista leva o número de quem ainda não entrou (a faixa não mostra os de fora). A lista da gaveta se chama "Initiative
 //     list": a faixa continua na página como "Initiative order".
+//   - O alternador do histórico começa em All (C4) e fica como o mestre deixou ao trocar de ator e ao fechar e abrir a
+//     gaveta (o estado é desta página, `logFocus`); o nome do lado direito segue o ator em foco.
 //   - O tour `scene-combat` começa aqui (a lista, a ficha, o Next turn), não mais na cena.
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 // -----------------------------------------------------------------------------
@@ -54,7 +58,7 @@ import SceneLog from '../components/adventures/SceneLog';
 import SceneOverlays from '../components/adventures/SceneOverlays';
 import { RoundBadge } from '../components/play/CombatControls';
 import { getScene, listNpcs } from '../data/adventureRepo';
-import { concentrationEvent, memberOf, memberView } from '../engine/sceneState';
+import { concentrationEvent, eventAbout, eventActors, memberOf, memberView } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
 import useSceneActions from '../hooks/useSceneActions';
 import useSceneCast from '../hooks/useSceneCast';
@@ -105,6 +109,7 @@ export default function Combat() {
   const [view, setView] = useState('sheet');
   const [ending, setEnding] = useState(false);
   const [drawer, setDrawer] = useState(null);
+  const [logFocus, setLogFocus] = useState(false);
 
   useEffect(() => {
     if (!loaded) load();
@@ -192,6 +197,12 @@ export default function Combat() {
         : <p className={styles.muted}>{unit.name} is not in the current game data.</p>;
   const chips = reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
   const showSheet = phone || wide || view === 'sheet';
+  const logFilter = unit ? {
+    name: member ? actions.nameOf(member) : unit.name,
+    show: (e) => eventAbout(eventActors(e, cast.groups), unit, member),
+    on: logFocus,
+    onToggle: setLogFocus,
+  } : null;
   const showLog = wide || (!phone && view === 'history');
   /** A lista de iniciativa (na zona da esquerda, ou na gaveta do celular, que fecha ao escolher). */
   const list = (inDrawer) => (
@@ -278,7 +289,7 @@ export default function Combat() {
         )}
         {showLog && (
           <aside className={styles.logZone}>
-            <SceneLog play={doc} actions={actions} />
+            <SceneLog play={doc} actions={actions} focus={logFilter} />
           </aside>
         )}
       </div>
@@ -290,7 +301,7 @@ export default function Combat() {
       )}
       {phone && drawer === 'history' && (
         <PreviewLayer drawer title="History" onClose={() => setDrawer(null)}>
-          <SceneLog play={doc} actions={actions} title={null} />
+          <SceneLog play={doc} actions={actions} title={null} focus={logFilter} />
         </PreviewLayer>
       )}
       <SceneOverlays actions={actions} />

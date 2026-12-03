@@ -88,6 +88,9 @@
 //     pendingConcentrationChecks(doc, state): os saves de concentração ainda pedidos. offTurnReminders(opts): o que lembrar
 //       fora da vez (lendárias, reações, concentração, a salvaguarda que se repete; DDL-0391).
 //     coverOf(target): a cobertura que soma na CA e na salvaguarda de DES.
+//     eventActors(event, groups): de quem é um card (quem age e quem é alvo: chaves de membro e ids de jogador), para o
+//       filtro "All | <ator>" do histórico do combate (DDL-0409). eventAbout(actors, unit, member): se o card é do ator.
+//       playerKeys(targets): os ids dos jogadores entre os alvos (o `players` do card).
 //
 // DECISÕES E ARMADILHAS
 //   - A atitude (DDL-0397): o grupo entra com a do elenco (`group.attitude`, schema/adventure) e o jogo a muda pelo op
@@ -178,6 +181,13 @@
 //   - A salvaguarda de metade no "Log what they did" (DDL-0383): com `save` { ability, dc, onSave: 'half'|'none' }, cada
 //     monstro ou NPC alvo rola a dele (memberSave: o bônus do bloco, as condições; Paralyzed falha a de DES) e o
 //     hurtEvent aplica o dano de cada um pela salvaguarda dele (`t.save`), com a linha da rolagem antes da do dano.
+//   - O ator de um card (eventActors, DDL-0409) vem do que o card grava, sem ler o rótulo: o `member` de cada op, o grupo
+//     das ops `initiative` e `attitude`, e no payload `member`, `source` (quem causou o dano do "Apply to"), `playerId`,
+//     `turn`, `targets`, `players` (os jogadores alvo), a concentração pedida e o membro do `attackKey`; o `player` e o da
+//     Influence (um nome) viram o id do jogador pelo nome. Só quando nada disso existe (um card gravado antes destas
+//     marcas) o rótulo serve, pelo nome mais longo de um membro, grupo ou jogador no começo dele. Os cards da cena
+//     (segredo, armadilha, relógio, a luz e as condições da cena) e o "Combat starts" (a iniciativa de todos) não são de
+//     ninguém: ficam só no "All".
 // -----------------------------------------------------------------------------
 
 import { d20Test, rollFormula, rollParts } from './dice';
@@ -490,7 +500,7 @@ export function influenceEvent({ group, player, skill, dc, total = null, success
     ops: [],
     payload: {
       lines: [roll, success ? 'Succeeded: they do as urged' : 'Failed: wait 24 hours before trying this way again'],
-      influence: { group: group.id, skill, dc, total, success },
+      influence: { group: group.id, skill, dc, total, success, ...(player ? { player } : {}) },
     },
   }, now);
 }
@@ -1242,7 +1252,7 @@ export function rechargeEvent({ member, name, action, key, rng, now = new Date()
     label: `${name}: ${action.name} recharge`,
     rolls: { total: roll.total, parts: [{ label: `Recharge ${action.recharge === 6 ? '6' : `${action.recharge}-6`}`, formula: '1d6', total: roll.total, groups: roll.groups }] },
     ops: back ? [{ op: 'restore', member, key }] : [],
-    payload: { lines: [back ? 'Ready again' : 'Still spent'] },
+    payload: { lines: [back ? 'Ready again' : 'Still spent'], member },
   }, now);
 }
 
@@ -1447,7 +1457,7 @@ export function playerNoteEvent({ state, player, what, text = '', targets = [], 
   return makeEvent('note', {
     label: `${player}: ${what}`,
     ops: [...(hits?.ops ?? []), ...marks],
-    payload: { lines, logged: true, player, ...(hits?.payload.concentration ? { concentration: hits.payload.concentration } : {}) },
+    payload: { lines, logged: true, player, ...(playerKeys(targets).length ? { players: playerKeys(targets) } : {}), ...(hits?.payload.concentration ? { concentration: hits.payload.concentration } : {}) },
   }, now);
 }
 
@@ -1577,6 +1587,7 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
       mode,
       ...(save ? { save: { ability: save.ability, dc: num(save.dc), onSave: save.onSave } } : {}),
       targets: targets.filter((x) => x.member).map((x) => x.member),
+      ...(playerKeys(targets).length ? { players: playerKeys(targets) } : {}),
       ...(checks.length ? { concentration: checks } : {}),
     },
   }, now);
@@ -1692,4 +1703,57 @@ export function offTurnReminders({ state, doc, order, statsOf, maxOf }) {
     }
   }
   return out;
+}
+
+/** Os ids dos jogadores entre os alvos (os sem membro, com a chave do alvo). */
+function playerKeys(targets) {
+  return targets.filter((t) => !t.member && t.key).map((t) => String(t.key));
+}
+
+const SCENE_KINDS = new Set(['secret', 'hazard', 'clock']);
+
+/**
+ * De quem é um card da cena: as chaves dos membros e os ids dos jogadores que agem nele ou são alvo (vazio nos cards da
+ * cena e no "Combat starts").
+ * @param {object} event
+ * @param {{ id: string, kind: string, name: string, members: string[] }[]} [groups] os grupos da cena (o nome do jogador)
+ * @returns {string[]}
+ */
+export function eventActors(event, groups = []) {
+  const p = event?.payload ?? {};
+  if (!event || SCENE_KINDS.has(event.kind) || p.scene || p.started) return [];
+  const out = new Set();
+  const add = (k) => {
+    if (k != null && k !== '') out.add(String(k));
+  };
+  for (const o of event.ops ?? []) {
+    if (o.member) add(o.member);
+    else if (o.op === 'initiative' || o.op === 'attitude') add(o.group);
+  }
+  for (const k of [p.member, p.source, p.playerId, p.turn, p.influence?.group]) add(k);
+  if (p.attackKey) add(String(p.attackKey).slice(0, String(p.attackKey).lastIndexOf('|')));
+  for (const k of [...(Array.isArray(p.targets) ? p.targets : []), ...(Array.isArray(p.players) ? p.players : [])]) add(k);
+  if (Array.isArray(p.concentration)) for (const c of p.concentration) add(c?.member);
+  const players = groups.filter((g) => g.kind === 'player');
+  for (const name of [p.player, p.influence?.player]) if (name) add(players.find((g) => g.name === name)?.id);
+  if (!out.size && event.label) {
+    const label = String(event.label);
+    const names = groups.flatMap((g) => (g.kind === 'player' ? [[g.name, g.id]] : [[g.name, g.id], ...g.members.map((m) => [memberLabel(g, m), m])]));
+    const hit = names
+      .filter(([n]) => n && (label === n || label.startsWith(`${n}:`) || label.startsWith(`${n} `)))
+      .sort((a, b) => b[0].length - a[0].length)[0];
+    if (hit) add(hit[1]);
+  }
+  return [...out];
+}
+
+/**
+ * Se um card é do ator em foco: o membro escolhido, ou qualquer membro da unidade (e o id dela).
+ * @param {string[]} actors o eventActors do card
+ * @param {{ id: string, members: string[] }} unit
+ * @param {string|null} [member]
+ */
+export function eventAbout(actors, unit, member = null) {
+  const keys = member ? [member] : [unit.id, ...(unit.members ?? [])];
+  return actors.some((a) => keys.includes(a));
 }

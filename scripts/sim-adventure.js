@@ -328,7 +328,8 @@ function hitPlayer(ctx, member, pc, action, critical, save = null) {
   const type = action.damage.find((d) => d.type)?.type ?? '';
   const st = pcState(pc);
   const hurt = play(ctx, pc, playerHurt({ state: st, catalog: pcCatalog(pc), amount: roll.rolls.total, type, save, label: `${name}: ${action.name}` }));
-  dm(ctx, S.playerNoteEvent({ state: S.currentSceneState(ctx.doc), player: name, what: 'applied', targets: [{ name: pc.name }], amount: roll.rolls.total, type }));
+  const applied = S.playerNoteEvent({ state: S.currentSceneState(ctx.doc), player: name, what: 'applied', targets: [{ key: `p:${pc.key}`, name: pc.name }], amount: roll.rolls.total, type });
+  dm(ctx, { ...applied, payload: { ...applied.payload, source: member } });
   ctx.stat(pc.name, 'taken', hurt.payload?.taken ?? roll.rolls.total);
   const dc = hurt.payload?.concentrationDc;
   if (dc && pcState(pc).concentration) {

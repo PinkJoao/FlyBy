@@ -332,7 +332,9 @@ export default function useSceneActions({ play, cast }) {
     const hit = creatures.length ? hurtEvent({ state: play.state, targets: creatures, amount: res.amount, type: res.type, save: res.save }) : null;
     if (hit && players.length) hit.payload.lines.push(`${players.join(', ')}: ${res.amount} damage (on their sheet)`);
     if (hit) hit.payload.lines.push(`From ${event.label}`);
-    play.record(hit ?? playerNoteEvent({ state: play.state, player: event.label, what: 'applied', targets: res.targets, amount: res.amount, type: res.type }));
+    const done = hit ?? playerNoteEvent({ state: play.state, player: event.label, what: 'applied', targets: res.targets, amount: res.amount, type: res.type });
+    const playerIds = res.targets.filter((t) => !t.member && t.key).map((t) => t.key);
+    play.record({ ...done, payload: { ...done.payload, ...(event.payload?.member ? { source: event.payload.member } : {}), ...(playerIds.length ? { players: playerIds } : {}) } });
   };
 
   /**

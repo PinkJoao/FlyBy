@@ -532,7 +532,7 @@ const sceneBuild = {
     {
       anchor: TUT.SCENE_TABS,
       title: 'Preparing a scene',
-      body: 'Setting is the text to read aloud, the images to show and your notes; Cast is who is in it; Secrets are the clues and discoveries, each found by a check or told by someone; Treasure is what can be found.',
+      body: 'Setting is the text to read aloud, the images to show and your notes; Cast is who is in it; Secrets are the clues and discoveries, each found by a check or told by someone; Hazards are the traps and hazards, with the checks to spot and disarm them; Treasure is what can be found.',
       placement: 'top',
     },
     {
@@ -571,6 +571,13 @@ const scenePlay = {
       anchor: TUT.SCENE_SECRETS,
       title: 'Secrets',
       body: 'The clues of this scene. Roll for it takes the totals the players say against the DC; Revealed marks what someone told them.',
+      placement: 'top',
+      optional: true,
+    },
+    {
+      anchor: TUT.SCENE_HAZARDS,
+      title: 'Hazards',
+      body: 'The traps and hazards here. Spot and Disarm take the totals the players say; Trigger rolls the damage and tells the save, and Apply to puts it on the monsters.',
       placement: 'top',
       optional: true,
     },

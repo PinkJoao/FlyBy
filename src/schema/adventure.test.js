@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels, adventureFile, copyAdventureFile,
-  blankNpcBlock, attitudeOf, withAttitude, talkOf, createSecret, secretOf,
+  blankNpcBlock, attitudeOf, withAttitude, talkOf, createSecret, secretOf, createHazard, hazardOf,
 } from './adventure';
 import { creatureStats } from '../engine/creature';
 
@@ -105,6 +105,18 @@ describe('adventure schema', () => {
     expect(s.secrets[1]).toMatchObject({ text: 'Bare', way: 'check', skill: 'Investigation', dc: 15 });
     expect(s.secrets[1].id).toBeTruthy();
     expect(secretOf('nope')).toBeNull();
+  });
+
+  it('keeps the hazards of a scene, coerced (DDL-0400)', () => {
+    expect(createScene('a').hazards).toEqual([]);
+    expect(createHazard()).toMatchObject({ kind: 'trap', ref: null, spot: { skill: 'Perception', dc: 15 }, disarm: null, save: null, damage: [] });
+    expect(createHazard({ ref: { name: 'Thin Ice', source: 'XDMG' }, kind: 'hazard' }).spot).toBeNull();
+    const s = migrateScene({ hazards: [
+      { id: 'h', kind: 'weird', ref: { name: 'Hidden Pit', source: 'XDMG' }, spot: { skill: 'Investigation', dc: '15' }, save: { ability: '' }, damage: [{ formula: ' 1d6 ', type: 'Bludgeoning' }, { formula: '' }] },
+      null,
+    ] });
+    expect(s.hazards).toEqual([{ id: 'h', kind: 'trap', name: 'Hidden Pit', text: '', ref: { name: 'Hidden Pit', source: 'XDMG' }, spot: { skill: 'Investigation', dc: 15 }, disarm: null, save: null, damage: [{ formula: '1d6', type: 'bludgeoning' }] }]);
+    expect(hazardOf(3)).toBeNull();
   });
 
   it('creates a scene in the given order', () => {

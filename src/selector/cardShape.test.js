@@ -29,6 +29,7 @@ import conditionEntity from './entities/condition';
 import creatureEntity from './entities/creature';
 import effectSourceEntity from './entities/effectSource';
 import environmentEntity from './entities/environment';
+import trapHazardEntity from './entities/trapHazard';
 import sourceEntity from './entities/source';
 import backgroundEntity from './entities/background';
 import { makeSubclassEntity } from './entities/subclass';
@@ -65,7 +66,7 @@ describe('cardShape', () => {
 
   const entities = [
     classEntity, raceEntity, itemEntity, spellEntity, skillEntity, toolEntity, languageEntity, weaponEntity,
-    conditionEntity, creatureEntity, effectSourceEntity, environmentEntity, sourceEntity, backgroundEntity, makeSubclassEntity('fighter'), makeFeatEntity(['O', 'G', 'FS', 'EB']),
+    conditionEntity, creatureEntity, effectSourceEntity, environmentEntity, trapHazardEntity, sourceEntity, backgroundEntity, makeSubclassEntity('fighter'), makeFeatEntity(['O', 'G', 'FS', 'EB']),
   ];
 
   it('toda entity declara a forma, e os cards do SRD cabem nela', () => {

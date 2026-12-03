@@ -12,7 +12,9 @@
 //   - `scene`: as condições da própria cena pela chave (`{ name, source }`: luz, visão, terreno, um perigo do
 //     ambiente) e os efeitos dela (`{ label, rounds?, startRound?, notes? }`: uma área de magia, um fenômeno), DDL-0381;
 //   - `attitudes`: a atitude de um grupo mudada durante o jogo (`friendly`, `indifferent`, `hostile`), DDL-0397;
-//   - `secrets`: os segredos da cena já achados, pelo id, com quem achou (`{ by: [nomes] }`; vazio = o grupo), DDL-0399.
+//   - `secrets`: os segredos da cena já achados, pelo id, com quem achou (`{ by: [nomes] }`; vazio = o grupo), DDL-0399;
+//   - `hazards`: as armadilhas e os perigos tocados, pelo id (`{ spotted: [nomes]|null, disarmed, triggered }`; vazio =
+//     o grupo; `triggered` conta as vezes), DDL-0400.
 //   Os GRUPOS vêm do elenco da cena (sceneGroups): um grupo por monstro (com um membro por
 //   cópia), um por NPC e um por jogador (sem membro: do jogador nada é guardado além da iniciativa).
 //
@@ -63,6 +65,10 @@
 //       Influence do XPHB (as abordagens, a CD padrão do bloco, a vantagem pela atitude, o card e as abordagens que falharam; DDL-0398).
 //     secretFound(state, id), secretTally(state, secrets), secretEvent(opts), snippet(text): um segredo achado (e por quem),
 //       quantos foram achados, o card de achado, perdido ou escondido de novo, e o começo do texto para o rótulo (DDL-0399).
+//     hazardState(state, id), hazardStatus(state, hazard), hazardCheckEvent(opts), hazardTriggerEvent(opts),
+//       hazardResetEvent(opts), hazardRuleLines(hazard): uma armadilha ou um perigo agora, a palavra do estado dele, o card
+//       de notar ou desarmar (com os totais ditos), o do disparo (sozinho ou dentro da rolagem de dano), o de voltar ao
+//       começo, e a linha da salvaguarda (DDL-0400). hazardValue(state, id, patch): o estado dele com o que mudou.
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
 //       NPC alvo e um efeito neles).
 //     playerSaves(opts): as salvaguardas dos alvos do turno de um jogador, roladas antes de aplicar (a prévia mostra).
@@ -188,7 +194,7 @@ const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 
 /** O estado de uma cena sem nada jogado. */
 export function emptySceneState() {
-  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] }, attitudes: {}, secrets: {} };
+  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] }, attitudes: {}, secrets: {}, hazards: {} };
 }
 
 /** Um membro sem dano, sem marcas e sem gasto. */
@@ -280,6 +286,12 @@ export function applySceneOp(state, op) {
       if (op.found) secrets[op.id] = { by: Array.isArray(op.by) ? [...op.by] : [] };
       else delete secrets[op.id];
       return { ...state, secrets };
+    }
+    case 'hazard': {
+      const hazards = { ...(state.hazards ?? {}) };
+      if (op.value && typeof op.value === 'object') hazards[op.id] = { ...op.value };
+      else delete hazards[op.id];
+      return { ...state, hazards };
     }
     case 'combat': {
       const combat = { ...state.combat };
@@ -427,6 +439,72 @@ export function secretEvent({ secret, outcome, by = [], checks = [], fromName = 
   }, now);
 }
 
+/** Uma armadilha ou um perigo agora (`{ spotted, disarmed, triggered }`), ou null se nada aconteceu com ele. */
+export function hazardState(state, id) {
+  return state?.hazards?.[id] ?? null;
+}
+
+/** A palavra do estado de uma armadilha ou de um perigo: disarmed, triggered, spotted ou vazio. */
+export function hazardStatus(state, hazard) {
+  const h = hazardState(state, hazard.id);
+  if (!h) return '';
+  if (h.disarmed) return 'disarmed';
+  if (h.triggered) return h.triggered > 1 ? `triggered x${h.triggered}` : 'triggered';
+  return h.spotted ? 'spotted' : '';
+}
+
+const hazardValue = (state, id, patch) => ({ spotted: null, disarmed: false, triggered: 0, ...(hazardState(state, id) ?? {}), ...patch });
+
+/** As linhas do que pega quem está no caminho: a salvaguarda (o jogador rola a dele). */
+export function hazardRuleLines(hazard) {
+  const lines = [];
+  if (hazard.save) lines.push(`Each creature caught: DC ${hazard.save.dc} ${hazard.save.ability} save`);
+  return lines;
+}
+
+/**
+ * Notar ou desarmar uma armadilha, com os totais ditos contra a CD; sem teste no desarme, só "Disarmed".
+ * @param {{ state: object, hazard: object, what: 'spot'|'disarm', outcome: 'pass'|'fail', by?: string[],
+ *   checks?: { player: string, total: number }[], now?: Date }} opts
+ */
+export function hazardCheckEvent({ state, hazard, what, outcome, by = [], checks = [], now = new Date() }) {
+  const rule = what === 'spot' ? hazard.spot : hazard.disarm;
+  const words = what === 'spot' ? ['spotted it', 'missed it'] : ['disarmed it', 'failed'];
+  const lines = rule ? checks.map((c) => `${c.player}: ${rule.skill} ${c.total} vs DC ${rule.dc}, ${c.total >= rule.dc ? words[0] : words[1]}`) : [];
+  const pass = outcome === 'pass';
+  if (pass && (!checks.length || !by.length)) lines.push(`${what === 'spot' ? 'Spotted' : 'Disarmed'} by ${by.length ? by.join(', ') : 'the party'}`);
+  const verb = what === 'spot' ? (pass ? 'Spotted' : 'Not spotted') : (pass ? 'Disarmed' : 'Failed to disarm');
+  const patch = what === 'spot' ? { spotted: [...by] } : { disarmed: true, spotted: hazardState(state, hazard.id)?.spotted ?? [...by] };
+  return makeEvent('hazard', {
+    label: `${verb}: ${hazard.name}`,
+    ops: pass ? [{ op: 'hazard', id: hazard.id, value: hazardValue(state, hazard.id, patch) }] : [],
+    payload: { lines, hazard: { id: hazard.id, what, outcome, by } },
+  }, now);
+}
+
+/**
+ * Uma armadilha disparada ou um perigo que pega alguém: conta a vez e diz a salvaguarda; com `roll` (a rolagem de dano
+ * já feita), o card é o dela, com o "Apply to" da cena.
+ * @param {{ state: object, hazard: object, roll?: object|null, now?: Date }} opts
+ */
+export function hazardTriggerEvent({ state, hazard, roll = null, now = new Date() }) {
+  const triggered = (hazardState(state, hazard.id)?.triggered ?? 0) + 1;
+  const ops = [{ op: 'hazard', id: hazard.id, value: hazardValue(state, hazard.id, { triggered }) }];
+  const lines = hazardRuleLines(hazard);
+  const label = `${hazard.kind === 'trap' ? 'Triggered' : 'Caught by'}: ${hazard.name}`;
+  if (roll) return { ...roll, label, ops, payload: { ...roll.payload, lines: [...lines, ...(roll.payload?.lines ?? [])], hazard: { id: hazard.id, what: 'trigger' } } };
+  return makeEvent('hazard', { label, ops, payload: { lines, hazard: { id: hazard.id, what: 'trigger' } } }, now);
+}
+
+/** Uma armadilha ou um perigo de volta ao começo (escondido, armado, sem disparo). */
+export function hazardResetEvent({ hazard, now = new Date() }) {
+  return makeEvent('hazard', {
+    label: `Reset: ${hazard.name}`,
+    ops: [{ op: 'hazard', id: hazard.id, value: null }],
+    payload: { lines: ['Hidden and armed again'], hazard: { id: hazard.id, what: 'reset' } },
+  }, now);
+}
+
 /** Aplica todas as operações de um evento. */
 export function applySceneEvent(state, event) {
   return (event?.ops ?? []).reduce(applySceneOp, state);
@@ -449,6 +527,7 @@ export function normalizeSceneDoc(raw, sceneId) {
     scene: sceneOf(b),
     attitudes: b.attitudes && typeof b.attitudes === 'object' ? { ...b.attitudes } : {},
     secrets: b.secrets && typeof b.secrets === 'object' ? { ...b.secrets } : {},
+    hazards: b.hazards && typeof b.hazards === 'object' ? { ...b.hazards } : {},
   };
   const events = Array.isArray(raw.events) ? raw.events.filter((e) => e && typeof e === 'object') : [];
   const cursor = clamp(Number.isInteger(raw.cursor) ? raw.cursor : events.length, 0, events.length);

@@ -83,6 +83,7 @@ export const TUT = {
   SCENE_COMBATANTS: 'scene-combatants',
   SCENE_PEOPLE: 'scene-people',
   SCENE_SECRETS: 'scene-secrets',
+  SCENE_HAZARDS: 'scene-hazards',
   SCENE_LOG: 'scene-log',
   SCENE_MARKS: 'scene-marks',
   SCENE_STRIP: 'scene-strip',

@@ -1,0 +1,44 @@
+/* =============================================================================
+ * SceneHazards.module.css: as linhas de regra de uma armadilha em Build (DDL-0400)
+ * =============================================================================
+ * CLASSES
+ *   .rule: uma regra (Spot, Disarm, Save, uma parte do dano): a linha do rótulo com o X, e os controles embaixo.
+ *   .ruleHead, .label: a linha de cima e o rótulo.
+ *   .body: os controles, que descem quando não cabem.
+ *   .formula: o campo da fórmula do dano, estreito.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O resto do cartão usa as classes do SceneSecrets.module.css (a mesma superfície). Tudo numa linha não cabia a
+ *     375 px (o X descia sozinho, ou o passo da CD descia numa grade): o rótulo e o X em cima, a perícia e a CD embaixo.
+ * ----------------------------------------------------------------------------- */
+
+.rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ruleHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.formula {
+  flex: 0 1 6rem;
+  min-width: 4rem;
+}

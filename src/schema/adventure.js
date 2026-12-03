@@ -14,6 +14,8 @@
 //   TALK_FIELDS, talkOf(p): o que a criatura quer, sabe e oferece nesta cena (os textos não vazios; DDL-0398).
 //   SECRET_WAYS, createSecret(opts), secretOf(s): um segredo da cena (uma descoberta ou uma pista), achado por um teste ou
 //     dito por uma pessoa da cena (DDL-0399); o válido, ou null.
+//   createHazard(opts), hazardOf(h): uma armadilha ou um perigo da cena (DDL-0400); o válido, ou null. checkOf(c),
+//     saveOf(s), damageOf(d): as peças dele (`{ skill, dc }`, `{ ability, dc }`, `{ formula, type }`), ou null.
 //   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, o mundo e as imagens dele, as
 //     notas do mestre, o grupo, os monstros separados, datas).
 //   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364).
@@ -53,6 +55,11 @@
 //     `way` 'check' é achado por um teste (`skill` pelo nome, `dc`, e `passive` quando a pontuação passiva basta);
 //     'person' é dito por alguém do elenco (`from`, o id do grupo: "n:<npcId>" ou "m:<nome>|<fonte>"). Os campos do outro
 //     jeito ficam guardados (trocar de jeito e voltar não perde a CD). Achado ou não é do documento de jogo.
+//   - Scene.hazards (DDL-0400): `{ id, kind, name, text, ref, spot, disarm, save, damage }`, as armadilhas e os perigos.
+//     `kind` 'trap' ou 'hazard'; `ref` `{ name, source }` quando veio do `trapshazards.json` (o texto abre de lá), null
+//     quando o mestre escreveu (o texto é o `text`); `spot` e `disarm` `{ skill, dc }` ou null (desarmar sem teste),
+//     `save` `{ ability, dc }` ou null, `damage` uma lista de `{ formula, type }`. Os números são copiados do texto ao
+//     pôr na cena (`hazardRules`) e o mestre os edita; notado, desarmado e disparado é do documento de jogo.
 //
 // DECISÕES E ARMADILHAS
 //   - O arquivo pode levar o histórico das cenas (`plays`, DDL-0380): a cópia troca o id da cena e as chaves dos NPCs
@@ -268,6 +275,58 @@ export function secretOf(s) {
   };
 }
 
+/** Um teste de perícia ou ferramenta com a CD (`{ skill, dc }`), ou null. */
+export function checkOf(c) {
+  if (!c || typeof c !== 'object' || !str(c.skill)) return null;
+  const dc = Math.trunc(Number(c.dc));
+  return { skill: c.skill, dc: Number.isFinite(dc) && dc > 0 ? Math.min(dc, 40) : 15 };
+}
+
+/** Uma salvaguarda com a CD (`{ ability, dc }`, o atributo pelo nome), ou null. */
+export function saveOf(s) {
+  if (!s || typeof s !== 'object' || !str(s.ability)) return null;
+  const dc = Math.trunc(Number(s.dc));
+  return { ability: s.ability, dc: Number.isFinite(dc) && dc > 0 ? Math.min(dc, 40) : 15 };
+}
+
+/** Uma parte de dano (`{ formula, type }`), ou null. */
+export function damageOf(d) {
+  if (!d || typeof d !== 'object' || !str(d.formula).trim()) return null;
+  return { formula: d.formula.trim(), type: str(d.type).toLowerCase() };
+}
+
+/** Uma armadilha ou um perigo novo; sem `ref`, uma armadilha própria com a percepção na CD 15 (a Moderate do XPHB). */
+export function createHazard({ kind = 'trap', name = '', text = '', ref = null, spot, disarm = null, save = null, damage = [] } = {}) {
+  return {
+    id: makeId(),
+    kind,
+    name,
+    text,
+    ref,
+    spot: spot === undefined ? (ref ? null : { skill: 'Perception', dc: 15 }) : spot,
+    disarm,
+    save,
+    damage,
+  };
+}
+
+/** Uma armadilha ou um perigo de cena válido, ou null. */
+export function hazardOf(h) {
+  if (!h || typeof h !== 'object') return null;
+  const ref = h.ref && typeof h.ref === 'object' && str(h.ref.name) ? { name: h.ref.name, source: str(h.ref.source) } : null;
+  return {
+    id: str(h.id) || makeId(),
+    kind: h.kind === 'hazard' ? 'hazard' : 'trap',
+    name: str(h.name) || ref?.name || '',
+    text: str(h.text),
+    ref,
+    spot: checkOf(h.spot),
+    disarm: checkOf(h.disarm),
+    save: saveOf(h.save),
+    damage: arr(h.damage).map(damageOf).filter(Boolean),
+  };
+}
+
 /** Um item de cena válido, ou null. */
 function sceneItemOf(i) {
   if (!i || !str(i.name)) return null;
@@ -297,6 +356,7 @@ export function createScene(adventureId, { name = '', order = 0 } = {}) {
     participants: [],
     items: [],
     secrets: [],
+    hazards: [],
   };
 }
 
@@ -317,6 +377,7 @@ export function migrateScene(raw) {
     participants: arr(src.participants).map(participantOf).filter(Boolean),
     items: arr(src.items).map(sceneItemOf).filter(Boolean),
     secrets: arr(src.secrets).map(secretOf).filter(Boolean),
+    hazards: arr(src.hazards).map(hazardOf).filter(Boolean),
   };
 }
 

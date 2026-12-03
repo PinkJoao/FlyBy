@@ -11,7 +11,8 @@
 //   askPlayerAction(props): a janela por etapas de uma ação do jogador (PlayerActionPanel, DDL-0394), com o gasto no título.
 //   showCombatSummary(summary): o resumo do fim na janela de prévia; resolve 'treasure' ou 'done' (DDL-0392).
 //   askInfluence(props): a ação Influence sobre uma pessoa da cena (InfluencePanel, DDL-0398).
-//   askSecret(props): o teste de um segredo da cena, os totais ditos contra a CD (SecretPanel, DDL-0399).
+//   askSecret(props): o teste de um segredo da cena, os totais ditos contra a CD (CheckTotalsPanel, DDL-0399).
+//   askHazardCheck(props): notar ou desarmar uma armadilha, os totais ditos contra a CD (CheckTotalsPanel, DDL-0400).
 //
 // DECISÕES E ARMADILHAS
 //   - Arquivo à parte por causa do react-refresh (um arquivo de componentes não exporta funções).
@@ -20,7 +21,7 @@
 import useDialogStore from '../../store/dialogStore';
 import { ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
 import PlayerActionPanel from './PlayerActionPanel';
-import SecretPanel from './SecretPanel';
+import CheckTotalsPanel from './CheckTotalsPanel';
 import InfluencePanel from './InfluencePanel';
 import { ECONOMY_NAME } from './composerDraft';
 
@@ -57,9 +58,27 @@ export function askInfluence({ group, ...props }) {
   return openPanel(`Influence ${group.name}`, <InfluencePanel group={group} {...props} />);
 }
 
-/** O teste de um segredo; resolve { outcome, by, checks } ou null. */
-export function askSecret({ secret, players }) {
-  return openPanel(`${secret.skill} DC ${secret.dc}`, <SecretPanel secret={secret} players={players} />);
+/** O teste de um segredo; resolve { outcome: 'found'|'missed', by, checks } ou null. */
+export async function askSecret({ secret, players }) {
+  const note = secret.passive ? `Anyone whose passive ${secret.skill} is ${secret.dc} or higher notices it without rolling.` : '';
+  const r = await openPanel(`${secret.skill} DC ${secret.dc}`, <CheckTotalsPanel skill={secret.skill} dc={secret.dc} players={players} note={note} />);
+  return r && { ...r, outcome: r.outcome === 'pass' ? 'found' : 'missed' };
+}
+
+/** Notar (`what` 'spot') ou desarmar ('disarm') uma armadilha; resolve { outcome: 'pass'|'fail', by, checks } ou null. */
+export function askHazardCheck({ hazard, what, players }) {
+  const rule = what === 'spot' ? hazard.spot : hazard.disarm;
+  const spot = what === 'spot';
+  return openPanel(`${spot ? 'Spot' : 'Disarm'} ${hazard.name}`, (
+    <CheckTotalsPanel
+      skill={rule.skill}
+      dc={rule.dc}
+      players={players}
+      note={spot ? 'A passive score that meets the DC spots it too.' : 'Usually only one of them tries.'}
+      words={spot ? ['spotted it', 'missed it'] : ['disarmed it', 'failed']}
+      labels={spot ? ['Spotted', 'Missed'] : ['Disarmed', 'Failed']}
+    />
+  ));
 }
 
 /** O "Apply to" de um dano. */

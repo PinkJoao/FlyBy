@@ -13,11 +13,13 @@
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
 //     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
 //     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading, currentId, scope), prepOf(entry, level, player),
-//     logPlayerAction(player, economy) } (o turno do
+//     logPlayerAction(player, economy), triggerHazard(hazard, quick) } (o turno do
 //     jogador, DDL-0389 e DDL-0390), rollRepeatSave(member, label, name), reminders() (fora da vez, DDL-0391). Por dentro também:
 //     effectsOf e previewEffects (os efeitos do turno, com a concentração).
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
 //     concentração que um card de dano ainda pede.
+//   triggerHazard(hazard, quick): uma armadilha disparada (DDL-0400): o dano dela pelo diálogo de rolagem (sem crítico;
+//     Shift rola direto) e a salvaguarda dita, num card só com o "Apply to"; sem dano, só o card do disparo.
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i". signed(n): "+3".
 //
 // DECISÕES E ARMADILHAS
@@ -71,6 +73,7 @@ import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
   lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
+  hazardTriggerEvent,
 } from '../engine/sceneState';
 import { parseAction } from '../engine/creature';
 import { targetEffectsOf } from '../engine/targetEffects';
@@ -313,6 +316,29 @@ export default function useSceneActions({ play, cast }) {
     }));
   };
 
+  const triggerHazard = async (hazard, quick = false) => {
+    let roll = null;
+    if (hazard.damage.length) {
+      let options = {};
+      if (!quick) {
+        const res = await askRoll({
+          title: `${hazard.name}: damage`,
+          kind: 'damage',
+          parts: hazard.damage.map((d) => ({ label: d.type ? `${d.type[0].toUpperCase()}${d.type.slice(1)}` : 'Damage', formula: d.formula })),
+          rollData: {},
+          canCrit: false,
+          effects: [],
+        });
+        if (!res) return;
+        options = { ...res, applied: applyEffects([], res.effectIds) };
+      }
+      roll = damageRollEvent({ label: hazard.name, damage: hazard.damage, options });
+    }
+    const event = hazardTriggerEvent({ state: play.state, hazard, roll });
+    if (roll) recordRoll(event);
+    else play.record(event);
+  };
+
   const applyTo = async (event) => {
     const res = await askApply({ amount: event.rolls?.total ?? 0, types: event.payload?.types ?? [], targets });
     if (!res) return;
@@ -510,6 +536,6 @@ export default function useSceneActions({ play, cast }) {
   /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
   const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u) });
 
-  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction };
+  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, triggerHazard };
   return api;
 }

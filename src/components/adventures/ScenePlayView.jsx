@@ -11,7 +11,8 @@
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
 //     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
 //   - as abas Scene (com gente que não é inimiga, a seção People do ScenePeople, DDL-0397, ou com segredos, a seção
-//     Secrets do SceneSecrets e o tile "x of y found", DDL-0399) | Combatants | Setting |
+//     Secrets do SceneSecrets e o tile "x of y found", DDL-0399, ou com armadilhas, a seção Hazards do SceneHazards
+//     e o tile "x of y" das que ainda estão lá, DDL-0400) | Combatants | Setting |
 //     History | Treasure; no cartão de cada pessoa, o "Influence" abre o askInfluence e grava o influenceEvent (DDL-0398)
 //     (o Setting, o texto para ler e as DM notes, é o SettingTab do
 //     Build só para ler; antes era um card sempre aberto que empurrava tudo para baixo, DDL-0393); a partir de 1140 px o histórico sai das abas e vira a coluna ao
@@ -24,7 +25,7 @@
 // FUNÇÕES
 //   ScenePlayView(props): o corpo; por dentro, addEffect(name, rounds) e addCustomEffect() (os efeitos da cena),
 //     carryOf(g) e carryOver(g, m, c) (o estado de um NPC trazido de outra cena), showIndex(i) (o cartão espiado
-//     na aba Turn).
+//     na aba Turn), readHazard(h) (o texto de uma armadilha do dado), hazardCheck(h, what) (notar ou desarmar, DDL-0400).
 //   fmt(n): o número com vírgulas. O PV em linha (HpLine) vem do ScenePeople.
 //
 // DECISÕES E ARMADILHAS
@@ -64,12 +65,15 @@ import SceneLog from './SceneLog';
 import { SettingTab, TreasureTab } from './SceneTabs';
 import ScenePeople, { HpLine } from './ScenePeople';
 import SceneSecrets from './SceneSecrets';
+import SceneHazards from './SceneHazards';
+import trapHazardEntity from '../../selector/entities/trapHazard';
 import adv from './AdventureTabs.module.css';
 import {
   attitudeEvent, carryOverEvent, groupAttitude, influenceDc, influenceEvent, influenceFailures, isFoe, isFresh, memberOf, memberView, peopleOf,
   sceneConditionEvent, sceneEffectEvent, sceneOf, secretEvent, secretFound, secretTally, snippet,
+  hazardCheckEvent, hazardResetEvent, hazardState, hazardStatus,
 } from '../../engine/sceneState';
-import { askInfluence, askSecret } from './sceneDialogs';
+import { askHazardCheck, askInfluence, askSecret } from './sceneDialogs';
 import useNpcCarry from '../../hooks/useNpcCarry';
 import { roundsOf } from '../../engine/playCombat';
 import ConditionsCard from '../play/ConditionsCard';
@@ -139,6 +143,19 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const items = scene.items.reduce((s, i) => s + (i.quantity ?? 1), 0);
   const secrets = scene.secrets ?? [];
   const tally = secretTally(state, secrets);
+  const hazards = scene.hazards ?? [];
+  const armed = hazards.filter((h) => !hazardState(state, h.id)?.disarmed).length;
+  /** O texto de uma armadilha do dado, aberto no toque, ou null. */
+  const readHazard = (h) => {
+    const raw = h.ref ? trapHazardEntity.list(db).find((x) => x.name === h.ref.name && x.source === h.ref.source) : null;
+    return raw ? () => showDetailPopup({ entity: trapHazardEntity, raw, db }) : null;
+  };
+  /** Notar ou desarmar: os totais contra a CD, ou na hora quando desarmar não pede teste. */
+  const hazardCheck = async (h, what) => {
+    const rule = what === 'spot' ? h.spot : h.disarm;
+    const r = rule ? await askHazardCheck({ hazard: h, what, players }) : { outcome: 'pass', by: [], checks: [] };
+    if (r) play.record(hazardCheckEvent({ state, hazard: h, what, ...r }));
+  };
   const combat = state.combat.on;
   const list = combat ? [...actions.order, ...cast.groups.filter((g) => state.initiative[g.id] == null)] : cast.groups;
   /** O estado de outra cena que um NPC desta ainda não tem (o membro daqui descansado). */
@@ -146,7 +163,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const carryOver = (g, m, c) => play.record(carryOverEvent({ state, member: m, name: g.name, max: g.max, from: { scene: c.scene, state: c.state } }));
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
-  const tabs = [...(combat ? ['Turn'] : []), ...(people.length || secrets.length ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
+  const tabs = [...(combat ? ['Turn'] : []), ...(people.length || secrets.length || hazards.length ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
   const marks = sceneOf(state);
   const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
   /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
@@ -223,6 +240,16 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
               <div className={sheet.breakRow} key={x.id}>
                 <span className={sheet.bName}>{snippet(x.text, 32)}</span>
                 <span className={sheet.bVal}>{secretFound(state, x.id) ? 'found' : ''}</span>
+              </div>
+            ))}
+          </ExpandTile>
+        )}
+        {hazards.length > 0 && (
+          <ExpandTile value={`${armed} of ${hazards.length}`} label="Hazards" title="The traps and hazards still there">
+            {hazards.map((h) => (
+              <div className={sheet.breakRow} key={h.id}>
+                <span className={sheet.bName}>{h.name || 'A trap'}</span>
+                <span className={sheet.bVal}>{hazardStatus(state, h)}</span>
               </div>
             ))}
           </ExpandTile>
@@ -333,6 +360,17 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
                 }}
                 onReveal={(x, fromName) => play.record(secretEvent({ secret: x, outcome: 'found', fromName }))}
                 onHide={(x) => play.record(secretEvent({ secret: x, outcome: 'hidden' }))}
+              />
+            )}
+            {hazards.length > 0 && (
+              <SceneHazards
+                hazards={hazards}
+                state={state}
+                onRead={readHazard}
+                onSpot={(h) => hazardCheck(h, 'spot')}
+                onDisarm={(h) => hazardCheck(h, 'disarm')}
+                onTrigger={(h, quick) => actions.triggerHazard(h, quick)}
+                onReset={(h) => play.record(hazardResetEvent({ hazard: h }))}
               />
             )}
           </div>

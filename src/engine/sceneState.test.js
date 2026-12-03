@@ -5,7 +5,7 @@
 //   Prova o redutor, os grupos do elenco, a ordem de iniciativa, as condições na rolagem, o dano com
 //   defesas e temporário, o começo do turno (recarga e lendárias), o fim do combate, a concentração (DDL-0378)
 //   e a salvaguarda de cada alvo no registro do jogador (DDL-0383), os reforços, a troca de fase e o NPC entre cenas
-//   (DDL-0384), a atitude de cada grupo (DDL-0397) e a Influence (DDL-0398).
+//   (DDL-0384), a atitude de cada grupo (DDL-0397), a Influence (DDL-0398), os segredos (DDL-0399) e as armadilhas (DDL-0400).
 //
 // FUNÇÕES
 //   apply(state, event): aplica um evento; rngOf(values): dados fixos.
@@ -26,6 +26,7 @@ import {
   playerSaves, playerResultEvent, lastPlayerDc, offTurnReminders, repeatSaveEvent, pendingConcentrationChecks, combatSummary,
   groupAttitude, isFoe, peopleOf, attitudeEvent, influenceDc, influenceMode, influenceEvent, influenceFailures,
   secretEvent, secretFound, secretTally, snippet,
+  hazardCheckEvent, hazardTriggerEvent, hazardResetEvent, hazardState, hazardStatus,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -145,6 +146,44 @@ describe('secrets (DDL-0399)', () => {
   it('cuts a long first line for the label', () => {
     expect(snippet('')).toBe('a secret');
     expect(snippet('x'.repeat(60))).toHaveLength(48);
+  });
+});
+
+describe('hazards (DDL-0400)', () => {
+  const darts = { id: 'd', kind: 'trap', name: 'Poisoned Darts', spot: { skill: 'Perception', dc: 15 }, disarm: null, save: { ability: 'Dexterity', dc: 13 }, damage: [{ formula: '1d6', type: 'poison' }] };
+
+  it('spots by the totals, disarms with no check, and resets with undo', () => {
+    const spot = hazardCheckEvent({ state: emptySceneState(), hazard: darts, what: 'spot', outcome: 'pass', by: ['Aria'], checks: [{ player: 'Aria', total: 16 }, { player: 'Bram', total: 4 }] });
+    expect(spot.label).toBe('Spotted: Poisoned Darts');
+    expect(spot.payload.lines).toEqual(['Aria: Perception 16 vs DC 15, spotted it', 'Bram: Perception 4 vs DC 15, missed it']);
+    let { doc } = recordEvent(createSceneDoc('s'), spot);
+    expect(hazardStatus(currentSceneState(doc), darts)).toBe('spotted');
+    ({ doc } = recordEvent(doc, hazardCheckEvent({ state: currentSceneState(doc), hazard: darts, what: 'disarm', outcome: 'pass' })));
+    expect(hazardState(currentSceneState(doc), 'd')).toEqual({ spotted: ['Aria'], disarmed: true, triggered: 0 });
+    expect(doc.events[1].payload.lines).toEqual(['Disarmed by the party']);
+    ({ doc } = recordEvent(doc, hazardResetEvent({ hazard: darts })));
+    expect(hazardState(currentSceneState(doc), 'd')).toBeNull();
+    expect(hazardStatus(currentSceneState(undoEvent(doc).doc), darts)).toBe('disarmed');
+  });
+
+  it('a failure changes nothing; a trigger counts, tells the save and rides the damage card', () => {
+    const miss = hazardCheckEvent({ state: emptySceneState(), hazard: { ...darts, disarm: { skill: "Thieves' Tools", dc: 15 } }, what: 'disarm', outcome: 'fail', checks: [{ player: 'Bram', total: 9 }] });
+    expect(miss.ops).toEqual([]);
+    expect(miss.label).toBe('Failed to disarm: Poisoned Darts');
+    let s = emptySceneState();
+    const roll = damageRollEvent({ label: 'Poisoned Darts', damage: darts.damage, rng: rngOf([4]) });
+    const hit = hazardTriggerEvent({ state: s, hazard: darts, roll });
+    expect(hit.kind).toBe('damageRoll');
+    expect(hit.rolls.total).toBe(4);
+    expect(hit.label).toBe('Triggered: Poisoned Darts');
+    expect(hit.payload.lines).toEqual(['Each creature caught: DC 13 Dexterity save']);
+    s = apply(s, hit);
+    s = apply(s, hazardTriggerEvent({ state: s, hazard: darts }));
+    expect(hazardStatus(s, darts)).toBe('triggered x2');
+    const ice = hazardTriggerEvent({ state: s, hazard: { id: 'i', kind: 'hazard', name: 'Thin Ice', damage: [], save: null } });
+    expect(ice.kind).toBe('hazard');
+    expect(ice.label).toBe('Caught by: Thin Ice');
+    expect(normalizeSceneDoc({ baseline: { hazards: { d: { disarmed: true } } } }, 's').baseline.hazards).toEqual({ d: { disarmed: true } });
   });
 });
 

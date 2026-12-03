@@ -6,28 +6,21 @@
 //   nome de cada grupo, a vez de quem está em destaque, quem está todo caído riscado. Tocar escolhe o
 //   grupo (a página abre a ficha da criatura ou o painel curto do jogador). Fica no topo da cena e da
 //   ficha da criatura enquanto o combate dura. Com `hp`, cada monstro ou NPC leva uma barra fina de PV por membro e
-//   um ponto quando tem condição (a aba Turn, DDL-0388); os jogadores não têm barra (o mestre não guarda a vida
+//   um ponto quando tem condição (no celular, a faixa da página de combate, DDL-0388 e DDL-0407); os jogadores não têm barra (o mestre não guarda a vida
 //   deles, DDL-0364).
 //
 // FUNÇÕES
 //   InitiativeStrip({ order, state, turn, selected, isDown, onPick, tour, hp }): a faixa (`tour`: a chave do tutorial).
-//   Bars({ unit, state }): as barras de PV de uma unidade. tone(v): a cor da barra pela fração do PV.
+//   Bars({ unit, state }): as barras de PV de uma unidade (a cor pelo hpTone, o mesmo da InitiativeList, DDL-0407).
 //
 // DECISÕES E ARMADILHAS
 //   - `data-wheel-x` (DDL-0130): a roda do mouse rola a faixa de lado, com o esmaecido das bordas.
 //   - O grupo aberto na ficha (`selected`) leva a borda; a vez (`turn`) leva o fundo do accent.
-//   - A barra fica verde acima da metade, amarela até um quarto e vermelha abaixo (o mesmo corte do "Bloodied" à
-//     metade); o caído é a barra vazia.
 // -----------------------------------------------------------------------------
 
 import { memberView } from '../../engine/sceneState';
+import { hpTone } from './hpTone';
 import styles from './ScenePlay.module.css';
-
-/** A cor da barra pela fração do PV. */
-function tone(v) {
-  const f = v.max ? v.current / v.max : 0;
-  return f > 0.5 ? styles.barOk : f > 0.25 ? styles.barMid : styles.barLow;
-}
 
 /** As barras de PV de uma unidade, uma por membro. */
 function Bars({ unit, state }) {
@@ -37,7 +30,7 @@ function Bars({ unit, state }) {
         const v = memberView(state, m, unit.max);
         return (
           <span key={m} className={styles.stripBar}>
-            <span className={tone(v)} style={{ width: `${v.max ? Math.max(0, Math.min(100, (v.current / v.max) * 100)) : 0}%` }} />
+            <span className={hpTone(v)} style={{ width: `${v.max ? Math.max(0, Math.min(100, (v.current / v.max) * 100)) : 0}%` }} />
           </span>
         );
       })}

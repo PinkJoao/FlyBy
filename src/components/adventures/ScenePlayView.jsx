@@ -6,7 +6,8 @@
 //   jogador:
 //   - os tiles (SceneTiles, DDL-0405): Focus, XP dos hostis (com "Roll initiative"), Secrets, Hazards e Treasure quando
 //     a cena tem, Light; cada linha de um tile aberto abre a janela do que ela é;
-//   - a faixa de iniciativa durante o combate;
+//   - durante o combate, o pod "Back to combat" (CombatReturn), que leva à página de combate (pages/Combat.jsx, DDL-0407),
+//     e o mesmo botão no topo da aba Combatants;
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
 //     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
 //   - as abas Scene (com gente que não é inimiga, a seção People do ScenePeople, DDL-0397, ou com segredos, a seção
@@ -15,24 +16,21 @@
 //     History | Treasure; no cartão de cada pessoa, o "Influence" abre o askInfluence e grava o influenceEvent (DDL-0398)
 //     (o Setting, o texto para ler e as DM notes, é o SettingTab do
 //     Build só para ler; antes era um card sempre aberto que empurrava tudo para baixo, DDL-0393); a partir de 1140 px o histórico sai das abas e vira a coluna ao
-//     lado, como o histórico da ficha; enquanto o combate dura, a aba Turn entra na frente (TurnTab, o modo de
-//     combate, DDL-0388);
-//   - o pod de turno (Next turn, End combat, a rodada) enquanto o combate dura: fixo no celular, na base
-//     da coluna do log no desktop (como o CombatDock do jogador).
+//     lado, como o histórico da ficha. O combate em si mora na página de combate (a aba Turn saiu, DDL-0407).
 //   Tocar num monstro ou NPC abre a ficha da criatura dentro da cena; num jogador, o painel curto.
 //
 // FUNÇÕES
 //   ScenePlayView(props): o corpo; por dentro, addEffect(name, rounds) e addCustomEffect() (os efeitos da cena),
-//     carryOf(g) e carryOver(g, m, c) (o estado de um NPC trazido de outra cena), showIndex(i) (o cartão espiado
-//     na aba Turn), readHazard(h) (o texto de uma armadilha do dado), hazardCheck(h, what) (notar ou desarmar, DDL-0400);
+//     carryOf(g) e carryOver(g, m, c) (o estado de um NPC trazido de outra cena), startCombat() (rola a iniciativa e
+//     abre a página de combate), readHazard(h) (o texto de uma armadilha do dado), hazardCheck(h, what) (notar ou desarmar, DDL-0400);
 //     secretActions e hazardActions: o que se faz com um segredo e com uma armadilha, da seção da aba Scene e da janela
 //     do tile (os mesmos handlers nos dois lugares, DDL-0405).
 //   O PV em linha (HpLine) vem do ScenePeople.
 //
 // DECISÕES E ARMADILHAS
 //   - O estado é o do documento de jogo da cena (useScenePlay); nada aqui muda a cena em Build.
-//   - A aba inicial é a primeira que existe fora a Turn (Scene se houver gente, senão Combatants), ou Combatants numa cena
-//     com foco em combate (DDL-0405); uma aba que deixou de existir (a Turn no fim do combate) cai nela. A atitude não mexe na ordem de iniciativa: todos rolam, aliado também.
+//   - A aba inicial é `initialTab` (a Treasure pedida no resumo do fim do combate, DDL-0407), senão a primeira que existe
+//     (Scene se houver gente, senão Combatants), ou Combatants numa cena com foco em combate (DDL-0405). A atitude não mexe na ordem de iniciativa: todos rolam, aliado também.
 //   - Antes do combate a lista segue o elenco; durante, a ordem de iniciativa (o empate pelo bônus).
 //   - Um grupo sem bloco na fonte atual aparece com o aviso, sem PV.
 //   - As condições e os efeitos da cena são marcas sem conta (quem está dentro é posição); o efeito na criatura é o
@@ -41,26 +39,21 @@
 //     posto no elenco depois) tem "Join combat" logo abaixo da linha dele (actions.joinCombat).
 //   - Um NPC desta cena ainda descansado que ficou ferido, caído ou com condição em outra cena da aventura mostra como
 //     ficou lá e "Carry over" (useNpcCarry, carryOverEvent): nada muda sem o toque do mestre.
-//   - A aba Turn (DDL-0388): começar o combate (ou abrir a cena com ele em curso) seleciona a aba e rola até ela
-//     (`scrollSignal` do TabBar); a troca é feita NO RENDER quando `combat` muda (o padrão do React para estado
-//     derivado), sem efeito. O cartão espiado guarda a vez E a rodada em que foi escolhido: com a vez nova, volta
-//     sozinho ao da vez (só a vez voltava a valer na rodada seguinte, na mesma vez). Espiando, o pod ganha "Back to <da vez>". Na aba Turn a faixa de cima some (a da aba tem o PV).
-//   - Fora da vez (DDL-0391): os lembretes (actions.reminders) vão ao pod como Chips: lendárias e reações espiam o cartão
-//     da criatura (e voltam à aba Turn), concentração e a salvaguarda que se repete rolam na hora.
+//   - O combate (DDL-0407): "Roll initiative" confirmado abre a página de combate (`onCombat`); sair dela não acaba o
+//     combate, e a cena mostra o pod "Back to combat" com a rodada. A vez, o Next turn, os lembretes fora da vez e o End
+//     combat ficam só lá.
 //   - Light (DDL-0401) sempre aparece: a luz troca as condições Dim Light e Darkness da cena (Bright é nenhuma das duas) e
 //     lembra a visão obscurecida. O relógio da cena anda pelos rounds no fim do combate, e um efeito da cena posto fora
 //     do combate com rounds vira tempo nele (10 rounds = 1 minuto); o tile Time, que o avançava à mão, saiu (DDL-0405).
-//   - Os tours `scene-play` (com o log e o elenco carregados) e `scene-combat` (no primeiro combate) começam aqui.
+//   - O tour `scene-play` (com o log e o elenco carregados) começa aqui; o `scene-combat`, na página de combate.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
 import Button from '../common/Button';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
-import { TurnDock, TurnFloat } from '../play/CombatControls';
+import { CombatReturn } from '../play/CombatControls';
 import SceneTiles from './SceneTiles';
-import InitiativeStrip from './InitiativeStrip';
-import TurnTab from './TurnTab';
 import SceneLog from './SceneLog';
 import { SettingTab, TreasureTab } from './SceneTabs';
 import ScenePeople, { HpLine } from './ScenePeople';
@@ -94,37 +87,22 @@ import styles from './ScenePlay.module.css';
 
 /**
  * A cena em Play.
- * @param {{ scene: object, play: object, cast: object, actions: object, onOpen: (group: object) => void, onFocus: (focus: string) => void }} props
+ * @param {{ scene: object, play: object, cast: object, actions: object, onOpen: (group: object) => void, onFocus: (focus: string) => void,
+ *   onCombat: () => void, initialTab?: string|null }} props
  */
-export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFocus }) {
+export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFocus, onCombat, initialTab = null }) {
   const wide = useMediaQuery(WIDE_QUERY);
   const { db } = useData();
-  const [tab, setTab] = useState(null);
+  const [tab, setTab] = useState(initialTab);
   const [picker, setPicker] = useState(null);
-  const [peek, setPeek] = useState(null);
-  const [seenCombat, setSeenCombat] = useState(false);
-  const [scrollSignal, setScrollSignal] = useState(0);
   const { state } = play;
   const carry = useNpcCarry({ scene, groups: cast.groups });
-  const combatOn = !!state?.combat.on;
-  if (combatOn !== seenCombat) {
-    setSeenCombat(combatOn);
-    if (combatOn) {
-      setTab('Turn');
-      setScrollSignal((n) => n + 1);
-    }
-  }
   const ready = !!state && !cast.loading;
   useEffect(() => {
     if (!ready) return undefined;
     const t = setTimeout(() => maybeStartTutorial('scene-play'), 400);
     return () => clearTimeout(t);
   }, [ready]);
-  useEffect(() => {
-    if (!combatOn) return undefined;
-    const t = setTimeout(() => maybeStartTutorial('scene-combat'), 400);
-    return () => clearTimeout(t);
-  }, [combatOn]);
   if (!state) return <p className={styles.muted}>Loading…</p>;
 
   const creatures = cast.groups.filter((g) => g.kind !== 'player');
@@ -169,7 +147,11 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
   const carryOver = (g, m, c) => play.record(carryOverEvent({ state, member: m, name: g.name, max: g.max, from: { scene: c.scene, state: c.state } }));
   const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
   const pick = (g) => (g.kind === 'player' ? actions.openPlayer(g) : onOpen(g));
-  const tabs = [...(combat ? ['Turn'] : []), ...(people.length || secrets.length || hazards.length ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
+  /** Rola a iniciativa e, com o combate começado, abre a página de combate. */
+  const startCombat = async () => {
+    if (await actions.startCombat()) onCombat();
+  };
+  const tabs = [...(people.length || secrets.length || hazards.length ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
   const marks = sceneOf(state);
   const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
   /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
@@ -190,36 +172,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
     const rounds = Number.parseInt(r?.values?.rounds, 10);
     if (r?.action && name) addEffect(name, Number.isFinite(rounds) && rounds > 0 ? rounds : null);
   };
-  const shown = tabs.includes(tab) ? tab : scene.focus === 'combat' ? 'Combatants' : tabs.find((t) => t !== 'Turn');
-  const order = actions.order;
-  const turnIndex = Math.max(0, order.findIndex((u) => u.id === state.combat.turn));
-  const waiting = combat
-    ? cast.groups.filter((g) => state.initiative[g.id] == null && !order.some((u) => u.groupId === g.id)
-      && (g.kind === 'player' || g.members.some((m) => !memberView(state, m, g.max).down)))
-    : [];
-  const turnKey = `${state.combat.round}|${state.combat.turn}`;
-  const peekIndex = peek && peek.turn === turnKey ? peek.index : null;
-  const turnShown = peekIndex ?? turnIndex;
-  const showIndex = (i) => setPeek(i === turnIndex ? null : { index: i, turn: turnKey });
-  const reminders = combat ? actions.reminders().map((x) => ({
-    key: x.key,
-    label: x.label,
-    onClick: x.kind === 'concentration' ? () => actions.concentrationSave(x.member, x.dc)
-      : x.kind === 'repeat' ? () => actions.rollRepeatSave(x.member, x.effect, x.name)
-        : () => {
-          setTab('Turn');
-          showIndex(order.findIndex((u) => u.id === x.unit.id));
-        },
-  })) : [];
-  /** End combat e, depois do resumo, a aba Treasure quando o mestre pede. */
-  const endCombat = async () => {
-    if ((await actions.endCombat()) !== 'treasure') return;
-    setTab('Treasure');
-    setScrollSignal((k) => k + 1);
-  };
-  const back = combat && shown === 'Turn' && peekIndex != null && order[turnIndex]
-    ? { label: `Back to ${order[turnIndex].name}`, onClick: () => setPeek(null) }
-    : null;
+  const shown = tabs.includes(tab) ? tab : scene.focus === 'combat' ? 'Combatants' : tabs[0];
 
   const main = (
     <div className={styles.main}>
@@ -233,7 +186,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         groups={cast.groups}
         onFocus={onFocus}
         onOpen={onOpen}
-        onStartCombat={actions.startCombat}
+        onStartCombat={startCombat}
         secret={secretActions}
         hazard={hazardActions}
         light={light}
@@ -241,10 +194,6 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         onLight={(v) => play.record(lightEvent({ state, light: v, note: noteOf(LIGHTS.find((l) => l.value === v)?.condition) }))}
         dataTour={TUT.SCENE_TILES}
       />
-
-      {combat && shown !== 'Turn' && (
-        <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} isDown={isDown} onPick={pick} />
-      )}
 
       <div className={sheetStyles.pair} data-tour={TUT.SCENE_MARKS}>
         <ConditionsCard
@@ -272,22 +221,9 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         />
       </div>
 
-      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock scrollSignal={scrollSignal} />
+      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock />
 
       <div className={styles.panel}>
-        {shown === 'Turn' && (
-          <TurnTab
-            order={order}
-            index={turnShown}
-            onIndex={showIndex}
-            turnIndex={turnIndex}
-            waiting={waiting}
-            cast={cast}
-            play={play}
-            actions={actions}
-            isDown={isDown}
-          />
-        )}
         {shown === 'Scene' && (
           <div className={adv.stack}>
             {people.length > 0 && (
@@ -297,7 +233,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
                 combat={combat}
                 onAttitude={(g, value) => play.record(attitudeEvent({ state, group: g, value }))}
                 onOpen={onOpen}
-                onRollInitiative={actions.startCombat}
+                onRollInitiative={startCombat}
                 failedOf={(g) => influenceFailures(play.doc, g)}
                 onInfluence={async (g) => {
                   const r = await askInfluence({ group: g, attitude: groupAttitude(state, g), players, dc: influenceDc(g.raw), failed: influenceFailures(play.doc, g) });
@@ -327,6 +263,9 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
               />
             )}
           </div>
+        )}
+        {combat && shown === 'Combatants' && (
+          <Button onPage variant="primary" onClick={onCombat}>Back to combat</Button>
         )}
         {shown === 'Combatants' && (
           list.length ? (
@@ -376,11 +315,11 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         {shown === 'Setting' && <SettingTab scene={scene} play />}
         {shown === 'Treasure' && <TreasureTab scene={scene} play />}
         {!combat && shown === 'Combatants' && list.length > 0 && (
-          <Button onPage variant="primary" onClick={actions.startCombat} disabled={cast.loading}>Roll initiative</Button>
+          <Button onPage variant="primary" onClick={startCombat} disabled={cast.loading}>Roll initiative</Button>
         )}
       </div>
 
-      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={endCombat} back={back} reminders={reminders} dataTour={TUT.SCENE_TURN_POD} />}
+      {combat && <CombatReturn round={state.combat.round} label={`Back to the combat in ${scene.name || 'this scene'}`} onClick={onCombat} />}
 
       {picker === 'condition' && (
         <SelectorPanel
@@ -417,7 +356,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
     <div className={styles.columns}>
       {main}
       <aside className={styles.side} data-tour={TUT.SCENE_LOG}>
-        <SceneLog play={play} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={endCombat} back={back} reminders={reminders} dataTour={TUT.SCENE_TURN_POD} /> : null} />
+        <SceneLog play={play} actions={actions} />
       </aside>
     </div>
   );

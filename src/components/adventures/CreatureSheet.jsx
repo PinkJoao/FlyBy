@@ -17,7 +17,7 @@
 //
 // FUNÇÕES
 //   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout }): a ficha; `identity` vai para o
-//     IdentityBlock (a imagem e o nome editável do NPC); `layout` "turn" é o cartão da aba Turn da cena (DDL-0388). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
+//     IdentityBlock (a imagem e o nome editável do NPC); `layout` "turn" é a ficha do centro da página de combate (DDL-0388, DDL-0407). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
 //     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf.
 //   ActionRow(props): uma ação do bloco, com as rolagens.
 //   SpellRow(props), TraitRow(props), levelLabel(level): uma magia de um grupo de conjuração, um traço, o círculo.
@@ -46,7 +46,7 @@
 //   - A concentração (DDL-0378) é a linha do ConditionsCard do jogador: "Concentration" no seletor de condições pergunta
 //     no quê, o card tem o save (pergunta a CD) e o fim. Um efeito posto depois com o MESMO nome da magia em que algum
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
-//   - O arranjo de turno (`layout="turn"`, o cartão da aba Turn da cena, DDL-0388) é a MESMA ficha em outra ordem, nunca
+//   - O arranjo de turno (`layout="turn"`, o centro da página de combate, DDL-0388 e DDL-0407) é a MESMA ficha em outra ordem, nunca
 //     uma cópia: a cabeça numa linha (o nome e a linha do bloco, sem o IdentityBlock grande), os membros e os botões de
 //     iniciativa numa linha só, os tiles, o último card, as lendárias, as abas (sem History, que é da cena, e sem
 //     `stick dock`: a barra presa é a da página) e, DEPOIS delas, Conditions e Effects e os atributos e as

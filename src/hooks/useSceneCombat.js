@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   Lê os documentos de jogo das cenas de uma aventura e devolve a cena cujo combate está em curso (a mais recente,
-//   se houver mais de uma), para a página da aventura mostrar o pod "Back to combat" que leva à aba Turn dela.
+//   se houver mais de uma), para a página da aventura mostrar o pod "Back to combat" que leva à página de combate dela (DDL-0407).
 //
 // FUNÇÕES
 //   useSceneCombat(adventureId): { id, name, round } ou null.

@@ -30,7 +30,7 @@
 //   - Só os cartões perto do atual (WINDOW) são desenhados; os outros são quadros
 //     vazios do mesmo tamanho, para o trilho não pular e as 179 espécies não pesarem.
 //   - O trilho (a janela, o deslize, as setas, as teclas, o vizinho que se toca) é o Carousel comum
-//     (components/common/Carousel.jsx, DDL-0388), o mesmo da aba Turn do mestre; aqui ficam o cartão, a faixa
+//     (components/common/Carousel.jsx, DDL-0388); aqui ficam o cartão, a faixa
 //     e as medidas do container largo (--carousel-peek, --carousel-gap, --carousel-arrows), onde o cartão vira
 //     horizontal (arte à esquerda).
 //   - A forma do quadro da arte segue a PROPORÇÃO da primeira arte (`width` e `height` do

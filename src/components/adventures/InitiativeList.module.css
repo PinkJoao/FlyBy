@@ -1,0 +1,150 @@
+/* =============================================================================
+ * InitiativeList.module.css: a lista de iniciativa da página de combate (DDL-0407)
+ * =============================================================================
+ * CLASSES
+ *   .list: a coluna, sem moldura (a moldura é a da zona da página).
+ *   .unit: um lugar da ordem (a linha e os membros embaixo).
+ *   .row, .member, .turn, .focus, .down: a linha (grade: iniciativa, nome, marcas, CA; o PV embaixo), o membro recuado,
+ *     a vez (fundo de accent), o ator em foco (a borda da esquerda), o caído (riscado e apagado).
+ *   .ini, .name, .ac, .marks, .dot: as peças da linha.
+ *   .hpLine, .bar, .hpText: a barra de PV com o número.
+ *   .waiting, .waitTitle, .waitRow: "Not in the fight yet" com o "Join combat".
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As cores da barra são as da faixa (.barOk, .barMid, .barLow do ScenePlay.module.css, pelo hpTone).
+ *   - A borda do foco é a da esquerda, inteira na altura da linha, para não brigar com o fundo da vez.
+ * -------------------------------------------------------------------------- */
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.unit + .unit {
+  border-top: 1px solid var(--border);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: 4px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  text-align: left;
+  color: var(--text-h);
+  background: none;
+  border: none;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--bg-soft);
+}
+
+.member {
+  padding-left: var(--space-4);
+  font-size: var(--fs-meta);
+}
+
+.turn {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+}
+
+.turn:hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+}
+
+.focus {
+  border-left-color: var(--accent);
+}
+
+.down {
+  opacity: 0.5;
+}
+
+.down .name {
+  text-decoration: line-through;
+}
+
+.ini {
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ac {
+  font-size: var(--fs-meta);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.hpLine {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.hpText {
+  font-size: var(--fs-meta);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-field);
+}
+
+.waitTitle {
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.waitRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

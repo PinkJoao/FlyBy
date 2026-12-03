@@ -8,14 +8,14 @@
 //     (o `ref` é "Nome|Fonte"). Em Build (M5), as abas Edit (CreatureEditor: o patch do bloco) e Stat block
 //     (o bloco já mudado) e, no NPC, o nome; em Play, a ficha com o log só na memória (o mestre testa).
 //   - DENTRO de uma cena (M4): `/adventure/:id/play/scene/:sid/c/:gid`, aberta pelos combatentes da cena.
-//     O grupo `gid` (engine/sceneState) com o estado salvo da cena, a faixa de iniciativa em cima e o
-//     pod de turno; o Build leva ao bloco da criatura.
+//     O grupo `gid` (engine/sceneState) com o estado salvo da cena; durante o combate, o pod "Back to combat" leva à
+//     página de combate (DDL-0407); o Build leva ao bloco da criatura.
 //   A partir de 1140 px o log fica numa coluna ao lado, como o histórico da ficha.
 //
 // FUNÇÕES
 //   Creature(): a página. Por dentro: changeNpc (o nome e o retrato do NPC), pickImage, identityOf (o IdentityBlock
 //     do NPC: retrato e nome editáveis nos dois modos, DDL-0372), savePatch (o patch, gravado 400 ms depois),
-//     switchMode, pickGroup (a faixa).
+//     switchMode.
 //
 // DECISÕES E ARMADILHAS
 //   - O bloco vem do bestiário da fonte configurada (useBestiary): com o SRD embutido só as criaturas do
@@ -47,12 +47,10 @@ import { portraitFromText } from '../components/common/portraitChoice';
 import { showImageViewer } from '../store/imageViewerStore';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import TabBar from '../components/common/TabBar';
-import InitiativeStrip from '../components/adventures/InitiativeStrip';
 import SceneLog from '../components/adventures/SceneLog';
-import { TurnDock, TurnFloat } from '../components/play/CombatControls';
+import { CombatReturn } from '../components/play/CombatControls';
 import { pickCreature, statBlockEntries } from '../selector/entities/creature';
 import { getScene, listNpcs, saveNpc } from '../data/adventureRepo';
-import { memberView } from '../engine/sceneState';
 import { applyCreaturePatch, patchFor, withMonsterPatch } from '../engine/creaturePatch';
 import useBestiary from '../hooks/useBestiary';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -202,18 +200,10 @@ export default function Creature() {
     if (next === 'play' && !inScene) navigate(`/adventure/${id}/play/creature/${kind}/${ref}`, { replace: true });
     if (next !== 'play') navigate(buildPath(), { replace: !inScene });
   };
-  const pickGroup = (g) => {
-    if (g.kind === 'player') actions.openPlayer(g);
-    else if (g.id !== unitId) navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`, { replace: true });
-  };
   const back = inScene ? `/adventure/${id}/play/scene/${sid}` : `/adventure/${id}`;
 
   const state = doc.state;
   const combat = inScene && state?.combat.on;
-  const isDown = (g) => g.members.length > 0 && g.members.every((m) => memberView(state, m, g.max).down);
-  const strip = combat ? (
-    <InitiativeStrip order={actions.order} state={state} turn={state.combat.turn} selected={unitId} isDown={isDown} onPick={pickGroup} />
-  ) : null;
   const sheet = group?.stats && state ? (
     <CreatureSheet
       key={unitId}
@@ -221,7 +211,6 @@ export default function Creature() {
       group={group}
       play={doc}
       actions={actions}
-      top={strip}
       identity={identityOf(inScene ? (group.kind === 'npc' ? npcs?.find((n) => n.id === group.npcId) : null) : npc)}
       history={<SceneLog play={doc} actions={actions} />}
     />
@@ -246,11 +235,11 @@ export default function Creature() {
         <div className={scenePlay.columns}>
           <div className={scenePlay.main}>{sheet}</div>
           <aside className={scenePlay.side}>
-            <SceneLog play={doc} actions={actions} foot={combat ? <TurnDock onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} /> : null} />
+            <SceneLog play={doc} actions={actions} />
           </aside>
         </div>
       ) : sheet)}
-      {combat && !wide && <TurnFloat round={state.combat.round} onNextTurn={actions.nextTurn} onEndCombat={actions.endCombat} />}
+      {combat && <CombatReturn round={state.combat.round} label="Back to the combat" onClick={() => navigate(`/adventure/${id}/play/scene/${sid}/combat`)} />}
 
       <input
         ref={fileRef}

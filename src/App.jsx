@@ -12,7 +12,8 @@
 //   página nos dois modos, DDL-0117), Wizard, About (os créditos) e Adventure (a página de uma
 //   aventura em Build e em Play, o FlyBy do mestre, DDL-0358, DDL-0365) e Scene (a página de uma cena,
 //   DDL-0366) e Creature (um monstro ou NPC, a ficha de play mode do mestre, DDL-0368; dentro de uma cena,
-//   `.../play/scene/:sid/c/:gid`, DDL-0369).
+//   `.../play/scene/:sid/c/:gid`, DDL-0369) e Combat (a página de combate de uma cena, `.../play/scene/:sid/combat`,
+//   DDL-0407).
 //
 // FUNÇÕES
 //   App(): o componente raiz.
@@ -35,6 +36,7 @@ import About from './pages/About';
 import Adventure from './pages/Adventure';
 import Scene from './pages/Scene';
 import Creature from './pages/Creature';
+import Combat from './pages/Combat';
 import styles from './App.module.css';
 
 export default function App() {
@@ -67,6 +69,7 @@ export default function App() {
             <Route path="/adventure/:id/creature/:kind/:ref" element={<Creature />} />
             <Route path="/adventure/:id/play/creature/:kind/:ref" element={<Creature />} />
             <Route path="/adventure/:id/play/scene/:sid/c/:gid" element={<Creature />} />
+            <Route path="/adventure/:id/play/scene/:sid/combat" element={<Combat />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

@@ -24,8 +24,8 @@
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0358, DDL-0359).
 //   - O menu sanduíche (AdventureMenu, DDL-0367) traz o export e o apagar da aventura e os itens de
 //     sempre (glossário, Settings com a fonte de dados, About, feedback).
-//   - Um combate em curso numa cena (useSceneCombat) põe o pod "Back to combat" (CombatReturn), que leva à aba Turn da
-//     cena: sair da cena não encerra o combate (DDL-0388).
+//   - Um combate em curso numa cena (useSceneCombat) põe o pod "Back to combat" (CombatReturn), que leva à página de
+//     combate da cena (DDL-0407): sair da cena não encerra o combate (DDL-0388).
 //   - Os personagens de jogador saíram (DDL-0363): do jogador o Party guarda só nome e nível
 //     (DDL-0364); o import de fichas volta com o multiplayer (o código está em `parked/`).
 // -----------------------------------------------------------------------------
@@ -199,7 +199,7 @@ export default function Adventure() {
         <CombatReturn
           round={combatScene.round}
           label={`The combat in ${combatScene.name}`}
-          onClick={() => navigate(`/adventure/${id}/play/scene/${combatScene.id}`)}
+          onClick={() => navigate(`/adventure/${id}/play/scene/${combatScene.id}/combat`)}
         />
       )}
 

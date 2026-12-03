@@ -8,7 +8,7 @@
  *   (Os tiles, os atributos e os cards Proficiencies, Conditions e Effects são os do jogador, e as ações a
  *   linha da aba Features: DDL-0372, DDL-0373.)
  *   .turnSheet, .turnHead, .turnName, .turnSub, .turnRow: o espaço menor entre as partes, a cabeça numa linha e a linha dos membros e dos botões de iniciativa do
- *     arranjo de turno (o cartão da aba Turn, DDL-0388).
+ *     arranjo de turno (o centro da página de combate, DDL-0388, DDL-0407).
  *   .legendary, .tileLabel: as ações e as resistências lendárias em pips e o rótulo delas.
  *   .spellHead, .spellText: o cabeçalho de um grupo de conjuração (que quebra a linha e não é botão) e o texto do
  *     grupo que lista as magias só em prosa (DDL-0379).

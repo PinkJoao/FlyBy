@@ -1,0 +1,270 @@
+// =============================================================================
+// Combat: a página de combate de uma cena (o painel de combate do mestre, DDL-0407)
+// =============================================================================
+// O QUE FAZ
+//   Rota `/adventure/:id/play/scene/:sid/combat` (docs/DM-COMBAT-PANEL-PROPOSAL.md, a CP1): o combate fora das abas da
+//   cena, no desenho do painel seletor.
+//   - A linha de cima: o voltar (à cena, sem acabar o combate), "Combat" e o nome da cena, a rodada, os lembretes fora da
+//     vez (Chips), "Next turn" e o menu com "End combat".
+//   - A partir de 1140 px, três zonas: a lista de iniciativa (InitiativeList) à esquerda, a ficha do ator em foco no
+//     centro (a CreatureSheet no arranjo de turno, ou o cartão do jogador com os quatro botões do turno) e o histórico da
+//     cena (SceneLog) à direita.
+//   - De 761 a 1139 px, a lista e a ficha; o histórico troca de lugar com a ficha pelo botão "History" da linha de cima.
+//   - Até 760 px, a linha de cima sem o título (não cabia com a rodada, History, Next turn e o menu a 375 px), a faixa de iniciativa com o PV (InitiativeStrip) em cima da ficha, os lembretes numa linha, e o mesmo
+//     botão "History". (As gavetas do seletor são a CP2 e a CP4.)
+//
+// FUNÇÕES
+//   Combat(): a página. Por dentro: pick(unit, member) (o foco), endCombat() (o resumo e a volta à cena, na aba
+//     Treasure quando o mestre pede), nextTurn(), isDown(unit).
+//   PlayerFocus(props): o cartão do jogador no centro: a iniciativa (o toque abre o painel dele), a concentração em Chip
+//     (o X acaba com ela e com o que ela sustentava) e os quatro botões do turno (EconomyButtons, a janela por etapas).
+//
+// DECISÕES E ARMADILHAS
+//   - Selecionar é olhar: o foco guarda a vez E a rodada em que foi escolhido (como o espiar da aba Turn que esta página substitui, DDL-0388), e
+//     com a vez nova volta sozinho a quem age; olhando outro, "Back to <quem age>" no topo do centro.
+//   - Sem combate a página volta à cena, salvo depois do "End combat" daqui (`ending`): a janela do resumo ainda está
+//     aberta, e a volta sai depois dela, com `state.tab` 'Treasure' quando o mestre toca Treasure (o ScenePlayView abre
+//     nessa aba). Desfazer o "Combat starts" também volta à cena.
+//   - Os hooks do jogo (useScenePlay, useSceneCast, useSceneActions) rodam antes dos retornos antecipados, como na cena.
+//   - A ficha do centro leva a chave da unidade e do membro: trocar de ator remonta a ficha no membro certo.
+//   - O tour `scene-combat` começa aqui (a lista, a ficha, o Next turn), não mais na cena.
+//   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
+// -----------------------------------------------------------------------------
+
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import BackButton from '../components/common/BackButton';
+import Button from '../components/common/Button';
+import Chip from '../components/common/Chip';
+import Tag from '../components/common/Tag';
+import AdventureMenu from '../components/adventures/AdventureMenu';
+import CreatureSheet from '../components/adventures/CreatureSheet';
+import EconomyButtons from '../components/adventures/EconomyButtons';
+import InitiativeList from '../components/adventures/InitiativeList';
+import InitiativeStrip from '../components/adventures/InitiativeStrip';
+import SceneLog from '../components/adventures/SceneLog';
+import SceneOverlays from '../components/adventures/SceneOverlays';
+import { RoundBadge } from '../components/play/CombatControls';
+import { getScene, listNpcs } from '../data/adventureRepo';
+import { concentrationEvent, memberOf, memberView } from '../engine/sceneState';
+import useMediaQuery from '../hooks/useMediaQuery';
+import useSceneActions from '../hooks/useSceneActions';
+import useSceneCast from '../hooks/useSceneCast';
+import useScenePlay from '../hooks/useScenePlay';
+import { PHONE_QUERY, WIDE_QUERY } from '../breakpoints';
+import useAdventureStore from '../store/adventureStore';
+import useSettingsStore from '../store/settingsStore';
+import { maybeStartTutorial } from '../store/tutorialStore';
+import { TUT } from '../tutorial/anchors';
+import styles from './Combat.module.css';
+
+/** O cartão do jogador no centro. */
+function PlayerFocus({ unit, state, play, actions }) {
+  const conc = memberOf(state, unit.id).concentration;
+  return (
+    <div className={styles.player}>
+      <div className={styles.playerHead}>
+        <button type="button" className={styles.ini} onClick={() => actions.openPlayer(unit)} title="Change the initiative" aria-label={`Initiative ${state.initiative[unit.id] ?? 'not set'}: change`}>
+          {state.initiative[unit.id] ?? '-'}
+        </button>
+        <h2 className={styles.playerName}>{unit.name}</h2>
+        <Tag>Player</Tag>
+      </div>
+      {conc && (
+        <div>
+          <Chip active onRemove={() => play.record(concentrationEvent({ state, member: unit.id, name: unit.name }))} removeLabel={`End ${unit.name}'s concentration`}>
+            {`Concentrating: ${conc.name}`}
+          </Chip>
+        </div>
+      )}
+      <EconomyButtons onPick={(e) => actions.logPlayerAction(unit, e)} />
+      <p className={styles.muted}>Each button opens the step window: what they did, the targets with their AC and hit points, the hit or the save, the damage and the effects.</p>
+    </div>
+  );
+}
+
+export default function Combat() {
+  const { id, sid } = useParams();
+  const navigate = useNavigate();
+  const experimental = useSettingsStore((s) => s.experimental);
+  const setDmMode = useSettingsStore((s) => s.setDmMode);
+  const loaded = useAdventureStore((s) => s.loaded);
+  const load = useAdventureStore((s) => s.load);
+  const adventure = useAdventureStore((s) => s.adventures.find((a) => a.id === id) ?? null);
+  const [scene, setScene] = useState(undefined);
+  const [npcs, setNpcs] = useState([]);
+  const [focus, setFocus] = useState(null);
+  const [view, setView] = useState('sheet');
+  const [ending, setEnding] = useState(false);
+
+  useEffect(() => {
+    if (!loaded) load();
+  }, [loaded, load]);
+
+  useEffect(() => {
+    setDmMode('play');
+  }, [setDmMode]);
+
+  useEffect(() => {
+    let live = true;
+    getScene(sid).then((s) => live && setScene(s));
+    listNpcs(id).then((list) => live && setNpcs(list));
+    return () => {
+      live = false;
+    };
+  }, [id, sid]);
+
+  const doc = useScenePlay(sid);
+  const cast = useSceneCast(scene ?? null, adventure, npcs);
+  const actions = useSceneActions({ play: doc, cast });
+  const wide = useMediaQuery(WIDE_QUERY);
+  const phone = useMediaQuery(PHONE_QUERY);
+  const state = doc.state;
+  const combatOn = !!state?.combat.on;
+  const ready = combatOn && !cast.loading;
+
+  useEffect(() => {
+    if (!ready) return undefined;
+    const t = setTimeout(() => maybeStartTutorial('scene-combat'), 400);
+    return () => clearTimeout(t);
+  }, [ready]);
+
+  if (!experimental) return <Navigate to="/" replace />;
+  if (!loaded || scene === undefined || !state) return <div className={styles.page}><p className={styles.muted}>Loading…</p></div>;
+  if (!adventure || !scene || scene.adventureId !== id) return <Navigate to={`/adventure/${id}`} replace />;
+  const scenePath = `/adventure/${id}/play/scene/${sid}`;
+  if (!combatOn) return ending ? <div className={styles.page}><p className={styles.muted}>The combat is over.</p></div> : <Navigate to={scenePath} replace />;
+
+  const order = actions.order;
+  const turnKey = `${state.combat.round}|${state.combat.turn}`;
+  const turnUnit = order.find((u) => u.id === state.combat.turn) ?? null;
+  const picked = focus && focus.turn === turnKey ? order.find((u) => u.id === focus.unit) ?? null : null;
+  const unit = picked ?? turnUnit ?? order[0] ?? null;
+  const member = picked ? focus.member : null;
+  const looking = !!(unit && turnUnit && unit.id !== turnUnit.id);
+  /** O ator em foco (e, num grupo, o membro). */
+  const pick = (u, m = null) => {
+    setFocus({ unit: u.id, member: m, turn: turnKey });
+    setView('sheet');
+  };
+  const isDown = (u) => u.members.length > 0 && u.members.every((m) => memberView(state, m, u.max).down);
+  const waiting = cast.groups.filter((g) => state.initiative[g.id] == null && !order.some((u) => u.groupId === g.id)
+    && (g.kind === 'player' || g.members.some((m) => !memberView(state, m, g.max).down)));
+  const reminders = actions.reminders().map((x) => ({
+    key: x.key,
+    label: x.label,
+    onClick: x.kind === 'concentration' ? () => actions.concentrationSave(x.member, x.dc)
+      : x.kind === 'repeat' ? () => actions.rollRepeatSave(x.member, x.effect, x.name)
+        : () => {
+          const u = order.find((o) => o.id === x.unit.id);
+          if (u) pick(u);
+        },
+  }));
+  const nextTurn = () => {
+    actions.nextTurn();
+    setView('sheet');
+  };
+  /** End combat: o resumo e a volta à cena (na aba Treasure quando o mestre pede). */
+  const endCombat = async () => {
+    setEnding(true);
+    const r = await actions.endCombat();
+    if (r === null) {
+      setEnding(false);
+      return;
+    }
+    navigate(scenePath, { replace: true, state: r === 'treasure' ? { tab: 'Treasure' } : null });
+  };
+
+  const group = unit && unit.kind !== 'player' ? cast.byId.get(unit.groupId ?? unit.id) ?? null : null;
+  const at = group ? Math.max(0, group.members.indexOf(member ?? unit.members[0])) : 0;
+  const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
+    : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} />
+      : group?.stats ? <CreatureSheet key={`${unit.id}|${member ?? ''}`} layout="turn" group={group} initialMember={at} play={doc} actions={actions} />
+        : <p className={styles.muted}>{unit.name} is not in the current game data.</p>;
+  const chips = reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
+  const showSheet = wide || view === 'sheet';
+  const showLog = wide || view === 'history';
+
+  return (
+    <div className={`${styles.page} ${phone ? '' : styles.fixed} motion-page`}>
+      <header className={styles.top}>
+        <BackButton to={scenePath} label="scene" />
+        {!phone && (
+          <span className={styles.title}>
+            <span className={styles.titleMain}>Combat</span>
+            <span className={styles.titleSub}>{scene.name || 'Untitled scene'}</span>
+          </span>
+        )}
+        <span className={styles.keep}><RoundBadge round={state.combat.round} /></span>
+        {!phone && <span className={styles.chips} data-wheel-x>{chips}</span>}
+        {phone && <span className={styles.grow} />}
+        {!wide && (
+          <Button size="sm" onClick={() => setView(view === 'history' ? 'sheet' : 'history')} aria-pressed={view === 'history'}>
+            {view === 'history' ? 'Sheet' : 'History'}
+          </Button>
+        )}
+        <span className={styles.keep} data-tour={TUT.SCENE_TURN_POD}>
+          <Button variant="primary" size="sm" onClick={nextTurn}>Next turn</Button>
+        </span>
+        <AdventureMenu items={[{ label: 'End combat', sub: 'A summary: who fell, the XP and the hit points of the NPCs', onClick: endCombat }]} />
+      </header>
+
+      {phone && chips.length > 0 && <div className={styles.chipRow} data-wheel-x>{chips}</div>}
+      {phone && (
+        <InitiativeStrip order={order} state={state} turn={state.combat.turn} selected={looking ? unit.id : null} isDown={isDown} onPick={(u) => pick(u)} tour={TUT.SCENE_STRIP} hp />
+      )}
+
+      <div className={wide ? styles.zones3 : phone ? styles.zones1 : styles.zones2}>
+        {!phone && (
+          <div className={styles.listZone}>
+            <InitiativeList
+              order={order}
+              state={state}
+              turn={state.combat.turn}
+              focus={unit ? { unit: unit.id, member } : null}
+              onPick={pick}
+              waiting={waiting}
+              onJoin={actions.joinCombat}
+              nameOf={actions.nameOf}
+              isDown={isDown}
+              tour={TUT.SCENE_STRIP}
+            />
+          </div>
+        )}
+        {showSheet && (
+          <section className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS}>
+            {unit && (
+              <div className={styles.focusHead}>
+                {looking ? (
+                  <>
+                    <Tag dim>Not their turn</Tag>
+                    <span className={styles.grow} />
+                    <Button size="sm" onClick={() => setFocus(null)}>{`Back to ${turnUnit.name}`}</Button>
+                  </>
+                ) : <Tag tone="accent">Their turn</Tag>}
+              </div>
+            )}
+            {center}
+            {phone && waiting.length > 0 && (
+              <div className={styles.waitPhone}>
+                <span className={styles.waitTitle}>Not in the fight yet</span>
+                {waiting.map((g) => (
+                  <div key={g.id} className={styles.waitRow}>
+                    <span>{g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}</span>
+                    <Button size="sm" variant="primary" onClick={() => actions.joinCombat(g)}>Join combat</Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+        {showLog && (
+          <aside className={styles.logZone}>
+            <SceneLog play={doc} actions={actions} />
+          </aside>
+        )}
+      </div>
+      <SceneOverlays actions={actions} />
+    </div>
+  );
+}

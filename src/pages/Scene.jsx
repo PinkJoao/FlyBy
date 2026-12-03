@@ -25,6 +25,8 @@
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 //   - O tour `scene-build` começa aqui; o `scene-play` no ScenePlayView, só com o log e o elenco carregados (antes,
 //     o tour media os tiles ainda sem a página de jogo e acendia o lugar errado, DDL-0371).
+//   - O combate tem a página dele (`.../combat`, pages/Combat.jsx, DDL-0407): o ScenePlayView a abre (`onCombat`) e a volta
+//     do resumo do fim traz `state.tab` (a aba Treasure), que vira a aba inicial (`initialTab`).
 //   - O menu sanduíche (AdventureMenu, DDL-0367) traz o apagar da cena e os itens de sempre.
 //   - Os hooks do jogo (useScenePlay, useSceneCast, useSceneActions) rodam também em Build, antes dos
 //     retornos antecipados: a ordem dos hooks não pode mudar com o modo.
@@ -64,7 +66,7 @@ const TABS = ['Setting', 'Cast', 'Secrets', 'Hazards', 'Treasure'];
 
 export default function Scene() {
   const { id, sid } = useParams();
-  const { pathname } = useLocation();
+  const { pathname, state: navState } = useLocation();
   const navigate = useNavigate();
   const play = pathname.includes('/play/');
   const experimental = useSettingsStore((s) => s.experimental);
@@ -215,6 +217,8 @@ export default function Scene() {
           actions={actions}
           onOpen={(g) => navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`)}
           onFocus={(focus) => saveNow({ focus })}
+          onCombat={() => navigate(`/adventure/${id}/play/scene/${sid}/combat`)}
+          initialTab={navState?.tab ?? null}
         />
       ) : (
         <>

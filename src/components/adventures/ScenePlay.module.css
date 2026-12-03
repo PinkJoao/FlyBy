@@ -6,13 +6,11 @@
  *   (Os tiles são os do jogador: PlayTiles com o CSS da ficha, DDL-0372.)
  *   .strip, .stripItem, .stripTurn, .stripSelected, .stripDown, .stripInit, .stripName, .stripLine: a faixa de
  *     iniciativa (InitiativeStrip). .stripHp, .stripBars, .stripBar, .barOk, .barMid, .barLow, .stripDot: as barras de
- *     PV e o ponto de condição da faixa da aba Turn (DDL-0388).
+ *     PV e o ponto de condição da faixa com PV (DDL-0388; no celular, na página de combate, DDL-0407).
  *   .saveRow, .damageLine, .damageTop, .typeMenu, .preview, .previewLine: o turno do jogador (PlayerActionPanel,
  *     DDL-0394): a CD com o sucesso, cada linha de dano (o tipo numa lista suspensa, DDL-0395) e a prévia.
  *   .econGrid, .econBtn: os quatro botões do turno (EconomyButtons, DDL-0394, DDL-0403), cada um com a cor do gasto (o --econ
  *     do econ.module.css; a ação livre fica no cinza).
- *   .turn, .turnCard, .turnActive, .turnHead, .turnRow, .turnName, .waitList: a aba Turn (TurnTab, DDL-0388): a coluna, o cartão de
- *     cada lugar (o do centro com a borda de accent), a cabeça dos cartões de jogador e de espera, a lista de espera.
  *   .panel: o conteúdo das abas.
  *   .combatants, .combatant, .combatantTurn, .combatantDown, .initBadge, .combatantInfo,
  *     .combatantName, .ac: a lista dos combatentes.
@@ -194,41 +192,6 @@
   color: var(--text);
 }
 
-.turnHead button.initBadge {
-  background: none;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.turn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.turnCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-layer);
-  background: var(--bg);
-  opacity: 0.55;
-  transition: opacity 0.32s ease, border-color 0.2s ease;
-}
-.turnActive {
-  opacity: 1;
-  border-color: var(--accent-border);
-}
-
-.turnHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .econGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -247,32 +210,6 @@
 .econBtn :global(svg) {
   flex: none;
   color: var(--econ, var(--text-muted));
-}
-
-.turnRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.turnName {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-h);
-  font-size: var(--fs-title);
-  font-weight: 600;
-}
-
-.waitList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.waitList .rowActions {
-  padding: 0;
 }
 
 .panel {

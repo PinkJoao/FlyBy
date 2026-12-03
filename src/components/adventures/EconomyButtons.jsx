@@ -9,7 +9,7 @@
 //   EconomyButtons(props): a grade. `onPick(economy)`.
 //
 // DECISÕES E ARMADILHAS
-//   - Uma peça só no cartão do jogador da aba Turn e no painel do jogador (DDL-0403): os dois lugares abriam o turno de
+//   - Uma peça só no cartão do jogador da página de combate (DDL-0407) e no painel do jogador (DDL-0403): os dois lugares abriam o turno de
 //     jeitos diferentes até o painel deixar o compositor antigo.
 // -----------------------------------------------------------------------------
 

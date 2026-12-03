@@ -1,0 +1,228 @@
+/* =============================================================================
+ * Combat.module.css: a página de combate de uma cena (o painel de combate do mestre, DDL-0407)
+ * =============================================================================
+ * CLASSES
+ *   .page, .fixed: a página; a partir de 761 px (.fixed) ela tem a altura da tela e cada zona rola sozinha, como o
+ *     painel seletor; no celular a página rola inteira.
+ *   .top, .title, .titleMain, .titleSub, .chips, .grow, .keep: a linha de cima (.keep: o que não encolhe) (o voltar, o título, a rodada, os lembretes,
+ *     o histórico no laptop e no celular, Next turn, o menu).
+ *   .chipRow: os lembretes no celular, numa linha embaixo da de cima.
+ *   .zones3, .zones2, .zones1: as zonas (lista, ficha, histórico; lista e ficha; só a ficha).
+ *   .listZone, .center, .logZone: as zonas, com a borda entre elas.
+ *   .focusHead: o topo do centro ("Their turn", ou "Not their turn" com "Back to <quem age>").
+ *   .player, .playerHead, .ini, .playerName: o cartão do jogador.
+ *   .waitPhone, .waitTitle, .waitRow: "Not in the fight yet" no celular, embaixo da ficha.
+ *   .muted: as linhas de apoio.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As larguras das zonas são as do mockup do DDL-0406 (280 e 340 px) e o corte é o WIDE (1140 px, src/breakpoints.js).
+ *   - A altura da página é a do `.main` do app (100%): as zonas rolam por dentro, a página não.
+ * -------------------------------------------------------------------------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-5);
+  box-sizing: border-box;
+}
+
+.fixed {
+  height: 100%;
+  padding-bottom: var(--space-3);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.titleMain {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  color: var(--text-h);
+  line-height: 1.15;
+}
+
+.titleSub {
+  font-size: var(--fs-meta);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.grow {
+  flex: 1;
+}
+
+.keep {
+  flex: none;
+  display: inline-flex;
+}
+
+.chipRow {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.zones3,
+.zones2,
+.zones1 {
+  display: grid;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-layer);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.zones3 {
+  flex: 1;
+  grid-template-columns: 280px minmax(0, 1fr) 340px;
+}
+
+.zones2 {
+  flex: 1;
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+
+.zones1 {
+  grid-template-columns: minmax(0, 1fr);
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.listZone,
+.center,
+.logZone {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.listZone {
+  border-right: 1px solid var(--border);
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.zones1 .center {
+  padding: 0;
+  overflow: visible;
+}
+
+.logZone {
+  border-left: 1px solid var(--border);
+  padding: var(--space-3);
+}
+
+.zones2 .logZone {
+  border-left: none;
+}
+
+.zones1 .logZone {
+  border: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.focusHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+}
+
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.playerHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ini {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text-h);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  cursor: pointer;
+}
+
+.ini:hover {
+  border-color: var(--accent-border);
+}
+
+.playerName {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-title);
+  color: var(--text-h);
+}
+
+.waitPhone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-field);
+}
+
+.waitTitle {
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.waitRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.muted {
+  color: var(--text);
+  font-size: var(--fs-meta);
+}

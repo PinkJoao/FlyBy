@@ -26,7 +26,7 @@
 //     `play-tab-spells`, `play-tab-inventory`, na 1a abertura de cada aba), `play-combat` (no 1o combate, sobre a
 //     barra que só existe então), `play-summons` (na 1a abertura da aba Summons) e `play-form` (na 1a forma), DDL-0196.
 //   - O FlyBy do mestre (DDL-0371): `adventure` (na 1a aventura aberta), `scene-build` e `scene-play` (na 1a cena em
-//     cada modo), `scene-combat` (no 1o combate de uma cena), `creature-play` e `creature-edit` (na 1a ficha de criatura
+//     cada modo), `scene-combat` (na 1a abertura da página de combate, DDL-0407), `creature-play` e `creature-edit` (na 1a ficha de criatura
 //     em cada modo). Ficam atrás de "Features in development" com o módulo.
 //   - No mobile o tour do seletor ABRE a gaveta e a tela de detalhe
 //     (`mobileAction`) e as fecha ao avançar e terminar; por isso a âncora é o
@@ -604,21 +604,20 @@ const sceneCombat = {
     {
       anchor: TUT.SCENE_STRIP,
       title: 'Initiative',
-      body: 'The order of the fight, with the hit points of each monster. The one whose turn it is stands out; tap anyone to look at their card.',
+      body: 'The order of the fight, with the hit points of each monster. Whose turn it is stands out; tap anyone to look at them. Groups that are not in the fight yet wait at the end, with Join combat.',
       placement: 'bottom',
     },
     {
       anchor: TUT.SCENE_TURN_CARDS,
-      title: 'One card per turn',
-      body: 'The card in the middle is whose turn it is. A monster opens on its actions; a player logs what they did, with the targets, their AC and hit points, the save and the damage. Swipe to look at another card: the turn does not change.',
+      title: 'Who you are looking at',
+      body: 'A monster opens on its actions; a player has the four turn buttons, each one logs what they did, with the targets, their AC and hit points, the save and the damage. Looking at someone else does not change the turn: Back to brings you to whose turn it is.',
       placement: 'top',
     },
     {
       anchor: TUT.SCENE_TURN_POD,
-      optional: true,
       title: 'Next turn',
-      body: 'Next turn passes the turn: recharges roll, legendary actions and reactions come back. Reminders of what happens off the turn show beside it. End combat shows a summary: who fell, the XP and the hit points of the NPCs.',
-      placement: 'top',
+      body: 'Next turn passes the turn: recharges roll, legendary actions and reactions come back. Reminders of what happens off the turn show beside it. End combat is in the menu: a summary of who fell, the XP and the hit points of the NPCs.',
+      placement: 'bottom',
     },
   ],
 };

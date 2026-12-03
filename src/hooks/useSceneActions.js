@@ -35,7 +35,7 @@
 //   - Uma magia do monstro tem a chave `membro|spell-<grupo>:<i>` (DDL-0379): o onDamage a acha no creatureSpells (com o
 //     db), e o card do Cast de uma magia de dano sem ataque ganha "Roll damage".
 //   - O painel do jogador (openPlayer) é a iniciativa e os botões do turno (DDL-0403): o gasto escolhido abre a mesma
-//     janela por etapas do cartão da aba Turn (logPlayerAction), que recebe o próprio objeto de ações (`api`).
+//     janela por etapas do cartão do jogador da página de combate (logPlayerAction), que recebe o próprio objeto de ações (`api`).
 //   - O efeito do "Log what they did" (DDL-0380) vira o modificador do jogo pelo mesmo caminho do "Add effect" da ficha
 //     (effectModifier: o curado da magia, ou o efeito próprio preenchido com o nome e as rodadas).
 //   - O Multiattack (DDL-0383): rollMultiattack pergunta a forma quando há mais de uma (o `ask` com a escolha), abre
@@ -62,6 +62,7 @@
 //     scope, draft }) e volta com o rascunho; uma fonte escolhida entra por withPicked (a do glossário e Custom perguntam o
 //     jeito). O gasto vai no `economy` do evento, que o rótulo diz.
 //   - O membro é `<grupo>#<n>`: o grupo sai da chave do membro, nunca de um nome.
+//   - startCombat resolve `true` quando o combate começou (a cena então abre a página de combate, DDL-0407).
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
 
@@ -126,9 +127,10 @@ export default function useSceneActions({ play, cast }) {
     const players = cast.groups.filter((g) => g.kind === 'player');
     const creatures = cast.groups.filter((g) => g.kind !== 'player' && g.members.length);
     const res = await askStartCombat({ players: players.map((p) => ({ id: p.id, name: p.name })), creatures: creatures.map((g) => ({ id: g.id, name: g.name })) });
-    if (!res) return;
+    if (!res) return false;
     const marks = Object.fromEntries(cast.groups.filter((g) => g.members.length).map((g) => [g.id, memberView(state, g.members[0], g.max)]));
     play.record(startCombatEvent({ state, groups: cast.groups, bonus: cast.bonus, marks, players: res.players, waiting: res.waiting ?? [] }));
+    return true;
   };
 
   /** Um grupo que não está na ordem entra no combate: rola, diz um número ou toma a iniciativa (e o lugar) de outro. */

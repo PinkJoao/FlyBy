@@ -15,15 +15,10 @@
 //
 // FUNÇÕES
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
-//   TurnFloat(props), TurnDock(props): só os comandos de turno, para a cena do mestre (DDL-0369): fixos
-//     no celular, na base da coluna do log no desktop. `back` ({ label, onClick }) põe "Back to <da vez>" ao
-//     lado, quando a aba Turn espia outro cartão (DDL-0388), como um pod que é ele mesmo o botão (BackPod): o dock não
-//     recebe toque fora deles. `reminders`
-//     ([{ key, label, onClick }]) são os Chips do que lembrar fora da vez (DDL-0391): na coluna da esquerda no celular, numa
-//     linha em cima do dock no desktop.
-//   CombatReturn(props): fora da cena, o pod com a rodada e "Back to combat", que leva de volta à aba Turn (DDL-0388).
-//   BackPod(props): o "Back to ..." (o pod inteiro é o botão, com a seta e o nome cortado com reticências).
-//   TurnButtons(props): Next turn e End combat, nos dois lugares.
+//   CombatReturn(props): fora da página de combate (a cena, a aventura, a ficha da criatura), o pod com a rodada e "Back to
+//     combat", que leva de volta a ela (DDL-0388, DDL-0407).
+//   TurnButtons(props): Next turn e End combat, nos dois lugares. (Os comandos de turno da cena do mestre, TurnFloat e
+//     TurnDock, saíram com a página de combate, DDL-0407: lá eles moram na linha de cima.)
 //   SummonsLine(props): "Then: ..." com os summons ativos e a regra de turno de cada um.
 //   SLOTS: os três gastos, com o rótulo e o ícone; `available` diz quais ainda dão.
 //
@@ -38,12 +33,11 @@
 //   - O CombatFloat vai por PORTAL para o body: dentro da página, um ancestral com
 //     transform (o FLIP da troca de modo, o deslize das abas) prenderia o fixed.
 //   - Sem o tracker de iniciativa: o card de iniciativa já mostra.
-//   - Voltar é o próprio pod (BackPod, CombatReturn), nunca um Button dentro de um pod: o botão quadrado com borda dentro
+//   - Voltar é o próprio pod (CombatReturn), nunca um Button dentro de um pod: o botão quadrado com borda dentro
 //     da pílula com borda dava duas molduras e dois raios (DDL-0393).
 // -----------------------------------------------------------------------------
 
 import { createPortal } from 'react-dom';
-import Chip from '../common/Chip';
 import Icon from '../common/Icon';
 import styles from './CombatControls.module.css';
 
@@ -117,30 +111,6 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
 }
 
 /**
- * Só a coluna da direita (a rodada, a próxima vez e encerrar), fixa na tela: a cena do mestre (DDL-0369),
- * que não tem gastos de turno próprios.
- * @param {{ round: number, onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null,
- *   reminders?: { key: string, label: string, onClick: Function }[], dataTour?: string }} props
- */
-export function TurnFloat({ round, onNextTurn, onEndCombat, back = null, reminders = [], dataTour }) {
-  return createPortal(
-    <>
-      {(back || reminders.length > 0) && (
-        <div className={`${styles.float} ${styles.left} ${styles.reminders} motion-page`}>
-          {reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>)}
-          {back && <BackPod {...back} />}
-        </div>
-      )}
-      <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`} data-tour={dataTour}>
-        <RoundBadge round={round} compact />
-        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
-      </div>
-    </>,
-    document.body,
-  );
-}
-
-/**
  * Fora da cena, um combate em curso: a rodada e "Back to combat" (DDL-0388).
  * @param {{ round: number, label: string, onClick: Function }} props
  */
@@ -151,37 +121,6 @@ export function CombatReturn({ round, label, onClick }) {
       <span className={styles.backLabel}>Back to combat</span>
     </button>,
     document.body,
-  );
-}
-
-/** "Back to ...": o pod inteiro é o botão. */
-function BackPod({ label, onClick }) {
-  return (
-    <button type="button" className={`${styles.pod} ${styles.backPod}`} onClick={onClick} title={label}>
-      <Icon name="chevronLeft" />
-      <span className={styles.backLabel}>{label}</span>
-    </button>
-  );
-}
-
-/**
- * No desktop, na cena do mestre: só o painel de turno, na base da coluna do log (DDL-0369).
- * @param {{ onNextTurn: Function, onEndCombat: Function, back?: { label: string, onClick: Function }|null,
- *   reminders?: { key: string, label: string, onClick: Function }[], dataTour?: string }} props
- */
-export function TurnDock({ onNextTurn, onEndCombat, back = null, reminders = [], dataTour }) {
-  return (
-    <div className={reminders.length ? `${styles.dock} ${styles.dockWrap}` : styles.dock}>
-      {reminders.length > 0 && (
-        <div className={styles.reminderRow}>
-          {reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>)}
-        </div>
-      )}
-      {back ? <BackPod {...back} /> : <span />}
-      <span className={styles.pod} data-tour={dataTour}>
-        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
-      </span>
-    </div>
   );
 }
 

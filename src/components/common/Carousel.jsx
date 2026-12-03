@@ -1,18 +1,18 @@
 // =============================================================================
-// Carousel: o trilho de cartões do app (os seletores e a aba Turn do mestre)
+// Carousel: o trilho de cartões do app (os seletores)
 // =============================================================================
 // O QUE FAZ
 //   Um cartão por vez no centro, os vizinhos espiando nas bordas, e a navegação: deslizar,
 //   as setas, as teclas e o toque num vizinho (que o traz ao centro). Quem chama desenha cada
 //   vaga (`renderSlot(i, active)`) e guarda o índice (`index`, `onIndex`). Saiu do
-//   SelectorCarousel (DDL-0388) para a aba Turn da cena usar o MESMO carrossel (regra do
+//   SelectorCarousel (DDL-0388) para a aba Turn da cena usar o MESMO carrossel (a aba saiu com a página de combate, DDL-0407) (regra do
 //   DDL-0197: uma peça por tipo de controle).
 //
 // FUNÇÕES
 //   Carousel(props): o carrossel. `count`, `index`, `onIndex`, `renderSlot(i, active)`,
 //     `slotKey(i)`, `label` (o aria-label), `coverLabel(i)` (o do toque num vizinho), `near` (quantos
 //     vizinhos são desenhados de cada lado), `fit` ('fill': as vagas ocupam a altura dada, o seletor;
-//     'content': a altura é a do cartão do centro, a aba Turn), `arrows`, `className`.
+//     'content': a altura é a do cartão do centro), `arrows`, `className`.
 //   ownSwipe(target): se o gesto começou num lugar que rola de lado ou num campo (o deslize é dele).
 //
 // DECISÕES E ARMADILHAS

@@ -8,7 +8,7 @@
 //     vazio para "Roll for them", um d20 puro); os monstros e NPCs rolam sozinhos, menos os marcados "Not in the fight
 //     yet" (reforços, a fase seguinte, DDL-0384). Fecha com { players: { [grupo]: número|null }, waiting: [grupo] }.
 //   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o combate, e os botões
-//     do turno (EconomyButtons, os mesmos do cartão da aba Turn, DDL-0403). Fecha com { initiative } e/ou { economy }: o
+//     do turno (EconomyButtons, os mesmos do cartão do jogador da página de combate, DDL-0403). Fecha com { initiative } e/ou { economy }: o
 //     gasto abre a janela por etapas (PlayerActionPanel) pelo logPlayerAction.
 //   - ApplyPanel: o "Apply to" do dano de um monstro: os alvos, o número (o da rolagem), o tipo e a
 //     salvaguarda de metade. Fecha com { members, amount, type, save }.

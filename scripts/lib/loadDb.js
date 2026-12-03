@@ -9,12 +9,15 @@
 //
 // FUNÇÕES
 //   dataDir(): a pasta `data` do snapshot, ou null.
-//   loadDb(): o compêndio inteiro no formato do db do app (chave -> JSON), pelo mesmo prepareDb do app (DDL-0267).
+//   loadDb(opts): o compêndio inteiro no formato do db do app (chave -> JSON), pelo mesmo prepareDb do app (DDL-0267);
+//     `{ raw: true }` devolve o dado como está nos arquivos (o gerador do pacote do SRD, DDL-0402).
 //   snapshotVersion(): a versão do snapshot local do 5etools (o `version` do package.json dele), ou null.
 //   newer(a, b): a versão `a` é mais nova que `b`?
 //   checkSnapshot(reportPath): avisa quando o relatório já gravado veio de um snapshot MAIS NOVO que o local.
 //
 // DECISÕES E ARMADILHAS
+//   - O gerador do pacote do SRD lê o dado CRU (`raw`): com o `_copy` resolvido, a cópia herda a marca `srd52` do pai e
+//     o Apparatus of the Crab do WoW e as varinhas do AU entravam no pacote (DDL-0402); o app resolve o pacote de novo.
 //   - Arquivo ausente do snapshot é tolerado: a chave fica de fora e o engine
 //     degrada com elegância.
 //   - O snapshot é git-ignored, então cada aparelho tem o seu (DDL-0273): este PC media com o 2.31.0 de julho e a
@@ -70,7 +73,7 @@ export function checkSnapshot(reportPath) {
 }
 
 /** O compêndio inteiro no formato do db do app. */
-export function loadDb() {
+export function loadDb({ raw = false } = {}) {
   const dir = dataDir();
   if (!dir) throw new Error('Pasta local do 5etools não encontrada (./DnD Source Material).');
   const db = {};
@@ -81,5 +84,5 @@ export function loadDb() {
       /* arquivo fora do snapshot local: o engine tolera a chave ausente */
     }
   }
-  return prepareDb(db);
+  return raw ? db : prepareDb(db);
 }

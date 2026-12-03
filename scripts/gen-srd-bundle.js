@@ -16,7 +16,7 @@
 //     SRD 5.1 (SRD51_PACKS, os sem sufixo), já normalizado para comparação, o
 //     nome de cada documento e, à parte, o de cada página do texto de regras.
 //   srdBestiary(): as criaturas do bestiário local, para o filtro `srd52` (S0 do
-//     plano de summons, DDL-0189: as 335 criaturas do SRD 5.2 vão no pacote). Sai a
+//     plano de summons, DDL-0189: as 336 criaturas do SRD 5.2 vão no pacote). Sai a
 //     metadata de apresentação (token, som, arte alternativa, `_versions`) e o
 //     ambiente fica só com a categoria: "planar, feywild" vira "planar" (o
 //     plano do cenário não é texto do SRD).
@@ -231,7 +231,7 @@ function renamesModule(map) {
 
 function main() {
   if (!existsSync(PACKS)) throw new Error('Packs do dnd5e não encontrados (./DnD Source Material).');
-  const full = loadDb();
+  const full = loadDb({ raw: true });
   full.bestiary = { monster: srdBestiary() };
   const { bundle, report } = buildSrdBundle(full, {
     textFixes: TEXT_FIXES, extraRenames: EXTRA_RENAMES, legacy: SRD51_EXTRAS, unflagged: SRD52_UNFLAGGED,

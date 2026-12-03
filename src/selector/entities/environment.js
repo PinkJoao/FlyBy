@@ -14,9 +14,8 @@
 //   - As regras vêm por uma lista FECHADA de nomes (RULES): o `variantrules.json` tem centenas de regras, e só estas
 //     descrevem um lugar. Os perigos vêm todos (o arquivo só tem perigos e armadilhas; as armadilhas ficam fora: são
 //     de um ponto, não da cena).
-//   - O `trapshazards.json` entrou no manifesto com este passo (DDL-0381). Com o SRD embutido, os 14 perigos que o
-//     SRD 5.2 publica chegam quando o pacote for regerado numa cópia do 5etools em dia; até lá, só com a fonte do
-//     5e.tools (a lista mostra as regras da luz e do terreno, que já estão no pacote).
+//   - O `trapshazards.json` entrou no manifesto com este passo (DDL-0381) e no pacote do SRD embutido com o DDL-0402:
+//     só com o SRD, a lista tem os 14 perigos que o SRD 5.2 publica, mais as regras da luz e do terreno.
 //   - A linha curta (NOTES) resume o texto da própria regra (ex.: "You have the Blinded condition while trying to see
 //     something in a Heavily Obscured space"); o texto inteiro abre no toque.
 //   - A lista é calculada uma vez por db (CACHE), como a das condições.

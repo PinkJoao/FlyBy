@@ -2,7 +2,7 @@
 // creature.test: a entity das criaturas sobre o pacote do SRD
 // =============================================================================
 // O QUE FAZ
-//   Prova a entity no pacote embutido (as 335 criaturas do SRD 5.2): a lista, os
+//   Prova a entity no pacote embutido (as 336 criaturas do SRD 5.2): a lista, os
 //   textos de ND, CA, PV e deslocamento, e os filtros derivados.
 //
 // FUNÇÕES
@@ -19,8 +19,8 @@ import { bestiaryFromDb } from '../../data/bestiary';
 
 describe('creature entity (DDL-0189)', () => {
   const list = creatureEntity.list(bundle);
-  it('o pacote do SRD traz as 335 criaturas', () => {
-    expect(bestiaryFromDb(bundle)).toHaveLength(335);
+  it('o pacote do SRD traz as 336 criaturas', () => {
+    expect(bestiaryFromDb(bundle)).toHaveLength(336);
     expect(list.length).toBeGreaterThan(300);
   });
   it('lê ND, tipo, CA, PV e deslocamento do lobo', () => {

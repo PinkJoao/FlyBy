@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Prova o leitor nas formas do `trapshazards.json` (o Poisoned Needle e o Falling Net do XDMG, o Falling do XPHB):
-//   Spot, Disarm só em armadilha e só na seção "Detect and Disarm", a salvaguarda, o dano, e as seções de fora.
+//   Spot, Disarm só em armadilha e só na seção "Detect and Disarm", a salvaguarda, o dano, e as seções de fora; e o
+//   pacote do SRD embutido com as 8 armadilhas e os 14 perigos do SRD 5.2, lidos pelo mesmo leitor (DDL-0402).
 //
 // FUNÇÕES
 //   (só os testes)
@@ -14,6 +15,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { hazardRules, sectionsOf } from './hazards';
+import bundle from '../data/srdBundle.json';
 
 const needle = {
   name: 'Poisoned Needle',
@@ -61,5 +63,24 @@ describe('hazardRules', () => {
 
   it('splits the text by section', () => {
     expect(sectionsOf(needle.entries).map((s) => s.name)).toEqual(['', 'Detect and Disarm', 'At Higher Levels']);
+  });
+});
+
+describe('the embedded SRD (DDL-0402)', () => {
+  const { trap, hazard } = bundle.trapshazards;
+
+  it('carries the 8 traps and 14 hazards of the SRD 5.2, nothing else', () => {
+    expect(trap).toHaveLength(8);
+    expect(hazard).toHaveLength(14);
+    expect(new Set([...trap, ...hazard].map((e) => e.source))).toEqual(new Set(['XDMG', 'XPHB']));
+  });
+
+  it('every trap has a spot check, and the numbers come from the text', () => {
+    for (const t of trap) expect(hazardRules(t).spot, t.name).not.toBeNull();
+    expect(hazardRules(trap.find((t) => t.name === 'Poisoned Needle'))).toMatchObject({
+      disarm: { skill: 'Sleight of Hand', dc: 15 },
+      save: { ability: 'Constitution', dc: 11 },
+    });
+    expect(hazardRules(trap.find((t) => t.name === 'Spiked Pit')).damage).toHaveLength(2);
   });
 });

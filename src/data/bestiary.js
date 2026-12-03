@@ -4,7 +4,7 @@
 // O QUE FAZ
 //   O bestiário não entra no manifesto do compêndio (4.528 criaturas, 12 MB em 107
 //   arquivos): só a ficha que precisa de uma criatura (um summon, o Wild Shape, o
-//   FlyBy do mestre) o pede. Na fonte SRD as 335 criaturas do SRD 5.2 já vêm no
+//   FlyBy do mestre) o pede. Na fonte SRD as 336 criaturas do SRD 5.2 já vêm no
 //   pacote embutido (`db.bestiary`); na fonte configurada, a primeira chamada
 //   baixa o `bestiary/index.json` e todos os arquivos listados nele, junta as
 //   criaturas e guarda no aparelho. Plano: docs/SUMMONS-TRANSFORMATIONS-PLAN.md

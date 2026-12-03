@@ -12,8 +12,8 @@
 // DECISÕES E ARMADILHAS
 //   - Irmã da entity environment (as condições da cena), que lista só os perigos: aqui entram também as armadilhas, que
 //     são de um ponto e por isso não são condição da cena inteira.
-//   - Com o SRD embutido, os perigos e as armadilhas chegam quando o pacote for regerado numa cópia do 5etools em dia
-//     (DDL-0381); até lá, só com a fonte do 5e.tools. A aba Hazards diz isso na dica do botão desligado.
+//   - O SRD embutido traz as 8 armadilhas e os 14 perigos do SRD 5.2 (DDL-0402); a fonte do 5e.tools traz o resto. Um
+//     dado sem o arquivo (um cache antigo) deixa a lista vazia, e a aba Hazards diz isso na dica do botão desligado.
 //   - A lista é calculada uma vez por db (CACHE).
 // -----------------------------------------------------------------------------
 

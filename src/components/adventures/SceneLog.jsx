@@ -7,7 +7,8 @@
 //   um monstro ganham o "Apply to" e os de ataque o "Roll damage" (DM-DESIGN-PROPOSAL §4.5).
 //
 // FUNÇÕES
-//   SceneLog({ play, actions, title, foot }): o log; `foot` vai no fim (o TurnDock no desktop).
+//   SceneLog({ play, actions, title }): o log; `title` null tira o título (a gaveta do histórico da página de combate
+//     no celular já tem o dela, DDL-0408), e ficam a rodada, desfazer e refazer.
 //
 // DECISÕES E ARMADILHAS
 //   - Sem "limpar o histórico": o log fica com a cena, para a próxima sessão lembrar (§4.5).
@@ -22,9 +23,9 @@ import scene from './ScenePlay.module.css';
 
 /**
  * O log da cena, com desfazer e refazer.
- * @param {{ play: object, actions: object, title?: string, foot?: any }} props
+ * @param {{ play: object, actions: object, title?: string|null }} props
  */
-export default function SceneLog({ play, actions, title = 'History', foot = null }) {
+export default function SceneLog({ play, actions, title = 'History' }) {
   const { doc, state } = play;
   if (!doc) return null;
   const last = doc.events[doc.cursor - 1];
@@ -33,7 +34,7 @@ export default function SceneLog({ play, actions, title = 'History', foot = null
     <section className={scene.log}>
       <div className={styles.historyHead}>
         <span className={styles.historyTitle}>
-          <h2 className={styles.heading}>{title}</h2>
+          {title && <h2 className={styles.heading}>{title}</h2>}
           {state?.combat.on && <RoundBadge round={state.combat.round} />}
         </span>
         <span className={styles.historyActions}>
@@ -50,7 +51,6 @@ export default function SceneLog({ play, actions, title = 'History', foot = null
       ) : (
         <p className={scene.muted}>Nothing happened yet. The rolls of the creatures and what you log of the players show here, and you can undo them.</p>
       )}
-      {foot}
     </section>
   );
 }

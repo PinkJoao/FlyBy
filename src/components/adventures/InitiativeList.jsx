@@ -10,7 +10,8 @@
 //
 // FUNÇÕES
 //   InitiativeList(props): a lista. `order` (as unidades), `state`, `turn` (a unidade da vez), `focus` ({ unit, member }),
-//     `onPick(unit, member)`, `waiting` (os grupos fora da ordem), `onJoin(group)`, `nameOf(member)`, `isDown(unit)`, `tour`.
+//     `onPick(unit, member)`, `waiting` (os grupos fora da ordem), `onJoin(group)`, `nameOf(member)`, `isDown(unit)`, `tour`,
+//     `label` (o nome da navegação: "Initiative list" na gaveta do celular, DDL-0408).
 //   HpBar({ v }): a barra de PV de um membro, com a cor do corte do Bloodied (hpTone).
 //   Marks({ unit, state }): o ponto de condição, "Conc" e "Reaction used" de uma unidade.
 //
@@ -57,11 +58,11 @@ function Marks({ unit, state }) {
  * A lista de iniciativa.
  * @param {{ order: object[], state: object, turn: string|null, focus: { unit: string, member: string|null }|null,
  *   onPick: (unit: object, member: string|null) => void, waiting: object[], onJoin: (group: object) => void,
- *   nameOf: (member: string) => string, isDown: (unit: object) => boolean, tour?: string }} props
+ *   nameOf: (member: string) => string, isDown: (unit: object) => boolean, tour?: string, label?: string }} props
  */
-export default function InitiativeList({ order, state, turn, focus, onPick, waiting, onJoin, nameOf, isDown, tour }) {
+export default function InitiativeList({ order, state, turn, focus, onPick, waiting, onJoin, nameOf, isDown, tour, label = 'Initiative order' }) {
   return (
-    <nav className={styles.list} aria-label="Initiative order" data-tour={tour}>
+    <nav className={styles.list} aria-label={label} data-tour={tour}>
       {order.map((u) => {
         const single = u.kind !== 'player' && u.members.length === 1 ? memberView(state, u.members[0], u.max) : null;
         const group = u.kind !== 'player' && u.members.length > 1;

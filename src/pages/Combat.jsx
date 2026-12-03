@@ -10,11 +10,13 @@
 //     centro (a CreatureSheet no arranjo de turno, ou o cartão do jogador com os quatro botões do turno) e o histórico da
 //     cena (SceneLog) à direita.
 //   - De 761 a 1139 px, a lista e a ficha; o histórico troca de lugar com a ficha pelo botão "History" da linha de cima.
-//   - Até 760 px, a linha de cima sem o título (não cabia com a rodada, History, Next turn e o menu a 375 px), a faixa de iniciativa com o PV (InitiativeStrip) em cima da ficha, os lembretes numa linha, e o mesmo
-//     botão "History". (As gavetas do seletor são a CP2 e a CP4.)
+//   - Até 760 px (a CP2, DDL-0408): a ficha na largura toda; em cima, presos ao rolar, a linha de cima sem o título (o
+//     voltar, a rodada curta, os botões da lista e do histórico, Next turn e o menu), a faixa de iniciativa com o PV
+//     (InitiativeStrip) e os lembretes numa linha. A lista completa (os membros, quem está de fora com o "Join combat") e
+//     o histórico abrem na gaveta de baixo do app (PreviewLayer `drawer`: o puxador, arrastar para fechar).
 //
 // FUNÇÕES
-//   Combat(): a página. Por dentro: pick(unit, member) (o foco), endCombat() (o resumo e a volta à cena, na aba
+//   Combat(): a página. Por dentro: pick(unit, member) (o foco), list(inDrawer) (a lista, na zona ou na gaveta), endCombat() (o resumo e a volta à cena, na aba
 //     Treasure quando o mestre pede), nextTurn(), isDown(unit).
 //   PlayerFocus(props): o cartão do jogador no centro: a iniciativa (o toque abre o painel dele), a concentração em Chip
 //     (o X acaba com ela e com o que ela sustentava) e os quatro botões do turno (EconomyButtons, a janela por etapas).
@@ -27,6 +29,10 @@
 //     nessa aba). Desfazer o "Combat starts" também volta à cena.
 //   - Os hooks do jogo (useScenePlay, useSceneCast, useSceneActions) rodam antes dos retornos antecipados, como na cena.
 //   - A ficha do centro leva a chave da unidade e do membro: trocar de ator remonta a ficha no membro certo.
+//   - As duas gavetas do celular são a gaveta de baixo do app (a do detalhe do seletor), não uma de lado: a dos filtros do
+//     seletor no celular também sobe de baixo. Escolher alguém na gaveta da lista fecha a gaveta e mostra a ficha; o botão da
+//     lista leva o número de quem ainda não entrou (a faixa não mostra os de fora). A lista da gaveta se chama "Initiative
+//     list": a faixa continua na página como "Initiative order".
 //   - O tour `scene-combat` começa aqui (a lista, a ficha, o Next turn), não mais na cena.
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 // -----------------------------------------------------------------------------
@@ -36,6 +42,8 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import Button from '../components/common/Button';
 import Chip from '../components/common/Chip';
+import Icon from '../components/common/Icon';
+import PreviewLayer from '../components/common/PreviewLayer';
 import Tag from '../components/common/Tag';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import CreatureSheet from '../components/adventures/CreatureSheet';
@@ -96,6 +104,7 @@ export default function Combat() {
   const [focus, setFocus] = useState(null);
   const [view, setView] = useState('sheet');
   const [ending, setEnding] = useState(false);
+  const [drawer, setDrawer] = useState(null);
 
   useEffect(() => {
     if (!loaded) load();
@@ -182,55 +191,75 @@ export default function Combat() {
       : group?.stats ? <CreatureSheet key={`${unit.id}|${member ?? ''}`} layout="turn" group={group} initialMember={at} play={doc} actions={actions} />
         : <p className={styles.muted}>{unit.name} is not in the current game data.</p>;
   const chips = reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
-  const showSheet = wide || view === 'sheet';
-  const showLog = wide || view === 'history';
+  const showSheet = phone || wide || view === 'sheet';
+  const showLog = wide || (!phone && view === 'history');
+  /** A lista de iniciativa (na zona da esquerda, ou na gaveta do celular, que fecha ao escolher). */
+  const list = (inDrawer) => (
+    <InitiativeList
+      order={order}
+      state={state}
+      turn={state.combat.turn}
+      focus={unit ? { unit: unit.id, member } : null}
+      onPick={(u, m) => {
+        pick(u, m);
+        if (inDrawer) setDrawer(null);
+      }}
+      waiting={waiting}
+      onJoin={actions.joinCombat}
+      nameOf={actions.nameOf}
+      isDown={isDown}
+      label={inDrawer ? 'Initiative list' : 'Initiative order'}
+      tour={inDrawer ? undefined : TUT.SCENE_STRIP}
+    />
+  );
+
+  const top = (
+    <header className={styles.top}>
+      <BackButton to={scenePath} label="scene" />
+      {!phone && (
+        <span className={styles.title}>
+          <span className={styles.titleMain}>Combat</span>
+          <span className={styles.titleSub}>{scene.name || 'Untitled scene'}</span>
+        </span>
+      )}
+      <span className={styles.keep}><RoundBadge round={state.combat.round} compact={phone} /></span>
+      {!phone && <span className={styles.chips} data-wheel-x>{chips}</span>}
+      {phone && <span className={styles.grow} />}
+      {phone && (
+        <>
+          <Button icon className={styles.withBadge} onClick={() => setDrawer('list')} aria-label="Initiative list" title={waiting.length ? `Initiative list (${waiting.length} not in the fight yet)` : 'Initiative list'}>
+            <Icon name="viewList" />
+            {waiting.length > 0 && <span className={styles.badge} aria-hidden="true">{waiting.length}</span>}
+          </Button>
+          <Button icon onClick={() => setDrawer('history')} aria-label="History" title="History">
+            <Icon name="history" />
+          </Button>
+        </>
+      )}
+      {!phone && !wide && (
+        <Button size="sm" onClick={() => setView(view === 'history' ? 'sheet' : 'history')} aria-pressed={view === 'history'}>
+          {view === 'history' ? 'Sheet' : 'History'}
+        </Button>
+      )}
+      <span className={styles.keep} data-tour={TUT.SCENE_TURN_POD}>
+        <Button variant="primary" size="sm" onClick={nextTurn}>Next turn</Button>
+      </span>
+      <AdventureMenu items={[{ label: 'End combat', sub: 'A summary: who fell, the XP and the hit points of the NPCs', onClick: endCombat }]} />
+    </header>
+  );
 
   return (
     <div className={`${styles.page} ${phone ? '' : styles.fixed} motion-page`}>
-      <header className={styles.top}>
-        <BackButton to={scenePath} label="scene" />
-        {!phone && (
-          <span className={styles.title}>
-            <span className={styles.titleMain}>Combat</span>
-            <span className={styles.titleSub}>{scene.name || 'Untitled scene'}</span>
-          </span>
-        )}
-        <span className={styles.keep}><RoundBadge round={state.combat.round} /></span>
-        {!phone && <span className={styles.chips} data-wheel-x>{chips}</span>}
-        {phone && <span className={styles.grow} />}
-        {!wide && (
-          <Button size="sm" onClick={() => setView(view === 'history' ? 'sheet' : 'history')} aria-pressed={view === 'history'}>
-            {view === 'history' ? 'Sheet' : 'History'}
-          </Button>
-        )}
-        <span className={styles.keep} data-tour={TUT.SCENE_TURN_POD}>
-          <Button variant="primary" size="sm" onClick={nextTurn}>Next turn</Button>
-        </span>
-        <AdventureMenu items={[{ label: 'End combat', sub: 'A summary: who fell, the XP and the hit points of the NPCs', onClick: endCombat }]} />
-      </header>
-
-      {phone && chips.length > 0 && <div className={styles.chipRow} data-wheel-x>{chips}</div>}
-      {phone && (
-        <InitiativeStrip order={order} state={state} turn={state.combat.turn} selected={looking ? unit.id : null} isDown={isDown} onPick={(u) => pick(u)} tour={TUT.SCENE_STRIP} hp />
-      )}
+      {phone ? (
+        <div className={styles.phoneHead}>
+          {top}
+          <InitiativeStrip order={order} state={state} turn={state.combat.turn} selected={looking ? unit.id : null} isDown={isDown} onPick={(u) => pick(u)} tour={TUT.SCENE_STRIP} hp />
+          {chips.length > 0 && <div className={styles.chipRow} data-wheel-x>{chips}</div>}
+        </div>
+      ) : top}
 
       <div className={wide ? styles.zones3 : phone ? styles.zones1 : styles.zones2}>
-        {!phone && (
-          <div className={styles.listZone}>
-            <InitiativeList
-              order={order}
-              state={state}
-              turn={state.combat.turn}
-              focus={unit ? { unit: unit.id, member } : null}
-              onPick={pick}
-              waiting={waiting}
-              onJoin={actions.joinCombat}
-              nameOf={actions.nameOf}
-              isDown={isDown}
-              tour={TUT.SCENE_STRIP}
-            />
-          </div>
-        )}
+        {!phone && <div className={styles.listZone}>{list(false)}</div>}
         {showSheet && (
           <section className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS}>
             {unit && (
@@ -245,17 +274,6 @@ export default function Combat() {
               </div>
             )}
             {center}
-            {phone && waiting.length > 0 && (
-              <div className={styles.waitPhone}>
-                <span className={styles.waitTitle}>Not in the fight yet</span>
-                {waiting.map((g) => (
-                  <div key={g.id} className={styles.waitRow}>
-                    <span>{g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}</span>
-                    <Button size="sm" variant="primary" onClick={() => actions.joinCombat(g)}>Join combat</Button>
-                  </div>
-                ))}
-              </div>
-            )}
           </section>
         )}
         {showLog && (
@@ -264,6 +282,17 @@ export default function Combat() {
           </aside>
         )}
       </div>
+
+      {phone && drawer === 'list' && (
+        <PreviewLayer drawer title="Initiative" onClose={() => setDrawer(null)}>
+          {list(true)}
+        </PreviewLayer>
+      )}
+      {phone && drawer === 'history' && (
+        <PreviewLayer drawer title="History" onClose={() => setDrawer(null)}>
+          <SceneLog play={doc} actions={actions} title={null} />
+        </PreviewLayer>
+      )}
       <SceneOverlays actions={actions} />
     </div>
   );

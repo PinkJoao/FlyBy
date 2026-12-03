@@ -28,7 +28,8 @@
 //     bestiário com patch, um bloco próprio feito em branco, ou um personagem do lado Characters).
 //   blankNpcBlock(name): o bloco de partida de um NPC em branco (DDL-0377).
 //   createScene(adventureId, opts), migrateScene(raw): uma cena (cenário, imagens,
-//     participantes, itens, os segredos, se já foi jogada, as DM notes da cena), na ordem da aventura.
+//     participantes, itens, os segredos, se já foi jogada, as DM notes da cena, o foco), na ordem da aventura.
+//   SCENE_FOCUS: os focos de uma cena, os três pilares do XPHB (combate, interação social, exploração; DDL-0405).
 //
 // CAMPOS (as regras que o tipo sozinho não diz)
 //   - Adventure.notes são as DM notes, mostradas dentro da aba World (E1, DDL-0362); Adventure.world é o
@@ -338,6 +339,9 @@ function sceneItemOf(i) {
   };
 }
 
+/** Os focos de uma cena (DDL-0405): os três pilares do XPHB; vazio é uma cena sem foco marcado. */
+export const SCENE_FOCUS = ['combat', 'social', 'exploration'];
+
 /**
  * Uma cena nova de uma aventura.
  * @param {string} adventureId
@@ -357,6 +361,7 @@ export function createScene(adventureId, { name = '', order = 0 } = {}) {
     items: [],
     secrets: [],
     hazards: [],
+    focus: '',
   };
 }
 
@@ -378,6 +383,7 @@ export function migrateScene(raw) {
     items: arr(src.items).map(sceneItemOf).filter(Boolean),
     secrets: arr(src.secrets).map(secretOf).filter(Boolean),
     hazards: arr(src.hazards).map(hazardOf).filter(Boolean),
+    focus: SCENE_FOCUS.includes(src.focus) ? src.focus : '',
   };
 }
 

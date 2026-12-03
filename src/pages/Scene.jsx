@@ -214,6 +214,7 @@ export default function Scene() {
           cast={cast}
           actions={actions}
           onOpen={(g) => navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`)}
+          onFocus={(focus) => saveNow({ focus })}
         />
       ) : (
         <>

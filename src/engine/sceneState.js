@@ -71,6 +71,7 @@
 //       hazardResetEvent(opts), hazardRuleLines(hazard): uma armadilha ou um perigo agora, a palavra do estado dele, o card
 //       de notar ou desarmar (com os totais ditos), o do disparo (sozinho ou dentro da rolagem de dano), o de voltar ao
 //       começo, e a linha da salvaguarda (DDL-0400). hazardValue(state, id, patch): o estado dele com o que mudou.
+//       hazardRuleTags(hazard): as etiquetas do que ele tem (Spot, Disarm, a salvaguarda, o dano), da seção e do tile.
 //     sceneClock(state), fmtClock(seconds), clockEvent(opts), effectLeft(state, effect), clockEndOps(state, seconds): o
 //       relógio da cena, o tempo escrito ("1 h 10 min"), o card de avançar o relógio (que encerra os efeitos vencidos), o
 //       que falta de um efeito da cena, e os ops do relógio que anda (DDL-0401).
@@ -557,6 +558,16 @@ export function hazardStatus(state, hazard) {
 }
 
 const hazardValue = (state, id, patch) => ({ spotted: null, disarmed: false, triggered: 0, ...(hazardState(state, id) ?? {}), ...patch });
+
+/** As etiquetas do que a armadilha tem: Spot, Disarm, a salvaguarda e o dano. */
+export function hazardRuleTags(h) {
+  return [
+    ...(h.spot ? [`Spot: ${h.spot.skill} DC ${h.spot.dc}`] : []),
+    ...(h.kind === 'trap' ? [h.disarm ? `Disarm: ${h.disarm.skill} DC ${h.disarm.dc}` : 'Disarm: no check'] : []),
+    ...(h.save ? [`DC ${h.save.dc} ${h.save.ability} save`] : []),
+    ...(h.damage.length ? [h.damage.map((d) => `${d.formula} ${d.type}`).join(' + ')] : []),
+  ];
+}
 
 /** As linhas do que pega quem está no caminho: a salvaguarda (o jogador rola a dele). */
 export function hazardRuleLines(hazard) {

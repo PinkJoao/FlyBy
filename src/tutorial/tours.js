@@ -551,7 +551,7 @@ const scenePlay = {
     {
       anchor: TUT.SCENE_TILES,
       title: 'Running the scene',
-      body: 'The tiles follow what the scene has: who is at the table, the people and how they feel, the foes still standing and their XP, the treasure, the light, the time that has passed (tap it to move the clock on), and Roll initiative when someone is hostile.',
+      body: 'The focus of the scene, the XP of the hostile creatures (with Roll initiative), the secrets, traps and treasure when the scene has them, and the light. Open a tile and tap a line: a secret, a trap or an item opens with what you can do with it.',
       placement: 'bottom',
     },
     {

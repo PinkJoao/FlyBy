@@ -18,7 +18,6 @@
 //     (`of`, "hazard 2", deixa o rótulo do X único).
 //   SceneHazards({ hazards, state, onRead, onSpot, onDisarm, onTrigger, onReset }): a seção de Play.
 //   readOf(db, hazard): o "Read" de uma armadilha do dado (abre a entrada), ou null.
-//   ruleTags(hazard): as etiquetas do que a armadilha tem (Spot, Disarm, a salvaguarda, o dano).
 //   SKILLS, DISARM_SKILLS, ABILITY_OPTIONS, TYPE_OPTIONS, KINDS: as opções dos menus.
 //
 // DECISÕES E ARMADILHAS
@@ -48,7 +47,7 @@ import { useData } from '../../data/dataContext';
 import { createHazard } from '../../schema/adventure';
 import { ABILITIES, hazardRules } from '../../engine/hazards';
 import { DAMAGE_TYPES } from '../../engine/playEffects';
-import { hazardState } from '../../engine/sceneState';
+import { hazardRuleTags, hazardState } from '../../engine/sceneState';
 import { TUT } from '../../tutorial/anchors';
 import card from './SceneSecrets.module.css';
 import people from './ScenePeople.module.css';
@@ -194,16 +193,6 @@ export function HazardsTab({ scene, update, saveNow }) {
   );
 }
 
-/** As etiquetas do que a armadilha tem. */
-function ruleTags(h) {
-  return [
-    ...(h.spot ? [`Spot: ${h.spot.skill} DC ${h.spot.dc}`] : []),
-    ...(h.kind === 'trap' ? [h.disarm ? `Disarm: ${h.disarm.skill} DC ${h.disarm.dc}` : 'Disarm: no check'] : []),
-    ...(h.save ? [`DC ${h.save.dc} ${h.save.ability} save`] : []),
-    ...(h.damage.length ? [h.damage.map((d) => `${d.formula} ${d.type}`).join(' + ')] : []),
-  ];
-}
-
 /**
  * A seção Hazards da aba Scene em Play.
  * @param {{ hazards: object[], state: object, onRead: (hazard: object) => (() => void)|null, onSpot: Function, onDisarm: Function,
@@ -227,7 +216,7 @@ export default function SceneHazards({ hazards, state, onRead, onSpot, onDisarm,
               {h.text && <p className={card.text}>{h.text}</p>}
               <div className={card.foot}>
                 <span className={card.tags}>
-                  {ruleTags(h).map((t) => <Tag key={t}>{t}</Tag>)}
+                  {hazardRuleTags(h).map((t) => <Tag key={t}>{t}</Tag>)}
                   {s?.spotted && !s.disarmed && <Tag tone="info">{s.spotted.length ? `Spotted by ${s.spotted.join(', ')}` : 'Spotted'}</Tag>}
                   {s?.disarmed && <Tag tone="success">Disarmed</Tag>}
                   {s?.triggered > 0 && <Tag tone="danger">{s.triggered > 1 ? `Triggered x${s.triggered}` : 'Triggered'}</Tag>}

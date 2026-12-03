@@ -1,0 +1,110 @@
+/* =============================================================================
+ * SceneTiles.module.css: os tiles da cena em Play do mestre (DDL-0405)
+ * =============================================================================
+ * CLASSES
+ *   .focusGrid, .focusBtn, .focusIcon: a grade do foco (Combat, Social, Exploration), um botão por linha com o ícone e o
+ *     nome; a tinta e o marcado vêm das classes do alinhamento (StatsHeader.module.css).
+ *   .rows, .row, .rowDone, .rowName, .rowSub: as linhas dos tiles XP, Secrets, Hazards e Treasure: o nome quebra à vontade
+ *     e o número ou o estado descem para uma segunda linha pequena.
+ *   .rowsFoot: o botão no pé de uma lista ("Roll initiative").
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A grade do alinhamento da ficha é de quadradinhos de 52 px com a sigla; o foco tem nomes inteiros ("Exploration"), que
+ *     não cabem num tile de 155 px do celular: um botão por linha, a altura de controle de lista (40 px).
+ *   - A borda do .focusBtn só tem largura e estilo: a cor é da tinta (.alignGood, .alignNeutral, .alignEvil), que vem de
+ *     outro arquivo e perderia para uma cor declarada aqui pela ordem do CSS.
+ *   - O ActButton do jogador põe o valor na mesma linha do rótulo: num tile estreito o nome de um monstro quebrava em três
+ *     linhas e o XP em duas. Por isso as linhas daqui são próprias, no desenho do .breakRow da ficha.
+ * -------------------------------------------------------------------------- */
+
+.focusGrid {
+  display: grid;
+  gap: 6px;
+  padding: 6px clamp(6px, 2.6vw, 10px);
+}
+
+.focusBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px 6px 6px;
+  font: inherit;
+  font-size: clamp(12px, 3.4vw, 14px);
+  font-weight: 700;
+  text-align: left;
+  color: var(--text);
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--radius-field);
+  cursor: pointer;
+}
+
+.focusBtn:hover {
+  color: var(--text-h);
+  filter: brightness(1.15);
+}
+
+.focusIcon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-lead);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px clamp(6px, 2.6vw, 10px);
+  font: inherit;
+  text-align: left;
+  color: var(--text-h);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row:hover {
+  background: var(--bg-soft);
+}
+
+.rowName {
+  font-size: clamp(11px, 3.3vw, 13px);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.rowSub {
+  font-size: clamp(10px, 3vw, 12px);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.rowDone .rowName {
+  color: var(--text);
+}
+
+.rowDone .rowSub {
+  color: var(--success);
+}
+
+.rowsFoot {
+  padding: 6px clamp(6px, 2.6vw, 10px);
+  border-top: 1px solid var(--border);
+}

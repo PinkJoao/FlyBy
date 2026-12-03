@@ -14,7 +14,9 @@
 //   - `attitudes`: a atitude de um grupo mudada durante o jogo (`friendly`, `indifferent`, `hostile`), DDL-0397;
 //   - `secrets`: os segredos da cena já achados, pelo id, com quem achou (`{ by: [nomes] }`; vazio = o grupo), DDL-0399;
 //   - `hazards`: as armadilhas e os perigos tocados, pelo id (`{ spotted: [nomes]|null, disarmed, triggered }`; vazio =
-//     o grupo; `triggered` conta as vezes), DDL-0400.
+//     o grupo; `triggered` conta as vezes), DDL-0400;
+//   - `clock`: o relógio da cena em segundos (DDL-0401); um efeito da cena posto fora do combate com duração leva
+//     `endsAt` (o segundo do relógio em que acaba).
 //   Os GRUPOS vêm do elenco da cena (sceneGroups): um grupo por monstro (com um membro por
 //   cópia), um por NPC e um por jogador (sem membro: do jogador nada é guardado além da iniciativa).
 //
@@ -69,6 +71,11 @@
 //       hazardResetEvent(opts), hazardRuleLines(hazard): uma armadilha ou um perigo agora, a palavra do estado dele, o card
 //       de notar ou desarmar (com os totais ditos), o do disparo (sozinho ou dentro da rolagem de dano), o de voltar ao
 //       começo, e a linha da salvaguarda (DDL-0400). hazardValue(state, id, patch): o estado dele com o que mudou.
+//     sceneClock(state), fmtClock(seconds), clockEvent(opts), effectLeft(state, effect), clockEndOps(state, seconds): o
+//       relógio da cena, o tempo escrito ("1 h 10 min"), o card de avançar o relógio (que encerra os efeitos vencidos), o
+//       que falta de um efeito da cena, e os ops do relógio que anda (DDL-0401).
+//     LIGHTS, sceneLight(state), lightEvent(opts): a luz da cena (Bright, Dim, Dark) pelas condições Dim Light e
+//       Darkness, e o card da troca (DDL-0401).
 //     playerNoteEvent(opts): o que um jogador fez, anotado pelo mestre (com o dano, a salvaguarda de cada monstro ou
 //       NPC alvo e um efeito neles).
 //     playerSaves(opts): as salvaguardas dos alvos do turno de um jogador, roladas antes de aplicar (a prévia mostra).
@@ -194,7 +201,7 @@ const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 
 /** O estado de uma cena sem nada jogado. */
 export function emptySceneState() {
-  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] }, attitudes: {}, secrets: {}, hazards: {} };
+  return { members: {}, initiative: {}, combat: { on: false, round: 0, turn: null }, scene: { conditions: {}, effects: [] }, attitudes: {}, secrets: {}, hazards: {}, clock: 0 };
 }
 
 /** Um membro sem dano, sem marcas e sem gasto. */
@@ -293,6 +300,8 @@ export function applySceneOp(state, op) {
       else delete hazards[op.id];
       return { ...state, hazards };
     }
+    case 'clock':
+      return { ...state, clock: Math.max(0, num(state.clock) + num(op.add)) };
     case 'combat': {
       const combat = { ...state.combat };
       for (const k of ['on', 'round', 'turn']) if (k in op) combat[k] = op[k];
@@ -321,12 +330,106 @@ export function sceneConditionEvent({ name, source = null, on, now = new Date() 
  * Um efeito da cena (uma área de magia, um fenômeno) posto ou tirado; com `rounds` em combate, acaba sozinho.
  * @param {{ name: string, on: boolean, rounds?: number|null, notes?: string[], combat?: object|null, now?: Date }} opts
  */
-export function sceneEffectEvent({ name, on, rounds = null, notes = [], combat = null, now = new Date() }) {
-  const timed = on && rounds && combat?.on ? { rounds, startRound: combat.round } : {};
+export function sceneEffectEvent({ name, on, rounds = null, notes = [], combat = null, clock = 0, now = new Date() }) {
+  const inCombat = !!combat?.on;
+  const timed = on && rounds ? (inCombat ? { rounds, startRound: combat.round } : { endsAt: num(clock) + rounds * ROUND_SECONDS }) : {};
+  const first = !on ? 'Removed from the scene'
+    : !rounds ? 'Added to the scene'
+      : inCombat ? `${rounds} round${rounds === 1 ? '' : 's'}` : `Lasts ${fmtClock(rounds * ROUND_SECONDS)}`;
   return makeEvent('modifier', {
     label: on ? `Scene: ${name}` : `Scene: ${name} ended`,
     ops: [{ op: 'sceneEffect', name, on, ...(on ? { effect: { ...timed, ...(notes.length ? { notes } : {}) } } : {}) }],
-    payload: { lines: [on ? (rounds ? `${rounds} round${rounds === 1 ? '' : 's'}` : 'Added to the scene') : 'Removed from the scene'], scene: true },
+    payload: { lines: [first], scene: true },
+  }, now);
+}
+
+/** Um round tem 6 segundos (XPHB). */
+const ROUND_SECONDS = 6;
+
+/** O relógio da cena, em segundos. */
+export function sceneClock(state) {
+  return Math.max(0, num(state?.clock));
+}
+
+/** Um tempo escrito: "18 s", "2 min 30 s", "1 h 10 min" (os segundos só abaixo de dez minutos). */
+export function fmtClock(seconds) {
+  const t = Math.max(0, Math.round(num(seconds)));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = t % 60;
+  const parts = [h ? `${h} h` : '', m ? `${m} min` : '', sec && t < 600 ? `${sec} s` : ''].filter(Boolean);
+  return parts.length ? parts.join(' ') : '0 min';
+}
+
+/** O que falta de um efeito da cena: `{ rounds }` em combate, `{ seconds }` no relógio, ou null (sem fim marcado). */
+export function effectLeft(state, effect) {
+  if (effect.rounds && effect.startRound != null && state.combat?.on) return { rounds: effect.startRound + effect.rounds - state.combat.round };
+  if (effect.endsAt != null) return { seconds: Math.max(0, effect.endsAt - sceneClock(state)) };
+  return null;
+}
+
+/**
+ * Os ops e as linhas do relógio que anda `seconds`: os efeitos da cena que vencem acabam. No fim de um combate
+ * (`combatRound`), o que faltava de um efeito contado em rounds vira tempo no relógio.
+ */
+export function clockEndOps(state, seconds, combatRound = null) {
+  const after = sceneClock(state) + Math.max(0, num(seconds));
+  const ops = [{ op: 'clock', add: Math.max(0, num(seconds)) }];
+  const lines = [];
+  for (const e of sceneOf(state).effects) {
+    if (combatRound != null && e.rounds && e.startRound != null) {
+      const left = e.startRound + e.rounds - combatRound;
+      const rest = { ...e };
+      delete rest.rounds;
+      delete rest.startRound;
+      ops.push({ op: 'sceneEffect', name: e.label, on: true, effect: { ...rest, endsAt: after + Math.max(0, left) * ROUND_SECONDS } });
+    } else if (e.endsAt != null && e.endsAt <= after) {
+      ops.push({ op: 'sceneEffect', name: e.label, on: false });
+      lines.push(`Scene: ${e.label} ended`);
+    }
+  }
+  return { ops, lines, after };
+}
+
+/** O mestre avança o relógio da cena (fora do combate); os efeitos da cena vencidos acabam. */
+export function clockEvent({ state, seconds, now = new Date() }) {
+  const { ops, lines, after } = clockEndOps(state, seconds);
+  return makeEvent('clock', {
+    label: `Time passes: ${fmtClock(seconds)}`,
+    ops,
+    payload: { lines: [`Now ${fmtClock(after)} into the scene`, ...lines], seconds },
+  }, now);
+}
+
+/** As três luzes da cena e a condição do XPHB de cada uma (Bright é a ausência das outras duas). */
+export const LIGHTS = [
+  { value: 'bright', label: 'Bright', condition: null },
+  { value: 'dim', label: 'Dim', condition: 'Dim Light' },
+  { value: 'dark', label: 'Dark', condition: 'Darkness' },
+];
+
+/** A luz da cena agora, pelas condições dela: 'dark', 'dim' ou 'bright'. */
+export function sceneLight(state) {
+  const on = sceneOf(state).conditions;
+  for (const l of [...LIGHTS].reverse()) if (l.condition && on[conditionId(l.condition)]) return l.value;
+  return 'bright';
+}
+
+/** A troca da luz da cena: tira as outras condições de luz e põe a escolhida; `note` é a linha curta da regra. */
+export function lightEvent({ state, light, note = null, now = new Date() }) {
+  const on = sceneOf(state).conditions;
+  const chosen = LIGHTS.find((l) => l.value === light) ?? LIGHTS[0];
+  const ops = [];
+  for (const l of LIGHTS) {
+    if (!l.condition) continue;
+    const has = !!on[conditionId(l.condition)];
+    if (l === chosen && !has) ops.push({ op: 'sceneCondition', name: l.condition, source: 'XPHB', on: true });
+    if (l !== chosen && has) ops.push({ op: 'sceneCondition', name: l.condition, on: false });
+  }
+  return makeEvent('condition', {
+    label: `Light: ${chosen.label}`,
+    ops,
+    payload: { lines: [note ?? (chosen.condition ? chosen.condition : 'Bright light: everyone sees normally')], scene: true },
   }, now);
 }
 
@@ -528,6 +631,7 @@ export function normalizeSceneDoc(raw, sceneId) {
     attitudes: b.attitudes && typeof b.attitudes === 'object' ? { ...b.attitudes } : {},
     secrets: b.secrets && typeof b.secrets === 'object' ? { ...b.secrets } : {},
     hazards: b.hazards && typeof b.hazards === 'object' ? { ...b.hazards } : {},
+    clock: Math.max(0, num(b.clock)),
   };
   const events = Array.isArray(raw.events) ? raw.events.filter((e) => e && typeof e === 'object') : [];
   const cursor = clamp(Number.isInteger(raw.cursor) ? raw.cursor : events.length, 0, events.length);
@@ -1287,12 +1391,14 @@ export function summaryLines(summary) {
 
 /** Fim do combate: a iniciativa de todos é esquecida; com `summary` (combatSummary), o card leva o resumo. */
 export function endCombatEvent({ state, summary = null, now = new Date() }) {
+  const round = Math.max(1, num(state.combat.round));
+  const clock = clockEndOps(state, round * ROUND_SECONDS, round);
   return makeEvent('combat', {
     label: 'Combat ends',
-    ops: [{ op: 'combat', on: false, round: 0, turn: null }],
+    ops: [{ op: 'combat', on: false, round: 0, turn: null }, ...clock.ops],
     payload: summary
-      ? { summary, lines: summaryLines(summary) }
-      : { lines: [`After ${state.combat.round} round${state.combat.round === 1 ? '' : 's'}`] },
+      ? { summary, lines: [...summaryLines(summary), ...clock.lines] }
+      : { lines: [`After ${state.combat.round} round${state.combat.round === 1 ? '' : 's'}`, ...clock.lines] },
   }, now);
 }
 

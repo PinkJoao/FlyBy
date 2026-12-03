@@ -5,7 +5,7 @@
 //   Prova o redutor, os grupos do elenco, a ordem de iniciativa, as condições na rolagem, o dano com
 //   defesas e temporário, o começo do turno (recarga e lendárias), o fim do combate, a concentração (DDL-0378)
 //   e a salvaguarda de cada alvo no registro do jogador (DDL-0383), os reforços, a troca de fase e o NPC entre cenas
-//   (DDL-0384), a atitude de cada grupo (DDL-0397), a Influence (DDL-0398), os segredos (DDL-0399) e as armadilhas (DDL-0400).
+//   (DDL-0384), a atitude de cada grupo (DDL-0397), a Influence (DDL-0398), os segredos (DDL-0399), as armadilhas (DDL-0400) e a luz e o relógio (DDL-0401).
 //
 // FUNÇÕES
 //   apply(state, event): aplica um evento; rngOf(values): dados fixos.
@@ -27,6 +27,7 @@ import {
   groupAttitude, isFoe, peopleOf, attitudeEvent, influenceDc, influenceMode, influenceEvent, influenceFailures,
   secretEvent, secretFound, secretTally, snippet,
   hazardCheckEvent, hazardTriggerEvent, hazardResetEvent, hazardState, hazardStatus,
+  clockEvent, effectLeft, fmtClock, lightEvent, sceneClock, sceneLight,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -184,6 +185,50 @@ describe('hazards (DDL-0400)', () => {
     expect(ice.kind).toBe('hazard');
     expect(ice.label).toBe('Caught by: Thin Ice');
     expect(normalizeSceneDoc({ baseline: { hazards: { d: { disarmed: true } } } }, 's').baseline.hazards).toEqual({ d: { disarmed: true } });
+  });
+});
+
+describe('light and time (DDL-0401)', () => {
+  it('writes the time like a table would say it', () => {
+    expect([0, 18, 150, 600, 4200, 28800].map(fmtClock)).toEqual(['0 min', '18 s', '2 min 30 s', '10 min', '1 h 10 min', '8 h']);
+  });
+
+  it('a timed scene effect out of combat runs on the clock and ends there, with undo', () => {
+    let { doc } = recordEvent(createSceneDoc('s'), sceneEffectEvent({ name: 'Fog Cloud', on: true, rounds: 600, combat: null, clock: 0 }));
+    expect(doc.events[0].payload.lines).toEqual(['Lasts 1 h']);
+    let s = currentSceneState(doc);
+    expect(effectLeft(s, sceneOf(s).effects[0])).toEqual({ seconds: 3600 });
+    ({ doc } = recordEvent(doc, clockEvent({ state: s, seconds: 600 })));
+    s = currentSceneState(doc);
+    expect(sceneClock(s)).toBe(600);
+    expect(sceneOf(s).effects).toHaveLength(1);
+    const late = clockEvent({ state: s, seconds: 3600 });
+    expect(late.payload.lines).toEqual(['Now 1 h 10 min into the scene', 'Scene: Fog Cloud ended']);
+    ({ doc } = recordEvent(doc, late));
+    expect(sceneOf(currentSceneState(doc)).effects).toEqual([]);
+    expect(sceneOf(currentSceneState(undoEvent(doc).doc)).effects).toHaveLength(1);
+  });
+
+  it('the end of a combat moves the clock by its rounds and turns rounds left into time', () => {
+    let s = { ...emptySceneState(), combat: { on: true, round: 3, turn: null } };
+    s = apply(s, sceneEffectEvent({ name: 'Web', on: true, rounds: 10, combat: { on: true, round: 2 } }));
+    s = apply(s, endCombatEvent({ state: s }));
+    expect(sceneClock(s)).toBe(18);
+    expect(sceneOf(s).effects[0]).toMatchObject({ label: 'Web', endsAt: 18 + 9 * 6 });
+    expect(sceneOf(s).effects[0].rounds).toBeUndefined();
+  });
+
+  it('switches the light by the Dim Light and Darkness conditions', () => {
+    let s = emptySceneState();
+    expect(sceneLight(s)).toBe('bright');
+    s = apply(s, lightEvent({ state: s, light: 'dark' }));
+    expect(sceneLight(s)).toBe('dark');
+    const dim = lightEvent({ state: s, light: 'dim', note: 'Lightly Obscured' });
+    expect(dim.ops.map((o) => [o.name, o.on])).toEqual([['Dim Light', true], ['Darkness', false]]);
+    s = apply(s, dim);
+    expect(sceneLight(s)).toBe('dim');
+    s = apply(s, lightEvent({ state: s, light: 'bright' }));
+    expect(sceneOf(s).conditions).toEqual({});
   });
 });
 

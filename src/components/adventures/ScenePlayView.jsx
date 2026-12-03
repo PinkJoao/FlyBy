@@ -25,8 +25,9 @@
 // FUNÇÕES
 //   ScenePlayView(props): o corpo; por dentro, addEffect(name, rounds) e addCustomEffect() (os efeitos da cena),
 //     carryOf(g) e carryOver(g, m, c) (o estado de um NPC trazido de outra cena), showIndex(i) (o cartão espiado
-//     na aba Turn), readHazard(h) (o texto de uma armadilha do dado), hazardCheck(h, what) (notar ou desarmar, DDL-0400).
-//   fmt(n): o número com vírgulas. O PV em linha (HpLine) vem do ScenePeople.
+//     na aba Turn), readHazard(h) (o texto de uma armadilha do dado), hazardCheck(h, what) (notar ou desarmar, DDL-0400),
+//     passTime(seconds) (o relógio da cena, DDL-0401).
+//   fmt(n): o número com vírgulas. CLOCK_STEPS: os passos do tile Time. O PV em linha (HpLine) vem do ScenePeople.
 //
 // DECISÕES E ARMADILHAS
 //   - O estado é o do documento de jogo da cena (useScenePlay); nada aqui muda a cena em Build.
@@ -48,6 +49,9 @@
 //     sozinho ao da vez (só a vez voltava a valer na rodada seguinte, na mesma vez). Espiando, o pod ganha "Back to <da vez>". Na aba Turn a faixa de cima some (a da aba tem o PV).
 //   - Fora da vez (DDL-0391): os lembretes (actions.reminders) vão ao pod como Chips: lendárias e reações espiam o cartão
 //     da criatura (e voltam à aba Turn), concentração e a salvaguarda que se repete rolam na hora.
+//   - Light e Time (DDL-0401) sempre aparecem: a luz troca as condições Dim Light e Darkness da cena (Bright é nenhuma
+//     das duas) e lembra a visão obscurecida; o relógio anda à mão fora do combate e pelos rounds no fim dele, e um efeito
+//     da cena posto fora do combate com rounds vira tempo no relógio (10 rounds = 1 minuto) e acaba sozinho nele.
 //   - Os tours `scene-play` (com o log e o elenco carregados) e `scene-combat` (no primeiro combate) começam aqui.
 // -----------------------------------------------------------------------------
 
@@ -55,6 +59,7 @@ import { useEffect, useState } from 'react';
 import Button from '../common/Button';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
+import ChoiceChips from '../common/ChoiceChips';
 import { TurnDock, TurnFloat } from '../play/CombatControls';
 import { ActButton, ExpandTile, RollTile } from '../play/PlayTiles';
 import sheet from '../builder/StatsHeader.module.css';
@@ -72,6 +77,7 @@ import {
   attitudeEvent, carryOverEvent, groupAttitude, influenceDc, influenceEvent, influenceFailures, isFoe, isFresh, memberOf, memberView, peopleOf,
   sceneConditionEvent, sceneEffectEvent, sceneOf, secretEvent, secretFound, secretTally, snippet,
   hazardCheckEvent, hazardResetEvent, hazardState, hazardStatus,
+  LIGHTS, clockEvent, effectLeft, fmtClock, lightEvent, sceneClock, sceneLight,
 } from '../../engine/sceneState';
 import { askHazardCheck, askInfluence, askSecret } from './sceneDialogs';
 import useNpcCarry from '../../hooks/useNpcCarry';
@@ -90,6 +96,14 @@ import { WIDE_QUERY } from '../../breakpoints';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './ScenePlay.module.css';
+
+/** Os passos do relógio da cena no tile Time. */
+const CLOCK_STEPS = [
+  { label: '+1 minute', seconds: 60 },
+  { label: '+10 minutes', seconds: 600 },
+  { label: '+1 hour', seconds: 3600 },
+  { label: '+8 hours', seconds: 28800 },
+];
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
 
@@ -167,14 +181,20 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
   const marks = sceneOf(state);
   const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
   /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
-  const addEffect = (name, rounds = null) => play.record(sceneEffectEvent({ name, on: true, rounds, combat: state.combat }));
+  const addEffect = (name, rounds = null) => play.record(sceneEffectEvent({ name, on: true, rounds, combat: state.combat, clock: sceneClock(state) }));
+  const light = sceneLight(state);
+  const lightRule = LIGHTS.find((l) => l.value === light)?.condition;
+  const vision = ['Heavily Obscured', 'Lightly Obscured'].find((n) => Object.values(marks.conditions).some((c) => c.name === n)) ?? null;
+  const timed = marks.effects.map((e) => ({ e, left: effectLeft(state, e) })).filter((x) => x.left);
+  /** Avança o relógio da cena (fora do combate). */
+  const passTime = (seconds) => play.record(clockEvent({ state, seconds }));
   const addCustomEffect = async () => {
     const r = await ask({
       title: 'Scene effect',
       message: 'Something on the whole scene or an area of it, like a fog, a spell zone or a collapsing ceiling.',
       fields: [
         { type: 'text', name: 'name', label: 'Name', placeholder: 'e.g. Thick fog' },
-        { type: 'text', name: 'rounds', label: 'Rounds (optional, in combat)', placeholder: 'e.g. 10' },
+        { type: 'text', name: 'rounds', label: 'Rounds (optional; 10 rounds is 1 minute)', placeholder: 'e.g. 10' },
       ],
       actions: [{ label: 'Cancel', value: false }, { label: 'Add', value: true, tone: 'primary' }],
     });
@@ -274,6 +294,31 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen }) {
           )) : <p className={sheet.emptyNote}>Add treasure in Build.</p>}
         </ExpandTile>
         )}
+        <ExpandTile value={LIGHTS.find((l) => l.value === light)?.label} label="Light" note={vision} title="The light in the scene">
+          <div className={tiles.acts}>
+            <ChoiceChips
+              options={LIGHTS.map((l) => ({ value: l.value, label: l.label }))}
+              value={light}
+              onChange={(v) => v !== light && play.record(lightEvent({ state, light: v, note: noteOf(LIGHTS.find((l) => l.value === v)?.condition) }))}
+              clearable={false}
+              ariaLabel="Light in the scene"
+            />
+            <p className={sheet.emptyNote}>{lightRule ? noteOf(lightRule) : 'Everyone sees normally.'}{vision ? ` ${vision}: ${noteOf(vision)}.` : ''}</p>
+          </div>
+        </ExpandTile>
+        <ExpandTile value={fmtClock(sceneClock(state))} label="Time" note={combat ? `round ${state.combat.round}` : null} title="How long the scene has run">
+          <div className={tiles.acts}>
+            {CLOCK_STEPS.map((c) => (
+              <ActButton key={c.seconds} icon="history" label={c.label} onClick={() => passTime(c.seconds)} disabled={combat} title={combat ? 'In combat the time runs by rounds' : `${c.label} passes`} />
+            ))}
+          </div>
+          {timed.map(({ e, left }) => (
+            <div className={sheet.breakRow} key={e.label}>
+              <span className={sheet.bName}>{e.label}</span>
+              <span className={sheet.bVal}>{left.rounds != null ? `${left.rounds} rd left` : `${fmtClock(left.seconds)} left`}</span>
+            </div>
+          ))}
+        </ExpandTile>
         {combat ? (
           <ExpandTile value={actions.current ? state.initiative[actions.current.id] : '-'} label={`${actions.current?.name ?? 'Initiative'} · round ${state.combat.round}`} title="The turn">
             <div className={tiles.acts}>

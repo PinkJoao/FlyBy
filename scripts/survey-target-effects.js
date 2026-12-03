@@ -12,13 +12,15 @@
 //   npx vite-node scripts/survey-target-effects.js --srd      só o SRD
 //
 // FUNÇÕES
-//   classify(raw): 'damage', 'condition', 'effect', 'choices' ou 'none' (sem conta), pelo preparo da magia.
+//   classify(raw): 'damage', 'condition', 'effect', 'choices', 'note' (narrada, com o resumo da regra do registro) ou
+//     'none' (sem conta), pelo preparo da magia.
 //
 // DECISÕES E ARMADILHAS
 //   - A magia é a da lista do app (allSpells: a versão mais nova de cada, DDL-0212), no compêndio do mesmo prepareDb.
 //   - O SRD é a marca `srd52` do 5e.tools ou o livro XPHB das que o pacote embutido tem; aqui conta o `srd52`.
 //   - "Sem conta" não é erro: muitas mexem com o mundo (Banishment, Teleport) e o mestre narra; o número diz o tamanho
-//     do que falta curar, e a lista diz quais.
+//     do que falta curar, e a lista diz quais. Desde o DDL-0404 cada uma tem um efeito ou o `note` do registro (0 sem
+//     conta): uma magia nova do espelho aparece aqui.
 // -----------------------------------------------------------------------------
 
 import process from 'node:process';
@@ -36,6 +38,7 @@ function classify(raw) {
   if (p.effects.some((e) => e.kind === 'condition')) return 'condition';
   if (p.effects.length) return 'effect';
   if (p.conditionChoices.length) return 'choices';
+  if (p.note) return 'note';
   return 'none';
 }
 
@@ -49,7 +52,7 @@ for (const s of spells) {
   if (c === 'none') none.push(`${s.name} (${s.source})`);
 }
 console.log(`Magias que atingem outros${args.has('--srd') ? ' (SRD)' : ''}: ${spells.length}`);
-for (const [k, label] of [['damage', 'com dano'], ['condition', 'com condição'], ['effect', 'com efeito curado'], ['choices', 'com condições sugeridas'], ['none', 'sem conta (à mão)']]) {
+for (const [k, label] of [['damage', 'com dano'], ['condition', 'com condição'], ['effect', 'com efeito curado'], ['choices', 'com condições sugeridas'], ['note', 'narradas, com o resumo da regra'], ['none', 'sem conta (à mão)']]) {
   console.log(`  ${label}: ${counts[k] ?? 0}`);
 }
 if (args.has('--list')) for (const n of none.sort()) console.log(`  - ${n}`);

@@ -5,7 +5,7 @@
 //   O que o jogador usou na vez dele, no SelectorPanel de sempre: as magias que atingem outros (salvaguarda, ataque,
 //   dano ou condição no dado, ou curadas no TARGET_EFFECTS), as ações da mesa (Grapple, Shove) e as features e opções
 //   curadas (Stunning Strike, as manobras), mais "Custom" fixo no topo para preencher à mão (o padrão do campo, DDL-0393). Escolhida, o
-//   PlayerComposer se preenche pelo targetEffectsOf (engine/targetEffects.js).
+//   PlayerActionPanel se preenche pelo targetEffectsOf (engine/targetEffects.js).
 //
 // FUNÇÕES
 //   targetsOthers(raw): a magia atinge outros (salvaguarda, ataque, dano ou condição no dado, ou curada).

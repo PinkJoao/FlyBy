@@ -7,9 +7,9 @@
 //   - StartCombatPanel: a iniciativa de cada jogador antes do combate (o número que ele disse, ou
 //     vazio para "Roll for them", um d20 puro); os monstros e NPCs rolam sozinhos, menos os marcados "Not in the fight
 //     yet" (reforços, a fase seguinte, DDL-0384). Fecha com { players: { [grupo]: número|null }, waiting: [grupo] }.
-//   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o combate, e o turno
-//     dele no PlayerComposer (o mesmo do cartão da aba Turn, DDL-0389). Fecha com { initiative } e/ou { log }, ou
-//     { pick, draft } para escolher uma condição ou um efeito no seletor da página.
+//   - PlayerPanel: o painel curto do jogador (DM-DESIGN-PROPOSAL §4.3): a iniciativa, só durante o combate, e os botões
+//     do turno (EconomyButtons, os mesmos do cartão da aba Turn, DDL-0403). Fecha com { initiative } e/ou { economy }: o
+//     gasto abre a janela por etapas (PlayerActionPanel) pelo logPlayerAction.
 //   - ApplyPanel: o "Apply to" do dano de um monstro: os alvos, o número (o da rolagem), o tipo e a
 //     salvaguarda de metade. Fecha com { members, amount, type, save }.
 //   - CombatSummaryPanel: o resumo do fim do combate, na janela de prévia (DDL-0392).
@@ -23,10 +23,8 @@
 //   - Do jogador nada é guardado além da iniciativa durante o combate (DDL-0364): o que ele fez vira
 //     só um card no log, e um jogador alvo só entra no texto do card.
 //   - O AmountStepper sem foco automático: vários campos no mesmo painel.
-//   - O efeito se escolhe no mesmo seletor do "Add effect" da ficha (effectSource): o chip fecha o painel com o que já
-//     foi preenchido (`{ pickEffect, draft }`), a página abre o seletor (SceneOverlays) e o painel volta com o rascunho
-//     (`draft`) e o causador; quem grava (useSceneActions.openPlayer) acha o efeito curado ou abre o efeito próprio,
-//     como a ficha da criatura. O efeito que um jogador põe não acaba com a concentração dele: a cena não a conhece.
+//   - O painel do jogador não monta mais o turno (DDL-0403): o compositor de uma tela só (o PlayerComposer) saiu, e o turno
+//     é o mesmo nos dois lugares, a janela por etapas.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -36,7 +34,7 @@ import PanelFoot from '../common/PanelFoot';
 import SegmentedControl from '../common/SegmentedControl';
 import { useDialogClose } from '../common/dialogContext';
 import AmountStepper from '../play/AmountStepper';
-import PlayerComposer from './PlayerComposer';
+import EconomyButtons from './EconomyButtons';
 import DamageTypePicker from '../play/DamageTypePicker';
 import panel from '../play/PlayPanels.module.css';
 
@@ -98,13 +96,14 @@ export function StartCombatPanel({ players, creatures = [] }) {
 }
 
 /**
- * O painel do jogador: a iniciativa (durante o combate) e o turno dele no PlayerComposer (DDL-0389).
- * @param {{ player: object, actions: object, combat: boolean, initiative: number|null, offTurn?: boolean, draft?: object|null }} props
+ * O painel do jogador: a iniciativa (durante o combate) e os botões do turno, que abrem a janela por etapas (DDL-0403).
+ * @param {{ player: object, combat: boolean, initiative: number|null }} props
  */
-export function PlayerPanel({ player, actions, combat, initiative, offTurn = false, draft = null }) {
+export function PlayerPanel({ player, combat, initiative }) {
   const close = useDialogClose();
-  const [init, setInit] = useState(draft?.init ?? (initiative == null ? '' : String(initiative)));
+  const [init, setInit] = useState(initiative == null ? '' : String(initiative));
   const initChanged = combat && init !== '' && Math.trunc(Number(init)) !== initiative;
+  const withInit = (extra) => close({ ...(initChanged ? { initiative: Math.trunc(Number(init)) } : {}), ...extra });
   return (
     <div className={panel.form}>
       {combat && (
@@ -113,15 +112,15 @@ export function PlayerPanel({ player, actions, combat, initiative, offTurn = fal
           <AmountStepper value={init} onChange={setInit} label={`${player.name} initiative`} min={null} autoFocus={false} />
         </div>
       )}
-      <PlayerComposer
-        player={player}
-        actions={actions}
-        initial={draft?.composer ?? null}
-        offTurn={offTurn}
-        extraDirty={initChanged}
-        onPick={(kind, composer) => close({ pick: kind, draft: { init, composer } })}
-        onDone={(log) => close({ ...(initChanged ? { initiative: Math.trunc(Number(init)) } : {}), ...(log ? { log } : {}) })}
-      />
+      <div className={panel.field}>
+        <span className={panel.label}>What did they do?</span>
+        <EconomyButtons onPick={(economy) => withInit({ economy })} />
+      </div>
+      {initChanged && (
+        <PanelFoot>
+          <Button variant="primary" onClick={() => withInit({})}>Save the initiative</Button>
+        </PanelFoot>
+      )}
     </div>
   );
 }

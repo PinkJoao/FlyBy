@@ -1,11 +1,11 @@
 // =============================================================================
-// composerDraft: o rascunho do turno de um jogador (o PlayerComposer, DDL-0389 e DDL-0390)
+// composerDraft: o rascunho do turno de um jogador (a janela por etapas, DDL-0389, DDL-0390 e DDL-0394)
 // =============================================================================
 // O QUE FAZ
-//   O estado do PlayerComposer num objeto só, e o que se faz com ele fora do componente: o rascunho vazio, a fonte
+//   O estado do PlayerActionPanel num objeto só, e o que se faz com ele fora do componente: o rascunho vazio, a fonte
 //   escolhida aplicada (o preparo do targetEffectsOf: o jeito, a salvaguarda, os danos com o dado, os efeitos), a troca
-//   de círculo e o `log` que as ações gravam. O painel do diálogo devolve o rascunho para escolher no seletor da página
-//   e volta com ele; com o objeto, o mesmo preenchimento vale nos dois lugares.
+//   de círculo e o `log` que as ações gravam. A janela devolve o rascunho para escolher no seletor da página e volta com
+//   ele (o seletor não abre dentro de um diálogo, DDL-0380).
 //
 // FUNÇÕES
 //   emptyDraft(dc, reaction): o rascunho vazio, com a CD lembrada e a reação ligada fora da vez do jogador (DDL-0391).

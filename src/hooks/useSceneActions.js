@@ -34,20 +34,19 @@
 //     até o membro rolar depois dele ou deixar de se concentrar naquilo.
 //   - Uma magia do monstro tem a chave `membro|spell-<grupo>:<i>` (DDL-0379): o onDamage a acha no creatureSpells (com o
 //     db), e o card do Cast de uma magia de dano sem ataque ganha "Roll damage".
-//   - O painel do jogador fecha para escolher uma condição ou um efeito ({ pick, draft }): o openPlayer abre o seletor da
-//     página (`effectPick`, desenhado pelo SceneOverlays) e reabre o painel com o rascunho e o escolhido. O painel recebe o
-//     próprio objeto de ações (`api`), o mesmo que o cartão da aba Turn usa.
+//   - O painel do jogador (openPlayer) é a iniciativa e os botões do turno (DDL-0403): o gasto escolhido abre a mesma
+//     janela por etapas do cartão da aba Turn (logPlayerAction), que recebe o próprio objeto de ações (`api`).
 //   - O efeito do "Log what they did" (DDL-0380) vira o modificador do jogo pelo mesmo caminho do "Add effect" da ficha
 //     (effectModifier: o curado da magia, ou o efeito próprio preenchido com o nome e as rodadas).
 //   - O Multiattack (DDL-0383): rollMultiattack pergunta a forma quando há mais de uma (o `ask` com a escolha), abre
 //     o diálogo de rolagem uma vez (a nota diz os ataques, o bônus de cada um quando mudam e o que se usa à mão) e grava
 //     um card por ataque (multiattackEvents). Com um ataque só, o d20 anima como sempre; com vários, os cards bastam.
-//   - A salvaguarda do "Log what they did" (DDL-0383): o painel devolve `save`; o openPlayer põe o bônus do bloco de cada
-//     monstro ou NPC alvo (saveBonusOf) e o playerNoteEvent rola a de cada um.
+//   - A salvaguarda do "Log what they did" (DDL-0383): a janela devolve `save`; o bônus do bloco de cada monstro ou NPC
+//     alvo vem do saveBonusOf e o rollPlayerSaves rola a de cada um.
 //   - Reforços e troca de fase (DDL-0384): o começo do combate deixa de fora os grupos marcados "Not yet" (`waiting`); um
 //     grupo fora da ordem entra com joinCombat (rola, diz um número ou toma a iniciativa de outra unidade, e com
 //     "Takes the place" a outra sai, a vez inclusive); leaveCombat tira uma unidade da ordem (pergunta antes).
-//   - O turno do jogador (DDL-0389, PlayerComposer): os alvos levam a CA que vale agora (memberEffective) e o PV;
+//   - O turno do jogador (DDL-0389, a janela por etapas desde o DDL-0394): os alvos levam a CA que vale agora (memberEffective) e o PV;
 //     rollPlayerSaves rola a de cada um (playerSaves, o bônus do bloco e a cobertura na de DES) e, para quem falha com
 //     Legendary Resistance sobrando, pergunta (o `ask`) se usa: sim marca `lrKey`, que o evento gasta. previewPlayer
 //     monta o evento sem gravar (as linhas são a prévia); applyPlayer acha o modificador de cada efeito escolhido
@@ -56,7 +55,7 @@
 //     condições DENTRO de um efeito com o nome da fonte (`conditions`, `concentrationOf`, as notas da repetição e da etapa):
 //     o fim da concentração do jogador tira os dois. "O alvo escolhe" rola o atributo de bônus maior de cada monstro.
 //   - Reações (DDL-0391): o rollTest com `reaction` (o membro) grava o gasto junto da rolagem; o turno do jogador fora da vez
-//     vai com `reaction` (o painel recebe `offTurn`). Os lembretes (reminders) são o offTurnReminders do motor sobre o
+//     vai com `reaction` (o botão Reaction da janela por etapas). Os lembretes (reminders) são o offTurnReminders do motor sobre o
 //     documento da cena; a salvaguarda que se repete rola direto, com o bônus do bloco, como as do turno do jogador.
 //   - A janela por etapas do jogador (DDL-0394): logPlayerAction(player, economy) abre o PlayerActionPanel com o gasto do turno
 //     (Action, Bonus action, Free action, Reaction); como o painel do jogador, ele fecha para o seletor da página ({ pick,
@@ -78,7 +77,7 @@ import {
 import { parseAction } from '../engine/creature';
 import { targetEffectsOf } from '../engine/targetEffects';
 import { sourceOf } from '../selector/entities/source';
-import { withPicked, withSource } from '../components/adventures/composerDraft';
+import { withPicked } from '../components/adventures/composerDraft';
 import { attackSteps } from '../engine/multiattack';
 import { applyEffects, makeModifier, sourceModifier, spellEffectChoice } from '../engine/playEffects';
 import { roundsOf, withRounds } from '../engine/playCombat';
@@ -184,26 +183,10 @@ export default function useSceneActions({ play, cast }) {
   };
 
   const openPlayer = async (group) => {
-    let draft = null;
-    let res;
-    for (;;) {
-      res = await askPlayer({ name: group.name, player: group, actions: api, combat: state.combat.on, initiative: state.initiative[group.id] ?? null, offTurn: state.combat.on && state.combat.turn !== group.id, draft });
-      if (!res?.pick) break;
-      const composer = res.draft.composer;
-      if (res.pick === 'source') {
-        const entry = await pickSource(`What did ${group.name} use?`, composer.source?.entry?.id);
-        const next = !entry ? composer : entry.kind === 'other' ? { ...composer, source: null } : withSource(composer, entry, prepOf(entry, null, group));
-        draft = { ...res.draft, composer: next };
-        continue;
-      }
-      const heading = `What did ${group.name} put on the targets?`;
-      const got = res.pick === 'condition' ? await pickCondition(heading) : await pickEffectSource(heading);
-      const item = got ? (res.pick === 'condition' ? { kind: 'condition', name: got } : { kind: 'effect', name: got.name, source: got }) : null;
-      draft = { ...res.draft, composer: { ...composer, effects: item ? [...composer.effects, item] : composer.effects } };
-    }
+    const res = await askPlayer({ name: group.name, player: group, combat: state.combat.on, initiative: state.initiative[group.id] ?? null });
     if (!res) return;
     if (res.initiative != null) play.record(playerInitiativeEvent({ group: group.id, name: group.name, value: res.initiative }));
-    if (res.log) await applyPlayer(group, res.log);
+    if (res.economy) await logPlayerAction(group, res.economy);
   };
 
   /** O modificador de um causador de efeito: o curado da magia, ou o efeito próprio preenchido (null se o mestre desistir). */

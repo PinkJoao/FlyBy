@@ -2,8 +2,9 @@
 // PlayerActionPanel: uma ação do jogador, por etapas (o modo de combate do mestre, DDL-0394)
 // =============================================================================
 // O QUE FAZ
-//   A janela que os botões Action, Bonus action, Free action e Reaction do cartão do jogador abrem: só o que afeta o
-//   combate, uma pergunta por vez.
+//   A janela que os botões Action, Bonus action, Free action e Reaction do cartão do jogador e do painel do jogador abrem
+//   (EconomyButtons, DDL-0403): só o que afeta o combate, uma pergunta por vez. É o único jeito de montar o turno do
+//   jogador: o compositor de uma tela só (PlayerComposer, DDL-0389) saiu no DDL-0403.
 //   - "kind": o tipo (Attack, Cast a spell, Grapple, Shove, Feature, Custom). Cast e Feature fecham para o seletor da página
 //     (spellSourceEntity, featureSourceEntity) e voltam na etapa seguinte; Grapple e Shove já são a fonte curada.
 //   - "how": o nome e o jeito, para Custom e para uma feature sem registro (o jogador rola o ataque, os alvos fazem uma
@@ -18,6 +19,7 @@
 //   PlayerActionPanel(props): a janela. `player`, `economy`, `actions` (useSceneActions), `draft` (o rascunho que volta
 //     do seletor). Por dentro: set, go, pick (fecha para o seletor), choose (o tipo), rollSaves, apply.
 //   Row(props): uma linha grande tocável (o `.pick` do ActionPanel do play mode), marcável com `on`.
+//   TypeLine(props): uma linha de dano (o total, o tipo numa lista suspensa e o dado). cap(s): a inicial maiúscula.
 //
 // DECISÕES E ARMADILHAS
 //   - O ataque e o que o jogador rola PRESUMEM acerto (o pedido do dono): o app do jogador já registra a rolagem; quem errou
@@ -29,18 +31,23 @@
 //     logPlayerAction reabre com o rascunho; a etapa e o caminho (`trail`) moram no rascunho.
 //   - Grapple e Shove só como Action e Bonus action (o Shove do Shield Master); a reação e a ação livre não os oferecem.
 //   - O gasto do turno não é guardado do jogador (DDL-0364): ele só vai no card (`economy`).
+//   - O tipo de dano é uma lista suspensa (ChoiceMenuButton, DDL-0395, pedido do dono: as 13 pílulas tomavam a janela),
+//     com "No type" primeiro (o dano sem tipo vale, DDL-0220) e os 13 tipos, ou só os que a fonte deixa escolher.
+//   - Sem alvo nada se grava: o que o jogador faz a si mesmo fica no app dele (DDL-0364).
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
 import ChoiceChips from '../common/ChoiceChips';
+import ChoiceMenuButton from '../common/ChoiceMenuButton';
+import Icon from '../common/Icon';
 import PanelFoot from '../common/PanelFoot';
 import SegmentedControl from '../common/SegmentedControl';
 import Toggle from '../common/Toggle';
 import { useDialogClose } from '../common/dialogContext';
 import AmountStepper from '../play/AmountStepper';
-import { TypeLine } from './PlayerComposer';
+import { DAMAGE_TYPES } from '../../engine/playEffects';
 import { actionDraft, goBack, goTo, logOf, nextOf, stepsOf, withLevel, withPicked } from './composerDraft';
 import sourceEntity from '../../selector/entities/source';
 import { useData } from '../../data/dataContext';
@@ -66,7 +73,31 @@ const HOW = [
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: a.toUpperCase() }));
 const ON_SAVE = [['half', 'Half'], ['none', 'None']];
 const EFFECT_WHEN = { attack: 'On the hit', save: 'On a failed save', damage: 'On the targets', effect: 'On the targets' };
+const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
 const HEADING = { kind: 'What did they do?', how: 'How does it work?', targets: 'Who is the target?', saves: 'Who makes the save?' };
+
+/** Uma linha de dano: o total, o tipo e o dado. */
+function TypeLine({ line, index, onChange, onRemove }) {
+  return (
+    <div className={scene.damageLine}>
+      <div className={scene.damageTop}>
+        <AmountStepper value={line.amount} onChange={(amount) => onChange({ ...line, amount })} jumps={[5, 10]} label={`Damage ${index + 1}`} autoFocus={false} />
+        {line.dice && <span className={panel.note}>{line.dice}</span>}
+        {onRemove && (
+          <Button icon size="sm" onClick={onRemove} aria-label="Remove this damage" title="Remove this damage"><Icon name="close" /></Button>
+        )}
+      </div>
+      <ChoiceMenuButton
+        icon="hurt"
+        label="Damage type"
+        className={scene.typeMenu}
+        options={[{ value: '', label: 'No type' }, ...(line.typeOptions ?? DAMAGE_TYPES).map((t) => ({ value: t, label: cap(t) }))]}
+        value={line.type ?? ''}
+        onChange={(type) => onChange({ ...line, type })}
+      />
+    </div>
+  );
+}
 
 /** Uma linha grande tocável. */
 function Row({ name, detail, value, on = null, onPick }) {

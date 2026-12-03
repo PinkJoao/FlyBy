@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   O mestre escolhe a FONTE do que o jogador fez (uma magia com o círculo, Grapple, Shove, uma manobra) e o
-//   PlayerComposer se preenche: o jeito (attack, save, damage, effect), a salvaguarda (o atributo, ou "o alvo escolhe",
+//   PlayerActionPanel se preenche: o jeito (attack, save, damage, effect), a salvaguarda (o atributo, ou "o alvo escolhe",
 //   e o que o sucesso faz), as linhas de dano com o dado ao lado e o tipo, as condições e os efeitos com mecânica, a
 //   concentração e a salvaguarda que se repete. A maior parte vem dos campos do 5e.tools e da leitura de magias do play
 //   mode; o que só o texto diz vem do registro curado.
@@ -31,7 +31,12 @@
 //   - "O alvo escolhe" (Grapple, Shove: STR ou DEX) é `chooses`: a ação do jogador rola o atributo de bônus maior de cada
 //     monstro.
 //   - O texto curado é um resumo de regra, como os do SPELL_EFFECTS do play mode: nunca texto de livro.
-//   - O registro é medido por `scripts/survey-target-effects.js`: as magias que atingem outros e ficam sem conta.
+//   - O registro é medido por `scripts/survey-target-effects.js`: as magias que atingem outros e ficam sem conta (0 desde o
+//     DDL-0404). Uma magia narrativa (Polymorph, Forcecage, Zone of Truth) entra só com o `note`, o resumo do que a falha
+//     faz: o mestre narra, e a janela diz o que narrar. Um número do texto vai no `modifier` (Ray of Enfeeblement, Inflict
+//     Doubt); o que só vale num caso (a reação de Strength, o teste de Concentração) vai `optional`, desligado na rolagem.
+//   - O `speeds` do modificador só aumenta (o maior vence, playEffects): uma velocidade que cai a 0 (Earthbind) fica na nota.
+//   - Enlarge/Reduce num alvo hostil é o Reduce (o alvo só salva quando não quer); o Enlarge num aliado vai pelo "Add effect".
 // -----------------------------------------------------------------------------
 
 import { spellMechanics } from './playCatalog';
@@ -50,6 +55,54 @@ export const TARGET_EFFECTS = {
   sleep: { conditions: ['Incapacitated'], conditionChoices: [], repeat: true, stage: 'Unconscious' },
   'hold person': { repeat: true },
   'hold monster': { repeat: true },
+  "jim's glowing coin": { modifier: { label: "Jim's Glowing Coin", effects: [{ targets: ['skill:prc', 'initiative'], mode: 'disadvantage', label: 'Distracted' }] } },
+  'inflict doubt': { modifier: { label: 'Inflict Doubt', effects: [{ targets: ['attack', 'check', 'save', 'initiative'], mode: 'disadvantage', label: 'Inflict Doubt' }] } },
+  'uncertain footing': { modifier: { label: 'Uncertain Footing', speedTimes: 0.5, notes: ["Can't take the Dash action"] } },
+  'disruptive tune': { modifier: { label: 'Disruptive Tune', effects: [{ targets: ['save:con'], mode: 'disadvantage', optional: true, label: 'Disruptive Tune (to keep Concentration)' }] }, note: 'A failed save also ends its Concentration now' },
+  'ray of enfeeblement': {
+    modifier: { label: 'Ray of Enfeeblement', effects: [{ targets: ['check:str', 'save:str'], mode: 'disadvantage', label: 'Ray of Enfeeblement' }, { targets: ['attack'], mode: 'disadvantage', optional: true, label: 'Ray of Enfeeblement (a Strength attack)' }, { targets: ['damage'], formula: '-1d8', label: 'Ray of Enfeeblement' }] },
+    note: 'On a success: Disadvantage on its next attack roll before the start of the caster\'s next turn',
+  },
+  earthbind: { modifier: { label: 'Earthbind', notes: ['Fly Speed 0; an airborne target descends 60 feet per round'] } },
+  enthrall: { modifier: { label: 'Enthrall', effects: [{ targets: ['skill:prc'], formula: '-10', label: 'Enthrall' }], notes: ['-10 to Passive Perception too'] }, note: 'A creature you or your allies are fighting succeeds automatically' },
+  'compelled duel': { modifier: { label: 'Compelled Duel', notes: ['Disadvantage on attack rolls against anyone but the caster; can\'t willingly move more than 30 feet from the caster'] }, note: 'Ends if the caster attacks or casts at another enemy, an ally damages the target, or the caster ends a turn more than 30 feet away' },
+  'enlarge/reduce': {
+    modifier: { label: 'Reduce', notes: ['Size one category smaller; weapon damage -1d4 (minimum 1)'], effects: [{ targets: ['check:str', 'save:str'], mode: 'disadvantage', label: 'Reduce' }, { targets: ['damage'], formula: '-1d4', when: 'weaponAttack', label: 'Reduce (weapon, minimum 1)' }] },
+    note: 'An unwilling target saves; Reduce here (Enlarge on an ally goes through Add effect)',
+  },
+  confusion: { modifier: { label: 'Confusion', notes: ['No Bonus Actions or Reactions; at the start of each turn 1d10: 1 moves in a random direction, 2-6 does nothing, 7-8 one melee attack on a random creature in reach, 9-10 acts normally'] } },
+  'calm emotions': { note: 'Choose for each: Immunity to Charmed and Frightened (suppressed if already), or Indifferent toward chosen creatures until it or an ally takes damage' },
+  'enemies abound': { modifier: { label: 'Enemies Abound', notes: ['Every creature is an enemy: it picks targets at random among those in range and must take opportunity attacks'] }, note: 'Repeats the save each time it takes damage; immune to Frightened succeeds automatically' },
+  'nathair\'s mischief': { note: 'Roll 1d4 at the start of each of the caster\'s turns: 1 Charmed (WIS), 2 Blinded (DEX), 3 Incapacitated and moves randomly (WIS), 4 Difficult Terrain; each until the caster\'s next turn' },
+  'tether essence': { note: 'Both targets must fail: then damage and healing on one also land on the other, and 0 HP on either ends it. Disadvantage on the save within 30 feet of each other' },
+  'aura of evasion': { note: 'The caster and allies in the 30-foot aura: Advantage on DEX saves; none of the damage on a successful half-damage DEX save, half on a failure' },
+  'death grip': { note: 'Pulled straight to the nearest free space within 5 feet of the caster' },
+  gust: { note: 'A Medium or smaller creature is pushed up to 5 feet' },
+  'gust of wind': { note: 'Pushed 15 feet along the line; the save repeats when it ends its turn in the line; moving toward the caster costs 2 feet per foot' },
+  'vortex warp': { note: 'Teleported to a free space the caster chooses within range (the target can choose to fail)' },
+  scatter: { note: 'Teleported to a free space on the ground within 120 feet of the caster' },
+  'temporal shunt': { note: 'Vanishes until the start of its next turn: the attack misses or the spell is wasted' },
+  counterspell: { note: 'On a failure the spell fails and its action is wasted; a spell slot is not spent' },
+  'levitate': { note: 'Rises up to 20 feet and stays there; moves only by pulling along a surface, like climbing' },
+  'reverse gravity': { note: 'A success grabs a fixed object; on a failure it falls up and takes falling damage on what it hits, then falls when the spell ends' },
+  "otiluke's resilient sphere": { note: 'Enclosed: nothing passes in or out, it can\'t be harmed from outside nor harm outside; it can roll the sphere at half Speed' },
+  forcecage: { note: 'No save to be trapped; the CHA save is only to leave by teleportation or planar travel' },
+  'wall of stone': { note: 'Only a creature that would be enclosed saves: on a success it uses its Reaction to move out' },
+  polymorph: { note: 'Becomes a Beast of CR up to its own; Temporary Hit Points equal to the form\'s HP, and it reverts when they are gone' },
+  'mass polymorph': { note: 'Each becomes a Beast; Temporary Hit Points equal to the form\'s HP, and it reverts when they are gone' },
+  'true polymorph': { note: 'Becomes another creature or an object; as a creature, Temporary Hit Points equal to the new form\'s HP' },
+  'magic jar': { note: 'On a failure the caster possesses the body and the target\'s soul goes into the container' },
+  'planar binding': { note: 'Bound to serve the caster for the duration' },
+  'dispel evil and good': { note: 'Dismissal: a Celestial, Elemental, Fey, Fiend or Undead goes back to its home plane' },
+  'magic circle': { note: 'Only to enter (or leave, reversed) by teleportation; the chosen types also have Disadvantage on attacks against those inside' },
+  'temple of the gods': { note: 'A chosen type can\'t enter for 24 hours; inside, it subtracts 1d4 from attacks, checks and saves' },
+  'summon greater demon': { note: 'The demon saves at the end of each of its turns: a success ends the caster\'s control' },
+  sanctuary: { note: 'Whoever targets the warded creature saves or picks a new target; it ends when the warded creature attacks, casts or deals damage' },
+  'zone of truth': { note: 'Can\'t speak a deliberate lie in the zone; the caster knows who failed' },
+  'detect thoughts': { note: 'Probe deeper: on a failure the caster learns its reasoning and emotions; on a success the spell ends' },
+  scrying: { note: 'The save gets +5 to -10 by how well the caster knows the target and the connection; a failure places the sensor' },
+  seeming: { note: 'An unwilling target saves to keep its real look' },
+  'animal messenger': { note: 'A Tiny Beast of CR 0 carries the message' },
   grapple: {
     kind: 'action', source: 'XPHB', mode: 'save', save: { abilities: ['str', 'dex'], chooses: true, onSave: 'none' },
     conditions: ['Grappled'], note: 'DC 8 + the player\'s Strength modifier + Proficiency Bonus; the target chooses Strength or Dexterity',
@@ -107,7 +160,7 @@ export function curatedSources() {
 }
 
 /**
- * O que uma fonte faz aos alvos, pronto para o PlayerComposer.
+ * O que uma fonte faz aos alvos, pronto para o PlayerActionPanel.
  * @param {{ kind: 'spell', raw: object }|{ kind: 'curated', key: string }} source
  * @param {{ level?: number, casterLevel?: number }} [opts]
  */

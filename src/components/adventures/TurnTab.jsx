@@ -5,7 +5,7 @@
 //   O combate numa aba da cena (docs/DM-COMBAT-MODE-PROPOSAL.md, v2): a faixa de iniciativa com o PV de cada
 //   membro e, embaixo, o Carousel comum com um cartão por lugar da ordem, o da vez no centro. O cartão de um
 //   monstro ou NPC é a CreatureSheet no arranjo de turno; o de um jogador, o nome, a iniciativa (o toque abre o painel
-//   dele) e os botões Action, Bonus action, Free action e Reaction, cada um abrindo a janela por etapas
+//   dele) e os botões Action, Bonus action, Free action e Reaction (EconomyButtons), cada um abrindo a janela por etapas
 //   (PlayerActionPanel, DDL-0394); no fim, "Not in the fight yet", os
 //   grupos fora da ordem com o "Join combat". Deslizar ou tocar a faixa só ESPIA: a vez muda pelo Next turn.
 //
@@ -35,15 +35,11 @@ import Carousel from '../common/Carousel';
 import Chip from '../common/Chip';
 import Tag from '../common/Tag';
 import CreatureSheet from './CreatureSheet';
-import Icon from '../common/Icon';
-import { ECONOMY_NAME } from './composerDraft';
-import econ from '../play/econ.module.css';
+import EconomyButtons from './EconomyButtons';
 import InitiativeStrip from './InitiativeStrip';
 import { concentrationEvent, memberOf, memberView } from '../../engine/sceneState';
 import { TUT } from '../../tutorial/anchors';
 import styles from './ScenePlay.module.css';
-
-const ECONOMY = ['action', 'bonus', 'free', 'reaction'];
 
 /** O grupo da unidade e o membro em que a ficha abre. */
 function unitGroup(cast, unit) {
@@ -72,14 +68,7 @@ function PlayerCard({ unit, state, play, actions, turn, cls }) {
           </Chip>
         </div>
       )}
-      <div className={styles.econGrid}>
-        {ECONOMY.map((e) => (
-          <Button key={e} className={`${styles.econBtn} ${econ[e] ?? ''}`} onClick={() => actions.logPlayerAction(unit, e)}>
-            <Icon name="plus" />
-            {ECONOMY_NAME[e]}
-          </Button>
-        ))}
-      </div>
+      <EconomyButtons onPick={(e) => actions.logPlayerAction(unit, e)} />
     </div>
   );
 }

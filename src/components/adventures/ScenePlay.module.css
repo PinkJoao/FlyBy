@@ -7,10 +7,9 @@
  *   .strip, .stripItem, .stripTurn, .stripSelected, .stripDown, .stripInit, .stripName, .stripLine: a faixa de
  *     iniciativa (InitiativeStrip). .stripHp, .stripBars, .stripBar, .barOk, .barMid, .barLow, .stripDot: as barras de
  *     PV e o ponto de condição da faixa da aba Turn (DDL-0388).
- *   .composer, .saveRow, .targetRows, .targetRow, .targetName, .damageLine, .damageTop, .typeMenu, .preview, .previewLine: o turno do
- *     jogador (PlayerComposer, DDL-0389): a coluna, a CD com o sucesso, a linha de cada alvo (acerto e cobertura), cada
- *     linha de dano (o tipo numa lista suspensa, DDL-0395) e a prévia.
- *   .econGrid, .econBtn: os quatro botões do turno no cartão do jogador (DDL-0394), cada um com a cor do gasto (o --econ
+ *   .saveRow, .damageLine, .damageTop, .typeMenu, .preview, .previewLine: o turno do jogador (PlayerActionPanel,
+ *     DDL-0394): a CD com o sucesso, cada linha de dano (o tipo numa lista suspensa, DDL-0395) e a prévia.
+ *   .econGrid, .econBtn: os quatro botões do turno (EconomyButtons, DDL-0394, DDL-0403), cada um com a cor do gasto (o --econ
  *     do econ.module.css; a ação livre fica no cinza).
  *   .turn, .turnCard, .turnActive, .turnHead, .turnRow, .turnName, .waitList: a aba Turn (TurnTab, DDL-0388): a coluna, o cartão de
  *     cada lugar (o do centro com a borda de accent), a cabeça dos cartões de jogador e de espera, a lista de espera.
@@ -156,40 +155,11 @@
   white-space: nowrap;
 }
 
-.composer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 .saveRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-}
-
-.targetRows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.targetRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--border);
-}
-
-.targetName {
-  flex: 1 1 100%;
-  color: var(--text-h);
 }
 
 .damageLine {

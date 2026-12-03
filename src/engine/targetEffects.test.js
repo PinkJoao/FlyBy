@@ -55,6 +55,17 @@ describe('targetEffectsOf', () => {
     expect(p.effects).toEqual([{ kind: 'condition', name: 'Grappled' }]);
     expect(curatedSources().map((s) => s.name)).toEqual(expect.arrayContaining(['Grapple', 'Shove', 'Stunning Strike']));
   });
+
+  it('a spell that was left by hand (DDL-0404): Ray of Enfeeblement brings the numbers, a narrative one brings the rule', () => {
+    const ray = targetEffectsOf({ kind: 'spell', raw: { name: 'Ray of Enfeeblement', level: 2, savingThrow: ['constitution'], duration: [{ concentration: true }], entries: ['The target repeats the save at the end of each of its turns.'] } });
+    expect(ray.mode).toBe('save');
+    expect(ray.repeat).toBe(true);
+    expect(ray.effects[0].modifier.effects.map((e) => e.formula ?? e.mode)).toEqual(['disadvantage', 'disadvantage', '-1d8']);
+    expect(ray.effects[0].modifier.effects[1].optional).toBe(true);
+    const poly = targetEffectsOf({ kind: 'spell', raw: { name: 'Polymorph', level: 4, savingThrow: ['wisdom'], entries: [] } });
+    expect(poly.effects).toEqual([]);
+    expect(poly.note).toMatch(/Temporary Hit Points/);
+  });
 });
 
 describe('addDice', () => {

@@ -239,7 +239,7 @@ export default function Creature() {
         <div className={scenePlay.columns}>
           <div className={scenePlay.main}>{sheet}</div>
           <aside className={scenePlay.side}>
-            <SceneLog play={doc} actions={actions} />
+            <SceneLog play={doc} actions={actions} boxed />
           </aside>
         </div>
       ) : sheet)}

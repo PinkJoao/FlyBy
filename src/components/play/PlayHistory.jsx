@@ -206,7 +206,8 @@ function detailOf(event) {
       lines.push(`${p.left} ft left this turn`);
       break;
     case 'combat':
-      total = rolls.total ?? p.round ?? null;
+      total = rolls.total ?? null;
+      if (p.round != null && !p.started) lines.push(`Round ${p.round}`);
       if (p.started) lines.push('Initiative');
       if (p.moved != null || p.dash) lines.push(`${p.left} ft left this turn`);
       if (p.rounds) lines.push(`${p.rounds} round${p.rounds === 1 ? '' : 's'}`);

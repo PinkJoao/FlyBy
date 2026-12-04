@@ -16,7 +16,7 @@
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout }): a ficha; `identity` vai para o
+//   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout, badge }): a ficha; `identity` vai para o
 //     IdentityBlock (a imagem e o nome editável do NPC); `layout` "turn" é a ficha do centro da página de combate (DDL-0388, DDL-0407). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
 //     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf, move(dash).
 //   ActionRow(props): uma ação do bloco, com as rolagens.
@@ -47,8 +47,10 @@
 //     no quê, o card tem o save (pergunta a CD) e o fim. Um efeito posto depois com o MESMO nome da magia em que algum
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
 //   - O arranjo de turno (`layout="turn"`, o centro da página de combate, DDL-0388 e DDL-0407) é a MESMA ficha, nunca uma
-//     cópia: a cabeça numa linha (o nome e a linha do bloco, sem o IdentityBlock grande), os membros e os botões de
-//     iniciativa numa linha só, e as abas sem History (que é da cena) e sem `stick dock` (a barra presa é a da página). Desde
+//     cópia: a cabeça numa linha (o nome do MEMBRO e a linha do bloco, sem o IdentityBlock grande, com o `badge` da página,
+//     o marcador de gasto, ao lado do nome, e "Own initiative" e "Leave combat" à direita; DDL-0415), sem o seletor de
+//     membro (cada membro tem a vez dele e a página escolhe pela lista ou pela faixa; no celular os dois botões são só o
+//     ícone, na linha do nome, `headButton`), e as abas sem History (que é da cena) e sem `stick dock` (a barra presa é a da página). Desde
 //     o DDL-0414 a ordem é a da ficha do jogador nos dois arranjos (o pedido do dono): os tiles, as lendárias, os atributos,
 //     as proficiências, Conditions e Effects, e só então as abas; antes, no turno, esses vinham depois das ações, dobrados.
 //   - O Move do tile (DDL-0414) é o do jogador: em combate o valor é o que sobra na vez, e Move e Dash abrem o MovePanel
@@ -70,7 +72,7 @@
 //     teste, Paralyzed falha a salvaguarda de FOR e DES; no diálogo cada uma é uma caixa que o mestre pode desligar.
 //   - O ataque grava a chave "membro|seção:i" (`attackKey`): o "Roll damage" do card rola o dano da
 //     mesma ação, e o "Apply to" do dano tira os PV dos alvos (useSceneActions).
-//   - "Use" numa ação com recarga a gasta; no começo do turno do grupo a recarga rola sozinha
+//   - "Use" numa ação com recarga a gasta; no começo da vez do membro a recarga rola sozinha
 //     (nextTurnEvent), e "Roll recharge" fica para rolar fora do combate.
 //   - O Multiattack (DDL-0383): a linha dele ganha "Roll attacks" quando o multiattackPlan sabe ler o texto: rola cada
 //     ataque da forma escolhida (actions.rollMultiattack), um card por ataque; sem plano, a linha fica só com o texto.
@@ -79,6 +81,7 @@
 
 import { useEffect, useState } from 'react';
 import Button from '../common/Button';
+import Icon from '../common/Icon';
 import AbilityCards from '../play/AbilityCards';
 import ConditionsCard from '../play/ConditionsCard';
 import EffectsCard from '../play/EffectsCard';
@@ -99,7 +102,7 @@ import useTabSwipe from '../../hooks/useTabSwipe';
 import Tag from '../common/Tag';
 import PlayHistory from '../play/PlayHistory';
 import useMediaQuery from '../../hooks/useMediaQuery';
-import { WIDE_QUERY } from '../../breakpoints';
+import { PHONE_QUERY, WIDE_QUERY } from '../../breakpoints';
 import { askHeal, askHurt, askModifier, askMove } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
@@ -282,9 +285,10 @@ function TraitRow({ trait, source, used, onUse }) {
  * A ficha de play mode de uma criatura (ou de um grupo delas).
  * @param {{ group: object, play: object, actions: object, history: any, top?: any }} props
  */
-export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page' }) {
+export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page', badge = null }) {
   const turnLayout = layout === 'turn';
   const wide = useMediaQuery(WIDE_QUERY);
+  const phone = useMediaQuery(PHONE_QUERY);
   const { db } = useData();
   const { stats, raw } = group;
   const [memberIdx, setMemberIdx] = useState(Math.max(0, initialMember));
@@ -423,13 +427,15 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
       })}
     </div>
   );
-  const splitButton = split ? (
-    <Button size="sm" onClick={() => actions.rejoin(group, member)} title={`${who} acts on the group's turn again`}>Back to the group</Button>
-  ) : (
-    <Button size="sm" onClick={() => actions.split(group, member)} title={`Roll an initiative for ${who} alone`}>Own initiative</Button>
-  );
+  /** Um botão da cabeça: no turno do celular só o ícone (com o nome no title e no aria-label), senão ícone e nome. */
+  const headButton = (icon, label, title, onClick) => (turnLayout && phone
+    ? <Button icon onClick={onClick} title={`${label}: ${title}`} aria-label={label}><Icon name={icon} /></Button>
+    : <Button size="sm" onClick={onClick} title={title}><Icon name={icon} />{label}</Button>);
+  const splitButton = split
+    ? headButton('group', 'Back to the group', `${who} acts on the group's initiative again`, () => actions.rejoin(group, member))
+    : headButton('dice', 'Own initiative', `Roll an initiative for ${who} alone`, () => actions.split(group, member));
   const combatButton = unit
-    ? <Button size="sm" onClick={() => actions.leaveCombat(unit)} title={`Take ${unit.name} out of the initiative order`}>Leave combat</Button>
+    ? headButton('external', 'Leave combat', `Take ${unit.name} out of the initiative order`, () => actions.leaveCombat(unit))
     : <Button size="sm" variant="primary" onClick={() => actions.joinCombat(group)} title={`Put ${group.name} in the initiative order`}>Join combat</Button>;
 
   return (
@@ -437,26 +443,20 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
       {top}
       {turnLayout ? (
         <div className={styles.turnHead}>
-          <span className={styles.turnName}>{group.name}</span>
-          <span className={styles.turnSub}>{line}</span>
+          <div className={styles.turnTitle}>
+            <span className={styles.turnName}>{who}{badge}</span>
+            <span className={styles.turnSub}>{line}</span>
+          </div>
+          {state.combat.on && <div className={styles.turnActs}>{many && splitButton}{combatButton}</div>}
         </div>
       ) : <IdentityBlock {...identity} name={identity.name ?? group.name} sub={line} />}
-      {turnLayout ? (
-        <>
-          {many && <div className={styles.turnRow}>{memberChips}</div>}
-          {state.combat.on && <div className={styles.turnRow}>{many && splitButton}{combatButton}</div>}
-        </>
-      ) : (
-        <>
-          {many && (
-            <div className={styles.identity}>
-              {memberChips}
-              {state.combat.on && splitButton}
-            </div>
-          )}
-          {state.combat.on && <div className={styles.identity}>{combatButton}</div>}
-        </>
+      {!turnLayout && many && (
+        <div className={styles.identity}>
+          {memberChips}
+          {state.combat.on && splitButton}
+        </div>
       )}
+      {!turnLayout && state.combat.on && <div className={styles.identity}>{combatButton}</div>}
 
       <div className={`${sheet.tiles} ${tiles.playTiles}`} data-tour={turnLayout ? undefined : TUT.CREATURE_TILES}>
         <ExpandTile

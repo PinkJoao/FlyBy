@@ -7,7 +7,8 @@
  *     rolado) e o puxador da gaveta.
  *   .titles, .kicker, .source, .title, .close: o tipo (opcional), o nome com a fonte ao
  *     lado e o X.
- *   .body: o corpo, o único que rola.
+ *   .body: o corpo, o único que rola. .bodyFill: o corpo que não rola, em coluna, para o filho rolar por dentro (o
+ *     histórico do mestre na gaveta, com o topo parado e o esmaecido do play mode, DDL-0415).
  *   .foot, .note, .footRow: o rodapé: a nota curta em cima, os botões embaixo; o
  *     último (o principal) à direita, todos da mesma altura e largura.
  *   .footStepper, .footValue*: o contador e o valor do rodapé (PreviewFoot.jsx), o mesmo
@@ -111,6 +112,13 @@
   padding: 10px 18px 16px;
   font-size: var(--fs-body);
   line-height: 1.5;
+}
+
+.bodyFill {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: 0;
 }
 
 .foot {

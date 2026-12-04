@@ -1,14 +1,16 @@
 // =============================================================================
-// sceneMove.test: o movimento de um monstro na vez dele e o voltar uma vez (DDL-0414)
+// sceneMove.test: o movimento de um monstro na vez dele, o voltar uma vez e a vez de cada membro (DDL-0414, DDL-0415)
 // =============================================================================
 // O QUE FAZ
 //   Joga um combate curto pelos eventos de verdade e confere o Move e o Dash do monstro (os pés no membro, o que sobra,
-//   o Dash marcando a ação, a vez seguinte dele devolvendo tudo) e o previousTurnEvent (a vez e a rodada de antes, nada
-//   na rodada 1 do primeiro, e o marcador de gasto que não renova com a volta).
+//   o Dash marcando a ação, a vez seguinte dele devolvendo tudo), o previousTurnEvent (a vez e a rodada de antes, nada
+//   na rodada 1 do primeiro, e o marcador de gasto que não renova com a volta) e a vez de cada membro de um grupo (o Next
+//   turn passa ao membro seguinte, pula o caído, volta a ele, e o gasto renova só na vez do próprio membro).
 //
 // FUNÇÕES
 //   run(...steps): aplica cada passo (uma função do estado que devolve o evento) e devolve o estado e o documento.
 //   start, next, back, move(feet, dash): os passos (o começo, o Next turn, voltar uma vez, o Move ou o Dash do Ogre).
+//   pair(...steps): o mesmo run sobre um grupo de dois Ogres (startPair, nextPair, backPair).
 //
 // DECISÕES E ARMADILHAS
 //   - O Ogre (1 membro, deslocamento 40) age primeiro pela iniciativa fixa, depois a Aria; o statsOf é null, como um
@@ -18,7 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import { sequenceRng } from './dice';
 import {
-  applySceneEvent, creatureMoveEvent, emptySceneState, memberMoveLeft, memberOf, nextTurnEvent, previousTurnEvent, sceneGroups,
+  applySceneEvent, splitEvent, turnMemberOf, creatureMoveEvent, emptySceneState, memberMoveLeft, memberOf, nextTurnEvent, previousTurnEvent, sceneGroups,
   startCombatEvent, testEvent, turnEconomy,
 } from './sceneState';
 
@@ -88,5 +90,67 @@ describe('previousTurnEvent (DDL-0414)', () => {
     const attack = () => testEvent({ label: 'Ogre: Greatclub', bonus: 6, kind: 'attack', payload: { attackKey: `${OGRE}|actions:0` }, rng: sequenceRng([12]) });
     const { doc } = run(start, attack, next, back);
     expect(turnEconomy(doc, groups)[OGRE]).toEqual({ action: true, bonus: false, reaction: false });
+  });
+});
+
+const pairGroups = sceneGroups({ participants: [{ kind: 'monster', ref: { name: 'Ogre', source: 'XMM' }, count: 2 }] }, adventure, []);
+const OGRES = pairGroups.find((g) => g.kind !== 'player');
+const [O1, O2] = OGRES.members;
+const startPair = (state) => startCombatEvent({ state, groups: pairGroups, players: { [ARIA]: 5 }, rng: sequenceRng([18]) });
+const nextPair = (state) => nextTurnEvent({ state, groups: pairGroups, statsOf: () => null, maxOf: () => 59, rng: sequenceRng([1]) });
+const backPair = (state) => previousTurnEvent({ state, groups: pairGroups, maxOf: () => 59 });
+
+/** O run sobre um grupo de dois Ogres. */
+function pair(...steps) {
+  let state = emptySceneState();
+  const events = [];
+  for (const step of steps) {
+    const e = step(state);
+    if (!e) continue;
+    events.push(e);
+    state = applySceneEvent(state, e);
+  }
+  return { state, doc: { events, cursor: events.length } };
+}
+
+describe('the turn of each member of a group (DDL-0415)', () => {
+  it('starts on the first member and passes to the next of the group before the next place', () => {
+    const one = pair(startPair);
+    expect(one.state.combat).toMatchObject({ turn: OGRES.id, member: O1 });
+    expect(one.doc.events[0].payload.lines).toContain('First: Ogre 1');
+    const two = pair(startPair, nextPair);
+    expect(two.state.combat).toMatchObject({ round: 1, turn: OGRES.id, member: O2 });
+    expect(two.doc.events[1].label).toBe("Ogre 2's turn");
+    const three = pair(startPair, nextPair, nextPair);
+    expect(three.state.combat).toMatchObject({ round: 1, turn: ARIA, member: null });
+    const four = pair(startPair, nextPair, nextPair, nextPair);
+    expect(four.state.combat).toMatchObject({ round: 2, turn: OGRES.id, member: O1 });
+  });
+
+  it('skips a member that is down, and goes back one member at a time', () => {
+    const down = () => ({ kind: 'hp', ops: [{ op: 'hp', member: O2, damage: 59 }], payload: {} });
+    const skipped = pair(startPair, down, nextPair);
+    expect(skipped.state.combat).toMatchObject({ turn: ARIA });
+    const back = pair(startPair, nextPair, backPair);
+    expect(back.state.combat).toMatchObject({ round: 1, turn: OGRES.id, member: O1 });
+    const wrap = pair(startPair, nextPair, nextPair, nextPair, backPair);
+    expect(wrap.state.combat).toMatchObject({ round: 1, turn: ARIA });
+  });
+
+  it('renews the economy of a member only on its own turn', () => {
+    const attack = (m) => () => testEvent({ label: 'Ogre: Greatclub', bonus: 6, kind: 'attack', payload: { attackKey: `${m}|actions:0` }, rng: sequenceRng([12]) });
+    const { doc } = pair(startPair, attack(O1), nextPair, attack(O2));
+    const now = turnEconomy(doc, pairGroups);
+    expect(now[O1]).toEqual({ action: true, bonus: false, reaction: false });
+    expect(now[O2]).toEqual({ action: true, bonus: false, reaction: false });
+    const later = turnEconomy(pair(startPair, attack(O1), nextPair, attack(O2), nextPair, nextPair).doc, pairGroups);
+    expect(later[O1]).toBeUndefined();
+    expect(later[O2]).toEqual({ action: true, bonus: false, reaction: false });
+  });
+
+  it('keeps the turn on a member that takes its own initiative on its turn', () => {
+    const { state } = pair(startPair, (s) => splitEvent({ state: s, group: OGRES, member: O1, bonus: 0, rng: sequenceRng([3]) }));
+    expect(state.combat).toMatchObject({ turn: O1, member: O1 });
+    expect(turnMemberOf(state, { ...OGRES, members: [O2] })).toBe(O2);
   });
 });

@@ -432,7 +432,7 @@ describe('combat', () => {
     s = apply(s, e);
     expect(s.initiative).toEqual({ 'p:a': 17, 'p:b': 9, 'm:Ogre|XMM': 11, 'n:x': 11 });
     expect(initiativeOrder(s, groups, bonus).map((g) => g.id)).toEqual(['p:a', 'n:x', 'm:Ogre|XMM', 'p:b']);
-    expect(s.combat).toEqual({ on: true, round: 1, turn: 'p:a' });
+    expect(s.combat).toEqual({ on: true, round: 1, turn: 'p:a', member: null });
   });
 
   it('the start of a monster turn rolls its recharges and gives back its legendary actions', () => {
@@ -442,7 +442,7 @@ describe('combat', () => {
     s = apply(s, spendEvent({ member: 'm:Ogre|XMM#1', name: 'Ogre 1', action: stats.actions[0], section: 'actions', index: 0 }));
     s = apply(s, { ops: [{ op: 'spend', member: 'm:Ogre|XMM#1', key: 'legendary', amount: 2 }] });
     const turn = nextTurnEvent({ state: s, groups, bonus, statsOf: () => stats, maxOf: () => 59, rng: rngOf([6]) });
-    expect(turn.label).toBe("Ogre's turn");
+    expect(turn.label).toBe("Ogre 1's turn");
     s = apply(s, turn);
     expect(s.combat.turn).toBe('m:Ogre|XMM');
     expect(memberView(s, 'm:Ogre|XMM#1', 59).spent).toEqual({});
@@ -454,7 +454,7 @@ describe('combat', () => {
     s = apply(s, startCombatEvent({ state: s, groups: groups.slice(0, 2), players: { 'p:a': 10, 'p:b': 5 } }));
     s = apply(s, nextTurnEvent({ state: s, groups: groups.slice(0, 2), statsOf: () => null, maxOf: () => 0 }));
     s = apply(s, nextTurnEvent({ state: s, groups: groups.slice(0, 2), statsOf: () => null, maxOf: () => 0 }));
-    expect(s.combat).toEqual({ on: true, round: 2, turn: 'p:a' });
+    expect(s.combat).toEqual({ on: true, round: 2, turn: 'p:a', member: null });
     s = apply(s, endCombatEvent({ state: s }));
     expect(s.initiative).toEqual({});
     expect(s.combat.on).toBe(false);
@@ -581,8 +581,7 @@ describe('off the turn: reactions, reminders and saves that repeat (DDL-0391)', 
     expect(memberView(s, 'm:Knight|XMM#1', 52).spent.reaction).toBe(1);
     const order = initiativeOrder(s, groups);
     expect(offTurnReminders({ state: s, doc: null, order, statsOf, maxOf }).map((r) => r.key)).toEqual(['legendary:m:Knight|XMM']);
-    s = apply(s, nextTurnEvent({ state: s, groups, statsOf, maxOf }));
-    s = apply(s, nextTurnEvent({ state: s, groups, statsOf, maxOf }));
+    for (let i = 0; i < 3; i += 1) s = apply(s, nextTurnEvent({ state: s, groups, statsOf, maxOf }));
     expect(s.combat.turn).toBe('m:Knight|XMM');
     expect(memberView(s, 'm:Knight|XMM#1', 52).spent.reaction).toBeUndefined();
   });

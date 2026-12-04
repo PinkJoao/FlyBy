@@ -604,7 +604,7 @@ const sceneCombat = {
     {
       anchor: TUT.SCENE_STRIP,
       title: 'Initiative',
-      body: 'The order of the fight, with the hit points of each monster. Whose turn it is stands out; tap anyone to look at them. The small A, B and R marks fill in when someone has used their action, bonus action or reaction this round. Groups that are not in the fight yet wait at the end, with Join combat.',
+      body: 'The order of the fight, with the hit points of each monster. Each member of a group takes its own turn on the group initiative; the one acting is marked Turn. Tap anyone to look at them. The small A, B and R marks fill in when someone has used their action, bonus action or reaction this round. Groups that are not in the fight yet wait at the end, with Join combat.',
       placement: 'bottom',
     },
     {
@@ -616,7 +616,7 @@ const sceneCombat = {
     {
       anchor: TUT.SCENE_TURN_POD,
       title: 'Next turn',
-      body: 'Next turn passes the turn: recharges roll, legendary actions and reactions come back. Reminders of what happens off the turn show near it. End combat (the flag beside it on a phone, the menu on a larger screen) gives a summary of who fell, the XP and the hit points of the NPCs.',
+      body: 'Next turn passes the turn to the next one, member by member in a group: recharges roll, legendary actions, reactions and movement come back. The arrow beside it goes back one turn. End combat (the flag) gives a summary of who fell, the XP and the hit points of the NPCs.',
       placement: 'auto',
     },
     {
@@ -635,7 +635,7 @@ const creaturePlay = {
     {
       anchor: TUT.CREATURE_TILES,
       title: 'A monster in play',
-      body: 'Hurt and Heal, the armor class, speed and initiative. A group shows each member above; what you do goes to the one you picked.',
+      body: 'Hurt and Heal, the armor class, speed and initiative. A group shows each member above; what you do goes to the one you picked. In combat each member is a place of its own in the initiative list.',
       placement: 'bottom',
     },
     {

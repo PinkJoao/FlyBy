@@ -8,7 +8,7 @@
 //   jogador, o "Apply to" e o "Roll damage" dos cards do log.
 //
 // FUNÇÕES
-//   useSceneActions({ play, cast }): { order, current, targets, startCombat, joinCombat(group), leaveCombat(unit), nextTurn, previousTurn,
+//   useSceneActions({ play, cast }): { order, current, turnMember, targets, startCombat, joinCombat(group), leaveCombat(unit), nextTurn, previousTurn,
 //     canPreviousTurn (voltar uma vez, DDL-0414), endCombat,
 //     openPlayer(group), rollTest(opts), rollMultiattack(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
@@ -30,7 +30,8 @@
 //     regra do DDL-0248). Depois de gravar, `rollShow` leva o d20 em destaque ou a bandeja, pelas mesmas regras do
 //     play mode (Settings > Dice animation, movimento reduzido, dado da mesa não anima); a página desenha os overlays.
 //   - O teste leva o membro inteiro (`view`): as condições, a exaustão e os efeitos com mecânica viram caixas no diálogo
-//     (DDL-0376); o dano, os efeitos que somam ao dano. `current` é a UNIDADE da vez (o grupo ou um membro separado).
+//     (DDL-0376); o dano, os efeitos que somam ao dano. `current` é a UNIDADE da vez (o grupo ou um membro separado);
+//     `turnMember` o membro dela que age agora (DDL-0415: num grupo, cada membro tem a vez dele).
 //   - O card de dano (e o do jogador que aplicou dano) com um membro concentrado ganha "Concentration save" (DDL-0378),
 //     até o membro rolar depois dele ou deixar de se concentrar naquilo.
 //   - Uma magia do monstro tem a chave `membro|spell-<grupo>:<i>` (DDL-0379): o onDamage a acha no creatureSpells (com o
@@ -73,6 +74,7 @@ import { askRoll } from '../components/play/rollDialog';
 import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent, previousTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
+  turnMemberOf, turnSlotIndex, turnSlots,
   lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
   hazardTriggerEvent,
 } from '../engine/sceneState';
@@ -115,6 +117,7 @@ export default function useSceneActions({ play, cast }) {
   const diceAnimation = useSettingsStore((s) => s.diceAnimation);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
   const current = state?.combat.on ? order.find((u) => u.id === state.combat.turn) ?? null : null;
+  const turnMember = current ? turnMemberOf(state, current, cast.maxOf) : null;
 
   const targets = state ? cast.groups.flatMap((g) => {
     if (g.kind === 'player') return [{ key: g.id, name: g.name }];
@@ -167,10 +170,10 @@ export default function useSceneActions({ play, cast }) {
   const nextTurn = () => play.record(nextTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, statsOf: cast.statsOf, maxOf: cast.maxOf }));
   /** Volta uma vez na ordem (nada na rodada 1 do primeiro). */
   const previousTurn = () => {
-    const e = previousTurnEvent({ state, groups: cast.groups, bonus: cast.bonus });
+    const e = previousTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, maxOf: cast.maxOf });
     if (e) play.record(e);
   };
-  const canPreviousTurn = !!state?.combat.on && !(state.combat.round <= 1 && order[0]?.id === state.combat.turn);
+  const canPreviousTurn = !!state?.combat.on && !(state.combat.round <= 1 && turnSlotIndex(state, turnSlots(state, order, cast.maxOf), cast.maxOf) <= 0);
 
   const endCombat = async () => {
     const ok = await confirm({ title: 'End combat', message: 'End the combat? The initiative of everyone is forgotten; hit points and conditions stay.', confirmLabel: 'End combat' });
@@ -398,7 +401,7 @@ export default function useSceneActions({ play, cast }) {
   const closeRoll = () => setRollShow(null);
 
   /** Um membro sai do grupo na iniciativa e rola a dele (M10). */
-  const split = (group, member) => play.record(splitEvent({ group, member, bonus: cast.bonus[group.id], view: memberView(state, member, group.max) }));
+  const split = (group, member) => play.record(splitEvent({ state, group, member, bonus: cast.bonus[group.id], view: memberView(state, member, group.max) }));
   /** O membro separado volta ao turno do grupo. */
   const rejoin = (group, member) => play.record(rejoinEvent({ state, group, member }));
 
@@ -530,6 +533,6 @@ export default function useSceneActions({ play, cast }) {
   /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
   const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u) });
 
-  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, triggerHazard };
+  const api = { order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, triggerHazard };
   return api;
 }

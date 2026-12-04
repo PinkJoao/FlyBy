@@ -19,8 +19,10 @@
  *   .rowActions: a linha de baixo de um combatente ("Join combat", "Carry over", DDL-0384).
  *   .cards: a grade dos cards da cena (Secrets, Hazards, Treasure, Scene conditions, Scene effects; DDL-0414): o último
  *     de um número ímpar ocupa a linha inteira, sem o buraco ao lado.
- *   .log: o log (SceneLog). .logFilter: o alternador "All | <ator>" na largura do conteúdo (DDL-0409). .muted: as linhas
- *     de apoio.
+ *   .log: o log (SceneLog). .logFilter, .logName: o alternador "All | <ator>" na linha do topo, no lugar do título, o nome
+ *     do ator com reticências quando não cabe (DDL-0409, DDL-0415). .logBox, .logHead, .logScroll: o log numa caixa de altura
+ *     dada (`boxed`, DDL-0415): o topo parado e só a lista rolando, com o esmaecido do .sideScroll do play mode. .muted: as
+ *     linhas de apoio.
  *
  * DECISÕES E ARMADILHAS
  *   - O log ao lado só a partir do WIDE (1140 px, src/breakpoints.js), como o histórico da ficha.
@@ -48,7 +50,9 @@
   position: sticky;
   top: var(--space-4);
   max-height: calc(100vh - 2 * var(--space-4));
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .strip {
@@ -329,9 +333,30 @@
 }
 
 .logFilter {
-  align-self: flex-start;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
-  margin-bottom: var(--space-2);
+}
+
+.logName {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logBox {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.logHead {
+  padding-bottom: 2px;
+}
+
+.logScroll {
+  padding-top: 6px;
 }
 
 .muted {

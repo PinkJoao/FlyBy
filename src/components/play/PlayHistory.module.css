@@ -5,7 +5,8 @@
  *   .list, .day, .empty: a lista, o separador de dia e o vazio.
  *   .card, .undone: o cartão de um evento; o desfeito fica esmaecido.
  *   .cardClickable: o cartão com o que abrir, clicável inteiro para a prévia (DDL-0251, DDL-0280).
- *   .head, .kind, .title, .time: o cabeçalho do cartão.
+ *   .head, .kind, .title, .time: o cabeçalho do cartão; o título quebra a linha em vez de cortar com reticências
+ *     (DDL-0415: na coluna de 340 px do combate "Captain Mira of th..." escondia de quem era a vez).
  *   .body, .total, .tags: o total e a fila das marcas (cada uma é a Tag comum, o
  *     acerto em success e a falha em danger, DDL-0199).
  *   .lines: o resumo de um evento de vida ou descanso.
@@ -94,9 +95,7 @@
 .title {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-weight: 600;
   color: var(--text-h);
 }

@@ -32,6 +32,9 @@
 //     defensesOf(stats): as defesas do bloco como listas de tipos (o formato do playHealth).
 //     initiativeOrder(state, groups): as unidades com iniciativa, da maior para a menor (o grupo, ou um membro
 //       que rola sozinho); memberLabel(group, member), memberName(groups, member): "Ogre 2".
+//     turnMemberOf(state, unit, maxOf), turnSlots(state, order, maxOf), turnSlotIndex(state, slots, maxOf), slotName(slot):
+//       a vez de cada membro de um grupo (DDL-0415): o membro da vez, os lugares da vez em ordem (os de pé), o índice do
+//       lugar da vez e o nome de quem age. orderPlaces(order): todos os lugares para mostrar (a lista, a faixa).
 //     memberPlayState(view): o membro na forma do estado do play mode; creatureCatalog(stats): o catálogo mínimo
 //       do bloco; memberEffective(stats, view): a CA, os deslocamentos e as defesas com os efeitos.
 //     conditionRoll(conditions, roll): a vantagem, a desvantagem e a falha automática das condições.
@@ -206,6 +209,11 @@
 //   - Voltar uma vez (previousTurnEvent, DDL-0414) só muda a vez e a rodada (a do primeiro para o último desce uma rodada; na
 //     rodada 1 do primeiro não há para onde voltar). Não desfaz o que a vez seguinte já devolveu: para isso há o desfazer. O
 //     card leva `back`, e o turnEconomy não o conta como começo de vez: quem volta a agir guarda o que já gastou.
+//   - A vez é de cada membro (DDL-0415, o pedido do dono): o grupo divide a iniciativa, mas o Next turn passa de "Giant Boar
+//     1" a "Giant Boar 2" antes do lugar seguinte, pulando quem caiu. O estado guarda o membro em `combat.member` (a op
+//     `combat` com `member`; a op que muda a vez sem ele o zera e turnMemberOf cai no primeiro de pé, o que vale também para
+//     os documentos de antes). O começo da vez (a recarga, a reação, as lendárias, o movimento) é só do membro que começa, e o
+//     turnEconomy conta a vez pela chave do membro. O membro que toma iniciativa própria na vez dele leva a vez junto.
 // -----------------------------------------------------------------------------
 
 import { d20Test, rollFormula, rollParts } from './dice';
@@ -333,7 +341,8 @@ export function applySceneOp(state, op) {
       return { ...state, clock: Math.max(0, num(state.clock) + num(op.add)) };
     case 'combat': {
       const combat = { ...state.combat };
-      for (const k of ['on', 'round', 'turn']) if (k in op) combat[k] = op[k];
+      for (const k of ['on', 'round', 'turn', 'member']) if (k in op) combat[k] = op[k];
+      if ('turn' in op && !('member' in op)) combat.member = null;
       return { ...state, combat, ...(op.on === false ? { initiative: {} } : {}) };
     }
     default:
@@ -761,18 +770,66 @@ export function memberLabel(group, member) {
   return all.length > 1 ? `${group.name} ${all.indexOf(member) + 1}` : group.name;
 }
 
+/** O membro de um grupo cuja vez é agora (null para o jogador): o gravado, senão o primeiro de pé. */
+export function turnMemberOf(state, unit, maxOf = (u) => u.max) {
+  if (!unit || unit.kind === 'player') return null;
+  const m = state?.combat?.member;
+  if (m && unit.members.includes(m)) return m;
+  return unit.members.find((x) => !memberView(state, x, maxOf(unit)).down) ?? unit.members[0] ?? null;
+}
+
+/**
+ * Os lugares da vez em ordem (DDL-0415): o jogador e cada membro de pé de um grupo, um depois do outro, na iniciativa do
+ * grupo; o caído só quando é a vez dele.
+ * @returns {{ unit: object, member: string|null }[]}
+ */
+export function turnSlots(state, order, maxOf = (u) => u.max) {
+  const out = [];
+  for (const u of order) {
+    if (u.kind === 'player' || u.members.length <= 1) {
+      out.push({ unit: u, member: u.kind === 'player' ? null : u.members[0] ?? null });
+      continue;
+    }
+    const acting = state?.combat?.turn === u.id ? turnMemberOf(state, u, maxOf) : null;
+    const up = u.members.filter((m) => m === acting || !memberView(state, m, maxOf(u)).down);
+    for (const m of up.length ? up : [u.members[0]]) out.push({ unit: u, member: m });
+  }
+  return out;
+}
+
+/** Todos os lugares da ordem para mostrar (a lista, a faixa, o arrastar): um por jogador e um por membro, o caído também. */
+export function orderPlaces(order) {
+  return order.flatMap((u) => (u.kind === 'player' || u.members.length <= 1
+    ? [{ unit: u, member: u.kind === 'player' ? null : u.members[0] ?? null }]
+    : u.members.map((m) => ({ unit: u, member: m }))));
+}
+
+/** O índice do lugar da vez em `slots` (-1 sem combate ou sem a unidade). */
+export function turnSlotIndex(state, slots, maxOf = (u) => u.max) {
+  const unit = slots.find((x) => x.unit.id === state?.combat?.turn)?.unit;
+  if (!unit) return -1;
+  const member = turnMemberOf(state, unit, maxOf);
+  return slots.findIndex((x) => x.unit.id === unit.id && x.member === member);
+}
+
+/** O nome de quem age num lugar ("Giant Boar 2"; o do grupo quando ele está sozinho). */
+export const slotName = (slot) => (slot.member && slot.unit.members.length > 1 ? memberLabel(slot.unit, slot.member) : slot.unit.name);
+
 /**
  * Um membro sai do grupo na iniciativa e rola a dele (M10): passa a ter um turno próprio até o fim do combate.
  * @param {{ group: object, member: string, bonus: number, view?: object, rng?: Function, now?: Date }} opts
  */
-export function splitEvent({ group, member, bonus, view = {}, rng, now = new Date() }) {
+export function splitEvent({ state = null, group, member, bonus, view = {}, rng, now = new Date() }) {
   const applied = applyEffects(memberRollEffects(view.conditions ?? [], { kind: 'initiative' }, view));
   const r = d20Test({ parts: [{ label: 'Initiative bonus', formula: num(bonus) }, ...applied.parts], ...d20Options({ applied }), ...(rng ? { rng } : {}) });
   const name = memberLabel(group, member);
   return makeEvent('combat', {
     label: `${name} acts alone`,
     rolls: r,
-    ops: [{ op: 'initiative', group: member, value: r.total }],
+    ops: [
+      { op: 'initiative', group: member, value: r.total },
+      ...(state?.combat?.turn === group.id && turnMemberOf(state, group) === member ? [{ op: 'combat', turn: member, member }] : []),
+    ],
     payload: { lines: [`Initiative ${r.total}, apart from the group`], effects: applied.labels },
   }, now);
 }
@@ -780,7 +837,7 @@ export function splitEvent({ group, member, bonus, view = {}, rng, now = new Dat
 /** O membro separado volta ao turno do grupo. */
 export function rejoinEvent({ state, group, member, now = new Date() }) {
   const ops = [{ op: 'initiative', group: member, value: null }];
-  if (state.combat.turn === member) ops.push({ op: 'combat', turn: group.id });
+  if (state.combat.turn === member) ops.push({ op: 'combat', turn: group.id, member });
   return makeEvent('combat', {
     label: `${memberLabel(group, member)} rejoins the group`,
     ops,
@@ -962,7 +1019,7 @@ export function joinCombatEvent({ state, group, bonus = 0, view = {}, value = nu
   ops.push({ op: 'initiative', group: group.id, value: total });
   if (sameAs && replaces) {
     ops.push({ op: 'initiative', group: sameAs.id, value: null });
-    if (state.combat?.turn === sameAs.id) ops.push({ op: 'combat', turn: group.id });
+    if (state.combat?.turn === sameAs.id) ops.push({ op: 'combat', turn: group.id, member: group.kind === 'player' ? null : group.members?.[0] ?? null });
     lines.push(`${sameAs.name} leaves the combat`);
   }
   return makeEvent('combat', { label: `${group.name} joins the combat`, rolls, ops, payload: { lines, ...(effects.length ? { effects } : {}) } }, now);
@@ -981,7 +1038,7 @@ export function leaveCombatEvent({ state, unit, groups, bonus = {}, now = new Da
     const rest = order.filter((u) => u.id !== unit.id);
     const next = order.slice(at + 1).find((u) => u.id !== unit.id) ?? rest[0] ?? null;
     const wrapped = next && order.indexOf(next) < at;
-    ops.push({ op: 'combat', turn: next?.id ?? null, ...(wrapped ? { round: state.combat.round + 1 } : {}) });
+    ops.push({ op: 'combat', turn: next?.id ?? null, member: turnMemberOf({ ...state, combat: { ...state.combat, member: null } }, next), ...(wrapped ? { round: state.combat.round + 1 } : {}) });
   }
   return makeEvent('combat', { label: `${unit.name} leaves the combat`, ops, payload: { lines: ['Out of the initiative order'] } }, now);
 }
@@ -1319,12 +1376,13 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, m
     after.initiative[g.id] = value;
   }
   const order = initiativeOrder(after, groups, bonus);
-  ops.push({ op: 'combat', on: true, round: 1, turn: order[0]?.id ?? null });
+  const first = order[0] ? { unit: order[0], member: turnMemberOf({ ...after, combat: { member: null } }, order[0]) } : null;
+  ops.push({ op: 'combat', on: true, round: 1, turn: order[0]?.id ?? null, member: first?.member ?? null });
   return makeEvent('combat', {
     label: 'Combat starts',
     rolls: parts.length ? { parts } : null,
     ops,
-    payload: { round: 1, started: true, lines: [...lines, order[0] ? `First: ${order[0].name}` : '', held.size ? `Not in the fight yet: ${groups.filter((g) => held.has(g.id)).map((g) => g.name).join(', ')}` : ''].filter(Boolean) },
+    payload: { round: 1, started: true, lines: [...lines, first ? `First: ${slotName(first)}` : '', held.size ? `Not in the fight yet: ${groups.filter((g) => held.has(g.id)).map((g) => g.name).join(', ')}` : ''].filter(Boolean) },
   }, now);
 }
 
@@ -1336,26 +1394,27 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, m
 export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, now = new Date() }) {
   const order = initiativeOrder(state, groups, bonus);
   if (!order.length) return null;
-  const at = order.findIndex((g) => g.id === state.combat.turn);
-  const wrap = at === -1 || at === order.length - 1;
-  const next = wrap ? order[0] : order[at + 1];
+  const slots = turnSlots(state, order, maxOf);
+  const at = turnSlotIndex(state, slots, maxOf);
+  const wrap = at === -1 || at === slots.length - 1;
+  const slot = wrap ? slots[0] : slots[at + 1];
+  const next = slot.unit;
   const round = wrap && at !== -1 ? state.combat.round + 1 : Math.max(1, state.combat.round);
-  const ops = [{ op: 'combat', round, turn: next.id }];
+  const ops = [{ op: 'combat', round, turn: next.id, member: slot.member }];
   const parts = [];
   const lines = [];
   const stats = next.kind === 'player' ? null : statsOf(next);
-  if (next.kind !== 'player') {
-    for (const member of next.members) {
-      const spent = memberOf(state, member).spent;
-      for (const k of ['move', 'dash']) if (spent[k]) ops.push({ op: 'restore', member, key: k });
-    }
+  const acting = slot.member ? [slot.member] : [];
+  for (const member of acting) {
+    const spent = memberOf(state, member).spent;
+    for (const k of ['move', 'dash']) if (spent[k]) ops.push({ op: 'restore', member, key: k });
   }
   if (stats) {
     const recharges = rechargeKeys(stats);
-    next.members.forEach((member) => {
+    acting.forEach((member) => {
       const v = memberView(state, member, maxOf(next));
       if (v.down) return;
-      const who = next.split ? next.name : memberLabel(next, member);
+      const who = slotName({ unit: next, member });
       for (const r of recharges) {
         if (!v.spent[r.key]) continue;
         const roll = rollFormula('1d6', rng ? { rng } : {});
@@ -1388,10 +1447,10 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
     }
   }
   return makeEvent('combat', {
-    label: `${next.name}'s turn`,
+    label: `${slotName(slot)}'s turn`,
     rolls: parts.length ? { parts } : null,
     ops,
-    payload: { round, turn: next.id, lines: [wrap && at !== -1 ? `Round ${round}` : '', ...lines].filter(Boolean) },
+    payload: { round, turn: next.id, member: slot.member, lines: [wrap && at !== -1 ? `Round ${round}` : '', ...lines].filter(Boolean) },
   }, now);
 }
 
@@ -1399,16 +1458,16 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
  * Volta uma vez na ordem (o Next turn tocado antes da hora): só a vez e a rodada; null quando não há para onde voltar.
  * @param {{ state: object, groups: object[], bonus?: object, now?: Date }} opts
  */
-export function previousTurnEvent({ state, groups, bonus = {}, now = new Date() }) {
-  const order = initiativeOrder(state, groups, bonus);
-  const at = order.findIndex((g) => g.id === state.combat.turn);
-  if (!order.length || at === -1 || (at === 0 && state.combat.round <= 1)) return null;
-  const prev = at === 0 ? order[order.length - 1] : order[at - 1];
+export function previousTurnEvent({ state, groups, bonus = {}, maxOf = (u) => u.max, now = new Date() }) {
+  const slots = turnSlots(state, initiativeOrder(state, groups, bonus), maxOf);
+  const at = turnSlotIndex(state, slots, maxOf);
+  if (!slots.length || at === -1 || (at === 0 && state.combat.round <= 1)) return null;
+  const prev = at === 0 ? slots[slots.length - 1] : slots[at - 1];
   const round = at === 0 ? state.combat.round - 1 : state.combat.round;
   return makeEvent('combat', {
-    label: `Back to ${prev.name}'s turn`,
-    ops: [{ op: 'combat', round, turn: prev.id }],
-    payload: { round, turn: prev.id, back: true, lines: at === 0 ? [`Round ${round}`] : [] },
+    label: `Back to ${slotName(prev)}'s turn`,
+    ops: [{ op: 'combat', round, turn: prev.unit.id, member: prev.member }],
+    payload: { round, turn: prev.unit.id, member: prev.member, back: true, lines: at === 0 ? [`Round ${round}`] : [] },
   }, now);
 }
 
@@ -1730,17 +1789,20 @@ export function pendingConcentrationChecks(doc, state) {
 export function offTurnReminders({ state, doc, order, statsOf, maxOf }) {
   if (!state?.combat.on || !order.length) return [];
   const out = [];
-  const at = order.findIndex((u) => u.id === state.combat.turn);
+  const slots = turnSlots(state, order, maxOf);
+  const at = turnSlotIndex(state, slots, maxOf);
   const events = (doc?.events ?? []).slice(0, doc?.cursor ?? 0);
   const lastTurn = events.map((e) => e.kind).lastIndexOf('combat');
   const sinceTurn = lastTurn === -1 ? events : events.slice(lastTurn + 1);
-  const prev = at > 0 ? order[at - 1] : at === 0 ? order[order.length - 1] : null;
+  const prevSlot = at > 0 ? slots[at - 1] : at === 0 && slots.length > 1 ? slots[slots.length - 1] : null;
+  const prev = prevSlot?.unit ?? null;
   for (const u of order) {
     if (u.kind === 'player') continue;
     const stats = statsOf(u);
     if (!stats) continue;
-    const alive = u.members.filter((m) => !memberView(state, m, maxOf(u)).down);
-    if (!alive.length || u.id === state.combat.turn) continue;
+    const acting = u.id === state.combat.turn ? turnMemberOf(state, u, maxOf) : null;
+    const alive = u.members.filter((m) => m !== acting && !memberView(state, m, maxOf(u)).down);
+    if (!alive.length) continue;
     if (stats.legendaryActions > 0) {
       const left = Math.max(...alive.map((m) => stats.legendaryActions - num(memberView(state, m, maxOf(u)).spent.legendary)));
       if (left > 0) out.push({ kind: 'legendary', key: `legendary:${u.id}`, label: `${u.name} · ${left} legendary`, unit: u });
@@ -1753,14 +1815,14 @@ export function offTurnReminders({ state, doc, order, statsOf, maxOf }) {
     out.push({ kind: 'concentration', key: `concentration:${c.member}`, label: `${c.name} · concentration DC ${c.dc}`, member: c.member, dc: c.dc });
   }
   if (prev && prev.kind !== 'player') {
-    for (const m of prev.members) {
+    for (const m of prevSlot.member ? [prevSlot.member] : prev.members) {
       const v = memberView(state, m, maxOf(prev));
       if (v.down) continue;
       for (const mod of v.modifiers ?? []) {
         if (!mod.repeat) continue;
         const done = sinceTurn.some((e) => e.kind === 'repeatSave' && e.payload?.member === m && e.payload?.effect === mod.label);
         if (done) continue;
-        const who = prev.split ? prev.name : memberLabel(prev, m);
+        const who = slotName({ unit: prev, member: m });
         out.push({ kind: 'repeat', key: `repeat:${m}:${mod.label}`, label: `${who} · ${mod.label} save (${String(mod.repeat.ability).toUpperCase()} ${mod.repeat.dc})`, member: m, effect: mod.label, name: who });
       }
     }
@@ -1891,7 +1953,7 @@ export function turnEconomy(doc, groups = []) {
         on = true;
         turnAt.clear();
       } else if (o.on === false) on = false;
-      if (o.turn != null && (o.round != null || o.on === true) && !e.payload?.back) turnAt.set(String(o.turn), i);
+      if (o.turn != null && (o.round != null || o.on === true) && !e.payload?.back) turnAt.set(String(o.member ?? o.turn), i);
     }
   });
   if (!on || start === -1) return {};

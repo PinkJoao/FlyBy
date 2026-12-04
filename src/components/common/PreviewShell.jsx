@@ -14,7 +14,8 @@
 //   PreviewShell(props): a moldura. `kicker` (o tipo: "Species", "Rule"),
 //     `source` (a SourceTag), `title`, `titleId`, `onClose` (o X), `footer` (os
 //     botões), `note` (uma linha curta acima dos botões: "Prepared for Wizard.",
-//     DDL-0296), `sheet` (gaveta do celular: o puxador e arrastar para baixo fecha),
+//     DDL-0296), `sheet` (gaveta do celular: o puxador e arrastar para baixo fecha), `fill` (o corpo não rola: o filho
+//     cuida da rolagem, como o histórico do mestre com o topo parado, DDL-0415),
 //     `onBack` e `depth` (o voltar e os pontos quando a janela está sobre outra,
 //     DDL-0303),
 //     `children` (o corpo). A camada por cima da tela é o PreviewLayer.
@@ -37,7 +38,7 @@ import styles from './PreviewShell.module.css';
 const CLOSE_PX = 80;
 
 /** A moldura de um preview: topo fixo, corpo que rola, rodapé fixo. */
-export default function PreviewShell({ kicker, source, title, titleId, onClose, onBack, depth = 0, footer, note, sheet = false, className, children }) {
+export default function PreviewShell({ kicker, source, title, titleId, onClose, onBack, depth = 0, footer, note, sheet = false, fill = false, className, children }) {
   const [dragY, setDragY] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const drag = useRef(null);
@@ -98,7 +99,7 @@ export default function PreviewShell({ kicker, source, title, titleId, onClose, 
           </div>
         )}
       </header>
-      <div className={styles.body} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
+      <div className={fill ? `${styles.body} ${styles.bodyFill}` : styles.body} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
         {children}
       </div>
       {(footer || note) && (

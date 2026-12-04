@@ -197,7 +197,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         onFocus={onFocus}
         onOpen={onOpen}
         onStartCombat={startCombat}
-        turnName={actions.current?.name ?? null}
+        turnName={actions.current ? (actions.turnMember && actions.current.members.length > 1 ? actions.nameOf(actions.turnMember) : actions.current.name) : null}
         onCombat={onCombat}
         light={light}
         vision={vision}
@@ -382,7 +382,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
     <div className={styles.columns}>
       {main}
       <aside className={styles.side} data-tour={TUT.SCENE_LOG}>
-        <SceneLog play={play} actions={actions} />
+        <SceneLog play={play} actions={actions} boxed />
       </aside>
     </div>
   );

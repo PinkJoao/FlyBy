@@ -20,7 +20,8 @@
  *     lista, e acima, centrado, o "Back to <quem age>" (DDL-0414).
  *   .prev: voltar uma vez, o ícone do Next turn espelhado (DDL-0414).
  *   .backTwo, .backStrong: o "Back to" e o "combat" em duas linhas do CombatReturn (DDL-0414).
- *   .turnDock: o pé da coluna da lista na página de combate fora do celular, com o pod dos comandos (DDL-0414).
+ *   .turnDock: o pod dos comandos FLUTUANDO no pé da coluna da lista na página de combate fora do celular (DDL-0414,
+ *     DDL-0415: por cima da lista, sem faixa própria; a lista deixa o espaço dele no fim para o último ficar à vista).
  *
  * DECISÕES E ARMADILHAS
  *   - O que fica preso ao pé da tela soma --dock-h, a altura da barra de abas do rodapé
@@ -283,15 +284,18 @@
 }
 
 .turnDock {
-  flex: none;
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: var(--space-3);
   display: flex;
   justify-content: center;
-  padding: var(--space-2);
-  border-top: 1px solid var(--border);
+  pointer-events: none;
 }
 
 .turnDock .pod {
-  box-shadow: none;
+  pointer-events: auto;
 }
 
 .next {

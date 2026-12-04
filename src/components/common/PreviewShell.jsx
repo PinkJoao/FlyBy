@@ -27,11 +27,13 @@
 //     só quando quem abre o passa: o seletor não passa, o título do painel já diz o tipo.
 //     O corpo esmaece no topo ao rolar e no pé enquanto há mais (.fade-scroll, DDL-0419), no lugar da divisória
 //     do topo que aparecia depois de rolar (DDL-0297).
-//   - Quem fecha anima a saída (o DialogHost e o SelectorPanel); a moldura só
+//   - Quem fecha anima a saída (o DialogHost e o SelectorPanel); a gaveta só
 //     desloca durante o arrasto e devolve o lugar se não passou de CLOSE_PX.
+//   - O arrasto desloca o PAI da moldura (o cartão da gaveta, com o fundo e a borda), nunca a moldura sozinha: só o
+//     conteúdo descia e o cartão ficava parado com o vão em cima (o print do dono, a lista de iniciativa, DDL-0420).
 // -----------------------------------------------------------------------------
 
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import CloseButton from './CloseButton';
 import SourceTag from './SourceTag';
 import styles from './PreviewShell.module.css';
@@ -42,6 +44,15 @@ const CLOSE_PX = 80;
 export default function PreviewShell({ kicker, source, title, titleId, onClose, onBack, depth = 0, footer, note, sheet = false, fill = false, className, children }) {
   const [dragY, setDragY] = useState(0);
   const drag = useRef(null);
+  const root = useRef(null);
+
+  useLayoutEffect(() => {
+    const frame = sheet ? root.current?.parentElement : null;
+    if (!frame || (!dragY && !frame.style.transform)) return;
+    frame.style.transform = dragY ? `translateY(${dragY}px)` : '';
+    frame.style.transition = dragY ? 'none' : 'transform 0.2s ease';
+    if (!dragY) frame.addEventListener('transitionend', () => { frame.style.transition = ''; }, { once: true });
+  }, [dragY, sheet]);
 
   const onDown = (e) => {
     if (!sheet || !onClose) return;
@@ -67,7 +78,7 @@ export default function PreviewShell({ kicker, source, title, titleId, onClose, 
 
   const cls = [styles.shell, sheet ? styles.sheet : null, className].filter(Boolean).join(' ');
   return (
-    <div className={cls} style={dragY ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined}>
+    <div ref={root} className={cls}>
       <header
         className={styles.head}
         onPointerDown={onDown}

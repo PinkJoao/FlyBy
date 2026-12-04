@@ -10,7 +10,8 @@
 //     - Com o foco Combat (DDL-0411): o tile Roll initiative (o d20, que rola e abre a página de combate; durante o
 //       combate, a rodada e quem age, que volta a ela).
 //     - XP: o XP dos hostis (vivos e caídos) com quantos ainda estão de pé; aberto, cada grupo hostil é uma linha que abre
-//       a ficha dele, e fora do combate "Roll initiative". Só no foco Combat ou com o combate em curso (DDL-0416).
+//       a ficha dele, e fora do combate "Roll initiative". Só no foco Combat (DDL-0416), mesmo com um combate em curso
+//       numa cena de outro foco (DDL-0420: a cena que não é de combate não mostra o XP; a volta ao combate é o pod).
 //     - Light: Bright, Dim ou Dark ali mesmo.
 //   - Cards (SceneCards), no desenho dos cards Conditions e Effects (o cabeçalho com o ícone, o número e o resumo fechado):
 //     Secrets e Treasure, só quando a cena tem; Hazards sempre, em qualquer foco, com "Add hazard" (o seletor de armadilhas
@@ -290,7 +291,7 @@ export default function SceneTiles({ scene, state, foes, combat, loading, onFocu
       {fight && (combat
         ? <TurnTile round={state.combat.round} name={turnName} onClick={onCombat} />
         : <RollTile value="d20" label="Roll initiative" title="Roll initiative and start combat" onRoll={onStartCombat} />)}
-      {(fight || combat) && (
+      {fight && (
         <ExpandTile value={loading ? '…' : fmt(xp)} label="XP" note={members.length ? `${alive} of ${members.length} standing` : null} title="The hostile creatures and their XP">
           <div className={styles.rows}>
             {foes.map((g) => {

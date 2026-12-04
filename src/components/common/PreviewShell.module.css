@@ -24,6 +24,8 @@
  *   .back, .depth, .dot, .dotOn: o voltar e os pontos da janela sobre outra.
  *
  * DECISÕES E ARMADILHAS
+ *   - O corpo diz o padding de cima em --scroll-pad: o que gruda no alto dele (o topo do histórico, .historySticky do
+ *     Play.module.css, DDL-0414) sobe até a borda, sem a fresta do padding.
  *   - As durações e a curva vêm dos tokens de movimento (--dur-enter, --dur-exit,
  *     --dur-slide, --ease; DDL-0303), nunca números soltos aqui (DDL-0309).
  *   - A moldura ocupa a altura que o dono lhe dá (flex: 1 com min-height: 0); quem a
@@ -102,6 +104,7 @@
 }
 
 .body {
+  --scroll-pad: 10px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

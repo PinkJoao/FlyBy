@@ -9,12 +9,14 @@
  *   .chipRow: os lembretes no celular, numa linha embaixo da de cima.
  *   .zones3, .zones2, .zones1: as zonas (lista, ficha, histórico; lista e ficha, com o histórico na gaveta da direita,
  *     DDL-0410; só a ficha).
- *   .listZone, .center, .logZone: as zonas, com a borda entre elas.
+ *   .listZone, .center, .logZone: as zonas, com a borda entre elas. .listScroll: a lista que rola sobre o pod dos comandos
+ *     de turno, preso no pé da coluna (TurnDock, DDL-0414).
  *   .focusHead: o topo do centro ("Their turn", ou "Not their turn" com "Back to <quem age>"), com o marcador de gasto.
  *   .slide: o que desliza ao trocar de ator (o topo do centro e a ficha), em coluna como o centro (DDL-0413).
  *   .player, .playerHead, .ini, .playerName: o cartão do jogador.
  *   .phoneHead: no celular, a linha de cima, a faixa e os lembretes presos no alto ao rolar (DDL-0408).
- *   .withBar: no celular, o espaço da barra do pé (CombatBar, DDL-0411) no fim da página.
+ *   .withBar: no celular, o espaço da barra do pé (CombatBar, DDL-0411) no fim da página; .withBack, mais o do "Back to
+ *     <quem age>" que sobe sobre ela (DDL-0414).
  *   .round: a rodada na altura dos controles da linha de cima (DDL-0411).
  *   .muted: as linhas de apoio.
  *
@@ -122,16 +124,24 @@
   overflow: visible;
 }
 
-.listZone,
 .center,
-.logZone {
+.logZone,
+.listScroll {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
 }
 
 .listZone {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   border-right: 1px solid var(--border);
+}
+
+.listScroll {
+  flex: 1;
 }
 
 .center {
@@ -147,6 +157,7 @@
 }
 
 .logZone {
+  --scroll-pad: var(--space-3);
   border-left: 1px solid var(--border);
   padding: var(--space-3);
 }
@@ -227,6 +238,10 @@
 
 .withBar {
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+.withBack {
+  padding-bottom: calc(124px + env(safe-area-inset-bottom));
 }
 
 .round {

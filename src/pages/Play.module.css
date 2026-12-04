@@ -10,6 +10,11 @@
  *     linha do tempo de rolagem (Firefox) a lista só não esmaece.
  *   .historyHead, .historyActions: o título do histórico com desfazer, refazer e limpar (o Button de
  *     ícone, buttonClass, DDL-0313).
+ *   .historySticky: o topo do histórico (e o filtro "All | <ator>" do mestre) preso ao rolar, em todo histórico que rola
+ *     com a página ou numa caixa (DDL-0414): logo abaixo da barra de abas presa (--stick-below, da TabBar) ou no alto da
+ *     caixa que rola, com o fundo da barra de abas presa (translúcido, com desfoque). A coluna do desktop do jogador já tem
+ *     o topo fora da rolagem (.sideHead) e não o usa. Numa caixa que rola com padding em cima, o sticky para abaixo dele e
+ *     os cards apareciam na fresta: a caixa diz o padding em --scroll-pad (a zona do histórico do combate, a janela).
  *   .restGroup, .restBtn: Short rest e Long rest no lugar do controle de nível.
  *   .cardPair: Conditions e Effects lado a lado no desktop, abertos ou não, e um acima do
  *     outro no celular (DDL-0306).
@@ -179,6 +184,17 @@
   to {
     --hist-fade: 32px;
   }
+}
+
+.historySticky {
+  position: sticky;
+  /* ATENÇÃO: o sticky para dentro do padding de quem rola: --scroll-pad (o padding de cima da caixa) o leva à borda. */
+  top: calc(var(--stick-below, 0px) - var(--scroll-pad, 0px));
+  z-index: 4;
+  padding-top: 6px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .historyHead {

@@ -5,7 +5,9 @@
 //   Rota `/adventure/:id/play/scene/:sid/combat` (docs/DM-COMBAT-PANEL-PROPOSAL.md, a CP1): o combate fora das abas da
 //   cena, no desenho do painel seletor.
 //   - A linha de cima: o voltar (à cena, sem acabar o combate), "Combat" e o nome da cena, a rodada, os lembretes fora da
-//     vez (Chips), "Next turn" e o menu com "End combat"; todos na altura dos controles (--control-h, DDL-0411).
+//     vez (Chips) e o menu com "End combat"; todos na altura dos controles (--control-h, DDL-0411).
+//   - Os comandos de turno (DDL-0414) são os botões flutuantes do celular também fora dele: End combat, voltar uma vez e
+//     Next turn num pod no pé da coluna da lista (TurnDock); no celular, na CombatBar.
 //   - A partir de 1140 px, três zonas: a lista de iniciativa (InitiativeList) à esquerda, a ficha do ator em foco no
 //     centro (a CreatureSheet no arranjo de turno, ou o cartão do jogador com os quatro botões do turno) e o histórico da
 //     cena (SceneLog) à direita.
@@ -13,7 +15,8 @@
 //     gaveta da direita (PreviewLayer `side`), por cima da ficha, que fica no lugar.
 //   - Até 760 px (a CP2, DDL-0408): a ficha na largura toda; em cima, presos ao rolar, a linha de cima (o voltar, o
 //     título, a rodada e o menu), a faixa de iniciativa com o PV (InitiativeStrip) e os lembretes numa linha; no pé da
-//     tela a CombatBar (DDL-0411): a lista e o histórico à esquerda, End combat e Next turn à direita. A lista completa
+//     tela a CombatBar (DDL-0411): a lista e o histórico à esquerda, End combat, voltar uma vez e Next turn à direita, e
+//     olhando outro ator o "Back to <quem age>" centrado logo acima dela (DDL-0414). A lista completa
 //     (os membros, quem está de fora com o "Join combat") e o histórico abrem na gaveta de baixo do app (PreviewLayer
 //     `drawer`: o puxador, arrastar para fechar).
 //   - O histórico leva o alternador "All | <ator>" (a CP3, DDL-0409): ligado, só os cards em que o ator em foco age ou é
@@ -35,7 +38,8 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Selecionar é olhar: o foco guarda a vez E a rodada em que foi escolhido (como o espiar da aba Turn que esta página substitui, DDL-0388), e
-//     com a vez nova volta sozinho a quem age; olhando outro, "Back to <quem age>" no topo do centro.
+//     com a vez nova volta sozinho a quem age; olhando outro, "Back to <quem age>" no topo do centro (no celular, sobre a
+//     barra do pé, onde o polegar já está, DDL-0414).
 //   - Sem combate a página volta à cena, salvo depois do "End combat" daqui (`ending`): a janela do resumo ainda está
 //     aberta, e a volta sai depois dela, com `state.tab` 'Treasure' quando o mestre toca Treasure (o ScenePlayView abre
 //     nessa aba). Desfazer o "Combat starts" também volta à cena.
@@ -76,7 +80,7 @@ import InitiativeList from '../components/adventures/InitiativeList';
 import InitiativeStrip from '../components/adventures/InitiativeStrip';
 import SceneLog from '../components/adventures/SceneLog';
 import SceneOverlays from '../components/adventures/SceneOverlays';
-import { CombatBar, RoundBadge } from '../components/play/CombatControls';
+import { CombatBar, RoundBadge, TurnDock } from '../components/play/CombatControls';
 import { getScene, listNpcs } from '../data/adventureRepo';
 import { concentrationEvent, eventAbout, eventActors, memberOf, memberView, turnEconomy } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -285,17 +289,12 @@ export default function Combat() {
           </Button>
         </span>
       )}
-      {!phone && (
-        <span className={styles.keep} data-tour={TUT.SCENE_TURN_POD}>
-          <Button variant="primary" onClick={actions.nextTurn}>Next turn</Button>
-        </span>
-      )}
       <AdventureMenu items={[{ label: 'End combat', sub: 'A summary: who fell, the XP and the hit points of the NPCs', onClick: endCombat }]} />
     </header>
   );
 
   return (
-    <div className={`${styles.page} ${phone ? styles.withBar : styles.fixed} motion-page`}>
+    <div className={`${styles.page} ${phone ? `${styles.withBar}${looking ? ` ${styles.withBack}` : ''}` : styles.fixed} motion-page`}>
       {phone ? (
         <div className={styles.phoneHead}>
           {top}
@@ -305,14 +304,19 @@ export default function Combat() {
       ) : top}
 
       <div className={wide ? styles.zones3 : phone ? styles.zones1 : styles.zones2}>
-        {!phone && <div className={styles.listZone}>{list(false)}</div>}
+        {!phone && (
+          <div className={styles.listZone}>
+            <div className={styles.listScroll}>{list(false)}</div>
+            <TurnDock onNextTurn={actions.nextTurn} onPrev={actions.previousTurn} canPrev={actions.canPreviousTurn} onEndCombat={endCombat} tour={TUT.SCENE_TURN_POD} />
+          </div>
+        )}
         <SwipeCenter className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS} onPrev={() => step(-1)} onNext={() => step(1)} can={order.length > 1}>
           <div key={shown.key ?? 'none'} className={`${styles.slide} ${slideClass(shown.dir)}`}>
             {unit && (
               <div className={styles.focusHead}>
                 {looking ? <Tag dim>Not their turn</Tag> : <Tag tone="accent">Their turn</Tag>}
                 {focusActor && <EconomyPips labels used={usedOf(economy, state, focusActor)} />}
-                {looking && (
+                {looking && !phone && (
                   <>
                     <span className={styles.grow} />
                     <Button onClick={() => setFocus(null)}>{`Back to ${turnUnit.name}`}</Button>
@@ -346,7 +350,10 @@ export default function Combat() {
           onList={() => setDrawer('list')}
           onHistory={() => setDrawer('history')}
           onNextTurn={actions.nextTurn}
+          onPrev={actions.previousTurn}
+          canPrev={actions.canPreviousTurn}
           onEndCombat={endCombat}
+          back={looking ? { label: `Back to ${turnUnit.name}`, onClick: () => setFocus(null) } : null}
           historyTour={TUT.COMBAT_HISTORY}
           turnTour={TUT.SCENE_TURN_POD}
         />

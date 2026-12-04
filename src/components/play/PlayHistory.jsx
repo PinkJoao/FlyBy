@@ -109,6 +109,7 @@ const KIND_LABEL = {
   item: 'Item',
   currency: 'Money',
   combat: 'Combat',
+  move: 'Move',
   summon: 'Summon',
   form: 'Form',
   recharge: 'Recharge',
@@ -200,6 +201,9 @@ function detailOf(event) {
       break;
     case 'currency':
       lines.push(Object.entries(p.delta ?? {}).map(([c, v]) => `${v > 0 ? '+' : ''}${v} ${c}`).join(', ') || 'Nothing');
+      break;
+    case 'move':
+      lines.push(`${p.left} ft left this turn`);
       break;
     case 'combat':
       total = rolls.total ?? p.round ?? null;

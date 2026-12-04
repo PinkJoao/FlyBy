@@ -194,7 +194,8 @@
 //     curto embaixo mostra o total (some sozinho; tocar abre a aba History).
 //   - Desfazer e refazer moram no HISTÓRICO (HistoryHead, DDL-0116): no topo da
 //     coluna e da aba History, ao lado do que eles mexem. O topo da página fica com
-//     o voltar e o menu, como na ficha.
+//     o voltar e o menu, como na ficha. Na aba History o topo fica preso logo abaixo da
+//     barra de abas ao rolar (.historySticky, DDL-0414).
 //   - O PERFIL é o da página (CharacterIdentity, DDL-0119), o mesmo da ficha e
 //     editável aqui também; no lugar do controle de nível entram os botões Short
 //     rest e Long rest (`levelSlot`).
@@ -1857,7 +1858,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
         <div key={activeTab} className={`${sheetPage.panel} ${slideClass(tabDir)}`}>
           {activeTab === 'History' && (
             <>
-              {historyHead}
+              <div className={styles.historySticky}>{historyHead}</div>
               <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
             </>
           )}

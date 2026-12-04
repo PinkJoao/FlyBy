@@ -4,13 +4,16 @@
 // O QUE FAZ
 //   O corpo da página da cena em Play (DM-DESIGN-PROPOSAL §4.2), no desenho da página de jogo do
 //   jogador:
-//   - os tiles (SceneTiles, DDL-0405): Focus, XP dos hostis (com "Roll initiative"), Secrets, Hazards e Treasure quando
-//     a cena tem, Light; cada linha de um tile aberto abre a janela do que ela é; no foco Combat, o tile Roll initiative
-//     e o Hazards mesmo vazio, com o seletor de armadilhas que grava na cena (`onAddHazard`, DDL-0411);
+//   - os tiles (SceneTiles, DDL-0405): Focus, XP dos hostis (com "Roll initiative") e Light; no foco Combat, o tile Roll
+//     initiative (DDL-0411);
+//   - os cards (SceneCards, DDL-0414): Secrets, Hazards e Treasure quando a cena tem, no desenho de Conditions e Effects e
+//     na mesma grade deles; cada linha abre a janela do que ela é; no foco Combat, Hazards mesmo vazio, com o seletor de
+//     armadilhas que grava na cena (`onAddHazard`);
 //   - durante o combate, o pod "Back to combat" (CombatReturn), que leva à página de combate (pages/Combat.jsx, DDL-0407),
 //     e o mesmo botão no topo da aba Combatants;
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
-//     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381);
+//     effects (uma magia ou um efeito próprio, com rodadas em combate), os cards do jogador sobre a cena (DDL-0381), na
+//     grade dos cards: dois por linha quando cabem, e o último de um número ímpar na linha inteira (`.cards`, DDL-0414);
 //   - as abas Scene (com gente que não é inimiga, a seção People do ScenePeople, DDL-0397, ou com segredos, a seção
 //     Secrets do SceneSecrets e o tile "x of y found", DDL-0399, ou com armadilhas, a seção Hazards do SceneHazards
 //     e o tile "x of y" das que ainda estão lá, DDL-0400) | Combatants | Setting |
@@ -54,7 +57,7 @@ import Button from '../common/Button';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
 import { CombatReturn } from '../play/CombatControls';
-import SceneTiles from './SceneTiles';
+import SceneTiles, { SceneCards } from './SceneTiles';
 import SceneLog from './SceneLog';
 import { SettingTab, TreasureTab } from './SceneTabs';
 import ScenePeople, { HpLine } from './ScenePeople';
@@ -188,26 +191,22 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
       <SceneTiles
         scene={scene}
         state={state}
-        db={db}
         foes={foes}
         combat={combat}
         loading={cast.loading}
-        groups={cast.groups}
         onFocus={onFocus}
         onOpen={onOpen}
         onStartCombat={startCombat}
         turnName={actions.current?.name ?? null}
         onCombat={onCombat}
-        onAddHazard={() => setPicker('hazard')}
-        secret={secretActions}
-        hazard={hazardActions}
         light={light}
         vision={vision}
         onLight={(v) => play.record(lightEvent({ state, light: v, note: noteOf(LIGHTS.find((l) => l.value === v)?.condition) }))}
         dataTour={TUT.SCENE_TILES}
       />
 
-      <div className={sheetStyles.pair} data-tour={TUT.SCENE_MARKS}>
+      <div className={`${sheetStyles.pair} ${styles.cards}`} data-tour={TUT.SCENE_MARKS}>
+        <SceneCards scene={scene} state={state} db={db} groups={cast.groups} secret={secretActions} hazard={hazardActions} onAddHazard={() => setPicker('hazard')} />
         <ConditionsCard
           title="Scene conditions"
           conditions={conditionIds}

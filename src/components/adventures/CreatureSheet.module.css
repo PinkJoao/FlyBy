@@ -12,8 +12,10 @@
  *   .legendary, .tileLabel: as ações e as resistências lendárias em pips e o rótulo delas.
  *   .spellHead, .spellText: o cabeçalho de um grupo de conjuração (que quebra a linha e não é botão) e o texto do
  *     grupo que lista as magias só em prosa (DDL-0379).
- *   .pair: Conditions e Effects lado a lado no desktop, como o .cardPair do jogo.
- *   .panel: o conteúdo das abas.
+ *   .pair: Conditions e Effects lado a lado quando cabem dois de 300 px (pela largura da coluna, não da tela: no centro
+ *     da página de combate um ao lado do outro quebrava os títulos em duas linhas, DDL-0414), como o .cardPair do jogo.
+ *   .panel: o conteúdo das abas, em coluna com o espaço entre as seções (coladas, a borda de uma sumia sob o cabeçalho
+ *     da outra: Actions e Opportunity attack no Giant Boar, DDL-0414).
  *   .muted: as linhas de apoio.
  * -------------------------------------------------------------------------- */
 
@@ -82,17 +84,15 @@
 
 .pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: var(--space-3);
   align-items: start;
 }
-@media (min-width: 761px) {
-  .pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 .panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-height: 240px;
 }
 

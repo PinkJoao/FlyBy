@@ -7,8 +7,14 @@
  *   .rows, .row, .rowDone, .rowName, .rowSub: as linhas dos tiles XP, Secrets, Hazards e Treasure: o nome quebra à vontade
  *     e o número ou o estado descem para uma segunda linha pequena.
  *   .rowsFoot: o botão no pé de uma lista ("Roll initiative").
+ *   .tiles: a grade dos tiles da cena (DDL-0414): os que houver (dois a quatro) esticam pela linha no desktop; no celular
+ *     dois por linha, e o último de um número ímpar ocupa a linha inteira.
+ *   .cardRow, .cardDone, .cardGo: a linha de um card Secrets, Hazards ou Treasure (a linha do card de efeitos, um botão
+ *     inteiro com a seta), o estado de achado ou desarmado em verde.
  *
  * DECISÕES E ARMADILHAS
+ *   - `.tiles.tiles` (duas classes): a grade da ficha (StatsHeader .tiles) tem a mesma força e o arquivo dela pode vir
+ *     depois deste; com o auto-fit, uma faixa vazia some e os tiles que há dividem a largura (sem o buraco do DDL-0414).
  *   - A grade do alinhamento da ficha é de quadradinhos de 52 px com a sigla; o foco tem nomes inteiros ("Exploration"), que
  *     não cabem num tile de 155 px do celular: um botão por linha, a altura de controle de lista (40 px).
  *   - A borda do .focusBtn só tem largura e estilo: a cor é da tinta (.alignGood, .alignNeutral, .alignEvil), que vem de
@@ -109,4 +115,42 @@
 .rowsFoot {
   padding: 6px clamp(6px, 2.6vw, 10px);
   border-top: 1px solid var(--border);
+}
+
+.tiles.tiles {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+@media (max-width: 760px) {
+  .tiles.tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tiles.tiles > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+.cardRow {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.cardRow:hover {
+  border-color: var(--accent-border);
+  background: var(--bg-soft);
+}
+
+.cardDone.cardDone {
+  color: var(--success);
+}
+
+.cardGo {
+  flex: none;
+  font-size: var(--fs-label);
+  opacity: 0.5;
 }

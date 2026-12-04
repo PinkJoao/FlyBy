@@ -17,6 +17,8 @@
  *     .combatantName, .ac: a lista dos combatentes.
  *   .hpLine, .hp, .hpDown: o PV de cada membro.
  *   .rowActions: a linha de baixo de um combatente ("Join combat", "Carry over", DDL-0384).
+ *   .cards: a grade dos cards da cena (Secrets, Hazards, Treasure, Scene conditions, Scene effects; DDL-0414): o último
+ *     de um número ímpar ocupa a linha inteira, sem o buraco ao lado.
  *   .log: o log (SceneLog). .logFilter: o alternador "All | <ator>" na largura do conteúdo (DDL-0409). .muted: as linhas
  *     de apoio.
  *
@@ -315,6 +317,10 @@
 .hpDown {
   color: var(--danger-text);
   text-decoration: line-through;
+}
+
+.cards > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .log {

@@ -13,6 +13,8 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Sem "limpar o histórico": o log fica com a cena, para a próxima sessão lembrar (§4.5).
+//   - O topo (o título, a rodada, desfazer, refazer e o alternador) fica preso ao rolar (.historySticky, DDL-0414): na coluna
+//     da cena, na zona da página de combate, na gaveta e na aba History da cena e da criatura.
 //   - O estado do alternador mora em quem chama (a página de combate): a gaveta do celular remonta o log a cada abertura e
 //     o filtro não pode voltar a All sozinho. Desfazer e refazer seguem o documento inteiro, filtrado ou não.
 // -----------------------------------------------------------------------------
@@ -38,6 +40,7 @@ export default function SceneLog({ play, actions, title = 'History', focus = nul
   const none = filtered && doc.events.length > 0 && !doc.events.some(filtered);
   return (
     <section className={scene.log}>
+      <div className={styles.historySticky}>
       <div className={styles.historyHead}>
         <span className={styles.historyTitle}>
           {title && <h2 className={styles.heading}>{title}</h2>}
@@ -62,6 +65,7 @@ export default function SceneLog({ play, actions, title = 'History', focus = nul
           options={[['all', 'All'], ['focus', focus.name]]}
         />
       )}
+      </div>
       {none ? (
         <p className={scene.muted}>{`Nothing about ${focus.name} yet.`}</p>
       ) : doc.events.length ? (

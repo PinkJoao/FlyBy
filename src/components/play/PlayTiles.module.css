@@ -13,6 +13,8 @@
  *   .heal, .hurt, .neutral: o tom do botão (a variável --tone).
  *
  * DECISÕES E ARMADILHAS
+ *   - O valor de um botão do tile não quebra ("25 ft"): num tile estreito (o centro da página de combate) ele descia em
+ *     duas linhas (DDL-0414).
  *   - O tile de ação é um button com altura fixa (a do .tileHead da ficha); a nota
  *     do HP temporário cabe embaixo do rótulo sem crescer o card.
  * -------------------------------------------------------------------------- */
@@ -99,6 +101,7 @@
 
 .actValue {
   margin-left: auto;
+  white-space: nowrap;
   font-size: clamp(12px, 3.4vw, 14px);
   font-weight: 700;
   color: var(--tone);

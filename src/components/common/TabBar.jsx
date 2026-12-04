@@ -20,6 +20,8 @@
 //     que saiu no DDL-0407); o resto vai para o <nav> (data-tour e os data-flip da troca de modo).
 //   useIndicator(navRef, active, deps): a posição e a largura do realce.
 //   useDocked(markRef, navRef, on): se a barra está presa ao pé da tela; publica a altura em --dock-h.
+//   useStickBelow(navRef, on): com `stick`, publica no pai da barra --stick-below, onde a barra presa no alto termina (o
+//     top dela mais a altura): o que gruda logo abaixo dela no conteúdo da aba (o topo do histórico, DDL-0414) lê dali.
 //   scrollParent(el): o ancestral que rola, a raiz do IntersectionObserver.
 //   scrollToTabTop(nav): rola até a barra (com `stick`) ficar no ponto em que gruda, o topo da aba aberta.
 //
@@ -122,6 +124,23 @@ function useDocked(markRef, navRef, on) {
   return docked;
 }
 
+/** Com `stick`, publica no pai da barra onde ela termina quando presa no alto (--stick-below). */
+function useStickBelow(navRef, on) {
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const host = nav?.parentElement;
+    if (!on || !nav || !host) return undefined;
+    const set = () => host.style.setProperty('--stick-below', `${(Number.parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight}px`);
+    set();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set);
+    ro?.observe(nav);
+    return () => {
+      ro?.disconnect();
+      host.style.removeProperty('--stick-below');
+    };
+  }, [navRef, on]);
+}
+
 /** A barra de abas: `main` (página) ou `sub` (dentro de uma aba). */
 export default function TabBar({ items, active, onChange, variant = 'main', fill = false, stick = false, dock = false, trailing, ariaLabel, className, scrollSignal, ...rest }) {
   const navRef = useRef(null);
@@ -133,6 +152,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
   }, [scrollSignal, stick]);
   const markRef = useRef(null);
   const docked = useDocked(markRef, navRef, stick && dock);
+  useStickBelow(navRef, stick);
   useActiveInView(navRef, active);
   const box = useIndicator(navRef, active, [items.length, items.map((i) => i.label).join('|')]);
   const cls = [styles.bar, variant === 'sub' ? styles.sub : styles.main, fill ? styles.fill : null, stick ? styles.stick : null, stick && dock ? styles.dock : null, className]

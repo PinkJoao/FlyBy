@@ -8,7 +8,8 @@
 //   jogador, o "Apply to" e o "Roll damage" dos cards do log.
 //
 // FUNÇÕES
-//   useSceneActions({ play, cast }): { order, current, targets, startCombat, joinCombat(group), leaveCombat(unit), nextTurn, endCombat,
+//   useSceneActions({ play, cast }): { order, current, targets, startCombat, joinCombat(group), leaveCombat(unit), nextTurn, previousTurn,
+//     canPreviousTurn (voltar uma vez, DDL-0414), endCombat,
 //     openPlayer(group), rollTest(opts), rollMultiattack(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
 //     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
@@ -70,7 +71,7 @@ import { useState } from 'react';
 import { askApply, askPlayer, askPlayerAction, askStartCombat, showCombatSummary } from '../components/adventures/sceneDialogs';
 import { askRoll } from '../components/play/rollDialog';
 import {
-  concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent,
+  concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent, previousTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
   lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
   hazardTriggerEvent,
@@ -164,6 +165,12 @@ export default function useSceneActions({ play, cast }) {
   };
 
   const nextTurn = () => play.record(nextTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, statsOf: cast.statsOf, maxOf: cast.maxOf }));
+  /** Volta uma vez na ordem (nada na rodada 1 do primeiro). */
+  const previousTurn = () => {
+    const e = previousTurnEvent({ state, groups: cast.groups, bonus: cast.bonus });
+    if (e) play.record(e);
+  };
+  const canPreviousTurn = !!state?.combat.on && !(state.combat.round <= 1 && order[0]?.id === state.combat.turn);
 
   const endCombat = async () => {
     const ok = await confirm({ title: 'End combat', message: 'End the combat? The initiative of everyone is forgotten; hit points and conditions stay.', confirmLabel: 'End combat' });
@@ -523,6 +530,6 @@ export default function useSceneActions({ play, cast }) {
   /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
   const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u) });
 
-  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, triggerHazard };
+  const api = { order, current, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, triggerHazard };
   return api;
 }

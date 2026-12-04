@@ -93,6 +93,9 @@
 //       reação), lido do histórico, para o marcador da página de combate (DDL-0413). economyOf(event, groups): o gasto de
 //       um card ([{ actor, kind }]); `lastKind` dá o gasto do ataque de mesma chave (o card de dano). keyParts(key, member):
 //       o membro e a seção de uma chave "membro|seção:i".
+//     memberMoveLeft(view, speed), creatureMoveEvent(opts): o Move e o Dash de um monstro ou NPC na vez dele, como os do
+//       jogador (os pés que sobram, e o card de andar ou correr, que gasta a ação no Dash); previousTurnEvent(opts): volta uma
+//       vez na ordem (DDL-0414).
 //       playerKeys(targets): os ids dos jogadores entre os alvos (o `players` do card).
 //
 // DECISÕES E ARMADILHAS
@@ -197,6 +200,12 @@
 //     (o turno do jogador, e desde o DDL-0413 o ataque, o Use e a magia do monstro), da op da reação (o ataque de
 //     oportunidade grava a chave de uma ação, mas gasta a reação), ou, nos cards antigos, da seção da chave (`actions`,
 //     `bonus`, `reactions`); o card de dano segue o ataque de mesma chave na janela. Lendária, traço e ação livre não marcam.
+//   - O movimento da criatura (DDL-0414) mora no `spent` do membro (`move` em pés e `dash` em vezes, pelas ops `spend`), e o
+//     começo da vez dela (nextTurnEvent) os devolve, como a reação. O card é do tipo `move`, não `combat`: o offTurnReminders
+//     e o turnEconomy acham a última vez pelo card `combat`. O Dash grava `economy: 'action'` (o marcador da ação).
+//   - Voltar uma vez (previousTurnEvent, DDL-0414) só muda a vez e a rodada (a do primeiro para o último desce uma rodada; na
+//     rodada 1 do primeiro não há para onde voltar). Não desfaz o que a vez seguinte já devolveu: para isso há o desfazer. O
+//     card leva `back`, e o turnEconomy não o conta como começo de vez: quem volta a agir guarda o que já gastou.
 // -----------------------------------------------------------------------------
 
 import { d20Test, rollFormula, rollParts } from './dice';
@@ -1335,6 +1344,12 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
   const parts = [];
   const lines = [];
   const stats = next.kind === 'player' ? null : statsOf(next);
+  if (next.kind !== 'player') {
+    for (const member of next.members) {
+      const spent = memberOf(state, member).spent;
+      for (const k of ['move', 'dash']) if (spent[k]) ops.push({ op: 'restore', member, key: k });
+    }
+  }
   if (stats) {
     const recharges = rechargeKeys(stats);
     next.members.forEach((member) => {
@@ -1377,6 +1392,47 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
     rolls: parts.length ? { parts } : null,
     ops,
     payload: { round, turn: next.id, lines: [wrap && at !== -1 ? `Round ${round}` : '', ...lines].filter(Boolean) },
+  }, now);
+}
+
+/**
+ * Volta uma vez na ordem (o Next turn tocado antes da hora): só a vez e a rodada; null quando não há para onde voltar.
+ * @param {{ state: object, groups: object[], bonus?: object, now?: Date }} opts
+ */
+export function previousTurnEvent({ state, groups, bonus = {}, now = new Date() }) {
+  const order = initiativeOrder(state, groups, bonus);
+  const at = order.findIndex((g) => g.id === state.combat.turn);
+  if (!order.length || at === -1 || (at === 0 && state.combat.round <= 1)) return null;
+  const prev = at === 0 ? order[order.length - 1] : order[at - 1];
+  const round = at === 0 ? state.combat.round - 1 : state.combat.round;
+  return makeEvent('combat', {
+    label: `Back to ${prev.name}'s turn`,
+    ops: [{ op: 'combat', round, turn: prev.id }],
+    payload: { round, turn: prev.id, back: true, lines: at === 0 ? [`Round ${round}`] : [] },
+  }, now);
+}
+
+/** Os pés que sobram ao membro nesta vez: o deslocamento, mais um por Dash, menos o que andou. */
+export function memberMoveLeft(view, speed) {
+  return num(speed) * (1 + num(view?.spent?.dash)) - num(view?.spent?.move);
+}
+
+/**
+ * Um monstro ou NPC anda (ou corre, com `dash`) na vez dele: o card `move` com os pés que sobram.
+ * @param {{ state: object, member: string, name: string, feet: number, speed: number, dash?: boolean, now?: Date }} opts
+ */
+export function creatureMoveEvent({ state, member, name, feet, speed, dash = false, now = new Date() }) {
+  const moved = Math.max(0, Math.trunc(num(feet)));
+  const v = memberOf(state, member);
+  const ops = [
+    ...(moved ? [{ op: 'spend', member, key: 'move', amount: moved }] : []),
+    ...(dash ? [{ op: 'spend', member, key: 'dash' }] : []),
+  ];
+  const left = num(speed) * (1 + num(v.spent.dash) + (dash ? 1 : 0)) - num(v.spent.move) - moved;
+  return makeEvent('move', {
+    label: dash ? `${name}: Dash${moved ? `, ${moved} ft` : ''}` : `${name}: moved ${moved} ft`,
+    ops,
+    payload: { member, moved, left, ...(dash ? { dash: true, economy: 'action' } : {}) },
   }, now);
 }
 
@@ -1835,7 +1891,7 @@ export function turnEconomy(doc, groups = []) {
         on = true;
         turnAt.clear();
       } else if (o.on === false) on = false;
-      if (o.turn != null && (o.round != null || o.on === true)) turnAt.set(String(o.turn), i);
+      if (o.turn != null && (o.round != null || o.on === true) && !e.payload?.back) turnAt.set(String(o.turn), i);
     }
   });
   if (!on || start === -1) return {};

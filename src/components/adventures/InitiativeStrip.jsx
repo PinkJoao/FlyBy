@@ -10,14 +10,15 @@
 //   DDL-0413). Os lugares vêm do orderPlaces do motor (o caído também: ele fica riscado, não some).
 //
 // FUNÇÕES
-//   InitiativeStrip({ order, state, turn, turnMember, selected, onPick, tour, hp, economy }): a faixa (`selected`: a chave
-//     "unidade|membro" do lugar em foco; `tour`: a chave do tutorial).
+//   InitiativeStrip({ order, state, turn, turnMember, selected, shown, onPick, tour, hp, economy }): a faixa (`selected`: a
+//     chave "unidade|membro" do lugar em foco marcado; `shown`: a do lugar que está na tela; `tour`: a chave do tutorial).
 //   Bar({ v }): a barra de PV de um membro (a cor pelo hpTone, o mesmo da InitiativeList, DDL-0407).
 //
 // DECISÕES E ARMADILHAS
 //   - `data-wheel-x` (DDL-0130): a roda do mouse rola a faixa de lado, com o esmaecido das bordas.
 //   - O lugar em foco leva a borda (e `data-selected`, para os testes); a vez leva o fundo do accent e `aria-current`.
-//   - A vez nova rola para a vista (useActiveInView, pelo `data-active`): no Next turn a faixa acompanha quem age.
+//   - O lugar NA TELA rola para a vista (useActiveInView pelo `data-shown`, DDL-0416), como a aba ativa da TabBar: o
+//     arrastar entre combatentes, um toque na lista e o Next turn levam a faixa junto. Sem `shown`, segue a vez.
 // -----------------------------------------------------------------------------
 
 import { useRef } from 'react';
@@ -42,11 +43,11 @@ function Bar({ v }) {
 /**
  * A faixa de iniciativa.
  * @param {{ order: object[], state: object, turn: string|null, turnMember?: string|null, selected?: string|null,
- *   onPick: (unit: object, member: string|null) => void, tour?: string, hp?: boolean, economy?: object|null }} props
+ *   shown?: string|null, onPick: (unit: object, member: string|null) => void, tour?: string, hp?: boolean, economy?: object|null }} props
  */
-export default function InitiativeStrip({ order, state, turn, turnMember = null, selected = null, onPick, tour, hp = false, economy = null }) {
+export default function InitiativeStrip({ order, state, turn, turnMember = null, selected = null, shown = null, onPick, tour, hp = false, economy = null }) {
   const ref = useRef(null);
-  useActiveInView(ref, `${turn}|${turnMember ?? ''}`);
+  useActiveInView(ref, shown ?? `${turn}|${turnMember ?? ''}`, shown ? '[data-shown="true"]' : undefined);
   if (!order.length) return null;
   return (
     <nav ref={ref} className={styles.strip} aria-label="Initiative order" data-wheel-x data-tour={tour}>
@@ -64,6 +65,7 @@ export default function InitiativeStrip({ order, state, turn, turnMember = null,
             aria-current={now ? 'true' : undefined}
             data-active={now ? 'true' : undefined}
             data-selected={key === selected ? 'true' : undefined}
+            data-shown={key === shown ? 'true' : undefined}
           >
             <span className={styles.stripLine}>
               <span className={styles.stripInit}>{state.initiative[g.id]}</span>

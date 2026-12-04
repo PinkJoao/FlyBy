@@ -187,7 +187,7 @@ export default function Adventure() {
         sub={summary}
       />
 
-      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Adventure sections" stick dock data-tour={TUT.ADV_TABS} />
+      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Adventure sections" stick dock className={styles.tabBar} data-tour={TUT.ADV_TABS} />
 
       <div ref={tabsRef}>
         <div key={tab} className={`${styles.panel} ${tabSlide}`}>

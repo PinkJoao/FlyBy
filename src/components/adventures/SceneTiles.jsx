@@ -10,11 +10,11 @@
 //     - Com o foco Combat (DDL-0411): o tile Roll initiative (o d20, que rola e abre a página de combate; durante o
 //       combate, a rodada e quem age, que volta a ela).
 //     - XP: o XP dos hostis (vivos e caídos) com quantos ainda estão de pé; aberto, cada grupo hostil é uma linha que abre
-//       a ficha dele, e fora do combate "Roll initiative".
+//       a ficha dele, e fora do combate "Roll initiative". Só no foco Combat ou com o combate em curso (DDL-0416).
 //     - Light: Bright, Dim ou Dark ali mesmo.
 //   - Cards (SceneCards), no desenho dos cards Conditions e Effects (o cabeçalho com o ícone, o número e o resumo fechado):
-//     Secrets, Hazards e Treasure, só quando a cena tem (Hazards também vazio no foco Combat, com "Add hazard", o
-//     seletor de armadilhas e perigos gravado na cena como na aba Hazards do Build). Cada linha abre uma janela (a prévia
+//     Secrets e Treasure, só quando a cena tem; Hazards sempre, em qualquer foco, com "Add hazard" (o seletor de armadilhas
+//     e perigos gravado na cena como na aba Hazards do Build; DDL-0411, DDL-0416). Cada linha abre uma janela (a prévia
 //     do app) com o texto inteiro e o que se faz com ela (Roll for it, Mark found, Hide again; Spot, Disarm, Trigger,
 //     Reset; o detalhe do item). A página (ScenePlayView) põe os cards na mesma grade de Scene conditions e Scene effects.
 //
@@ -227,7 +227,6 @@ export function SceneCards({ scene, state, db, groups, secret, hazard, onAddHaza
   const tally = secretTally(state, secrets);
   const hazards = scene.hazards ?? [];
   const armed = hazards.filter((h) => !hazardState(state, h.id)?.disarmed).length;
-  const fight = scene.focus === 'combat';
   const items = scene.items.reduce((s, i) => s + (i.quantity ?? 1), 0);
   return (
     <>
@@ -240,22 +239,20 @@ export function SceneCards({ scene, state, db, groups, secret, hazard, onAddHaza
           </ul>
         </ListCard>
       )}
-      {(hazards.length > 0 || fight) && (
-        <ListCard icon="hurt" title="Hazards" hint="The traps and hazards still there" label={hazards.length ? 'Still there' : 'None'} count={hazards.length ? `${armed} of ${hazards.length}` : null} summary={hazards.filter((h) => !hazardState(state, h.id)?.disarmed).map((h) => h.name || 'A trap').join(', ') || null}>
-          {hazards.length > 0 ? (
-            <ul className={pc.list}>
-              {hazards.map((h) => (
-                <CardRow key={h.id} label={h.name || 'A trap'} sub={cap(hazardStatus(state, h)) || (h.kind === 'trap' ? 'Armed' : 'Active')} done={!!hazardState(state, h.id)?.disarmed} onClick={() => openHazard(h)} />
-              ))}
-            </ul>
-          ) : <p className={card.empty}>No traps or hazards here: a collapsing floor, a pit, rising water.</p>}
-          {fight && onAddHazard && (
-            <div className={pc.adds}>
-              <Chip add onCard onClick={onAddHazard} title="Add a trap or a hazard to this scene">Add hazard</Chip>
-            </div>
-          )}
-        </ListCard>
-      )}
+      <ListCard icon="hurt" title="Hazards" hint="The traps and hazards still there" label={hazards.length ? 'Still there' : 'None'} count={hazards.length ? `${armed} of ${hazards.length}` : null} summary={hazards.filter((h) => !hazardState(state, h.id)?.disarmed).map((h) => h.name || 'A trap').join(', ') || null}>
+        {hazards.length > 0 ? (
+          <ul className={pc.list}>
+            {hazards.map((h) => (
+              <CardRow key={h.id} label={h.name || 'A trap'} sub={cap(hazardStatus(state, h)) || (h.kind === 'trap' ? 'Armed' : 'Active')} done={!!hazardState(state, h.id)?.disarmed} onClick={() => openHazard(h)} />
+            ))}
+          </ul>
+        ) : <p className={card.empty}>No traps or hazards here: a collapsing floor, a pit, rising water.</p>}
+        {onAddHazard && (
+          <div className={pc.adds}>
+            <Chip add onCard onClick={onAddHazard} title="Add a trap or a hazard to this scene">Add hazard</Chip>
+          </div>
+        )}
+      </ListCard>
       {items > 0 && (
         <ListCard icon="itemTreasure" title="Treasure" hint="The treasure the scene holds" label="Items" count={items} summary={scene.items.map((i) => i.name).join(', ')}>
           <ul className={pc.list}>
@@ -288,12 +285,12 @@ export default function SceneTiles({ scene, state, foes, combat, loading, onFocu
     <div className={`${sheet.tiles} ${tiles.playTiles} ${styles.tiles}`} data-tour={dataTour}>
       <ExpandTile value={focus ? focus.label : 'Open'} label="Focus" title="What the scene is about">
         <FocusGrid value={scene.focus ?? ''} onChange={onFocus} />
-        <p className={sheet.emptyNote}>{focus ? 'Tap it again to clear.' : 'Combat, social interaction or exploration: the three pillars of play.'}</p>
+        <p className={sheet.emptyNote}>{fight ? 'Tap it again to clear.' : focus ? 'A fight breaks out? Pick Combat for the initiative and the XP.' : 'Combat, social interaction or exploration: the three pillars of play. Combat brings the initiative and the XP.'}</p>
       </ExpandTile>
       {fight && (combat
         ? <TurnTile round={state.combat.round} name={turnName} onClick={onCombat} />
         : <RollTile value="d20" label="Roll initiative" title="Roll initiative and start combat" onRoll={onStartCombat} />)}
-      {(foes.length > 0 || combat) && (
+      {(fight || combat) && (
         <ExpandTile value={loading ? '…' : fmt(xp)} label="XP" note={members.length ? `${alive} of ${members.length} standing` : null} title="The hostile creatures and their XP">
           <div className={styles.rows}>
             {foes.map((g) => {

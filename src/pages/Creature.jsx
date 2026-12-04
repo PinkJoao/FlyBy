@@ -264,7 +264,7 @@ export default function Creature() {
             {...(kind === 'npc' ? identityOf(npc) : { name: raw.name })}
             sub={kind === 'npc' ? (npc?.block ? 'Custom stat block' : `${raw.name} · ${raw.source}`) : raw.source}
           />
-          <TabBar items={BUILD_TABS.map((t) => ({ id: t, label: t }))} active={buildTab} onChange={openTab} ariaLabel="Creature sections" stick dock />
+          <TabBar items={BUILD_TABS.map((t) => ({ id: t, label: t }))} active={buildTab} onChange={openTab} ariaLabel="Creature sections" stick dock className={styles.tabBar} />
           <div ref={tabsRef}>
             <div key={buildTab} className={`${styles.panel} ${tabSlide}`}>
               {buildTab === 'Edit' && <CreatureEditor raw={base} patch={patch} onChange={savePatch} />}

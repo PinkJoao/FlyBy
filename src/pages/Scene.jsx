@@ -225,7 +225,7 @@ export default function Scene() {
         />
       ) : (
         <>
-          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock data-tour={TUT.SCENE_TABS} />
+          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock className={styles.tabBar} data-tour={TUT.SCENE_TABS} />
           <div ref={tabsRef}>
             <div key={tab} className={`${styles.panel} ${tabSlide}`}>
               {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}

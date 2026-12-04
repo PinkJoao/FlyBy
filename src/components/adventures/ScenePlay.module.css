@@ -11,7 +11,9 @@
  *   .saveRow, .damageLine, .damageTop, .typeMenu, .preview, .previewLine: o turno do jogador (PlayerActionPanel,
  *     DDL-0394): a CD com o sucesso, cada linha de dano (o tipo numa lista suspensa, DDL-0395) e a prévia.
  *   .econGrid, .econBtn: os quatro botões do turno (EconomyButtons, DDL-0394, DDL-0403), cada um com a cor do gasto (o --econ
- *     do econ.module.css; a ação livre fica no cinza).
+ *     do econ.module.css; a ação livre fica no cinza). .econLg, .econText, .econName, .econHint: os grandes da página de
+ *     combate (`size="lg"`, DDL-0416): altos, o ícone maior, o nome e o que entra no gasto, em 2 x 2 (quatro colunas
+ *     davam 3 + 1 no centro do desktop).
  *   .panel: o conteúdo das abas.
  *   .combatants, .combatant, .combatantTurn, .combatantDown, .initBadge, .combatantInfo,
  *     .combatantName, .ac: a lista dos combatentes.
@@ -226,6 +228,38 @@
 .econBtn :global(svg) {
   flex: none;
   color: var(--econ, var(--text-muted));
+}
+
+
+.econLg .econBtn {
+  height: auto;
+  min-height: 72px;
+  padding: 10px 12px;
+  gap: 10px;
+  white-space: normal;
+}
+
+.econLg .econBtn :global(svg) {
+  font-size: 22px;
+}
+
+.econText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.econName {
+  font-size: var(--fs-field);
+  font-weight: 700;
+}
+
+.econHint {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--text-muted);
+  line-height: 1.25;
 }
 
 .panel {

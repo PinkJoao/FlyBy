@@ -40,7 +40,8 @@
 //   placeKey(place): a chave "unidade|membro" de um lugar da vez.
 //   PlayerFocus(props): o cartão do jogador no centro: a iniciativa (o toque abre o painel dele), o `badge` (o marcador de
 //     gasto) ao lado do nome, a concentração em Chip
-//     (o X acaba com ela e com o que ela sustentava) e os quatro botões do turno (EconomyButtons, a janela por etapas).
+//     (o X acaba com ela e com o que ela sustentava), os quatro botões do turno (EconomyButtons grandes, a janela por
+//     etapas, DDL-0416) e a seção In combat com o Leave combat (CombatSection, a mesma da ficha do monstro).
 //   SwipeCenter({ onPrev, onNext, can, ...props }): a zona do centro com o arrastar para o lado (useSwipeNav); fica montada
 //     enquanto a ficha de dentro troca, para os ouvintes do toque não se perderem.
 //   stepOf(keys, from, to): 'next' ou 'prev' pelo caminho mais curto na ordem dos lugares (a volta conta: do último ao
@@ -83,6 +84,7 @@ import PreviewLayer from '../components/common/PreviewLayer';
 import Tag from '../components/common/Tag';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import CreatureSheet from '../components/adventures/CreatureSheet';
+import CombatSection from '../components/adventures/CombatSection';
 import EconomyButtons from '../components/adventures/EconomyButtons';
 import EconomyPips from '../components/adventures/EconomyPips';
 import { usedOf } from '../components/adventures/economyOf';
@@ -129,8 +131,9 @@ function PlayerFocus({ unit, state, play, actions, badge = null }) {
           </Chip>
         </div>
       )}
-      <EconomyButtons onPick={(e) => actions.logPlayerAction(unit, e)} />
+      <EconomyButtons size="lg" onPick={(e) => actions.logPlayerAction(unit, e)} />
       <p className={styles.muted}>Each button opens the step window: what they did, the targets with their AC and hit points, the hit or the save, the damage and the effects.</p>
+      <CombatSection name={unit.name} onLeave={() => actions.leaveCombat(unit)} />
     </div>
   );
 }
@@ -314,7 +317,7 @@ export default function Combat() {
             <span className={styles.keep}><RoundBadge round={state.combat.round} className={styles.round} /></span>
             <AdventureMenu />
           </header>
-          <InitiativeStrip order={order} state={state} turn={state.combat.turn} turnMember={actions.turnMember} selected={looking ? showKey : null} onPick={pick} tour={TUT.SCENE_STRIP} hp economy={economy} />
+          <InitiativeStrip order={order} state={state} turn={state.combat.turn} turnMember={actions.turnMember} selected={looking ? showKey : null} shown={showKey} onPick={pick} tour={TUT.SCENE_STRIP} hp economy={economy} />
           {chips.length > 0 && <div className={styles.chipRow} data-wheel-x>{chips}</div>}
         </div>
       )}

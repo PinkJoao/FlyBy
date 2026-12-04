@@ -7,11 +7,10 @@
  *     DDL-0372).
  *   (Os tiles, os atributos e os cards Proficiencies, Conditions e Effects são os do jogador, e as ações a
  *   linha da aba Features: DDL-0372, DDL-0373.)
- *   .turnSheet, .turnHead, .turnTitle, .turnName, .turnSub, .turnActs: o arranjo de turno (o centro da página de combate,
- *     DDL-0388, DDL-0407): o espaço menor entre as partes e a cabeça numa linha, com o nome do membro e o marcador de gasto
- *     (`badge`) à esquerda e "Own initiative" e "Leave combat" à direita, que descem para baixo do nome sem espaço
- *     (DDL-0415; o seletor de membro saiu: cada membro tem a vez dele e a lista escolhe). Até 760 px os botões são só
- *     o ícone e ficam na linha do nome, sem descer.
+ *   .turnSheet, .turnHead, .turnTitle, .turnName, .turnSub: o arranjo de turno (o centro da página de combate,
+ *     DDL-0388, DDL-0407): o espaço menor entre as partes e a cabeça numa linha, com o nome do membro, a fonte do bloco e o
+ *     marcador de gasto (`badge`), e o "Join combat" à direita só para quem está fora (DDL-0415, DDL-0416: Own initiative
+ *     foi para o tile de iniciativa e Leave combat para a seção In combat).
  *   .legendary, .tileLabel: as ações e as resistências lendárias em pips e o rótulo delas.
  *   .spellHead, .spellText: o cabeçalho de um grupo de conjuração (que quebra a linha e não é botão) e o texto do
  *     grupo que lista as magias só em prosa (DDL-0379).
@@ -63,21 +62,7 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.turnActs {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 
-@media (max-width: 760px) {
-  .turnHead {
-    flex-wrap: nowrap;
-  }
-  .turnTitle {
-    flex-basis: 0;
-  }
-}
 .turnSub {
   font-size: var(--fs-small);
   color: var(--text-muted);

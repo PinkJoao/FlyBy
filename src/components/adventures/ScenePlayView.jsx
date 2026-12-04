@@ -7,8 +7,8 @@
 //   - os tiles (SceneTiles, DDL-0405): Focus, XP dos hostis (com "Roll initiative") e Light; no foco Combat, o tile Roll
 //     initiative (DDL-0411);
 //   - os cards (SceneCards, DDL-0414): Secrets, Hazards e Treasure quando a cena tem, no desenho de Conditions e Effects e
-//     na mesma grade deles; cada linha abre a janela do que ela é; no foco Combat, Hazards mesmo vazio, com o seletor de
-//     armadilhas que grava na cena (`onAddHazard`);
+//     na mesma grade deles; cada linha abre a janela do que ela é; Hazards sempre, mesmo vazio, com o seletor de
+//     armadilhas que grava na cena (`onAddHazard`, DDL-0416);
 //   - durante o combate, o pod "Back to combat" (CombatReturn), que leva à página de combate (pages/Combat.jsx, DDL-0407),
 //     e o mesmo botão no topo da aba Combatants;
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
@@ -92,6 +92,7 @@ import { WIDE_QUERY } from '../../breakpoints';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './ScenePlay.module.css';
+import page from '../../pages/Adventure.module.css';
 
 /**
  * A cena em Play.
@@ -232,7 +233,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         />
       </div>
 
-      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={openTab} ariaLabel="Scene sections" stick dock />
+      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={openTab} ariaLabel="Scene sections" stick dock className={page.tabBar} />
 
       <div ref={tabsRef}>
       <div key={shown} className={`${styles.panel} ${tabSlide}`}>

@@ -5,7 +5,7 @@
  *   .page, .fixed: a página; a partir de 761 px (.fixed) ela tem a altura da tela e cada zona rola sozinha, como o
  *     painel seletor; no celular a página rola inteira.
  *   .top, .title, .titleMain, .titleSub, .chips, .grow, .keep: a linha de cima (.keep: o que não encolhe) (o voltar, o título, a rodada, os lembretes,
- *     o histórico no laptop e no celular, Next turn, o menu).
+ *     o histórico no laptop, Next turn fora do celular, o menu), tudo na altura --control-h (DDL-0411).
  *   .chipRow: os lembretes no celular, numa linha embaixo da de cima.
  *   .zones3, .zones2, .zones1: as zonas (lista, ficha, histórico; lista e ficha, com o histórico na gaveta da direita,
  *     DDL-0410; só a ficha).
@@ -13,7 +13,8 @@
  *   .focusHead: o topo do centro ("Their turn", ou "Not their turn" com "Back to <quem age>").
  *   .player, .playerHead, .ini, .playerName: o cartão do jogador.
  *   .phoneHead: no celular, a linha de cima, a faixa e os lembretes presos no alto ao rolar (DDL-0408).
- *   .withBadge, .badge: o número de quem ainda não entrou no botão da lista (celular).
+ *   .withBar: no celular, o espaço da barra do pé (CombatBar, DDL-0411) no fim da página.
+ *   .round: a rodada na altura dos controles da linha de cima (DDL-0411).
  *   .muted: as linhas de apoio.
  *
  * DECISÕES E ARMADILHAS
@@ -159,7 +160,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 34px;
+  min-height: var(--control-h);
 }
 
 .player {
@@ -175,13 +176,14 @@
 }
 
 .ini {
-  min-width: 36px;
-  height: 36px;
+  min-width: var(--control-h);
+  height: var(--control-h);
   padding: 0 6px;
   font: inherit;
   font-weight: 700;
   color: var(--text-h);
   background: var(--bg-soft);
+  box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   cursor: pointer;
@@ -214,24 +216,14 @@
   border-bottom: 1px solid var(--border);
 }
 
-.withBadge {
-  position: relative;
+.withBar {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 
-.badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--bg);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
+.round {
+  box-sizing: border-box;
+  height: var(--control-h);
+  align-items: center;
 }
 
 .muted {

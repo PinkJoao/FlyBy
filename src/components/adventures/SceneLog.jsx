@@ -9,7 +9,7 @@
 // FUNÇÕES
 //   SceneLog({ play, actions, title, focus }): o log; `title` null tira o título (a gaveta do histórico da página de combate
 //     no celular já tem o dela, DDL-0408), e ficam a rodada, desfazer e refazer. `focus` ({ name, show, on, onToggle }) põe
-//     o alternador "All | <ator>" embaixo do topo (a página de combate, DDL-0409): ligado, só os cards do ator.
+//     o alternador "All | <ator>" embaixo do topo (a página de combate, DDL-0409): ligado, só os cards do ator; na altura dos controles (`size="row"`, DDL-0411).
 //
 // DECISÕES E ARMADILHAS
 //   - Sem "limpar o histórico": o log fica com a cena, para a próxima sessão lembrar (§4.5).
@@ -55,6 +55,7 @@ export default function SceneLog({ play, actions, title = 'History', focus = nul
       {focus && (
         <SegmentedControl
           className={scene.logFilter}
+          size="row"
           ariaLabel="Show in the history"
           value={focus.on ? 'focus' : 'all'}
           onChange={(v) => focus.onToggle(v === 'focus')}

@@ -19,6 +19,8 @@
 //     combat", que leva de volta a ela (DDL-0388, DDL-0407).
 //   TurnButtons(props): Next turn e End combat, nos dois lugares. (Os comandos de turno da cena do mestre, TurnFloat e
 //     TurnDock, saíram com a página de combate, DDL-0407: lá eles moram na linha de cima.)
+//   CombatBar(props): no celular, a barra do pé da página de combate do mestre (DDL-0411): à esquerda a lista de
+//     iniciativa (com quantos ainda não entraram) e o histórico; à direita End combat e Next turn, com o nome.
 //   SummonsLine(props): "Then: ..." com os summons ativos e a regra de turno de cada um.
 //   SLOTS: os três gastos, com o rótulo e o ícone; `available` diz quais ainda dão.
 //
@@ -34,7 +36,10 @@
 //     transform (o FLIP da troca de modo, o deslize das abas) prenderia o fixed.
 //   - Sem o tracker de iniciativa: o card de iniciativa já mostra.
 //   - Voltar é o próprio pod (CombatReturn), nunca um Button dentro de um pod: o botão quadrado com borda dentro
-//     da pílula com borda dava duas molduras e dois raios (DDL-0393).
+//     da pílula com borda dava duas molduras e dois raios (DDL-0393). Pela mesma razão a CombatBar usa os botões
+//     redondos do pod (.btn), todos de 42 px, e o Next turn é uma pílula da mesma altura (.next), não um Button.
+//   - A CombatBar fica no pé da tela, na largura dela: no celular a linha de cima ficava com seis controles de três
+//     alturas (o pedido do dono, DDL-0411); o polegar alcança o pé, e a página ganha o espaço da barra embaixo.
 // -----------------------------------------------------------------------------
 
 import { createPortal } from 'react-dom';
@@ -63,10 +68,10 @@ export function SlotButton({ slot, label, icon, available, onPick, size = 'md' }
   );
 }
 
-/** A rodada atual. */
-export function RoundBadge({ round, compact = false }) {
+/** A rodada atual (`className` acerta a altura onde ela fica numa linha de controles). */
+export function RoundBadge({ round, compact = false, className = '' }) {
   return (
-    <span className={compact ? `${styles.round} ${styles.roundCompact}` : styles.round} title={`Round ${round}`} aria-label={`Round ${round}`}>
+    <span className={`${compact ? `${styles.round} ${styles.roundCompact}` : styles.round} ${className}`} title={`Round ${round}`} aria-label={`Round ${round}`}>
       <span className={styles.roundLabel}>{compact ? 'Rnd' : 'Round'}</span>
       <span className={styles.roundValue}>{round}</span>
     </span>
@@ -106,6 +111,38 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
       </div>
       {summons.length > 0 && <SummonsLine summons={summons} className={`${styles.float} ${styles.summonsFloat} motion-page`} />}
     </>,
+    document.body,
+  );
+}
+
+/**
+ * No celular, o pé da página de combate do mestre (DDL-0411).
+ * @param {{ waiting: number, onList: Function, onHistory: Function, onNextTurn: Function, onEndCombat: Function,
+ *   listTour?: string, historyTour?: string, turnTour?: string }} props
+ */
+export function CombatBar({ waiting, onList, onHistory, onNextTurn, onEndCombat, listTour, historyTour, turnTour }) {
+  const listLabel = waiting ? `Initiative list (${waiting} not in the fight yet)` : 'Initiative list';
+  return createPortal(
+    <div className={`${styles.bar} motion-page`}>
+      <span className={styles.pod}>
+        <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.withBadge}`} onClick={onList} aria-label="Initiative list" title={listLabel} data-tour={listTour}>
+          <Icon name="viewList" />
+          {waiting > 0 && <span className={styles.badge} aria-hidden="true">{waiting}</span>}
+        </button>
+        <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={onHistory} aria-label="History" title="History" data-tour={historyTour}>
+          <Icon name="history" />
+        </button>
+      </span>
+      <span className={styles.pod} data-tour={turnTour}>
+        <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.end}`} onClick={onEndCombat} aria-label="End combat" title="End combat">
+          <Icon name="endCombat" />
+        </button>
+        <button type="button" className={styles.next} onClick={onNextTurn}>
+          <Icon name="nextTurn" />
+          Next turn
+        </button>
+      </span>
+    </div>,
     document.body,
   );
 }

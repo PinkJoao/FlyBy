@@ -616,8 +616,8 @@ const sceneCombat = {
     {
       anchor: TUT.SCENE_TURN_POD,
       title: 'Next turn',
-      body: 'Next turn passes the turn: recharges roll, legendary actions and reactions come back. Reminders of what happens off the turn show beside it. End combat is in the menu: a summary of who fell, the XP and the hit points of the NPCs.',
-      placement: 'bottom',
+      body: 'Next turn passes the turn: recharges roll, legendary actions and reactions come back. Reminders of what happens off the turn show near it. End combat (the flag beside it on a phone, the menu on a larger screen) gives a summary of who fell, the XP and the hit points of the NPCs.',
+      placement: 'auto',
     },
     {
       anchor: TUT.COMBAT_HISTORY,

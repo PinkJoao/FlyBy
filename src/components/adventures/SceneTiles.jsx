@@ -9,10 +9,14 @@
 //     ficha dele, e fora do combate "Roll initiative".
 //   - Secrets, Hazards e Treasure, só quando a cena tem: cada linha abre uma janela (a prévia do app) com o texto inteiro e
 //     o que se faz com ela (Roll for it, Mark found, Hide again; Spot, Disarm, Trigger, Reset; o detalhe do item).
+//   - Com o foco Combat (DDL-0411): o tile Roll initiative (o d20, que rola e abre a página de combate; durante o combate,
+//     a rodada e quem age, que volta a ela) e o tile Hazards sempre, mesmo vazio, com "Add hazard" (o seletor
+//     de armadilhas e perigos, gravado na cena como na aba Hazards do Build).
 //   - Light: Bright, Dim ou Dark ali mesmo.
 //
 // FUNÇÕES
 //   SceneTiles(props): os tiles. Por dentro: openSecret(x), openHazard(h), openItem(i): as janelas.
+//   TurnTile(props): no combate do foco Combat, a rodada e quem age, que abre a página de combate.
 //   FocusGrid(props): a grade do foco. FOCUS_LOOK: o rótulo, o ícone e a tinta de cada foco.
 //   TileRow(props): uma linha de lista de um tile (o nome e, embaixo, o número ou o estado).
 //   fmt(n): o número com vírgulas. cap(t): a primeira letra maiúscula (o estado da armadilha na linha).
@@ -20,7 +24,10 @@
 // DECISÕES E ARMADILHAS
 //   - Saíram os tiles Players, People, Time e o da iniciativa (pedido do dono, DDL-0405): os jogadores e as pessoas estão
 //     nas abas, a vez e a rodada no pod do combate, e "Roll initiative" ficou dentro do XP e na aba Combatants. O relógio
-//     da cena continua correndo pelos rounds; só o avanço à mão saiu com o tile.
+//     da cena continua correndo pelos rounds; só o avanço à mão saiu com o tile. O da iniciativa voltou só no foco Combat
+//     (DDL-0411), onde rolar é o que a cena pede; nos outros focos ele segue dentro do XP.
+//   - O tile Hazards do foco Combat aparece vazio ("None") para o mestre pôr um perigo do ambiente na luta sem ir ao Build;
+//     a armadilha posta aqui é a mesma do Build (createHazard com os números do hazardRules).
 //   - A janela resolve a ação escolhida e só então grava (o `value` da prévia): o card e o histórico mudam como pela seção
 //     da aba Scene, com os mesmos handlers.
 //   - "Mark found" num segredo de teste grava o achado sem os totais ("Found by the party"), para o que se achou sem rolar.
@@ -33,7 +40,7 @@
 
 import Icon from '../common/Icon';
 import ChoiceChips from '../common/ChoiceChips';
-import { ActButton, ExpandTile } from '../play/PlayTiles';
+import { ActButton, ExpandTile, RollTile } from '../play/PlayTiles';
 import useDialogStore from '../../store/dialogStore';
 import { showDetailPopup } from '../common/detailPopup';
 import itemEntity from '../../selector/entities/item';
@@ -63,6 +70,19 @@ function TileRow({ label, sub, done, onClick, title }) {
   );
 }
 
+/** No combate, a rodada e quem age: o toque volta à página de combate. */
+function TurnTile({ round, name, onClick }) {
+  return (
+    <div className={sheet.tile}>
+      <button type="button" className={sheet.tileHead} onClick={onClick} title="Back to the combat">
+        <span className={sheet.tileChevron}><Icon name="hurt" /></span>
+        <span className={sheet.value}>{`Round ${round}`}</span>
+        <span className={sheet.label}>{name ? `${name}'s turn` : 'Combat'}</span>
+      </button>
+    </div>
+  );
+}
+
 /** A grade do foco, no desenho do seletor de alinhamento. */
 function FocusGrid({ value, onChange }) {
   return (
@@ -87,9 +107,10 @@ function FocusGrid({ value, onChange }) {
  *   onFocus: (focus: string) => void, onOpen: (group: object) => void, onStartCombat: () => void,
  *   secret: { check: Function, reveal: Function, hide: Function, found: Function },
  *   hazard: { read: Function, spot: Function, disarm: Function, trigger: Function, reset: Function },
- *   onLight: (light: string) => void, light: string, vision: string|null, dataTour?: string }} props
+ *   onLight: (light: string) => void, light: string, vision: string|null, turnName?: string|null, onCombat?: () => void,
+ *   onAddHazard?: () => void, dataTour?: string }} props
  */
-export default function SceneTiles({ scene, state, db, foes, combat, loading, groups, onFocus, onOpen, onStartCombat, secret, hazard, onLight, light, vision, dataTour }) {
+export default function SceneTiles({ scene, state, db, foes, combat, loading, groups, onFocus, onOpen, onStartCombat, secret, hazard, onLight, light, vision, turnName = null, onCombat, onAddHazard, dataTour }) {
   const open = (opts) => useDialogStore.getState().open({ variant: 'preview', dismissable: true, showClose: true, maxWidth: 560, ...opts });
   const members = foes.flatMap((g) => g.members.map((m) => memberView(state, m, g.max)));
   const alive = members.filter((v) => !v.down).length;
@@ -100,6 +121,7 @@ export default function SceneTiles({ scene, state, db, foes, combat, loading, gr
   const hazards = scene.hazards ?? [];
   const armed = hazards.filter((h) => !hazardState(state, h.id)?.disarmed).length;
   const focus = FOCUS_LOOK[scene.focus];
+  const fight = scene.focus === 'combat';
   const lightRule = LIGHTS.find((l) => l.value === light)?.condition;
 
   /** O segredo inteiro, com o jeito de achar e o que se faz com ele. */
@@ -163,6 +185,9 @@ export default function SceneTiles({ scene, state, db, foes, combat, loading, gr
         <FocusGrid value={scene.focus ?? ''} onChange={onFocus} />
         <p className={sheet.emptyNote}>{focus ? 'Tap it again to clear.' : 'Combat, social interaction or exploration: the three pillars of play.'}</p>
       </ExpandTile>
+      {fight && (combat
+        ? <TurnTile round={state.combat.round} name={turnName} onClick={onCombat} />
+        : <RollTile value="d20" label="Roll initiative" title="Roll initiative and start combat" onRoll={onStartCombat} />)}
       {(foes.length > 0 || combat) && (
         <ExpandTile value={loading ? '…' : fmt(xp)} label="XP" note={members.length ? `${alive} of ${members.length} standing` : null} title="The hostile creatures and their XP">
           <div className={styles.rows}>
@@ -198,13 +223,19 @@ export default function SceneTiles({ scene, state, db, foes, combat, loading, gr
           </div>
         </ExpandTile>
       )}
-      {hazards.length > 0 && (
-        <ExpandTile value={`${armed} of ${hazards.length}`} label="Hazards" title="The traps and hazards still there">
+      {(hazards.length > 0 || fight) && (
+        <ExpandTile value={hazards.length ? `${armed} of ${hazards.length}` : 'None'} label="Hazards" title="The traps and hazards still there">
           <div className={styles.rows}>
             {hazards.map((h) => (
               <TileRow key={h.id} label={h.name || 'A trap'} sub={cap(hazardStatus(state, h)) || (h.kind === 'trap' ? 'Armed' : 'Active')} done={!!hazardState(state, h.id)?.disarmed} onClick={() => openHazard(h)} />
             ))}
           </div>
+          {!hazards.length && <p className={sheet.emptyNote}>No traps or hazards here: a collapsing floor, a pit, rising water.</p>}
+          {fight && onAddHazard && (
+            <div className={styles.rowsFoot}>
+              <ActButton icon="plus" label="Add hazard" onClick={onAddHazard} title="Add a trap or a hazard to this scene" />
+            </div>
+          )}
         </ExpandTile>
       )}
       {items > 0 && (

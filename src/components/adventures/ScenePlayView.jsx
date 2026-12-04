@@ -5,7 +5,8 @@
 //   O corpo da página da cena em Play (DM-DESIGN-PROPOSAL §4.2), no desenho da página de jogo do
 //   jogador:
 //   - os tiles (SceneTiles, DDL-0405): Focus, XP dos hostis (com "Roll initiative"), Secrets, Hazards e Treasure quando
-//     a cena tem, Light; cada linha de um tile aberto abre a janela do que ela é;
+//     a cena tem, Light; cada linha de um tile aberto abre a janela do que ela é; no foco Combat, o tile Roll initiative
+//     e o Hazards mesmo vazio, com o seletor de armadilhas que grava na cena (`onAddHazard`, DDL-0411);
 //   - durante o combate, o pod "Back to combat" (CombatReturn), que leva à página de combate (pages/Combat.jsx, DDL-0407),
 //     e o mesmo botão no topo da aba Combatants;
 //   - os cards Scene conditions (a luz, a visão, o terreno, um perigo do ambiente, pela entity environment) e Scene
@@ -60,6 +61,8 @@ import ScenePeople, { HpLine } from './ScenePeople';
 import SceneSecrets from './SceneSecrets';
 import SceneHazards from './SceneHazards';
 import trapHazardEntity from '../../selector/entities/trapHazard';
+import { hazardRules } from '../../engine/hazards';
+import { createHazard } from '../../schema/adventure';
 import adv from './AdventureTabs.module.css';
 import {
   attitudeEvent, carryOverEvent, groupAttitude, influenceDc, influenceEvent, influenceFailures, isFoe, isFresh, memberOf, memberView, peopleOf,
@@ -88,9 +91,9 @@ import styles from './ScenePlay.module.css';
 /**
  * A cena em Play.
  * @param {{ scene: object, play: object, cast: object, actions: object, onOpen: (group: object) => void, onFocus: (focus: string) => void,
- *   onCombat: () => void, initialTab?: string|null }} props
+ *   onCombat: () => void, onAddHazard: (hazard: object) => void, initialTab?: string|null }} props
  */
-export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFocus, onCombat, initialTab = null }) {
+export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFocus, onCombat, onAddHazard, initialTab = null }) {
   const wide = useMediaQuery(WIDE_QUERY);
   const { db } = useData();
   const [tab, setTab] = useState(initialTab);
@@ -187,6 +190,9 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         onFocus={onFocus}
         onOpen={onOpen}
         onStartCombat={startCombat}
+        turnName={actions.current?.name ?? null}
+        onCombat={onCombat}
+        onAddHazard={() => setPicker('hazard')}
         secret={secretActions}
         hazard={hazardActions}
         light={light}
@@ -331,6 +337,19 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
           onSelect={(c) => {
             setPicker(null);
             play.record(sceneConditionEvent({ name: c.name, source: c.source, on: true }));
+          }}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {picker === 'hazard' && (
+        <SelectorPanel
+          entity={trapHazardEntity}
+          db={db}
+          currentId={null}
+          heading="Add a trap or a hazard"
+          onSelect={(raw) => {
+            setPicker(null);
+            onAddHazard(createHazard({ ...hazardRules(raw), name: raw.name, ref: { name: raw.name, source: raw.source } }));
           }}
           onClose={() => setPicker(null)}
         />

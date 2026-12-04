@@ -217,6 +217,7 @@ export default function Scene() {
           actions={actions}
           onOpen={(g) => navigate(`/adventure/${id}/play/scene/${sid}/c/${encodeURIComponent(g.id)}`)}
           onFocus={(focus) => saveNow({ focus })}
+          onAddHazard={(h) => saveNow({ hazards: [...(scene.hazards ?? []), h] })}
           onCombat={() => navigate(`/adventure/${id}/play/scene/${sid}/combat`)}
           initialTab={navState?.tab ?? null}
         />

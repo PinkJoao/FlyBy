@@ -5,16 +5,17 @@
 //   Rota `/adventure/:id/play/scene/:sid/combat` (docs/DM-COMBAT-PANEL-PROPOSAL.md, a CP1): o combate fora das abas da
 //   cena, no desenho do painel seletor.
 //   - A linha de cima: o voltar (à cena, sem acabar o combate), "Combat" e o nome da cena, a rodada, os lembretes fora da
-//     vez (Chips), "Next turn" e o menu com "End combat".
+//     vez (Chips), "Next turn" e o menu com "End combat"; todos na altura dos controles (--control-h, DDL-0411).
 //   - A partir de 1140 px, três zonas: a lista de iniciativa (InitiativeList) à esquerda, a ficha do ator em foco no
 //     centro (a CreatureSheet no arranjo de turno, ou o cartão do jogador com os quatro botões do turno) e o histórico da
 //     cena (SceneLog) à direita.
 //   - De 761 a 1139 px (a CP4, DDL-0410), a lista e a ficha; o histórico abre pelo botão "History" da linha de cima na
 //     gaveta da direita (PreviewLayer `side`), por cima da ficha, que fica no lugar.
-//   - Até 760 px (a CP2, DDL-0408): a ficha na largura toda; em cima, presos ao rolar, a linha de cima sem o título (o
-//     voltar, a rodada curta, os botões da lista e do histórico, Next turn e o menu), a faixa de iniciativa com o PV
-//     (InitiativeStrip) e os lembretes numa linha. A lista completa (os membros, quem está de fora com o "Join combat") e
-//     o histórico abrem na gaveta de baixo do app (PreviewLayer `drawer`: o puxador, arrastar para fechar).
+//   - Até 760 px (a CP2, DDL-0408): a ficha na largura toda; em cima, presos ao rolar, a linha de cima (o voltar, o
+//     título, a rodada e o menu), a faixa de iniciativa com o PV (InitiativeStrip) e os lembretes numa linha; no pé da
+//     tela a CombatBar (DDL-0411): a lista e o histórico à esquerda, End combat e Next turn à direita. A lista completa
+//     (os membros, quem está de fora com o "Join combat") e o histórico abrem na gaveta de baixo do app (PreviewLayer
+//     `drawer`: o puxador, arrastar para fechar).
 //   - O histórico leva o alternador "All | <ator>" (a CP3, DDL-0409): ligado, só os cards em que o ator em foco age ou é
 //     alvo (eventActors e eventAbout do motor); o membro escolhido de um grupo filtra só ele, o grupo inteiro filtra todos.
 //
@@ -40,7 +41,9 @@
 //     gaveta (o estado é desta página, `logFocus`); o nome do lado direito segue o ator em foco.
 //   - O tour `scene-combat` começa aqui (a lista, a ficha, o Next turn e o histórico), não mais na cena. O passo do
 //     histórico (COMBAT_HISTORY) é a zona da direita a partir de 1140 px e o botão History abaixo disso: a mesma chave nos
-//     dois, o tour acende o que está à vista.
+//     dois, o tour acende o que está à vista. No celular as chaves do Next turn e do histórico estão na CombatBar.
+//   - Os comandos do pé saíram da linha de cima do celular (o pedido do dono, DDL-0411): ali eram seis controles de três
+//     alturas; o pé tem os botões redondos do pod, de uma altura só, e a página ganha o espaço dele embaixo (.withBar).
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 // -----------------------------------------------------------------------------
 
@@ -59,7 +62,7 @@ import InitiativeList from '../components/adventures/InitiativeList';
 import InitiativeStrip from '../components/adventures/InitiativeStrip';
 import SceneLog from '../components/adventures/SceneLog';
 import SceneOverlays from '../components/adventures/SceneOverlays';
-import { RoundBadge } from '../components/play/CombatControls';
+import { CombatBar, RoundBadge } from '../components/play/CombatControls';
 import { getScene, listNpcs } from '../data/adventureRepo';
 import { concentrationEvent, eventAbout, eventActors, memberOf, memberView } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -222,43 +225,31 @@ export default function Combat() {
   const top = (
     <header className={styles.top}>
       <BackButton to={scenePath} label="scene" />
-      {!phone && (
-        <span className={styles.title}>
-          <span className={styles.titleMain}>Combat</span>
-          <span className={styles.titleSub}>{scene.name || 'Untitled scene'}</span>
-        </span>
-      )}
-      <span className={styles.keep}><RoundBadge round={state.combat.round} compact={phone} /></span>
-      {!phone && <span className={styles.chips} data-wheel-x>{chips}</span>}
-      {phone && <span className={styles.grow} />}
-      {phone && (
-        <>
-          <Button icon className={styles.withBadge} onClick={() => setDrawer('list')} aria-label="Initiative list" title={waiting.length ? `Initiative list (${waiting.length} not in the fight yet)` : 'Initiative list'}>
-            <Icon name="viewList" />
-            {waiting.length > 0 && <span className={styles.badge} aria-hidden="true">{waiting.length}</span>}
-          </Button>
-          <Button icon onClick={() => setDrawer('history')} aria-label="History" title="History" data-tour={TUT.COMBAT_HISTORY}>
-            <Icon name="history" />
-          </Button>
-        </>
-      )}
+      <span className={styles.title}>
+        <span className={styles.titleMain}>Combat</span>
+        <span className={styles.titleSub}>{scene.name || 'Untitled scene'}</span>
+      </span>
+      <span className={styles.keep}><RoundBadge round={state.combat.round} className={styles.round} /></span>
+      {phone ? <span className={styles.grow} /> : <span className={styles.chips} data-wheel-x>{chips}</span>}
       {!phone && !wide && (
         <span className={styles.keep} data-tour={TUT.COMBAT_HISTORY}>
-          <Button size="sm" onClick={() => setDrawer('history')}>
+          <Button onClick={() => setDrawer('history')}>
             <Icon name="history" />
             History
           </Button>
         </span>
       )}
-      <span className={styles.keep} data-tour={TUT.SCENE_TURN_POD}>
-        <Button variant="primary" size="sm" onClick={actions.nextTurn}>Next turn</Button>
-      </span>
+      {!phone && (
+        <span className={styles.keep} data-tour={TUT.SCENE_TURN_POD}>
+          <Button variant="primary" onClick={actions.nextTurn}>Next turn</Button>
+        </span>
+      )}
       <AdventureMenu items={[{ label: 'End combat', sub: 'A summary: who fell, the XP and the hit points of the NPCs', onClick: endCombat }]} />
     </header>
   );
 
   return (
-    <div className={`${styles.page} ${phone ? '' : styles.fixed} motion-page`}>
+    <div className={`${styles.page} ${phone ? styles.withBar : styles.fixed} motion-page`}>
       {phone ? (
         <div className={styles.phoneHead}>
           {top}
@@ -276,7 +267,7 @@ export default function Combat() {
                 <>
                   <Tag dim>Not their turn</Tag>
                   <span className={styles.grow} />
-                  <Button size="sm" onClick={() => setFocus(null)}>{`Back to ${turnUnit.name}`}</Button>
+                  <Button onClick={() => setFocus(null)}>{`Back to ${turnUnit.name}`}</Button>
                 </>
               ) : <Tag tone="accent">Their turn</Tag>}
             </div>
@@ -299,6 +290,17 @@ export default function Combat() {
         <PreviewLayer drawer side maxWidth={380} title="History" onClose={() => setDrawer(null)}>
           <SceneLog play={doc} actions={actions} title={null} focus={logFilter} />
         </PreviewLayer>
+      )}
+      {phone && (
+        <CombatBar
+          waiting={waiting.length}
+          onList={() => setDrawer('list')}
+          onHistory={() => setDrawer('history')}
+          onNextTurn={actions.nextTurn}
+          onEndCombat={endCombat}
+          historyTour={TUT.COMBAT_HISTORY}
+          turnTour={TUT.SCENE_TURN_POD}
+        />
       )}
       <SceneOverlays actions={actions} />
     </div>

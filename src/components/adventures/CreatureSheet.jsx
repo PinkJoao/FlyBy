@@ -16,7 +16,7 @@
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout, badge }): a ficha; `identity` vai para o
+//   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout, badge, menu }): a ficha; `identity` vai para o
 //     IdentityBlock (a imagem e o nome editável do NPC); `layout` "turn" é a ficha do centro da página de combate (DDL-0388, DDL-0407). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
 //     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf, move(dash).
 //   ActionRow(props): uma ação do bloco, com as rolagens.
@@ -48,7 +48,7 @@
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
 //   - O arranjo de turno (`layout="turn"`, o centro da página de combate, DDL-0388 e DDL-0407) é a MESMA ficha, nunca uma
 //     cópia: a cabeça numa linha (o nome do MEMBRO com a fonte do bloco ao lado, a `SourceTag`, e a linha do bloco, sem o
-//     IdentityBlock grande, com o `badge` da página, o marcador de gasto, ao lado do nome; DDL-0415, DDL-0416), sem o seletor
+//     IdentityBlock grande; o `badge` da página, o marcador de gasto, à direita com o `menu`; DDL-0415 a DDL-0418), sem o seletor
 //     de membro (cada membro tem a vez dele e a página escolhe pela lista ou pela faixa), e as abas sem History (que é da
 //     cena) e sem `stick dock` (a barra presa é a da página). Desde
 //     o DDL-0414 a ordem é a da ficha do jogador nos dois arranjos (o pedido do dono): os tiles, as lendárias, os atributos,
@@ -445,11 +445,10 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           <div className={styles.turnTitle}>
             <span className={styles.turnName}>
               <span>{who}<SourceTag className={styles.turnSource} source={stats.source} /></span>
-              {badge}
             </span>
             <span className={styles.turnSub}>{line}</span>
           </div>
-          {(joinButton || menu) && <span className={styles.turnActs}>{joinButton}{menu}</span>}
+          {(badge || joinButton || menu) && <span className={styles.turnActs}>{badge}{joinButton}{menu}</span>}
         </div>
       ) : <IdentityBlock {...identity} name={identity.name ?? group.name} sub={line} />}
       {!turnLayout && many && <div className={styles.identity}>{memberChips}</div>}

@@ -15,9 +15,9 @@
  *   .round, .roundCompact, .roundLabel, .roundValue: a rodada.
  *   .dock: a base da coluna do histórico no desktop, com os mesmos dois painéis
  *     (os gastos e os comandos) deitados.
- *   .bar, .barRow, .barBack, .next, .withBadge, .badge: o pé da página de combate do mestre no celular (CombatBar,
- *     DDL-0411): os dois pods nas pontas, o Next turn redondo no accent (só o ícone desde o DDL-0416, com a rodada ao
- *     lado), o número de quem não entrou no botão da lista, e acima, centrado, o "Back to <quem age>" (DDL-0414).
+ *   .bar, .barRow, .barBack, .next: o pé da página de combate do mestre no celular (CombatBar, DDL-0411): os dois pods
+ *     nas pontas, o Next turn redondo no accent (só o ícone desde o DDL-0416, com a rodada ao lado), e acima, centrado, o "Back to <quem age>" (DDL-0414).
+ *   .podSm: o pod do TurnDock fora do celular, mais baixo, com os botões .sm e a rodada estreita (DDL-0418).
  *   .dockBack: o "Back to" do TurnDock fora do celular, acima do pod e na largura da coluna (DDL-0416).
  *   .prev: voltar uma vez, o ícone do Next turn espelhado (DDL-0414).
  *   .backTwo, .backStrong: o "Back to" e o "combat" em duas linhas do CombatReturn (DDL-0414).
@@ -297,6 +297,20 @@
   pointer-events: none;
 }
 
+.podSm {
+  padding: 4px;
+  gap: 6px;
+}
+
+.podSm .roundCompact {
+  width: 34px;
+  padding: 0;
+}
+
+.podSm .roundCompact .roundValue {
+  font-size: 15px;
+}
+
 .dockBack {
   max-width: calc(100% - 24px);
 }
@@ -315,25 +329,4 @@
 .btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.withBadge {
-  position: relative;
-}
-
-.badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  box-sizing: border-box;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--bg);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
 }

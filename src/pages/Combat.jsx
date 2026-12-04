@@ -7,7 +7,7 @@
 //   - Fora do celular não há linha de cima (DDL-0415): o topo da coluna da ordem leva o voltar (à cena, sem acabar o
 //     combate), "Combat" e o nome da cena (e o History no laptop) e os lembretes fora da vez (Chips); a lista rola por baixo
 //     dele com o esmaecido do histórico (DDL-0416). O menu mora na cabeça da ficha do centro (`menu` da CreatureSheet e do
-//     PlayerFocus, DDL-0416) e não tem "End combat": ele está no pod.
+//     PlayerFocus, DDL-0416); ele leva "End combat" além do pod (DDL-0418: nem todos entendem a bandeira; no celular também).
 //   - Os comandos de turno (DDL-0414) são os botões flutuantes do celular também fora dele: End combat, voltar uma vez, a
 //     rodada e Next turn (só o ícone) num pod que FLUTUA no pé da coluna da ordem, por cima da lista (TurnDock, DDL-0415,
 //     DDL-0416); no celular, na CombatBar. Olhando outro ator, o "Back to <quem age>" flutua acima do pod, nos dois.
@@ -20,8 +20,9 @@
 //   - De 761 a 1139 px (a CP4, DDL-0410), a lista e a ficha; o histórico abre pelo botão History do topo da coluna da ordem na
 //     gaveta da direita (PreviewLayer `side`), por cima da ficha, que fica no lugar.
 //   - Até 760 px (a CP2, DDL-0408): a ficha na largura toda; em cima, presos ao rolar, a linha de cima (o voltar, o
-//     título e o menu), a faixa de iniciativa com o PV (InitiativeStrip, um item por lugar) e os lembretes numa linha; no pé da
-//     tela a CombatBar (DDL-0411): a lista e o histórico à esquerda, End combat, voltar uma vez e Next turn à direita, e
+//     título e o menu), a faixa de iniciativa com o PV (InitiativeStrip, um item por lugar) com o botão da lista ancorado à
+//     esquerda, fora da rolagem dela (o ícone de expandir, DDL-0418), e os lembretes numa linha; no pé da
+//     tela a CombatBar (DDL-0411): o histórico à esquerda, End combat, voltar uma vez e Next turn à direita, e
 //     olhando outro ator o "Back to <quem age>" centrado logo acima dela (DDL-0414). A lista completa
 //     (os membros, quem está de fora com o "Join combat") e o histórico abrem na gaveta de baixo do app (PreviewLayer
 //     `drawer`: o puxador, arrastar para fechar).
@@ -267,7 +268,8 @@ export default function Combat() {
   const group = unit && unit.kind !== 'player' ? cast.byId.get(unit.groupId ?? unit.id) ?? null : null;
   const at = group ? Math.max(0, group.members.indexOf(member ?? unit.members[0])) : 0;
   const pips = focusActor ? <EconomyPips icons used={usedOf(economy, state, focusActor)} /> : null;
-  const menu = phone ? null : <AdventureMenu />;
+  const menuItems = [{ label: 'End combat', sub: 'A summary of the fight, then back to the scene', onClick: endCombat }];
+  const menu = phone ? null : <AdventureMenu items={menuItems} />;
   const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
     : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} badge={pips} menu={menu} />
       : group?.stats ? <CreatureSheet key={showKey} layout="turn" group={group} initialMember={at} play={doc} actions={actions} badge={pips} menu={menu} />
@@ -318,9 +320,15 @@ export default function Combat() {
             <BackButton to={scenePath} label="scene" />
             {title}
             <span className={styles.grow} />
-            <AdventureMenu />
+            <AdventureMenu items={menuItems} />
           </header>
-          <InitiativeStrip order={order} state={state} turn={state.combat.turn} turnMember={actions.turnMember} selected={looking ? showKey : null} shown={showKey} onPick={pick} tour={TUT.SCENE_STRIP} hp economy={economy} />
+          <div className={styles.stripRow}>
+            <button type="button" className={styles.stripList} onClick={() => setDrawer('list')} aria-label="Initiative list" title={waiting.length ? `Initiative list (${waiting.length} not in the fight yet)` : 'Initiative list'}>
+              <Icon name="fullscreen" />
+              {waiting.length > 0 && <span className={styles.stripBadge} aria-hidden="true">{waiting.length}</span>}
+            </button>
+            <InitiativeStrip order={order} state={state} turn={state.combat.turn} turnMember={actions.turnMember} selected={looking ? showKey : null} shown={showKey} onPick={pick} tour={TUT.SCENE_STRIP} hp economy={economy} />
+          </div>
           {chips.length > 0 && <div className={styles.chipRow} data-wheel-x>{chips}</div>}
         </div>
       )}
@@ -369,8 +377,6 @@ export default function Combat() {
       )}
       {phone && (
         <CombatBar
-          waiting={waiting.length}
-          onList={() => setDrawer('list')}
           onHistory={() => setDrawer('history')}
           onNextTurn={actions.nextTurn}
           onPrev={actions.previousTurn}

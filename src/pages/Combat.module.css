@@ -20,6 +20,8 @@
  *   .player, .playerHead, .ini, .playerName: o cartão do jogador; a cabeça quebra a linha (o marcador de gasto desce
  *     para baixo do nome no celular, em vez de espremer o nome em 35 px, DDL-0415).
  *   .phoneHead: no celular, a linha de cima, a faixa e os lembretes presos no alto ao rolar (DDL-0408).
+ *   .stripRow, .stripList, .stripBadge: no celular, a faixa de iniciativa com o botão da lista ancorado à esquerda (o ícone
+ *     de expandir, o número de quem não entrou), fora da rolagem da faixa, logo abaixo do voltar (DDL-0418).
  *   .withBar: no celular, o espaço da barra do pé (CombatBar, DDL-0411) no fim da página; .withBack, mais o do "Back to
  *     <quem age>" que sobe sobre ela (DDL-0414).
  *   .muted: as linhas de apoio.
@@ -270,6 +272,59 @@
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--border);
+}
+
+.stripRow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.stripRow > nav {
+  flex: 1;
+  min-width: 0;
+}
+
+.stripList {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--control-h);
+  margin: 2px 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.stripList:hover {
+  border-color: var(--accent-border);
+}
+
+.stripList:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stripBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
 }
 
 .withBar {

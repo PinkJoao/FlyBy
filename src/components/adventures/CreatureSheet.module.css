@@ -9,8 +9,8 @@
  *   linha da aba Features: DDL-0372, DDL-0373.)
  *   .turnSheet, .turnHead, .turnTitle, .turnName, .turnSub, .turnSource, .turnActs: o arranjo de turno (o centro da página
  *     de combate, DDL-0388, DDL-0407): o espaço menor entre as partes e a cabeça numa linha, com o nome do membro, a fonte
- *     do bloco bem menor logo depois dele (.turnSource) e o marcador de gasto (`badge`); à direita (.turnActs) o "Join
- *     combat" só para quem está fora e o menu da página fora do celular (`menu`; DDL-0415, DDL-0416: Own initiative foi
+ *     do bloco bem menor logo depois dele (.turnSource); à direita (.turnActs) o marcador de gasto (`badge`, DDL-0418), o
+ *     "Join combat" só para quem está fora e o menu da página fora do celular (`menu`; DDL-0415, DDL-0416: Own initiative foi
  *     para o tile de iniciativa e Leave combat para a seção In combat).
  *   .legendary, .tileLabel: as ações e as resistências lendárias em pips e o rótulo delas.
  *   .spellHead, .spellText: o cabeçalho de um grupo de conjuração (que quebra a linha e não é botão) e o texto do

@@ -11,7 +11,7 @@
 //   pelo Chrome (installHint, DDL-0095).
 //
 // FUNÇÕES
-//   Home(): a página. Por dentro: startNew, createNew, openSettings (o submenu) e as
+//   Home(): a página. Por dentro: startNew, createNew, openSettings (o submenu), switchSide (o lado) e as
 //     ações por card (abrir, jogar, duplicar,
 //     exportar Foundry e PDF, apagar).
 //
@@ -20,7 +20,8 @@
 //     lugar do título, lembrado no settingsStore (`homeMode`); o lado Adventures é a
 //     AdventureRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
 //     recursos em desenvolvimento ligados; sem eles, a Home é sempre a de personagens. No lado
-//     Adventures o menu troca "Import character" por "Import adventure" (useAdventureImport).
+//     Adventures o menu troca "Import character" por "Import adventure" (useAdventureImport). No toque, arrastar a
+//     lista para o lado troca também (useSwipeNav no <main>, switchSide; DDL-0418), como as abas da ficha.
 //     Trocar de lado desliza o conteúdo do lado dele (Adventures entra da direita; `sideDir`, slideClass, DDL-0413).
 //   - A lista tem três jeitos de ver (DDL-0308, fase U6 do docs/UI-STUDY.md): Lista,
 //     Grade (no desktop a página alarga até 1240 px) e Carrossel (um card grande por
@@ -47,7 +48,7 @@
 import Button from '../components/common/Button';
 import SegmentedControl from '../components/common/SegmentedControl';
 import SearchField from '../components/common/SearchField';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { slideClass } from '../motion';
 import useCharacterStore from '../store/characterStore';
@@ -74,6 +75,7 @@ import { NAME_SORT } from '../sorting';
 import { buttonClass } from '../components/common/buttonClass';
 import AdventureRoster from '../components/adventures/AdventureRoster';
 import useAdventureImport from '../hooks/useAdventureImport';
+import { useSwipeNav } from '../hooks/useSwipeNav';
 
 const VIEWS = [
   { id: 'list', label: 'List', icon: 'viewList' },
@@ -202,6 +204,18 @@ export default function Home() {
   const setHomeMode = useSettingsStore((s) => s.setHomeMode);
   const side = experimental ? homeMode : 'characters';
   const [sideDir, setSideDir] = useState(null);
+  const mainRef = useRef(null);
+  /** Troca o lado (Characters | Adventures), deslizando do lado dele. */
+  const switchSide = (v) => {
+    setSideDir(v === 'adventures' ? 'next' : 'prev');
+    setHomeMode(v);
+  };
+  useSwipeNav(mainRef, {
+    onNext: () => switchSide('adventures'),
+    onPrev: () => switchSide('characters'),
+    canNext: experimental && side === 'characters',
+    canPrev: experimental && side === 'adventures',
+  });
 
   const viewToggle = (
     <SegmentedControl
@@ -326,16 +340,13 @@ export default function Home() {
         </aside>
       )}
 
-      <main className={styles.main}>
+      <main ref={mainRef} className={styles.main}>
         {experimental ? (
           <SegmentedControl
             className={styles.sideToggle}
             ariaLabel="Characters or adventures"
             value={side}
-            onChange={(v) => {
-              setSideDir(v === 'adventures' ? 'next' : 'prev');
-              setHomeMode(v);
-            }}
+            onChange={switchSide}
             options={[['characters', 'Characters'], ['adventures', 'Adventures']]}
           />
         ) : (

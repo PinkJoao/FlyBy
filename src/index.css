@@ -12,6 +12,10 @@
  *   .data-table: a tabela PADRÃO do app (progressão, raças, features...), a mesma
  *     identidade para toda tabela renderizada; .data-table--center para as
  *     numéricas (progressão).
+ *   .fade-scroll, .fade-scroll-top: o esmaecido de uma caixa que rola na vertical (DDL-0419): o topo esmaece
+ *     conforme rola (0 a 24 px nos primeiros 24 px) e o pé esmaece enquanto ainda há o que rolar; -top só o topo
+ *     (a caixa com uma barra presa ao pé por dentro, como a do combate do jogador). fade-scroll-in, fade-scroll-out
+ *     (keyframes, com @property --fade-top e --fade-bottom).
  *
  * DECISÕES E ARMADILHAS
  *   - Cor nova num CSS de componente usa um token daqui, nunca um hex: um hex
@@ -60,6 +64,13 @@
  *     ::-webkit-scrollbar dele: por isso o padrão só entra sem o seletor WebKit).
  *     Faixa horizontal não mostra barra; o esmaecido da borda ([data-fade]) é a
  *     pista de que tem mais.
+ *   - Borda dura x esmaecido (DDL-0419): a linha fica onde DELIMITA (a moldura de um card, a borda de uma janela, a
+ *     divisória entre zonas lado a lado); onde o conteúdo só PASSA por baixo de um topo ou some no fim de uma caixa que
+ *     rola, o corte vira esmaecido (.fade-scroll na caixa). Sem linha do tempo de rolagem (Firefox) a caixa só não
+ *     esmaece. A U1 acusa a caixa que rola sem máscara ("caixa sem esmaecido", testing/ui/lint.js).
+ *   - A máscara não vai numa caixa com algo preso (sticky) dentro dela: ele esmaeceria junto. O topo que precisa ficar
+ *     à vista sai da caixa que rola (o cabeçalho dos filtros do seletor, o do histórico do mestre) e só a lista rola;
+ *     a barra do combate presa ao pé do histórico do jogador fica, e a caixa dele usa só o -top.
  * -------------------------------------------------------------------------- */
 
 :root {
@@ -352,6 +363,52 @@ svg.icon {
   -webkit-mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
 }
+
+.fade-scroll,
+.fade-scroll-top {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
+  animation: fade-scroll-in linear both, fade-scroll-out linear both;
+  animation-timeline: scroll(self), scroll(self);
+  animation-range: 0px 24px, calc(100% - 24px) 100%;
+}
+
+.fade-scroll-top {
+  animation: fade-scroll-in linear both;
+  animation-timeline: scroll(self);
+  animation-range: 0px 24px;
+}
+
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-scroll-in {
+  from {
+    --fade-top: 0px;
+  }
+  to {
+    --fade-top: 24px;
+  }
+}
+
+@keyframes fade-scroll-out {
+  from {
+    --fade-bottom: 24px;
+  }
+  to {
+    --fade-bottom: 0px;
+  }
+}
+
 
 body {
   margin: 0;

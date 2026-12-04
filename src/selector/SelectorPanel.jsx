@@ -716,6 +716,7 @@ export default function SelectorPanel({
               </div>
             </div>
 
+            <div className={`${styles.filtersList} fade-scroll`}>
             {visibleGroups.length === 0 ? (
               <p className={styles.noFilters}>No filters match “{filterQuery}”.</p>
             ) : (
@@ -747,9 +748,10 @@ export default function SelectorPanel({
                 </div>
               ))
             )}
+            </div>
           </aside>
 
-          <main className={cards ? `${styles.results} ${styles.resultsCards}` : styles.results} ref={resultsRef} data-tour={TUT.SELECTOR_RESULTS} data-choice={choiceId} data-total={results.length}>
+          <main className={cards ? `${styles.results} ${styles.resultsCards} fade-scroll` : `${styles.results} fade-scroll`} ref={resultsRef} data-tour={TUT.SELECTOR_RESULTS} data-choice={choiceId} data-total={results.length}>
             {cards && (
               <SelectorCarousel
                 entity={entity}

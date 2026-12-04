@@ -10,11 +10,12 @@
  *   .chipRow: os lembretes no celular, numa linha embaixo da de cima.
  *   .zones3, .zones2, .zones1: as zonas (lista, ficha, histórico; lista e ficha, com o histórico na gaveta da direita,
  *     DDL-0410; só a ficha).
- *   .listZone, .center, .logZone: as zonas, com a borda entre elas. .listHead, .listChips: o topo da coluna da ordem fora
+ *   .listZone, .center, .logZone: as zonas, com a borda entre elas (fora do celular o centro rola sozinho e esmaece no
+ *     topo e no pé, .fade-scroll, DDL-0419; no celular quem rola é a página). .listHead, .listChips: o topo da coluna da ordem fora
  *     do celular (DDL-0415: o voltar, o título e o History do laptop; os lembretes), no lugar da linha de cima da página.
  *     .listScroll: a lista, que rola por baixo do pod dos comandos de turno FLUTUANDO no pé da coluna (TurnDock), com o
- *     espaço dele no fim (o último fica à vista), e o topo que esmaece ao rolar como o do histórico (combat-list-fade sobre
- *     --list-fade, DDL-0416; sem a borda embaixo do topo).
+ *     espaço dele no fim (o último fica à vista), e o topo e o pé que esmaecem ao rolar (a classe global .fade-scroll,
+ *     DDL-0416, DDL-0419; sem a borda embaixo do topo).
  *   .headMenu: o menu na cabeça do cartão do jogador, à direita (DDL-0416).
  *   .slide: o que desliza ao trocar de ator (o topo do centro e a ficha), em coluna como o centro (DDL-0413).
  *   .player, .playerHead, .ini, .playerName: o cartão do jogador; a cabeça quebra a linha (o marcador de gasto desce
@@ -157,26 +158,6 @@
   flex: 1;
   /* ATENÇÃO: o espaço do pod que flutua no pé (TurnDock): rolando até o fim, o último fica à vista, sem nada por cima. */
   padding-bottom: 84px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--list-fade));
-  mask-image: linear-gradient(to bottom, transparent, black var(--list-fade));
-  animation: combat-list-fade linear both;
-  animation-timeline: scroll(self);
-  animation-range: 0px 32px;
-}
-
-@property --list-fade {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes combat-list-fade {
-  from {
-    --list-fade: 0px;
-  }
-  to {
-    --list-fade: 32px;
-  }
 }
 
 .center {

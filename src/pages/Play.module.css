@@ -4,10 +4,8 @@
  * CLASSES
  *   .sideContent, .sideScroll: o histórico dentro da coluna que a pages/Character
  *     põe ao lado; só a lista (e a barra do combate) rola, em .sideScroll. A lista vai
- *     até a base da tela, e o topo dela esmaece ao rolar (DDL-0331).
- *   play-history-fade (keyframes, com @property --hist-fade): o esmaecido do topo cresce
- *     de 0 a 32 px nos primeiros 32 px rolados (`animation-timeline: scroll(self)`); sem
- *     linha do tempo de rolagem (Firefox) a lista só não esmaece.
+ *     até a base da tela, e o topo dela esmaece ao rolar (DDL-0331; desde o DDL-0419 pela
+ *     classe global .fade-scroll-top do index.css, posta pelo Play.jsx e pelo SceneLog).
  *   .historyHead, .historyActions: o título do histórico com desfazer, refazer e limpar (o Button de
  *     ícone, buttonClass, DDL-0313).
  *   .historySticky: o topo do histórico (e o filtro "All | <ator>" do mestre) preso ao rolar, em todo histórico que rola
@@ -163,28 +161,8 @@
   flex-direction: column;
   gap: 10px;
   padding-bottom: 24px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--hist-fade));
-  mask-image: linear-gradient(to bottom, transparent, black var(--hist-fade));
-  animation: play-history-fade linear both;
-  animation-timeline: scroll(self);
-  animation-range: 0px 32px;
 }
 
-@property --hist-fade {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes play-history-fade {
-  from {
-    --hist-fade: 0px;
-  }
-
-  to {
-    --hist-fade: 32px;
-  }
-}
 
 .historySticky {
   position: sticky;

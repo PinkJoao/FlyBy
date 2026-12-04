@@ -220,7 +220,7 @@ export default function Wizard({
         )}
       </header>
 
-      <main ref={swipeRef} className={styles.body}>
+      <main ref={swipeRef} className={`${styles.body} fade-scroll`}>
         {onReview ? (
           <div key="review" className={slideClass(dir)}>
             <Review steps={steps} statusOf={statusOf} onGoto={goto} />

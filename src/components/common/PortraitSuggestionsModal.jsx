@@ -266,7 +266,7 @@ function GalleryBody({ character, onSelect, onClose }) {
         </span>
       </div>
 
-      <div className={styles.body} ref={bodyRef} onScroll={onBodyScroll}>
+      <div className={`${styles.body} fade-scroll`} ref={bodyRef} onScroll={onBodyScroll}>
         {loading ? (
           <div className={styles.skeletonGrid} aria-hidden="true">
             {Array.from({ length: 8 }, (_, i) => (

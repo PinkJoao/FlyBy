@@ -142,7 +142,7 @@ export default function PortraitTagPicker({ groups, activeTags, onToggle, onClos
         ))}
       </div>
 
-      <div className={styles.body} ref={bodyRef}>
+      <div className={`${styles.body} fade-scroll`} ref={bodyRef}>
         <div key={q ? 'search' : category} className={slideClass(q ? null : dir)}>
           {shown.length === 0 && <p className={styles.empty}>No tags match &quot;{query}&quot;.</p>}
           {shown.map((g) => (

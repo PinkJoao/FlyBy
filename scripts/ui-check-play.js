@@ -43,6 +43,9 @@
 //     tela perguntou e o padrão foi "Free" (a Arcane Apotheosis: uma metamagia por turno de graça).
 //   - O Transform do Wild Shape (o evento `form`) gasta um uso do pool "Wild Shape", a forma é uma das
 //     conhecidas da ficha e o estado fica nela (DDL-0348).
+//   - O gasto do turno de uma magia é o que a janela de custo registrou (`cost: <rótulo>` no log do robô); adivinhar pelo
+//     pool que mexeu confunde a forma de lançar com o custo quando os dois gastam o mesmo pool (o feiticeiro que lança
+//     por 3 Sorcery Points com o custo Action parecia ter pago o Quickened Spell, DDL-0419).
 //   - O "Spend one" e o item contam só o que GASTOU: o Uncanny Metabolism gasta um uso e devolve Focus, e a soma dos
 //     dois dava 0 (DDL-0352, o botão aceso com o pool vazio).
 //   - A activity que escala (`scalable`) aceita qualquer múltiplo do custo base: o padrão do
@@ -111,7 +114,9 @@ function expectedSpend(step, events, before, catalog) {
     const costPick = !!step.action.pick && !ways.some((w) => w.label === step.action.pick);
     const free = step.flow.log.some((l) => /: Free$/.test(l));
     const picked = costPick ? costs.find((c) => c.source && step.action.pick.startsWith(c.label) && step.action.pick.includes(c.source)) : null;
-    const cost = picked ?? costs.find((c) => c.spend && delta[c.spend.key]) ?? costs.find((c) => !c.spend) ?? costs[0] ?? null;
+    const chose = step.flow.log.map((l) => /^cost: (.*)$/.exec(l)?.[1]).find(Boolean) ?? null;
+    const logged = chose ? costs.find((c) => (c.source ? chose.startsWith(c.label) && chose.includes(c.source) : chose === c.label)) : null;
+    const cost = picked ?? logged ?? costs.find((c) => c.spend && delta[c.spend.key]) ?? costs.find((c) => !c.spend) ?? costs[0] ?? null;
     const way = cost?.noSlot ? null : ways.find((w) => w.label === ev.payload.way);
     if (!way && !cost?.noSlot) return { problem: `forma "${ev.payload.way}" que o motor não oferece a ${spell.name}` };
     const out = {};

@@ -80,7 +80,7 @@ export default function SceneLog({ play, actions, title = 'History', focus = nul
     return (
       <section className={`${scene.log} ${scene.logBox}`}>
         <div className={`${styles.sideHead} ${scene.logHead}`}>{head}</div>
-        <div className={`${styles.sideScroll} ${scene.logScroll}`}>{body}</div>
+        <div className={`${styles.sideScroll} ${scene.logScroll} fade-scroll-top`}>{body}</div>
       </section>
     );
   }

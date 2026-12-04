@@ -146,7 +146,7 @@ function CarouselCard({ entity, db, raw, active, chosen, onChoose }) {
           </Tag>
         )}
       </div>
-      <div className={styles.body}>
+      <div className={`${styles.body} fade-scroll`}>
         <div className={styles.head}>
           <h3 className={styles.name}>{raw.name}</h3>
           {raw.source && <SourceTag source={raw.source} />}

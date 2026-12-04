@@ -13,8 +13,10 @@
  *     filtros e resultados; sem filtros, a coluna fechada pelo botão do filtro no
  *     desktop (DDL-0296).
  *   Filtros
- *   .filters, .grabber, .filtersHead*: a coluna (a gaveta, no mobile); o
- *     cabeçalho GRUDA no topo, com fundo, para Clear e Apply seguirem alcançáveis.
+ *   .filters, .grabber, .filtersHead*, .filtersList: a coluna (a gaveta, no mobile); o puxador e o cabeçalho
+ *     ficam PARADOS no alto da coluna (Clear e Apply sempre alcançáveis) e só a lista de filtros rola, esmaecendo
+ *     no topo e no pé (`fade-scroll` no JSX, DDL-0419: antes o cabeçalho grudava dentro da coluna que rolava, e a
+ *     máscara o apagaria junto).
  *   .legend*, .dotInc, .dotExc: a legenda include/exclude, numa linha só (DDL-0297; era em duas no
  *     desktop (não disputa largura com o Clear) e horizontal no mobile.
  *   .clear, .applyFilters: os botões (Apply só na gaveta); o desenho é o Button.
@@ -23,7 +25,8 @@
  *   .chipEmpty: a opção que não alcança resultado agora: visível e inerte, nunca
  *     numa opção ativa (DDL-0077).
  *   Resultados
- *   .results, .cards, .sentinel: a grade e o sentinel das levas.
+ *   .results, .cards, .sentinel: a grade e o sentinel das levas; a grade esmaece no topo e no pé ao rolar
+ *     (`fade-scroll` no JSX, DDL-0419).
  *   .viewToggle, .viewOpt, .resultsCards: o botão List | Cards (antes do ordenar) e a
  *     coluna no modo carrossel, que dá a altura ao SelectorCarousel (DDL-0286).
  *   .filterBtn, .filterBtnOn, .iconBadge, .srOnly: o botão do filtro (Button icon), com o
@@ -201,15 +204,22 @@
   }
   .bodyNoFilters .filters {
     visibility: hidden;
-    padding: 0;
     border: 0;
   }
 }
 
 .filters {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   border-right: 1px solid var(--border);
+}
+.filtersList {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--space-4);
+  padding: var(--space-1) var(--space-4) var(--space-4);
 }
 
 .grabber {
@@ -217,16 +227,11 @@
 }
 
 .filtersHead {
-  position: sticky;
-  top: -16px;
-  z-index: 2;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: -16px -16px 12px;
-  padding: 14px 16px 12px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
+  padding: 14px 16px 8px;
 }
 .filtersHeadRow {
   display: flex;
@@ -476,22 +481,15 @@
     transform: translateY(100%);
     transition: transform 0.25s ease;
     z-index: 10;
-    padding-top: 0;
-    --grab-h: 20px;
   }
   .filtersOpen {
     transform: translateY(0);
   }
 
-  /* ATENÇÃO: o .filtersHead gruda em --grab-h, a altura exata deste puxador; os dois em top: 0 se sobrepõem. */
   .grabber {
     display: block;
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    margin: 0 -16px;
+    flex: none;
     padding: 10px 16px 6px;
-    background: var(--bg);
     cursor: grab;
     touch-action: none;
   }
@@ -508,8 +506,6 @@
   }
 
   .filtersHead {
-    top: var(--grab-h);
-    margin-top: 0;
     padding-top: 6px;
   }
 }

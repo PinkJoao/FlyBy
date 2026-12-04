@@ -159,7 +159,7 @@ export default function AdventureRoster({ view, viewToggle }) {
         {viewToggle}
       </div>
 
-      <div className={styles.listScroll}>
+      <div className={`${styles.listScroll} fade-scroll`}>
         <ul className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
           {!query && (
             <li className={`${styles.card} ${styles.newCard}`}>

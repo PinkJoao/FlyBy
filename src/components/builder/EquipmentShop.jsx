@@ -177,7 +177,7 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
                 <span className={styles.cartSheetTitle}>Cart</span>
                 <Button variant="danger" size="sm" onClick={emptyCart}>Empty cart</Button>
               </div>
-              <ul className={styles.cartList}>
+              <ul className={`${styles.cartList} fade-scroll`}>
                 {cartEntries().map(({ raw, qty }) => (
                   <li key={idOf(raw)} className={styles.cartRow}>
                     <button

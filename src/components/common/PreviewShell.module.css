@@ -3,8 +3,8 @@
  * =============================================================================
  * CLASSES
  *   .shell, .sheet: a coluna (topo, corpo, rodapé) e a gaveta do celular.
- *   .head, .headScrolled, .headRow, .grabber: o topo fixo (a divisória só com o corpo
- *     rolado) e o puxador da gaveta.
+ *   .head, .headRow, .grabber: o topo fixo (sem divisória: o corpo esmaece por baixo dele, .fade-scroll, DDL-0419)
+ *     e o puxador da gaveta.
  *   .titles, .kicker, .source, .title, .close: o tipo (opcional), o nome com a fonte ao
  *     lado e o X.
  *   .body: o corpo, o único que rola. .bodyFill: o corpo que não rola, em coluna, para o filho rolar por dentro (o
@@ -47,11 +47,6 @@
 .head {
   flex: none;
   padding: 16px 16px 6px 18px;
-  border-bottom: 1px solid transparent;
-  transition: border-color 0.15s ease;
-}
-.headScrolled {
-  border-bottom-color: var(--border);
 }
 .sheet .head {
   padding-top: var(--space-2);

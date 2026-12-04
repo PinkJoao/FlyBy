@@ -25,7 +25,8 @@
 //     roubaria o clique do X (o clique vai ao ancestral comum do down e do up).
 //   - O nome e a fonte numa linha só ("Elf XPHB"), como no carrossel; o kicker (o tipo)
 //     só quando quem abre o passa: o seletor não passa, o título do painel já diz o tipo.
-//     A divisória do topo só aparece depois que o corpo rola (DDL-0297).
+//     O corpo esmaece no topo ao rolar e no pé enquanto há mais (.fade-scroll, DDL-0419), no lugar da divisória
+//     do topo que aparecia depois de rolar (DDL-0297).
 //   - Quem fecha anima a saída (o DialogHost e o SelectorPanel); a moldura só
 //     desloca durante o arrasto e devolve o lugar se não passou de CLOSE_PX.
 // -----------------------------------------------------------------------------
@@ -40,7 +41,6 @@ const CLOSE_PX = 80;
 /** A moldura de um preview: topo fixo, corpo que rola, rodapé fixo. */
 export default function PreviewShell({ kicker, source, title, titleId, onClose, onBack, depth = 0, footer, note, sheet = false, fill = false, className, children }) {
   const [dragY, setDragY] = useState(0);
-  const [scrolled, setScrolled] = useState(false);
   const drag = useRef(null);
 
   const onDown = (e) => {
@@ -69,7 +69,7 @@ export default function PreviewShell({ kicker, source, title, titleId, onClose, 
   return (
     <div className={cls} style={dragY ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined}>
       <header
-        className={scrolled ? `${styles.head} ${styles.headScrolled}` : styles.head}
+        className={styles.head}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -99,7 +99,7 @@ export default function PreviewShell({ kicker, source, title, titleId, onClose, 
           </div>
         )}
       </header>
-      <div className={fill ? `${styles.body} ${styles.bodyFill}` : styles.body} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}>
+      <div className={fill ? `${styles.body} ${styles.bodyFill}` : `${styles.body} fade-scroll`}>
         {children}
       </div>
       {(footer || note) && (

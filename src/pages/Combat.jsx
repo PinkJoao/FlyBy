@@ -349,11 +349,11 @@ export default function Combat() {
               </div>
               {chips.length > 0 && <div className={styles.listChips}>{chips}</div>}
             </div>
-            <div className={styles.listScroll}>{list(false)}</div>
+            <div className={`${styles.listScroll} fade-scroll`}>{list(false)}</div>
             {dock}
           </div>
         )}
-        <SwipeCenter className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS} onPrev={() => step(-1)} onNext={() => step(1)} can={places.length > 1}>
+        <SwipeCenter className={phone ? styles.center : `${styles.center} fade-scroll`} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS} onPrev={() => step(-1)} onNext={() => step(1)} can={places.length > 1}>
           <div key={shown.key ?? 'none'} className={`${styles.slide} ${slideClass(shown.dir)}`}>
             {center}
           </div>

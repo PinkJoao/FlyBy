@@ -604,13 +604,13 @@ const sceneCombat = {
     {
       anchor: TUT.SCENE_STRIP,
       title: 'Initiative',
-      body: 'The order of the fight, with the hit points of each monster. Whose turn it is stands out; tap anyone to look at them. Groups that are not in the fight yet wait at the end, with Join combat.',
+      body: 'The order of the fight, with the hit points of each monster. Whose turn it is stands out; tap anyone to look at them. The small A, B and R marks fill in when someone has used their action, bonus action or reaction this round. Groups that are not in the fight yet wait at the end, with Join combat.',
       placement: 'bottom',
     },
     {
       anchor: TUT.SCENE_TURN_CARDS,
       title: 'Who you are looking at',
-      body: 'A monster opens on its actions; a player has the four turn buttons, each one logs what they did, with the targets, their AC and hit points, the save and the damage. Looking at someone else does not change the turn: Back to brings you to whose turn it is.',
+      body: 'A monster opens on its actions; a player has the four turn buttons, each one logs what they did, with the targets, their AC and hit points, the save and the damage. Looking at someone else does not change the turn: Back to brings you to whose turn it is. On a phone, swipe sideways to go to the next or the previous one.',
       placement: 'top',
     },
     {

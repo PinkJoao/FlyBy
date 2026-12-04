@@ -97,6 +97,7 @@ import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
 import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
+import useTabSwipe from '../../hooks/useTabSwipe';
 import Tag from '../common/Tag';
 import PlayHistory from '../play/PlayHistory';
 import useMediaQuery from '../../hooks/useMediaQuery';
@@ -298,6 +299,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const { stats, raw } = group;
   const [memberIdx, setMemberIdx] = useState(Math.max(0, initialMember));
   const [tab, setTab] = useState('Actions');
+  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(turnLayout ? TURN_TABS : TABS, tab, setTab, { swipe: !turnLayout });
   const [picker, setPicker] = useState(null);
   useEffect(() => {
     if (turnLayout) return undefined;
@@ -566,10 +568,11 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
       )}
 
       {turnLayout
-        ? <TabBar items={TURN_TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Creature sections" />
-        : <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Creature sections" stick dock />}
+        ? <TabBar items={TURN_TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Creature sections" />
+        : <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Creature sections" stick dock />}
 
-      <div className={styles.panel} data-tour={turnLayout ? undefined : TUT.CREATURE_ACTIONS}>
+      <div ref={tabsRef}>
+      <div key={tab} className={`${styles.panel} ${tabSlide}`} data-tour={turnLayout ? undefined : TUT.CREATURE_ACTIONS}>
         {tab === 'Actions' && (
           sections.length ? sections.map(([key, label]) => (
             <section key={key} className={rows.panel}>
@@ -666,7 +669,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                           db={db}
                           left={spellLeft(row.use)}
                           onCast={() => play.record(castSpellEvent({ state, member, name: who, group: g, row, index: si }))}
-                          onAttack={(e) => roll('attack', row.name, row.action.attack.bonus, { payload: { attackKey, name: row.name } }, !!e?.shiftKey)}
+                          onAttack={(e) => roll('attack', row.name, row.action.attack.bonus, { payload: { attackKey, name: row.name, ...(['action', 'bonus', 'reaction'].includes(g.cost) ? { economy: g.cost } : {}) } }, !!e?.shiftKey)}
                           onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
                         />
                       );
@@ -679,6 +682,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         )}
         {tab === 'Lore' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
         {tab === 'History' && history}
+      </div>
       </div>
 
       {turnLayout && (

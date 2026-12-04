@@ -21,6 +21,7 @@
 //     AdventureRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
 //     recursos em desenvolvimento ligados; sem eles, a Home é sempre a de personagens. No lado
 //     Adventures o menu troca "Import character" por "Import adventure" (useAdventureImport).
+//     Trocar de lado desliza o conteúdo do lado dele (Adventures entra da direita; `sideDir`, slideClass, DDL-0413).
 //   - A lista tem três jeitos de ver (DDL-0308, fase U6 do docs/UI-STUDY.md): Lista,
 //     Grade (no desktop a página alarga até 1240 px) e Carrossel (um card grande por
 //     vez, deslizando de lado), lembrados no settingsStore como o modo dos seletores
@@ -48,6 +49,7 @@ import SegmentedControl from '../components/common/SegmentedControl';
 import SearchField from '../components/common/SearchField';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { slideClass } from '../motion';
 import useCharacterStore from '../store/characterStore';
 import useSettingsStore from '../store/settingsStore';
 import { useData } from '../data/dataContext';
@@ -199,6 +201,7 @@ export default function Home() {
   const homeMode = useSettingsStore((s) => s.homeMode);
   const setHomeMode = useSettingsStore((s) => s.setHomeMode);
   const side = experimental ? homeMode : 'characters';
+  const [sideDir, setSideDir] = useState(null);
 
   const viewToggle = (
     <SegmentedControl
@@ -329,13 +332,17 @@ export default function Home() {
             className={styles.sideToggle}
             ariaLabel="Characters or adventures"
             value={side}
-            onChange={setHomeMode}
+            onChange={(v) => {
+              setSideDir(v === 'adventures' ? 'next' : 'prev');
+              setHomeMode(v);
+            }}
             options={[['characters', 'Characters'], ['adventures', 'Adventures']]}
           />
         ) : (
           <h2 className={`${styles.rosterTitle} ornate-rule ornate-rule-center`}>Characters</h2>
         )}
 
+        <div key={side} className={`${styles.side} ${slideClass(sideDir)}`}>
         {side === 'adventures' ? (
           <AdventureRoster view={view} viewToggle={viewToggle} />
         ) : !loaded ? (
@@ -384,6 +391,7 @@ export default function Home() {
             </div>
           </>
         )}
+        </div>
       </main>
       {attribution}
 

@@ -514,27 +514,6 @@
   color: var(--accent);
 }
 
-.boostRows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.boostRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.boostAmount {
-  flex: none;
-  min-width: 2.5ch;
-  font-size: var(--fs-lead);
-  font-weight: 700;
-  color: var(--text-h);
-  font-variant-numeric: tabular-nums;
-}
-
 .kitList {
   display: flex;
   flex-direction: column;

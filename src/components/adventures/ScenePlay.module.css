@@ -6,7 +6,8 @@
  *   (Os tiles são os do jogador: PlayTiles com o CSS da ficha, DDL-0372.)
  *   .strip, .stripItem, .stripTurn, .stripSelected, .stripDown, .stripInit, .stripName, .stripLine: a faixa de
  *     iniciativa (InitiativeStrip). .stripHp, .stripBars, .stripBar, .barOk, .barMid, .barLow, .stripDot: as barras de
- *     PV e o ponto de condição da faixa com PV (DDL-0388; no celular, na página de combate, DDL-0407).
+ *     PV e o ponto de condição da faixa com PV (DDL-0388; no celular, na página de combate, DDL-0407). .stripEcon: o
+ *     marcador de gasto do item (DDL-0413).
  *   .saveRow, .damageLine, .damageTop, .typeMenu, .preview, .previewLine: o turno do jogador (PlayerActionPanel,
  *     DDL-0394): a CD com o sucesso, cada linha de dano (o tipo numa lista suspensa, DDL-0395) e a prévia.
  *   .econGrid, .econBtn: os quatro botões do turno (EconomyButtons, DDL-0394, DDL-0403), cada um com a cor do gasto (o --econ
@@ -23,6 +24,8 @@
  *   - O log ao lado só a partir do WIDE (1140 px, src/breakpoints.js), como o histórico da ficha.
  *   - A vez leva o fundo do accent; o caído fica riscado e apagado, sem sumir.
  *   - A faixa rola de lado sem barra (DDL-0131: as faixas laterais escondem a barra).
+ *   - A vez e o foco da faixa mudam por transição, e as barras de PV (aqui e na InitiativeList) encolhem e crescem no
+ *     lugar, com a cor trocando junto (DDL-0413).
  * -------------------------------------------------------------------------- */
 
 .columns {
@@ -72,6 +75,7 @@
   font: inherit;
   font-size: var(--fs-meta);
   cursor: pointer;
+  transition: background-color 0.28s var(--ease), border-color 0.28s var(--ease), box-shadow 0.2s var(--ease), opacity 0.2s var(--ease);
 }
 .stripItem:hover {
   border-color: var(--accent-border);
@@ -108,6 +112,10 @@
   gap: var(--space-2);
 }
 
+.stripEcon {
+  margin-left: 2px;
+}
+
 .stripDot {
   width: 6px;
   height: 6px;
@@ -134,6 +142,7 @@
 .barLow {
   display: block;
   height: 100%;
+  transition: width 0.4s var(--ease), background-color 0.3s var(--ease);
 }
 .barOk {
   background: var(--success);
@@ -240,6 +249,7 @@
   font: inherit;
   color: var(--text);
   cursor: pointer;
+  transition: background-color 0.28s var(--ease), border-color 0.2s var(--ease), opacity 0.2s var(--ease);
 }
 .combatant:hover {
   border-color: var(--accent-border);

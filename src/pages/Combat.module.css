@@ -10,7 +10,8 @@
  *   .zones3, .zones2, .zones1: as zonas (lista, ficha, histórico; lista e ficha, com o histórico na gaveta da direita,
  *     DDL-0410; só a ficha).
  *   .listZone, .center, .logZone: as zonas, com a borda entre elas.
- *   .focusHead: o topo do centro ("Their turn", ou "Not their turn" com "Back to <quem age>").
+ *   .focusHead: o topo do centro ("Their turn", ou "Not their turn" com "Back to <quem age>"), com o marcador de gasto.
+ *   .slide: o que desliza ao trocar de ator (o topo do centro e a ficha), em coluna como o centro (DDL-0413).
  *   .player, .playerHead, .ini, .playerName: o cartão do jogador.
  *   .phoneHead: no celular, a linha de cima, a faixa e os lembretes presos no alto ao rolar (DDL-0408).
  *   .withBar: no celular, o espaço da barra do pé (CombatBar, DDL-0411) no fim da página.
@@ -156,8 +157,16 @@
   overflow: visible;
 }
 
+.slide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .focusHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control-h);

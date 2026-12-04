@@ -40,9 +40,12 @@
 //     redondos do pod (.btn), todos de 42 px, e o Next turn é uma pílula da mesma altura (.next), não um Button.
 //   - A CombatBar fica no pé da tela, na largura dela: no celular a linha de cima ficava com seis controles de três
 //     alturas (o pedido do dono, DDL-0411); o polegar alcança o pé, e a página ganha o espaço da barra embaixo.
+//   - O número da rodada rola ao mudar (AnimatedNumber), e a barra do pé e o pod de volta sobem do pé ao surgir
+//     (motion-rise), como as gavetas (DDL-0413).
 // -----------------------------------------------------------------------------
 
 import { createPortal } from 'react-dom';
+import AnimatedNumber from '../common/AnimatedNumber';
 import Icon from '../common/Icon';
 import styles from './CombatControls.module.css';
 
@@ -73,7 +76,7 @@ export function RoundBadge({ round, compact = false, className = '' }) {
   return (
     <span className={`${compact ? `${styles.round} ${styles.roundCompact}` : styles.round} ${className}`} title={`Round ${round}`} aria-label={`Round ${round}`}>
       <span className={styles.roundLabel}>{compact ? 'Rnd' : 'Round'}</span>
-      <span className={styles.roundValue}>{round}</span>
+      <AnimatedNumber value={round} className={styles.roundValue} />
     </span>
   );
 }
@@ -123,7 +126,7 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
 export function CombatBar({ waiting, onList, onHistory, onNextTurn, onEndCombat, listTour, historyTour, turnTour }) {
   const listLabel = waiting ? `Initiative list (${waiting} not in the fight yet)` : 'Initiative list';
   return createPortal(
-    <div className={`${styles.bar} motion-page`}>
+    <div className={`${styles.bar} motion-rise`}>
       <span className={styles.pod}>
         <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.withBadge}`} onClick={onList} aria-label="Initiative list" title={listLabel} data-tour={listTour}>
           <Icon name="viewList" />
@@ -153,7 +156,7 @@ export function CombatBar({ waiting, onList, onHistory, onNextTurn, onEndCombat,
  */
 export function CombatReturn({ round, label, onClick }) {
   return createPortal(
-    <button type="button" className={`${styles.pod} ${styles.backPod} ${styles.float} ${styles.right} ${styles.returnPod} motion-page`} onClick={onClick} title={label}>
+    <button type="button" className={`${styles.pod} ${styles.backPod} ${styles.float} ${styles.right} ${styles.returnPod} motion-rise`} onClick={onClick} title={label}>
       <RoundBadge round={round} compact />
       <span className={styles.backLabel}>Back to combat</span>
     </button>,

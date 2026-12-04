@@ -12,7 +12,8 @@
  *   - A grade do alinhamento da ficha é de quadradinhos de 52 px com a sigla; o foco tem nomes inteiros ("Exploration"), que
  *     não cabem num tile de 155 px do celular: um botão por linha, a altura de controle de lista (40 px).
  *   - A borda do .focusBtn só tem largura e estilo: a cor é da tinta (.alignGood, .alignNeutral, .alignEvil), que vem de
- *     outro arquivo e perderia para uma cor declarada aqui pela ordem do CSS.
+ *     outro arquivo e perderia para uma cor declarada aqui pela ordem do CSS. A troca de foco passa a tinta por transição
+ *     (DDL-0413), sem pular.
  *   - O ActButton do jogador põe o valor na mesma linha do rótulo: num tile estreito o nome de um monstro quebrava em três
  *     linhas e o XP em duas. Por isso as linhas daqui são próprias, no desenho do .breakRow da ficha.
  * -------------------------------------------------------------------------- */
@@ -39,6 +40,7 @@
   border-style: solid;
   border-radius: var(--radius-field);
   cursor: pointer;
+  transition: background-color 0.24s var(--ease), border-color 0.24s var(--ease), color 0.24s var(--ease), filter 0.15s ease;
 }
 
 .focusBtn:hover {

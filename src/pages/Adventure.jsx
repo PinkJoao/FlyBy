@@ -50,6 +50,7 @@ import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import { TUT } from '../tutorial/anchors';
 import { maybeStartTutorial } from '../store/tutorialStore';
+import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 
 const SAVE_DELAY = 400;
@@ -69,6 +70,7 @@ export default function Adventure() {
 
   const [fields, setFields] = useState(null);
   const [tab, setTab] = useState('Scenes');
+  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(TABS, tab, setTab);
   const timer = useRef(null);
   const pending = useRef(null);
   const coverInput = useRef(null);
@@ -185,14 +187,16 @@ export default function Adventure() {
         sub={summary}
       />
 
-      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Adventure sections" stick dock data-tour={TUT.ADV_TABS} />
+      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Adventure sections" stick dock data-tour={TUT.ADV_TABS} />
 
-      <div className={styles.panel}>
-        {tab === 'Scenes' && <ScenesTab adventureId={id} />}
-        {tab === 'World' && <WorldTab adventure={adventure} update={update} saveNow={saveNow} />}
-        {tab === 'Party' && <PartyTab adventure={adventure} update={update} />}
-        {tab === 'NPCs' && <NpcsTab adventureId={id} />}
-        {tab === 'Monsters' && <MonstersTab adventure={adventure} saveNow={saveNow} />}
+      <div ref={tabsRef}>
+        <div key={tab} className={`${styles.panel} ${tabSlide}`}>
+          {tab === 'Scenes' && <ScenesTab adventureId={id} />}
+          {tab === 'World' && <WorldTab adventure={adventure} update={update} saveNow={saveNow} />}
+          {tab === 'Party' && <PartyTab adventure={adventure} update={update} />}
+          {tab === 'NPCs' && <NpcsTab adventureId={id} />}
+          {tab === 'Monsters' && <MonstersTab adventure={adventure} saveNow={saveNow} />}
+        </div>
       </div>
 
       {combatScene && (

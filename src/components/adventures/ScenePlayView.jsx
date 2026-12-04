@@ -49,7 +49,7 @@
 //   - O tour `scene-play` (com o log e o elenco carregados) começa aqui; o `scene-combat`, na página de combate.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Button from '../common/Button';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
@@ -83,6 +83,8 @@ import { ask } from '../common/dialog';
 import { useData } from '../../data/dataContext';
 import sheetStyles from './CreatureSheet.module.css';
 import useMediaQuery from '../../hooks/useMediaQuery';
+import useTabSwipe from '../../hooks/useTabSwipe';
+import useListMotion from '../../hooks/useListMotion';
 import { WIDE_QUERY } from '../../breakpoints';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
@@ -106,6 +108,12 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
     const t = setTimeout(() => maybeStartTutorial('scene-play'), 400);
     return () => clearTimeout(t);
   }, [ready]);
+  const sceneTab = !!state && (peopleOf(state, cast.groups).length > 0 || (scene.secrets ?? []).length > 0 || (scene.hazards ?? []).length > 0);
+  const tabs = [...(sceneTab ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
+  const shown = tabs.includes(tab) ? tab : scene.focus === 'combat' ? 'Combatants' : tabs[0];
+  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(tabs, shown, setTab);
+  const listRef = useRef(null);
+  useListMotion(listRef);
   if (!state) return <p className={styles.muted}>Loading…</p>;
 
   const creatures = cast.groups.filter((g) => g.kind !== 'player');
@@ -154,7 +162,6 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
   const startCombat = async () => {
     if (await actions.startCombat()) onCombat();
   };
-  const tabs = [...(people.length || secrets.length || hazards.length ? ['Scene'] : []), 'Combatants', 'Setting', ...(wide ? [] : ['History']), 'Treasure'];
   const marks = sceneOf(state);
   const conditionIds = Object.fromEntries(Object.keys(marks.conditions).map((id) => [id, 1]));
   /** Um efeito da cena pelo nome e as rodadas (o efeito próprio só com o nome). */
@@ -175,7 +182,6 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
     const rounds = Number.parseInt(r?.values?.rounds, 10);
     if (r?.action && name) addEffect(name, Number.isFinite(rounds) && rounds > 0 ? rounds : null);
   };
-  const shown = tabs.includes(tab) ? tab : scene.focus === 'combat' ? 'Combatants' : tabs[0];
 
   const main = (
     <div className={styles.main}>
@@ -227,9 +233,10 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         />
       </div>
 
-      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={setTab} ariaLabel="Scene sections" stick dock />
+      <TabBar items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.SCENE_LOG : undefined }))} active={shown} onChange={openTab} ariaLabel="Scene sections" stick dock />
 
-      <div className={styles.panel}>
+      <div ref={tabsRef}>
+      <div key={shown} className={`${styles.panel} ${tabSlide}`}>
         {shown === 'Scene' && (
           <div className={adv.stack}>
             {people.length > 0 && (
@@ -275,9 +282,9 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         )}
         {shown === 'Combatants' && (
           list.length ? (
-            <ul className={styles.combatants} data-tour={TUT.SCENE_COMBATANTS}>
+            <ul ref={listRef} className={styles.combatants} data-tour={TUT.SCENE_COMBATANTS}>
               {list.map((g) => (
-                <li key={g.id}>
+                <li key={g.id} data-motion-key={g.id}>
                   <button
                     type="button"
                     className={[styles.combatant, g.id === state.combat.turn && styles.combatantTurn, isDown(g) && styles.combatantDown].filter(Boolean).join(' ')}
@@ -323,6 +330,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         {!combat && shown === 'Combatants' && list.length > 0 && (
           <Button onPage variant="primary" onClick={startCombat} disabled={cast.loading}>Roll initiative</Button>
         )}
+      </div>
       </div>
 
       {combat && <CombatReturn round={state.combat.round} label={`Back to the combat in ${scene.name || 'this scene'}`} onClick={onCombat} />}

@@ -59,6 +59,7 @@ import { TUT } from '../tutorial/anchors';
 import { maybeStartTutorial } from '../store/tutorialStore';
 import { showImageViewer } from '../store/imageViewerStore';
 import SceneOverlays from '../components/adventures/SceneOverlays';
+import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 
 const SAVE_DELAY = 400;
@@ -78,6 +79,7 @@ export default function Scene() {
   const [scene, setScene] = useState(undefined);
   const [npcs, setNpcs] = useState([]);
   const [tab, setTab] = useState('Setting');
+  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(TABS, tab, setTab);
   const timer = useRef(null);
   const pending = useRef(null);
   const imageInput = useRef(null);
@@ -223,13 +225,15 @@ export default function Scene() {
         />
       ) : (
         <>
-          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={setTab} ariaLabel="Scene sections" stick dock data-tour={TUT.SCENE_TABS} />
-          <div className={styles.panel}>
-            {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}
-            {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} update={update} saveNow={saveNow} />}
-            {tab === 'Secrets' && <SecretsTab scene={scene} adventure={adventure} npcs={npcs} update={update} saveNow={saveNow} />}
-            {tab === 'Hazards' && <HazardsTab scene={scene} update={update} saveNow={saveNow} />}
-            {tab === 'Treasure' && <TreasureTab scene={scene} play={play} saveNow={saveNow} />}
+          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock data-tour={TUT.SCENE_TABS} />
+          <div ref={tabsRef}>
+            <div key={tab} className={`${styles.panel} ${tabSlide}`}>
+              {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}
+              {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} update={update} saveNow={saveNow} />}
+              {tab === 'Secrets' && <SecretsTab scene={scene} adventure={adventure} npcs={npcs} update={update} saveNow={saveNow} />}
+              {tab === 'Hazards' && <HazardsTab scene={scene} update={update} saveNow={saveNow} />}
+              {tab === 'Treasure' && <TreasureTab scene={scene} play={play} saveNow={saveNow} />}
+            </div>
           </div>
         </>
       )}

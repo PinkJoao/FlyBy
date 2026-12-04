@@ -83,13 +83,16 @@
 //     playerResultEvent(opts): o turno de um jogador aplicado alvo por alvo (DDL-0389; `economy`, o gasto do turno que o rótulo
 //     diz, DDL-0394): o acerto, a salvaguarda, várias
 //       linhas de dano com tipos e os efeitos no acerto ou na falha. lastPlayerDc(doc, player): a última CD anotada dele.
-//     PLAYER_MODES: os jeitos (attack, save, damage, effect).
 //     reactionOp(member): o gasto da reação. repeatSaveEvent(opts): a salvaguarda que um efeito repete no fim da vez.
 //     pendingConcentrationChecks(doc, state): os saves de concentração ainda pedidos. offTurnReminders(opts): o que lembrar
 //       fora da vez (lendárias, reações, concentração, a salvaguarda que se repete; DDL-0391).
 //     coverOf(target): a cobertura que soma na CA e na salvaguarda de DES.
 //     eventActors(event, groups): de quem é um card (quem age e quem é alvo: chaves de membro e ids de jogador), para o
 //       filtro "All | <ator>" do histórico do combate (DDL-0409). eventAbout(actors, unit, member): se o card é do ator.
+//     turnEconomy(doc, groups): o que cada membro e cada jogador já gastou desde o começo da vez dele (ação, ação bônus,
+//       reação), lido do histórico, para o marcador da página de combate (DDL-0413). economyOf(event, groups): o gasto de
+//       um card ([{ actor, kind }]); `lastKind` dá o gasto do ataque de mesma chave (o card de dano). keyParts(key, member):
+//       o membro e a seção de uma chave "membro|seção:i".
 //       playerKeys(targets): os ids dos jogadores entre os alvos (o `players` do card).
 //
 // DECISÕES E ARMADILHAS
@@ -188,6 +191,12 @@
 //     marcas) o rótulo serve, pelo nome mais longo de um membro, grupo ou jogador no começo dele. Os cards da cena
 //     (segredo, armadilha, relógio, a luz e as condições da cena) e o "Combat starts" (a iniciativa de todos) não são de
 //     ninguém: ficam só no "All".
+//   - O marcador de gasto (turnEconomy, DDL-0413) não limita nada: só lê. A janela de cada ator começa na última vez dele
+//     (a op `combat` com `turn` na unidade dele: o membro separado ou o grupo; o jogador pelo id) ou no "Combat starts",
+//     o que vier depois; a ação e o bônus se renovam na vez, como a reação (DDL-0391). O gasto vem do `economy` do card
+//     (o turno do jogador, e desde o DDL-0413 o ataque, o Use e a magia do monstro), da op da reação (o ataque de
+//     oportunidade grava a chave de uma ação, mas gasta a reação), ou, nos cards antigos, da seção da chave (`actions`,
+//     `bonus`, `reactions`); o card de dano segue o ataque de mesma chave na janela. Lendária, traço e ação livre não marcam.
 // -----------------------------------------------------------------------------
 
 import { d20Test, rollFormula, rollParts } from './dice';
@@ -1233,6 +1242,7 @@ export function castSpellEvent({ state, member, name, group, row, index, now = n
     ops,
     payload: {
       way,
+      ...(ECONOMY_KINDS.has(group.cost) ? { economy: group.cost } : {}),
       ...(row.concentration ? { concentration: true } : {}),
       ...(action?.save ? { save: { dc: action.save.dc, ability: action.save.ability } } : {}),
       types: action?.damage?.map((d) => d.type).filter(Boolean) ?? [],
@@ -1460,9 +1470,6 @@ export function playerNoteEvent({ state, player, what, text = '', targets = [], 
     payload: { lines, logged: true, player, ...(playerKeys(targets).length ? { players: playerKeys(targets) } : {}), ...(hits?.payload.concentration ? { concentration: hits.payload.concentration } : {}) },
   }, now);
 }
-
-/** Os jeitos do turno de um jogador: atacou (acerto pela CA), pediu salvaguarda, causou dano direto, pôs um efeito. */
-export const PLAYER_MODES = ['attack', 'save', 'damage', 'effect'];
 
 /** A cobertura que soma na CA e na salvaguarda de DES. */
 const coverOf = (t) => num(t?.cover);
@@ -1756,4 +1763,96 @@ export function eventActors(event, groups = []) {
 export function eventAbout(actors, unit, member = null) {
   const keys = member ? [member] : [unit.id, ...(unit.members ?? [])];
   return actors.some((a) => keys.includes(a));
+}
+
+const SECTION_ECONOMY = { actions: 'action', bonus: 'bonus', reactions: 'reaction' };
+const ECONOMY_KINDS = new Set(['action', 'bonus', 'reaction']);
+
+/** A seção e o membro de uma chave "membro|seção:i" (ou só "seção:i"). */
+function keyParts(key, member = null) {
+  const text = String(key ?? '');
+  const at = text.lastIndexOf('|');
+  return { member: at === -1 ? member : text.slice(0, at), section: (at === -1 ? text : text.slice(at + 1)).split(':')[0] };
+}
+
+/**
+ * O gasto do turno de um card: [{ actor, kind }] (a chave do membro ou o id do jogador; 'action', 'bonus' ou 'reaction').
+ * @param {object} event
+ * @param {object[]} [groups] os grupos da cena (o nome do jogador vira o id)
+ * @param {Map<string, string>} [lastKind] o gasto do último ataque por chave (o card de dano segue o ataque dele)
+ */
+export function economyOf(event, groups = [], lastKind = new Map()) {
+  const p = event?.payload ?? {};
+  if (!event) return [];
+  const out = [];
+  const add = (actor, kind) => {
+    if (actor && ECONOMY_KINDS.has(kind) && !out.some((o) => o.actor === actor && o.kind === kind)) out.push({ actor: String(actor), kind });
+  };
+  const reacted = new Set();
+  for (const o of event.ops ?? []) {
+    if (o.op === 'spend' && o.key === 'reaction' && o.member) {
+      add(o.member, 'reaction');
+      reacted.add(String(o.member));
+    }
+  }
+  const players = groups.filter((g) => g.kind === 'player');
+  const player = p.playerId ?? (p.player ? players.find((g) => g.name === p.player)?.id : null);
+  if (player && p.logged) {
+    add(player, p.economy ?? (p.reaction ? 'reaction' : 'action'));
+    return out;
+  }
+  const key = p.attackKey ?? p.actionKey;
+  const parts = key ? keyParts(key, p.member ?? null) : { member: p.member ?? null, section: null };
+  const who = parts.member ?? p.member;
+  if (!who || reacted.has(String(who))) return out;
+  if (event.kind === 'damageRoll') {
+    if (p.attackKey && lastKind.has(String(p.attackKey))) add(who, lastKind.get(String(p.attackKey)));
+    else add(who, p.economy ?? SECTION_ECONOMY[parts.section]);
+    return out;
+  }
+  if (p.economy) add(who, p.economy);
+  else if (event.kind === 'cast') add(who, (p.lines ?? []).includes('Reaction') ? 'reaction' : p.way === 'Legendary action' ? null : 'action');
+  else if (event.kind === 'attack' || event.kind === 'use') add(who, SECTION_ECONOMY[parts.section]);
+  return out;
+}
+
+/**
+ * O que cada membro e cada jogador já gastou desde o começo da vez dele, em combate (vazio fora dele).
+ * @param {{ events: object[], cursor: number }} doc
+ * @param {{ id: string, kind: string, name: string, members: string[] }[]} groups
+ * @returns {Record<string, { action: boolean, bonus: boolean, reaction: boolean }>}
+ */
+export function turnEconomy(doc, groups = []) {
+  const events = (doc?.events ?? []).slice(0, doc?.cursor ?? 0);
+  let start = -1;
+  let on = false;
+  const turnAt = new Map();
+  events.forEach((e, i) => {
+    for (const o of e.ops ?? []) {
+      if (o.op !== 'combat') continue;
+      if (o.on === true) {
+        start = i;
+        on = true;
+        turnAt.clear();
+      } else if (o.on === false) on = false;
+      if (o.turn != null && (o.round != null || o.on === true)) turnAt.set(String(o.turn), i);
+    }
+  });
+  if (!on || start === -1) return {};
+  const groupOf = new Map();
+  for (const g of groups) for (const m of g.members ?? []) groupOf.set(m, g.id);
+  const since = (actor) => Math.max(start, turnAt.get(actor) ?? -1, turnAt.get(groupOf.get(actor)) ?? -1);
+  const out = {};
+  const lastKind = new Map();
+  for (let i = start; i < events.length; i += 1) {
+    const e = events[i];
+    const marks = economyOf(e, groups, lastKind);
+    if (e.kind === 'attack' && e.payload?.attackKey && marks.length) lastKind.set(String(e.payload.attackKey), marks[marks.length - 1].kind);
+    for (const { actor, kind } of marks) {
+      if (i <= since(actor)) continue;
+      const row = out[actor] ?? (out[actor] = { action: false, bonus: false, reaction: false });
+      row[kind] = true;
+    }
+  }
+  return out;
 }

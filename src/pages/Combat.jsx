@@ -18,12 +18,20 @@
 //     `drawer`: o puxador, arrastar para fechar).
 //   - O histórico leva o alternador "All | <ator>" (a CP3, DDL-0409): ligado, só os cards em que o ator em foco age ou é
 //     alvo (eventActors e eventAbout do motor); o membro escolhido de um grupo filtra só ele, o grupo inteiro filtra todos.
+//   - O marcador de gasto (DDL-0413): o que cada um já usou desta rodada (ação, ação bônus, reação; o turnEconomy do motor
+//     sobre o histórico) nas linhas da lista, nos pontos da faixa do celular e em pílulas no topo da ficha em foco.
+//   - Trocar de ator desliza a ficha do lado dele na ordem (o seguinte entra da direita; o Next turn do último para o
+//     primeiro também), e no toque arrastar a ficha para o lado passa ao ator seguinte ou ao anterior, dando a volta na
+//     ordem (DDL-0413).
 //
 // FUNÇÕES
 //   Combat(): a página. Por dentro: pick(unit, member) (o foco), list(inDrawer) (a lista, na zona ou na gaveta), endCombat() (o resumo e a volta à cena, na aba
 //     Treasure quando o mestre pede), isDown(unit).
 //   PlayerFocus(props): o cartão do jogador no centro: a iniciativa (o toque abre o painel dele), a concentração em Chip
 //     (o X acaba com ela e com o que ela sustentava) e os quatro botões do turno (EconomyButtons, a janela por etapas).
+//   SwipeCenter({ onPrev, onNext, can, ...props }): a zona do centro com o arrastar para o lado (useSwipeNav); fica montada
+//     enquanto a ficha de dentro troca, para os ouvintes do toque não se perderem.
+//   stepOf(order, from, to): 'next' ou 'prev' pelo caminho mais curto na ordem (a volta conta: do último ao primeiro é 'next').
 //
 // DECISÕES E ARMADILHAS
 //   - Selecionar é olhar: o foco guarda a vez E a rodada em que foi escolhido (como o espiar da aba Turn que esta página substitui, DDL-0388), e
@@ -45,9 +53,13 @@
 //   - Os comandos do pé saíram da linha de cima do celular (o pedido do dono, DDL-0411): ali eram seis controles de três
 //     alturas; o pé tem os botões redondos do pod, de uma altura só, e a página ganha o espaço dele embaixo (.withBar).
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
+//   - A direção do deslize mora no estado (`shown`, a chave do ator na tela e o lado de onde ele entrou), trocada durante
+//     o render quando o ator muda (o padrão do React para guardar o render anterior); a ficha entra com a classe de entrada
+//     do motion.css (slideClass), como as abas da ficha. O arrastar vale só para o toque e não pega o que tem gesto
+//     próprio (a barra de abas que rola, um carrossel, um campo).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import Button from '../components/common/Button';
@@ -58,18 +70,22 @@ import Tag from '../components/common/Tag';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import EconomyButtons from '../components/adventures/EconomyButtons';
+import EconomyPips from '../components/adventures/EconomyPips';
+import { usedOf } from '../components/adventures/economyOf';
 import InitiativeList from '../components/adventures/InitiativeList';
 import InitiativeStrip from '../components/adventures/InitiativeStrip';
 import SceneLog from '../components/adventures/SceneLog';
 import SceneOverlays from '../components/adventures/SceneOverlays';
 import { CombatBar, RoundBadge } from '../components/play/CombatControls';
 import { getScene, listNpcs } from '../data/adventureRepo';
-import { concentrationEvent, eventAbout, eventActors, memberOf, memberView } from '../engine/sceneState';
+import { concentrationEvent, eventAbout, eventActors, memberOf, memberView, turnEconomy } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
+import { useSwipeNav } from '../hooks/useSwipeNav';
 import useSceneActions from '../hooks/useSceneActions';
 import useSceneCast from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
 import { PHONE_QUERY, WIDE_QUERY } from '../breakpoints';
+import { slideClass } from '../motion';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import { maybeStartTutorial } from '../store/tutorialStore';
@@ -101,6 +117,22 @@ function PlayerFocus({ unit, state, play, actions }) {
   );
 }
 
+/** 'next' ou 'prev' pelo caminho mais curto na ordem. */
+function stepOf(order, from, to) {
+  const n = order.length;
+  const a = order.findIndex((u) => u.id === from);
+  const b = order.findIndex((u) => u.id === to);
+  if (a === -1 || b === -1 || n < 2) return 'next';
+  return (b - a + n) % n <= n / 2 ? 'next' : 'prev';
+}
+
+/** A zona do centro com o arrastar para o lado (só toque). */
+function SwipeCenter({ onPrev, onNext, can, children, ...props }) {
+  const ref = useRef(null);
+  useSwipeNav(ref, { onPrev, onNext, canPrev: can, canNext: can });
+  return <section ref={ref} {...props}>{children}</section>;
+}
+
 export default function Combat() {
   const { id, sid } = useParams();
   const navigate = useNavigate();
@@ -115,6 +147,7 @@ export default function Combat() {
   const [ending, setEnding] = useState(false);
   const [drawer, setDrawer] = useState(null);
   const [logFocus, setLogFocus] = useState(false);
+  const [shown, setShown] = useState({ key: null, unit: null, dir: null });
 
   useEffect(() => {
     if (!loaded) load();
@@ -166,6 +199,18 @@ export default function Combat() {
     setFocus({ unit: u.id, member: m, turn: turnKey });
   };
   const isDown = (u) => u.members.length > 0 && u.members.every((m) => memberView(state, m, u.max).down);
+  const showKey = unit ? `${unit.id}|${member ?? ''}` : null;
+  if (showKey !== shown.key) {
+    setShown({ key: showKey, unit: unit?.id ?? null, dir: shown.key == null || !unit ? null : shown.unit === unit.id ? null : stepOf(order, shown.unit, unit.id) });
+  }
+  const at0 = unit ? order.findIndex((u) => u.id === unit.id) : -1;
+  /** O ator seguinte ou o anterior na ordem, dando a volta (o arrastar do centro). */
+  const step = (delta) => {
+    if (at0 === -1 || order.length < 2) return;
+    pick(order[(at0 + delta + order.length) % order.length]);
+  };
+  const economy = turnEconomy(doc.doc, cast.groups);
+  const focusActor = !unit ? null : unit.kind === 'player' ? unit.id : member ?? (unit.members.length === 1 ? unit.members[0] : null);
   const waiting = cast.groups.filter((g) => state.initiative[g.id] == null && !order.some((u) => u.groupId === g.id)
     && (g.kind === 'player' || g.members.some((m) => !memberView(state, m, g.max).down)));
   const reminders = actions.reminders().map((x) => ({
@@ -195,7 +240,7 @@ export default function Combat() {
     : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} />
       : group?.stats ? <CreatureSheet key={`${unit.id}|${member ?? ''}`} layout="turn" group={group} initialMember={at} play={doc} actions={actions} />
         : <p className={styles.muted}>{unit.name} is not in the current game data.</p>;
-  const chips = reminders.map((r) => <Chip key={r.key} size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
+  const chips = reminders.map((r) => <Chip key={r.key} className="motion-pop" size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
   const logFilter = unit ? {
     name: member ? actions.nameOf(member) : unit.name,
     show: (e) => eventAbout(eventActors(e, cast.groups), unit, member),
@@ -218,6 +263,7 @@ export default function Combat() {
       nameOf={actions.nameOf}
       isDown={isDown}
       label={inDrawer ? 'Initiative list' : 'Initiative order'}
+      economy={economy}
       tour={inDrawer ? undefined : TUT.SCENE_STRIP}
     />
   );
@@ -253,27 +299,30 @@ export default function Combat() {
       {phone ? (
         <div className={styles.phoneHead}>
           {top}
-          <InitiativeStrip order={order} state={state} turn={state.combat.turn} selected={looking ? unit.id : null} isDown={isDown} onPick={(u) => pick(u)} tour={TUT.SCENE_STRIP} hp />
+          <InitiativeStrip order={order} state={state} turn={state.combat.turn} selected={looking ? unit.id : null} isDown={isDown} onPick={(u) => pick(u)} tour={TUT.SCENE_STRIP} hp economy={economy} />
           {chips.length > 0 && <div className={styles.chipRow} data-wheel-x>{chips}</div>}
         </div>
       ) : top}
 
       <div className={wide ? styles.zones3 : phone ? styles.zones1 : styles.zones2}>
         {!phone && <div className={styles.listZone}>{list(false)}</div>}
-        <section className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS}>
-          {unit && (
-            <div className={styles.focusHead}>
-              {looking ? (
-                <>
-                  <Tag dim>Not their turn</Tag>
-                  <span className={styles.grow} />
-                  <Button onClick={() => setFocus(null)}>{`Back to ${turnUnit.name}`}</Button>
-                </>
-              ) : <Tag tone="accent">Their turn</Tag>}
-            </div>
-          )}
-          {center}
-        </section>
+        <SwipeCenter className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS} onPrev={() => step(-1)} onNext={() => step(1)} can={order.length > 1}>
+          <div key={shown.key ?? 'none'} className={`${styles.slide} ${slideClass(shown.dir)}`}>
+            {unit && (
+              <div className={styles.focusHead}>
+                {looking ? <Tag dim>Not their turn</Tag> : <Tag tone="accent">Their turn</Tag>}
+                {focusActor && <EconomyPips labels used={usedOf(economy, state, focusActor)} />}
+                {looking && (
+                  <>
+                    <span className={styles.grow} />
+                    <Button onClick={() => setFocus(null)}>{`Back to ${turnUnit.name}`}</Button>
+                  </>
+                )}
+              </div>
+            )}
+            {center}
+          </div>
+        </SwipeCenter>
         {wide && (
           <aside className={styles.logZone} data-tour={TUT.COMBAT_HISTORY}>
             <SceneLog play={doc} actions={actions} focus={logFilter} />

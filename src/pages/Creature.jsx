@@ -61,8 +61,11 @@ import useScenePlay from '../hooks/useScenePlay';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import { WIDE_QUERY } from '../breakpoints';
+import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 import scenePlay from '../components/adventures/ScenePlay.module.css';
+
+const BUILD_TABS = ['Edit', 'Stat block'];
 
 const EMPTY = {};
 
@@ -86,6 +89,7 @@ export default function Creature() {
   const [scene, setScene] = useState(inScene ? undefined : null);
   const [monsterDraft, setMonsterDraft] = useState(null);
   const [buildTab, setBuildTab] = useState('Edit');
+  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(BUILD_TABS, buildTab, setBuildTab);
   const timer = useRef(null);
   const fileRef = useRef(null);
   const imageTarget = useRef(null);
@@ -260,10 +264,12 @@ export default function Creature() {
             {...(kind === 'npc' ? identityOf(npc) : { name: raw.name })}
             sub={kind === 'npc' ? (npc?.block ? 'Custom stat block' : `${raw.name} · ${raw.source}`) : raw.source}
           />
-          <TabBar items={['Edit', 'Stat block'].map((t) => ({ id: t, label: t }))} active={buildTab} onChange={setBuildTab} ariaLabel="Creature sections" stick dock />
-          <div className={styles.panel}>
-            {buildTab === 'Edit' && <CreatureEditor raw={base} patch={patch} onChange={savePatch} />}
-            {buildTab === 'Stat block' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
+          <TabBar items={BUILD_TABS.map((t) => ({ id: t, label: t }))} active={buildTab} onChange={openTab} ariaLabel="Creature sections" stick dock />
+          <div ref={tabsRef}>
+            <div key={buildTab} className={`${styles.panel} ${tabSlide}`}>
+              {buildTab === 'Edit' && <CreatureEditor raw={base} patch={patch} onChange={savePatch} />}
+              {buildTab === 'Stat block' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
+            </div>
           </div>
         </>
       )}

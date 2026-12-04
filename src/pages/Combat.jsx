@@ -5,11 +5,12 @@
 //   Rota `/adventure/:id/play/scene/:sid/combat` (docs/DM-COMBAT-PANEL-PROPOSAL.md, a CP1): o combate fora das abas da
 //   cena, no desenho do painel seletor.
 //   - Fora do celular não há linha de cima (DDL-0415): o topo da coluna da ordem leva o voltar (à cena, sem acabar o
-//     combate), "Combat" e o nome da cena e o menu; embaixo a rodada (e o History no laptop) e os lembretes fora da vez
-//     (Chips). O menu não tem "End combat": ele está no pod.
-//   - Os comandos de turno (DDL-0414) são os botões flutuantes do celular também fora dele: End combat, voltar uma vez e
-//     Next turn num pod que FLUTUA no pé da coluna da ordem, por cima da lista (TurnDock, DDL-0415); no celular, na
-//     CombatBar.
+//     combate), "Combat" e o nome da cena (e o History no laptop) e os lembretes fora da vez (Chips); a lista rola por baixo
+//     dele com o esmaecido do histórico (DDL-0416). O menu mora na cabeça da ficha do centro (`menu` da CreatureSheet e do
+//     PlayerFocus, DDL-0416) e não tem "End combat": ele está no pod.
+//   - Os comandos de turno (DDL-0414) são os botões flutuantes do celular também fora dele: End combat, voltar uma vez, a
+//     rodada e Next turn (só o ícone) num pod que FLUTUA no pé da coluna da ordem, por cima da lista (TurnDock, DDL-0415,
+//     DDL-0416); no celular, na CombatBar. Olhando outro ator, o "Back to <quem age>" flutua acima do pod, nos dois.
 //   - A vez é de cada membro (DDL-0415): a ordem mostra cada membro de um grupo como um lugar (orderPlaces do motor), e o
 //     foco, o arrastar e o "Back to" andam por esses lugares (a chave "unidade|membro", placeKey). A ficha do centro abre no
 //     membro do lugar, sem seletor de membro; o selo "Turn" mora na lista e na faixa, não mais no centro.
@@ -19,16 +20,16 @@
 //   - De 761 a 1139 px (a CP4, DDL-0410), a lista e a ficha; o histórico abre pelo botão History do topo da coluna da ordem na
 //     gaveta da direita (PreviewLayer `side`), por cima da ficha, que fica no lugar.
 //   - Até 760 px (a CP2, DDL-0408): a ficha na largura toda; em cima, presos ao rolar, a linha de cima (o voltar, o
-//     título, a rodada e o menu), a faixa de iniciativa com o PV (InitiativeStrip, um item por lugar) e os lembretes numa linha; no pé da
+//     título e o menu), a faixa de iniciativa com o PV (InitiativeStrip, um item por lugar) e os lembretes numa linha; no pé da
 //     tela a CombatBar (DDL-0411): a lista e o histórico à esquerda, End combat, voltar uma vez e Next turn à direita, e
 //     olhando outro ator o "Back to <quem age>" centrado logo acima dela (DDL-0414). A lista completa
 //     (os membros, quem está de fora com o "Join combat") e o histórico abrem na gaveta de baixo do app (PreviewLayer
 //     `drawer`: o puxador, arrastar para fechar).
 //   - O histórico leva o alternador "All | <ator>" (a CP3, DDL-0409): ligado, só os cards em que o ator em foco age ou é
 //     alvo (eventActors e eventAbout do motor); o membro escolhido de um grupo filtra só ele, o grupo inteiro filtra todos.
-//   - O marcador de gasto (DDL-0413): o que cada um já usou desta rodada (ação, ação bônus, reação; o turnEconomy do motor
-//     sobre o histórico) nas linhas da lista, nos pontos da faixa do celular e em pílulas ao lado do nome na ficha em foco
-//     (o `badge` da CreatureSheet e do cartão do jogador, DDL-0415).
+//   - O marcador de gasto (DDL-0413): o que cada um ainda tem desta rodada (ação, ação bônus, reação; o turnEconomy do
+//     motor sobre o histórico) em pontos acesos e apagados nas linhas da lista e da faixa do celular, e nos ícones do play
+//     mode ao lado do nome na ficha em foco (o `badge` da CreatureSheet e do cartão do jogador; DDL-0415, DDL-0416).
 //   - Trocar de ator desliza a ficha do lado dele na ordem (o seguinte entra da direita; o Next turn do último para o
 //     primeiro também), e no toque arrastar a ficha para o lado passa ao ator seguinte ou ao anterior, dando a volta na
 //     ordem (DDL-0413).
@@ -39,7 +40,7 @@
 //     na aba Treasure quando o mestre pede), isDown(unit).
 //   placeKey(place): a chave "unidade|membro" de um lugar da vez.
 //   PlayerFocus(props): o cartão do jogador no centro: a iniciativa (o toque abre o painel dele), o `badge` (o marcador de
-//     gasto) ao lado do nome, a concentração em Chip
+//     gasto) ao lado do nome e o `menu` à direita (fora do celular), a concentração em Chip
 //     (o X acaba com ela e com o que ela sustentava), os quatro botões do turno (EconomyButtons grandes, a janela por
 //     etapas, DDL-0416) e a seção In combat com o Leave combat (CombatSection, a mesma da ficha do monstro).
 //   SwipeCenter({ onPrev, onNext, can, ...props }): a zona do centro com o arrastar para o lado (useSwipeNav); fica montada
@@ -49,8 +50,8 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Selecionar é olhar: o foco guarda a vez E a rodada em que foi escolhido (como o espiar da aba Turn que esta página substitui, DDL-0388), e
-//     com a vez nova volta sozinho a quem age; olhando outro, "Back to <quem age>" no topo do centro (no celular, sobre a
-//     barra do pé, onde o polegar já está, DDL-0414).
+//     com a vez nova volta sozinho a quem age; olhando outro, "Back to <quem age>" flutua acima dos comandos de turno
+//     (no celular sobre a barra do pé, DDL-0414; fora dele sobre o pod da coluna da ordem, DDL-0416).
 //   - Sem combate a página volta à cena, salvo depois do "End combat" daqui (`ending`): a janela do resumo ainda está
 //     aberta, e a volta sai depois dela, com `state.tab` 'Treasure' quando o mestre toca Treasure (o ScenePlayView abre
 //     nessa aba). Desfazer o "Combat starts" também volta à cena.
@@ -92,7 +93,7 @@ import InitiativeList from '../components/adventures/InitiativeList';
 import InitiativeStrip from '../components/adventures/InitiativeStrip';
 import SceneLog from '../components/adventures/SceneLog';
 import SceneOverlays from '../components/adventures/SceneOverlays';
-import { CombatBar, RoundBadge, TurnDock } from '../components/play/CombatControls';
+import { CombatBar, TurnDock } from '../components/play/CombatControls';
 import { getScene, listNpcs } from '../data/adventureRepo';
 import { concentrationEvent, eventAbout, eventActors, memberOf, memberView, orderPlaces, slotName, turnEconomy } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -112,7 +113,7 @@ import styles from './Combat.module.css';
 const placeKey = (x) => (x ? `${x.unit.id}|${x.member ?? ''}` : null);
 
 /** O cartão do jogador no centro. */
-function PlayerFocus({ unit, state, play, actions, badge = null }) {
+function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) {
   const conc = memberOf(state, unit.id).concentration;
   return (
     <div className={styles.player}>
@@ -123,6 +124,7 @@ function PlayerFocus({ unit, state, play, actions, badge = null }) {
         <h2 className={styles.playerName}>{unit.name}</h2>
         <Tag>Player</Tag>
         {badge}
+        {menu && <span className={styles.headMenu}>{menu}</span>}
       </div>
       {conc && (
         <div>
@@ -264,10 +266,11 @@ export default function Combat() {
 
   const group = unit && unit.kind !== 'player' ? cast.byId.get(unit.groupId ?? unit.id) ?? null : null;
   const at = group ? Math.max(0, group.members.indexOf(member ?? unit.members[0])) : 0;
-  const pips = focusActor ? <EconomyPips labels used={usedOf(economy, state, focusActor)} /> : null;
+  const pips = focusActor ? <EconomyPips icons used={usedOf(economy, state, focusActor)} /> : null;
+  const menu = phone ? null : <AdventureMenu />;
   const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
-    : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} badge={pips} />
-      : group?.stats ? <CreatureSheet key={showKey} layout="turn" group={group} initialMember={at} play={doc} actions={actions} badge={pips} />
+    : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} badge={pips} menu={menu} />
+      : group?.stats ? <CreatureSheet key={showKey} layout="turn" group={group} initialMember={at} play={doc} actions={actions} badge={pips} menu={menu} />
         : <p className={styles.muted}>{unit.name} is not in the current game data.</p>;
   const chips = reminders.map((r) => <Chip key={r.key} className="motion-pop" size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
   const logFilter = unit ? {
@@ -304,7 +307,8 @@ export default function Combat() {
       <span className={styles.titleSub}>{scene.name || 'Untitled scene'}</span>
     </span>
   );
-  const dock = <TurnDock onNextTurn={actions.nextTurn} onPrev={actions.previousTurn} canPrev={actions.canPreviousTurn} onEndCombat={endCombat} tour={TUT.SCENE_TURN_POD} />;
+  const back = looking ? { label: `Back to ${turnName}`, onClick: () => setFocus(null) } : null;
+  const dock = <TurnDock round={state.combat.round} onNextTurn={actions.nextTurn} onPrev={actions.previousTurn} canPrev={actions.canPreviousTurn} onEndCombat={endCombat} back={back} tour={TUT.SCENE_TURN_POD} />;
 
   return (
     <div className={`${styles.page} ${phone ? `${styles.withBar}${looking ? ` ${styles.withBack}` : ''}` : styles.fixed} motion-page`}>
@@ -314,7 +318,6 @@ export default function Combat() {
             <BackButton to={scenePath} label="scene" />
             {title}
             <span className={styles.grow} />
-            <span className={styles.keep}><RoundBadge round={state.combat.round} className={styles.round} /></span>
             <AdventureMenu />
           </header>
           <InitiativeStrip order={order} state={state} turn={state.combat.turn} turnMember={actions.turnMember} selected={looking ? showKey : null} shown={showKey} onPick={pick} tour={TUT.SCENE_STRIP} hp economy={economy} />
@@ -330,11 +333,6 @@ export default function Combat() {
                 <BackButton to={scenePath} label="scene" />
                 {title}
                 <span className={styles.grow} />
-                <AdventureMenu />
-              </div>
-              <div className={styles.listMeta}>
-                <RoundBadge round={state.combat.round} />
-                <span className={styles.grow} />
                 {!wide && (
                   <Button icon onClick={() => setDrawer('history')} title="History" aria-label="History" data-tour={TUT.COMBAT_HISTORY}>
                     <Icon name="history" />
@@ -349,11 +347,6 @@ export default function Combat() {
         )}
         <SwipeCenter className={styles.center} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS} onPrev={() => step(-1)} onNext={() => step(1)} can={places.length > 1}>
           <div key={shown.key ?? 'none'} className={`${styles.slide} ${slideClass(shown.dir)}`}>
-            {looking && !phone && (
-              <div className={styles.focusHead}>
-                <Button size="sm" onClick={() => setFocus(null)}><Icon name="chevronLeft" />{`Back to ${turnName}`}</Button>
-              </div>
-            )}
             {center}
           </div>
         </SwipeCenter>
@@ -383,7 +376,8 @@ export default function Combat() {
           onPrev={actions.previousTurn}
           canPrev={actions.canPreviousTurn}
           onEndCombat={endCombat}
-          back={looking ? { label: `Back to ${turnName}`, onClick: () => setFocus(null) } : null}
+          round={state.combat.round}
+          back={back}
           historyTour={TUT.COMBAT_HISTORY}
           turnTour={TUT.SCENE_TURN_POD}
         />

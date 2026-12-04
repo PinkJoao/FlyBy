@@ -5,23 +5,23 @@
  *   .page, .fixed: a página; a partir de 761 px (.fixed) ela tem a altura da tela e cada zona rola sozinha, como o
  *     painel seletor; no celular a página rola inteira.
  *   .top, .title, .titleMain, .titleSub, .grow, .keep: a linha do voltar, do título e do menu (.keep: o que não encolhe),
- *     tudo na altura --control-h (DDL-0411): no celular no alto da página, com a rodada; fora dele no topo da coluna da ordem.
+ *     tudo na altura --control-h (DDL-0411): no celular no alto da página; fora dele no topo da coluna da ordem, sem o menu
+ *     (que vai à cabeça da ficha, .headMenu, DDL-0416). A rodada mora no pod dos comandos de turno (DDL-0416).
  *   .chipRow: os lembretes no celular, numa linha embaixo da de cima.
  *   .zones3, .zones2, .zones1: as zonas (lista, ficha, histórico; lista e ficha, com o histórico na gaveta da direita,
  *     DDL-0410; só a ficha).
- *   .listZone, .center, .logZone: as zonas, com a borda entre elas. .listHead, .listMeta, .listChips: o topo da coluna da
- *     ordem fora do celular (DDL-0415: o voltar, o título e o menu; a rodada, o History do laptop; os lembretes), no lugar
- *     da linha de cima da página, que ocupava a largura toda só com isso. .listScroll: a lista, que rola por baixo do pod
- *     dos comandos de turno FLUTUANDO no pé da coluna (TurnDock), com o espaço dele no fim (o último fica à vista).
- *   .focusHead: o "Back to <quem age>" no topo do centro, só olhando outro ator (DDL-0415: o "Their turn" saiu, a vez é
- *     o selo da lista; o marcador de gasto foi para o lado do nome na ficha).
+ *   .listZone, .center, .logZone: as zonas, com a borda entre elas. .listHead, .listChips: o topo da coluna da ordem fora
+ *     do celular (DDL-0415: o voltar, o título e o History do laptop; os lembretes), no lugar da linha de cima da página.
+ *     .listScroll: a lista, que rola por baixo do pod dos comandos de turno FLUTUANDO no pé da coluna (TurnDock), com o
+ *     espaço dele no fim (o último fica à vista), e o topo que esmaece ao rolar como o do histórico (combat-list-fade sobre
+ *     --list-fade, DDL-0416; sem a borda embaixo do topo).
+ *   .headMenu: o menu na cabeça do cartão do jogador, à direita (DDL-0416).
  *   .slide: o que desliza ao trocar de ator (o topo do centro e a ficha), em coluna como o centro (DDL-0413).
  *   .player, .playerHead, .ini, .playerName: o cartão do jogador; a cabeça quebra a linha (o marcador de gasto desce
  *     para baixo do nome no celular, em vez de espremer o nome em 35 px, DDL-0415).
  *   .phoneHead: no celular, a linha de cima, a faixa e os lembretes presos no alto ao rolar (DDL-0408).
  *   .withBar: no celular, o espaço da barra do pé (CombatBar, DDL-0411) no fim da página; .withBack, mais o do "Back to
  *     <quem age>" que sobe sobre ela (DDL-0414).
- *   .round: a rodada na altura dos controles da linha de cima (DDL-0411).
  *   .muted: as linhas de apoio.
  *
  * DECISÕES E ARMADILHAS
@@ -138,14 +138,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--border);
-}
-
-.listMeta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-1);
 }
 
 .listChips {
@@ -162,6 +155,26 @@
   flex: 1;
   /* ATENÇÃO: o espaço do pod que flutua no pé (TurnDock): rolando até o fim, o último fica à vista, sem nada por cima. */
   padding-bottom: 84px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--list-fade));
+  mask-image: linear-gradient(to bottom, transparent, black var(--list-fade));
+  animation: combat-list-fade linear both;
+  animation-timeline: scroll(self);
+  animation-range: 0px 32px;
+}
+
+@property --list-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes combat-list-fade {
+  from {
+    --list-fade: 0px;
+  }
+  to {
+    --list-fade: 32px;
+  }
 }
 
 .center {
@@ -199,10 +212,9 @@
   min-width: 0;
 }
 
-.focusHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.headMenu {
+  margin-left: auto;
+  flex: none;
 }
 
 .player {
@@ -268,11 +280,6 @@
   padding-bottom: calc(124px + env(safe-area-inset-bottom));
 }
 
-.round {
-  box-sizing: border-box;
-  height: var(--control-h);
-  align-items: center;
-}
 
 .muted {
   color: var(--text);

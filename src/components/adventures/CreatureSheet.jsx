@@ -4,7 +4,7 @@
 // O QUE FAZ
 //   A ficha da criatura (DM-DESIGN-PROPOSAL §4.4), o bloco lido pelo núcleo da criatura
 //   (creatureStats) e mostrado como a ficha do play mode do jogador:
-//   - a identidade (nome, tamanho e tipo, ND com o XP, PB, fonte) e, num grupo, os membros em chips
+//   - a identidade (nome, tamanho e tipo, ND com o XP, fonte; o PB só no card Proficiencies, DDL-0416) e, num grupo, os membros em chips
 //     (o escolhido recebe o PV, as condições, os efeitos e os gastos);
 //   - os tiles PV (Hurt e Heal, os painéis do jogador), CA, deslocamento e iniciativa (tocar rola);
 //   - o último card do log logo abaixo, com os botões dele ("Roll damage", "Apply to");
@@ -287,9 +287,9 @@ function TraitRow({ trait, source, used, onUse }) {
 
 /**
  * A ficha de play mode de uma criatura (ou de um grupo delas).
- * @param {{ group: object, play: object, actions: object, history: any, top?: any }} props
+ * @param {{ group: object, play: object, actions: object, history: any, top?: any, menu?: any }} props
  */
-export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page', badge = null }) {
+export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page', badge = null, menu = null }) {
   const turnLayout = layout === 'turn';
   const wide = useMediaQuery(WIDE_QUERY);
   const { db } = useData();
@@ -314,7 +314,6 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const line = [
     [stats.size.join(' or '), stats.type ? String(stats.type).replace(/^./, (c) => c.toUpperCase()) : ''].filter(Boolean).join(' '),
     stats.cr != null && `CR ${stats.cr} (${xp.toLocaleString('en-US')} XP)`,
-    stats.pb != null && `PB ${signed(stats.pb)}`,
     !turnLayout && stats.source,
   ].filter(Boolean).join(' · ');
 
@@ -444,10 +443,13 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
       {turnLayout ? (
         <div className={styles.turnHead}>
           <div className={styles.turnTitle}>
-            <span className={styles.turnName}>{who}<SourceTag source={stats.source} />{badge}</span>
+            <span className={styles.turnName}>
+              <span>{who}<SourceTag className={styles.turnSource} source={stats.source} /></span>
+              {badge}
+            </span>
             <span className={styles.turnSub}>{line}</span>
           </div>
-          {joinButton}
+          {(joinButton || menu) && <span className={styles.turnActs}>{joinButton}{menu}</span>}
         </div>
       ) : <IdentityBlock {...identity} name={identity.name ?? group.name} sub={line} />}
       {!turnLayout && many && <div className={styles.identity}>{memberChips}</div>}

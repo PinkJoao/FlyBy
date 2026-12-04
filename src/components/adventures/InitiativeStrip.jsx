@@ -71,7 +71,7 @@ export default function InitiativeStrip({ order, state, turn, turnMember = null,
               <span className={styles.stripInit}>{state.initiative[g.id]}</span>
               <span className={styles.stripName}>{name}</span>
               {hp && v?.conditions.length > 0 && <span className={styles.stripDot} title="Has a condition" />}
-              {economy && <EconomyPips className={styles.stripEcon} size="xs" used={usedOf(economy, state, g.kind === 'player' ? g.id : member)} />}
+              {economy && <EconomyPips className={styles.stripEcon} used={usedOf(economy, state, g.kind === 'player' ? g.id : member)} />}
             </span>
             {hp && v && g.max != null && <Bar v={v} />}
           </button>

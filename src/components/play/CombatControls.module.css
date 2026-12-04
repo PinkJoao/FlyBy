@@ -16,8 +16,9 @@
  *   .dock: a base da coluna do histórico no desktop, com os mesmos dois painéis
  *     (os gastos e os comandos) deitados.
  *   .bar, .barRow, .barBack, .next, .withBadge, .badge: o pé da página de combate do mestre no celular (CombatBar,
- *     DDL-0411): os dois pods nas pontas, o Next turn como pílula com o nome, o número de quem não entrou no botão da
- *     lista, e acima, centrado, o "Back to <quem age>" (DDL-0414).
+ *     DDL-0411): os dois pods nas pontas, o Next turn redondo no accent (só o ícone desde o DDL-0416, com a rodada ao
+ *     lado), o número de quem não entrou no botão da lista, e acima, centrado, o "Back to <quem age>" (DDL-0414).
+ *   .dockBack: o "Back to" do TurnDock fora do celular, acima do pod e na largura da coluna (DDL-0416).
  *   .prev: voltar uma vez, o ícone do Next turn espelhado (DDL-0414).
  *   .backTwo, .backStrong: o "Back to" e o "combat" em duas linhas do CombatReturn (DDL-0414).
  *   .turnDock: o pod dos comandos FLUTUANDO no pé da coluna da lista na página de combate fora do celular (DDL-0414,
@@ -290,8 +291,14 @@
   right: 0;
   bottom: var(--space-3);
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   pointer-events: none;
+}
+
+.dockBack {
+  max-width: calc(100% - 24px);
 }
 
 .turnDock .pod {
@@ -299,29 +306,12 @@
 }
 
 .next {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 42px;
-  padding: 0 16px 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--accent-border);
+  --slot: var(--accent);
+  border-width: 1px;
+  border-color: var(--accent-border);
   background: var(--accent-bg);
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--fs-small);
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform 0.1s ease;
 }
 
-.next:active {
-  transform: scale(0.96);
-}
-
-.next:focus-visible,
 .btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

@@ -22,8 +22,11 @@
 //   CombatBar(props): no celular, a barra do pé da página de combate do mestre (DDL-0411): à esquerda a lista de
 //     iniciativa (com quantos ainda não entraram) e o histórico; à direita End combat, voltar uma vez e Next turn, com o
 //     nome (DDL-0414); olhando outro ator, "Back to <quem age>" num pod centrado logo acima (`back`).
-//   TurnPod(props): End combat, voltar uma vez e Next turn num pod só (a CombatBar do celular e o TurnDock).
-//   TurnDock(props): fora do celular, o mesmo pod no pé da coluna da lista de iniciativa da página de combate (DDL-0414).
+//   TurnPod(props): End combat, voltar uma vez, a rodada e Next turn num pod só (a CombatBar do celular e o TurnDock;
+//     DDL-0416: a rodada entre voltar e Next turn, que é só o ícone, como os outros).
+//   TurnDock(props): fora do celular, o mesmo pod no pé da coluna da lista de iniciativa da página de combate (DDL-0414),
+//     com o "Back to <quem age>" flutuando acima dele, como no celular (`back`, DDL-0416).
+//   BackPod(props): o "Back to <quem age>" em pod (a CombatBar e o TurnDock).
 //   SummonsLine(props): "Then: ..." com os summons ativos e a regra de turno de cada um.
 //   SLOTS: os três gastos, com o rótulo e o ícone; `available` diz quais ainda dão.
 //
@@ -125,8 +128,8 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
   );
 }
 
-/** End combat, voltar uma vez e Next turn num pod só. */
-function TurnPod({ onPrev, canPrev, onNextTurn, onEndCombat, tour }) {
+/** End combat, voltar uma vez, a rodada e Next turn num pod só. */
+function TurnPod({ round, onPrev, canPrev, onNextTurn, onEndCombat, tour }) {
   return (
     <span className={styles.pod} data-tour={tour}>
       <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.end}`} onClick={onEndCombat} aria-label="End combat" title="End combat">
@@ -135,11 +138,21 @@ function TurnPod({ onPrev, canPrev, onNextTurn, onEndCombat, tour }) {
       <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.prev}`} onClick={onPrev} disabled={!canPrev} aria-label="Previous turn" title="Back one turn">
         <Icon name="nextTurn" />
       </button>
-      <button type="button" className={styles.next} onClick={onNextTurn}>
+      <RoundBadge round={round} compact />
+      <button type="button" className={`${styles.btn} ${styles.next}`} onClick={onNextTurn} aria-label="Next turn" title="Next turn">
         <Icon name="nextTurn" />
-        Next turn
       </button>
     </span>
+  );
+}
+
+/** O "Back to <quem age>" em pod, acima dos comandos. */
+function BackPod({ back, className = '' }) {
+  return (
+    <button type="button" className={`${styles.pod} ${styles.backPod} ${styles.barBack} ${className} motion-pop`} onClick={back.onClick} title={back.label}>
+      <Icon name="chevronLeft" />
+      <span className={styles.backLabel}>{back.label}</span>
+    </button>
   );
 }
 
@@ -148,16 +161,11 @@ function TurnPod({ onPrev, canPrev, onNextTurn, onEndCombat, tour }) {
  * @param {{ waiting: number, onList: Function, onHistory: Function, onNextTurn: Function, onPrev: Function, canPrev: boolean,
  *   onEndCombat: Function, back?: { label: string, onClick: Function }|null, listTour?: string, historyTour?: string, turnTour?: string }} props
  */
-export function CombatBar({ waiting, onList, onHistory, onNextTurn, onPrev, canPrev, onEndCombat, back = null, listTour, historyTour, turnTour }) {
+export function CombatBar({ round, waiting, onList, onHistory, onNextTurn, onPrev, canPrev, onEndCombat, back = null, listTour, historyTour, turnTour }) {
   const listLabel = waiting ? `Initiative list (${waiting} not in the fight yet)` : 'Initiative list';
   return createPortal(
     <div className={`${styles.bar} motion-rise`}>
-      {back && (
-        <button type="button" className={`${styles.pod} ${styles.backPod} ${styles.barBack} motion-pop`} onClick={back.onClick} title={back.label}>
-          <Icon name="chevronLeft" />
-          <span className={styles.backLabel}>{back.label}</span>
-        </button>
-      )}
+      {back && <BackPod back={back} />}
       <div className={styles.barRow}>
         <span className={styles.pod}>
           <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.withBadge}`} onClick={onList} aria-label="Initiative list" title={listLabel} data-tour={listTour}>
@@ -168,7 +176,7 @@ export function CombatBar({ waiting, onList, onHistory, onNextTurn, onPrev, canP
             <Icon name="history" />
           </button>
         </span>
-        <TurnPod onPrev={onPrev} canPrev={canPrev} onNextTurn={onNextTurn} onEndCombat={onEndCombat} tour={turnTour} />
+        <TurnPod round={round} onPrev={onPrev} canPrev={canPrev} onNextTurn={onNextTurn} onEndCombat={onEndCombat} tour={turnTour} />
       </div>
     </div>,
     document.body,
@@ -179,10 +187,11 @@ export function CombatBar({ waiting, onList, onHistory, onNextTurn, onPrev, canP
  * Fora do celular, os comandos de turno no pé da coluna da lista de iniciativa (DDL-0414).
  * @param {{ onNextTurn: Function, onPrev: Function, canPrev: boolean, onEndCombat: Function, tour?: string }} props
  */
-export function TurnDock({ onNextTurn, onPrev, canPrev, onEndCombat, tour }) {
+export function TurnDock({ round, onNextTurn, onPrev, canPrev, onEndCombat, back = null, tour }) {
   return (
     <div className={styles.turnDock}>
-      <TurnPod onPrev={onPrev} canPrev={canPrev} onNextTurn={onNextTurn} onEndCombat={onEndCombat} tour={tour} />
+      {back && <BackPod back={back} className={styles.dockBack} />}
+      <TurnPod round={round} onPrev={onPrev} canPrev={canPrev} onNextTurn={onNextTurn} onEndCombat={onEndCombat} tour={tour} />
     </div>
   );
 }

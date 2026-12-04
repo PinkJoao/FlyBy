@@ -45,3 +45,4 @@ scripts/.portraits-night.log
 scripts/.portraits-night.json
 scripts/.portraits-night-rehearsal.md
 *.tmp
+.eslintcache

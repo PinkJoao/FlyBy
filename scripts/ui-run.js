@@ -20,6 +20,7 @@
 //   - O quick não faz o build (`UI_SKIP_BUILD=1`): quem muda a tela faz o build antes; o night faz.
 //   - Nada de commit nem push aqui: o relatório fica no disco para a próxima sessão levar junto (todo push publica).
 //   - Pare o servidor de desenvolvimento antes do night: o build e o `npm ci` disputam arquivos com ele (§6.1).
+//   - O número de workers é o da configuração (os núcleos lógicos menos 2, DDL-0412), não mais 6 fixos aqui.
 // -----------------------------------------------------------------------------
 
 import { spawnSync } from 'node:child_process';
@@ -44,7 +45,7 @@ if (!set) {
 }
 const started = Date.now();
 const env = set.build ? {} : { UI_SKIP_BUILD: '1' };
-const ui = run('npx', ['playwright', 'test', '-c', 'testing/ui/playwright.config.js', ...set.files, '--workers=6'], env);
+const ui = run('npx', ['playwright', 'test', '-c', 'testing/ui/playwright.config.js', ...set.files], env);
 const cov = run('npx', ['vite-node', 'scripts/ui-coverage.js', ...(set.files.length ? [] : ['--prune'])]);
 const fuzz = set.fuzz ? run('npx', ['vite-node', 'scripts/fuzz-session.js']) : 0;
 console.log(`ui-run ${MODE}: interface ${ui === 0 ? 'ok' : 'com falha'}, relatório ${cov === 0 ? 'escrito' : 'com erro'}${set.fuzz ? `, fuzz ${fuzz === 0 ? 'ok' : 'com falha'}` : ''}, ${Math.round((Date.now() - started) / 60000)} min`);

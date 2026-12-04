@@ -12,6 +12,8 @@
 //     '.claude/**': a worktree de outra sessão do agente mora em
 //     `.claude/worktrees/`, com uma cópia inteira do projeto, e a suíte rodava em
 //     dobro (e quebrava nos testes do 5etools da cópia) (2026-10-24).
+//   - O Vitest roda em threads (`pool: 'threads'`), não em processos: medido, 10 s contra 13,6 s na suíte inteira,
+//     estável em três rodadas (DDL-0412).
 //   - Com o React Compiler, o grafo de módulos sobrevive a um reload no HMR: um
 //     aviso de ordem de hooks no dev pede uma ABA NOVA antes de virar bug (§6.1).
 //   - PWA: o service worker só existe no BUILD (o dev segue sem ele). Ele
@@ -91,6 +93,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    pool: 'threads',
     exclude: [...configDefaults.exclude, 'DnD Source Material/**', '.claude/**', 'testing/ui/**', 'testing/media/**'],
   },
 })

@@ -33,6 +33,10 @@
 // DECISÕES E ARMADILHAS
 //   - Buckets: known, prepared e innate concedem; `expanded` só amplia a lista
 //     (spellListWidening). `{all}` também só amplia.
+//   - As chaves de NÍVEL têm três formas (levelReached): `_` (sempre), um número
+//     (NÍVEL de personagem) e `sN` (o CÍRCULO de espaço do personagem, como no
+//     bucket `expanded`). Os "X Adept" (AU) usam `s1`-`s5`; sem ler o `sN`, eles
+//     não concediam NENHUMA magia (o bug do Spellbook vazio).
 //   - A chave de usos nem sempre é número: '1e' é um CADA, 'pb' é o bônus de
 //     proficiência, 'cha' é o modificador (o Misty Step do Archfey). Só a
 //     derivação, que conhece prof e mods, faz a conta.
@@ -73,10 +77,15 @@ export function parseSpellRef(str) {
   return { name: name.trim(), source: source ? source.toUpperCase() : null, castLevel };
 }
 
-/** Uma chave de nível já foi alcançada? */
-function levelReached(key, level) {
-  if (key === '_') return true;
-  const n = Number(key);
+/** Uma chave de nível já foi alcançada? (`sN` é círculo de espaço) */
+function levelReached(key, level, maxSlotLevel = 0) {
+  const s = String(key);
+  if (s === '_') return true;
+  if (s.startsWith('s')) {
+    const n = Number(s.slice(1));
+    return Number.isFinite(n) && maxSlotLevel >= n;
+  }
+  const n = Number(s);
   return Number.isFinite(n) && level >= n;
 }
 
@@ -179,7 +188,7 @@ function spellChooseLabel(pool, count) {
  * As magias concedidas no nível, os descritores de escolha e o consumo dos picks.
  * @param {object[]|null|undefined} additionalSpells
  * @param {number} level
- * @param {{ bag?: object|null, idPrefix?: string }} [opts]
+ * @param {{ bag?: object|null, idPrefix?: string, maxSlotLevel?: number }} [opts]
  * @returns {{
  *   spells: Array<{ name: string, source: string|null, castMode: string,
  *   castType: string|null, uses: number|null, castLevel: number|null, chosen?: boolean }>,
@@ -192,6 +201,7 @@ function spellChooseLabel(pool, count) {
 export function grantedSpells(additionalSpells, level, opts = {}) {
   const bag = opts.bag ?? null;
   const p = opts.idPrefix ?? '';
+  const maxSlotLevel = opts.maxSlotLevel ?? 0;
   let ability = null;
   let abilityChoices = [];
   let pendingChoices = 0;
@@ -250,7 +260,7 @@ export function grantedSpells(additionalSpells, level, opts = {}) {
       if (!bucket || typeof bucket !== 'object') continue;
 
       for (const [levelKey, value] of Object.entries(bucket)) {
-        if (!levelReached(levelKey, level)) continue;
+        if (!levelReached(levelKey, level, maxSlotLevel)) continue;
         walkLevelValue(value, castMode, (leaf, base) => {
           const meta = base.castType === 'resource' && group.resourceName ? { ...base, resourceName: group.resourceName } : base;
           if (leaf && typeof leaf === 'object') {

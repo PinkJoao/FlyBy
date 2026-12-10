@@ -303,6 +303,44 @@ describe('deriveSpellcasting - origem de TALENTO', () => {
   });
 });
 
+describe('deriveSpellcasting - talento "X Adept" (chaves sN, AU)', () => {
+  const evocationAdept = {
+    name: 'Evocation Adept', source: 'AU',
+    ability: [{ choose: { from: ['int', 'wis', 'cha'] } }],
+    additionalSpells: [
+      { prepared: { s1: ['chromatic orb|xphb'], s2: ['shatter|xphb'], s3: ['fireball|xphb'], s4: ['vitriolic sphere|xphb'], s5: ['wall of force|xphb'] } },
+    ],
+  };
+  const spells = [
+    { name: 'Chromatic Orb', source: 'XPHB', level: 1, school: 'V' },
+    { name: 'Shatter', source: 'XPHB', level: 2, school: 'V' },
+    { name: 'Fireball', source: 'XPHB', level: 3, school: 'V' },
+    { name: 'Vitriolic Sphere', source: 'XPHB', level: 4, school: 'V' },
+    { name: 'Wall of Force', source: 'XPHB', level: 5, school: 'V' },
+  ];
+  const dbA = {
+    ...db,
+    'spells-xphb': { spell: spells },
+    feats: { feat: [evocationAdept] },
+  };
+  const wizard5 = createCharacter();
+  wizard5.origin = { originFeat: { id: 'Evocation Adept', source: 'AU' } };
+  wizard5.classes = [{ ...createClassEntry(true), classId: 'wizard', source: 'XPHB', level: 5, spells: [] }];
+
+  it('concede as magias dos círculos s1..s3 que o personagem já tem espaço (nível 5)', () => {
+    const feat = deriveSpellcasting(wizard5, dbA, { ...derivedCtx, level: 5 }).origins.find((o) => o.kind === 'feat');
+    expect(feat.alwaysPrepared.map((s) => s.raw.name)).toEqual(['Chromatic Orb', 'Shatter', 'Fireball']);
+  });
+
+  it('só os círculos alcançados: um Mago 3 tem espaço até o 2º círculo', () => {
+    const wiz3 = createCharacter();
+    wiz3.origin = { originFeat: { id: 'Evocation Adept', source: 'AU' } };
+    wiz3.classes = [{ ...createClassEntry(true), classId: 'wizard', source: 'XPHB', level: 3, spells: [] }];
+    const feat = deriveSpellcasting(wiz3, dbA, { ...derivedCtx, level: 3 }).origins.find((o) => o.kind === 'feat');
+    expect(feat.alwaysPrepared.map((s) => s.raw.name)).toEqual(['Chromatic Orb', 'Shatter']);
+  });
+});
+
 describe("deriveSpellcasting - talento com ability: 'inherit' (TC-0243)", () => {
   const dbI = { ...dbG, feats: { feat: [{ name: 'Fey-Touched', source: 'XPHB', additionalSpells: [{ ability: 'inherit', innate: { _: { daily: { '1e': ['bless|xphb'] } } } }] }] } };
   const withFeat = (choices) => {

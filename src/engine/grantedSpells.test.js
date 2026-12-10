@@ -150,6 +150,13 @@ describe('grantedSpells - robustez', () => {
     expect(spells.find((s) => s.name === 'mage hand')).toMatchObject({ castType: 'will', count: null });
     expect(spells.find((s) => s.name === 'detect magic')).toMatchObject({ castType: 'ritual', count: null });
   });
+
+  it('a chave `sN` é círculo de espaço, não nível de personagem ("X Adept")', () => {
+    const adept = [{ prepared: { s1: ['chromatic orb|xphb'], s3: ['fireball|xphb'], s5: ['wall of force|xphb'] } }];
+    expect(grantedSpells(adept, 9).spells).toHaveLength(0);
+    expect(grantedSpells(adept, 9, { maxSlotLevel: 3 }).spells.map((s) => s.name)).toEqual(['chromatic orb', 'fireball']);
+    expect(grantedSpells(adept, 1, { maxSlotLevel: 5 }).spells.map((s) => s.name)).toEqual(['chromatic orb', 'fireball', 'wall of force']);
+  });
 });
 
 const magicInitiate = [

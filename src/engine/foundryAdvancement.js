@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   O item de classe carrega uma "receita" de passos tipados que o Foundry desdobra
-//   no import e no level-up (AGENTS.md §5). Aqui eles são GERADOS dos dados
+//   no import e no level-up (AGENTS.md §3, Foundry data model). Aqui eles são GERADOS dos dados
 //   estruturados do 5e.tools, sem o Plutonium (DDL-0003): HitPoints, Trait (saves,
 //   perícias, armas, armaduras, weapon mastery), AbilityScoreImprovement (ASI e
 //   Epic Boon), Subclass, ScaleValue e o ItemChoice do Fighting Style. Os

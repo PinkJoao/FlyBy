@@ -159,7 +159,7 @@ function render(sum, ids, store) {
     '',
     `Espelho do 5etools: ${store.version ?? '?'}`,
     '',
-    `Última rodada completa (\`npm run test:ui:night\`): ${store.fullRunAt ? day(store.fullRunAt) : 'nunca'}. O manual pede uma por semana (AGENTS.md §2 regra 1).`,
+    `Última rodada completa (\`npm run test:ui:night\`): ${store.fullRunAt ? day(store.fullRunAt) : 'nunca'}. O manual pede uma por semana (AGENTS.md, Regras deste projeto).`,
     '',
     '## Por fase',
     '',

@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Segredos e configuração local (fica o .env.example, sem valores)
+.env
+.env.*
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -35,8 +40,6 @@ playwright-report/
 DnD Source Material/
 
 # Local tooling
-.agents/
-skills-lock.json
 scripts/.portraits-state.json
 scripts/.portraits.lock
 scripts/.portraits-control

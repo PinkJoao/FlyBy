@@ -33,6 +33,7 @@ import { NAME_SORT } from '../../sorting';
 import { downloadAdventure } from '../../hooks/useAdventureImport';
 import styles from '../../pages/Home.module.css';
 import PageLoading from '../common/PageLoading';
+import useWaiting from '../../hooks/useWaiting';
 
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Recent', defaultDir: 'desc', dirLabels: ['Oldest first', 'Newest first'] },
@@ -69,6 +70,7 @@ export default function AdventureRoster({ view, viewToggle }) {
   const [sortBy, setSortBy] = useState('recent');
   const [sortDir, setSortDir] = useState('desc');
 
+  const wait = useWaiting(!loaded);
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
@@ -131,7 +133,7 @@ export default function AdventureRoster({ view, viewToggle }) {
     );
   };
 
-  if (!loaded) return <PageLoading className={styles.muted} />;
+  if (wait.on) return <PageLoading wait={wait} shape="roster" view={view} label="Loading your adventures…" />;
 
   if (adventures.length === 0) {
     return (

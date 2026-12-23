@@ -185,7 +185,7 @@ export function SheetFilesMenu({ onExportFoundry, onExportPdf, onImport }) {
   return (
     <MenuList
       items={[
-        { label: 'Export to Foundry VTT', sub: 'Foundry actor JSON', onClick: onExportFoundry },
+        { label: 'Export to Foundry VTT', sub: 'Foundry actor JSON', busyLabel: 'Creating the file…', onClick: onExportFoundry },
         { label: 'Export PDF', sub: 'Printable character sheet', onClick: onExportPdf },
         { label: 'Import character', sub: 'Opens a new character from a Foundry file', onClick: onImport },
       ]}

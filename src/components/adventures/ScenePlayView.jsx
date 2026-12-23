@@ -94,6 +94,7 @@ import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './ScenePlay.module.css';
 import page from '../../pages/Adventure.module.css';
 import PageLoading from '../common/PageLoading';
+import useWaiting from '../../hooks/useWaiting';
 
 /**
  * A cena em Play.
@@ -106,6 +107,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
   const [tab, setTab] = useState(initialTab);
   const [picker, setPicker] = useState(null);
   const { state } = play;
+  const wait = useWaiting(!state);
   const carry = useNpcCarry({ scene, groups: cast.groups });
   const ready = !!state && !cast.loading;
   useEffect(() => {
@@ -119,7 +121,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(tabs, shown, setTab);
   const listRef = useRef(null);
   useListMotion(listRef);
-  if (!state) return <PageLoading className={styles.muted} />;
+  if (wait.on) return <PageLoading wait={wait} shape="tiles" n={2} label="Loading the scene…" />;
 
   const creatures = cast.groups.filter((g) => g.kind !== 'player');
   const foes = creatures.filter((g) => isFoe(state, g));

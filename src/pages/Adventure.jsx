@@ -53,6 +53,7 @@ import { maybeStartTutorial } from '../store/tutorialStore';
 import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 import PageLoading from '../components/common/PageLoading';
+import useWaiting from '../hooks/useWaiting';
 
 const SAVE_DELAY = 400;
 const TABS = ['Scenes', 'Monsters', 'NPCs', 'Party', 'World'];
@@ -82,6 +83,7 @@ export default function Adventure() {
     return () => clearTimeout(t);
   }, [experimental, loaded]);
 
+  const wait = useWaiting(!loaded);
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
@@ -95,7 +97,7 @@ export default function Adventure() {
 
   if (!experimental) return <Navigate to="/" replace />;
   if (pathname.endsWith('/play')) return <Navigate to={`/adventure/${id}`} replace />;
-  if (!loaded) return <div className={styles.page}><PageLoading className={styles.muted} /></div>;
+  if (wait.on) return <div className={styles.page}><PageLoading wait={wait} shape="sheet" mode={false} tiles={0} label="Loading the adventure…" /></div>;
   if (!stored) return <Navigate to="/" replace />;
 
   const adventure = fields?.id === id ? { ...stored, ...fields.patch } : stored;

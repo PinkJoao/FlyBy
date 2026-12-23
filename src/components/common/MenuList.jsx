@@ -5,13 +5,15 @@
 //   Os itens no mesmo visual do dropdown do MenuButton, para os submenus que
 //   abrem numa janelinha (dialog.js, `menu()`). Itens:
 //     { heading }: um título de grupo;
-//     { label, sub?, onClick?, href?, disabled?, danger?, checked?, keepOpen? }:
+//     { label, sub?, onClick?, href?, disabled?, danger?, checked?, keepOpen?, busyLabel? }:
 //       uma ação. `checked` (true ou false) faz dela uma opção de escolha única,
 //       com a marca redonda; com `toggle`, um liga/desliga de marca quadrada;
-//       `keepOpen` não fecha o diálogo ao tocar.
+//       `keepOpen` não fecha o diálogo ao tocar; com `busyLabel` a ação demora: o item
+//       fica com o anel e esse rótulo, e a janela fecha quando ela termina (DDL-0429).
 //
 // FUNÇÕES
 //   MenuList({ items }): a lista.
+//     work(i, item): roda uma ação que demora, uma de cada vez.
 //
 // DECISÕES E ARMADILHAS
 //   - Escolhas (tema, guia, ligar tutoriais) usam keepOpen: o efeito aparece na
@@ -24,7 +26,10 @@
 //     acompanha porque o conteúdo é um componente vivo dentro do DialogHost.
 // -----------------------------------------------------------------------------
 
+import { useState } from 'react';
 import { useDialogClose } from './dialogContext';
+import Spinner from './Spinner';
+import { runShown } from './waiting';
 import styles from './MenuList.module.css';
 
 /**
@@ -33,6 +38,16 @@ import styles from './MenuList.module.css';
  */
 export default function MenuList({ items }) {
   const close = useDialogClose();
+  const [busy, setBusy] = useState(null);
+  /** Roda uma ação que demora, com o anel no item, e fecha no fim. */
+  const work = async (i, item) => {
+    setBusy(i);
+    try {
+      await runShown(item.onClick);
+    } finally {
+      close();
+    }
+  };
   return (
     <div className={styles.list} role="menu">
       {items.map((item, i) => {
@@ -51,9 +66,10 @@ export default function MenuList({ items }) {
           <>
             {choice && <span className={styles.mark} aria-hidden="true" />}
             <span className={styles.text}>
-              <span className={styles.title}>{item.label}</span>
+              <span className={styles.title}>{busy === i ? item.busyLabel : item.label}</span>
               {item.sub && <span className={styles.sub}>{item.sub}</span>}
             </span>
+            {item.busyLabel && <Spinner on={busy === i} />}
           </>
         );
         if (item.href) {
@@ -79,8 +95,15 @@ export default function MenuList({ items }) {
             role={!choice ? 'menuitem' : item.toggle ? 'menuitemcheckbox' : 'menuitemradio'}
             aria-checked={choice ? item.checked : undefined}
             className={className}
+            aria-busy={busy === i || undefined}
+            aria-disabled={busy != null || undefined}
             disabled={item.disabled}
             onClick={() => {
+              if (busy != null) return;
+              if (item.busyLabel) {
+                work(i, item);
+                return;
+              }
               if (!item.keepOpen) close();
               item.onClick?.();
             }}

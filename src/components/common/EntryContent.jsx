@@ -14,7 +14,7 @@
 //   TapLink(props): o span clicável comum.
 //   RuleLink(props), TableLink(props), EntityLink(props): os links (componentes,
 //     para ler o db pelo contexto).
-//   creaturesFor(db, source), CreatureLink(props): a menção de criatura, que carrega o bestiário no toque e abre o
+//   CreatureLink(props): a menção de criatura, que carrega o bestiário no toque e abre o
 //     bloco de estatísticas (DDL-0281); ABILITY_FULL, ATK e LABEL_TAGS dão o texto das tags de bloco.
 //   renderEntry(entry, key), renderList(entries, key), renderOptionCard(opt, key),
 //     refName(ref), renderTable(entry, key): os blocos.
@@ -53,8 +53,7 @@ import TableViewer from './TableViewer';
 import { showRulePopup } from './RulePopup';
 import { showDetailPopup } from './detailPopup';
 import { alert } from './dialog';
-import { loadBestiary } from '../../data/bestiary';
-import { resolveCopies } from '../../selector/copy';
+import { creaturesFor } from '../../data/creatures';
 import creatureEntity, { pickCreature } from '../../selector/entities/creature';
 import styles from './EntryContent.module.css';
 
@@ -202,20 +201,6 @@ function EntityLink({ tag, content }) {
       ? () => showDetailPopup({ entity: hit.entity, raw: hit.raw, db: ctx.db })
       : () => showRulePopup(hit.entry);
   return <TapLink display={hit.display} onOpen={open} />;
-}
-
-const CREATURES = new Map();
-
-/** As criaturas da fonte, carregadas uma vez por fonte (a promessa fica guardada). */
-function creaturesFor(db, source) {
-  const k = JSON.stringify(source ?? null);
-  if (!CREATURES.has(k)) {
-    CREATURES.set(k, loadBestiary({ db, source }).then((raw) => resolveCopies(raw ?? [])).catch((e) => {
-      CREATURES.delete(k);
-      throw e;
-    }));
-  }
-  return CREATURES.get(k);
 }
 
 function CreatureLink({ content }) {

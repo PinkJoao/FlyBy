@@ -62,6 +62,7 @@ import SceneOverlays from '../components/adventures/SceneOverlays';
 import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 import PageLoading from '../components/common/PageLoading';
+import useWaiting from '../hooks/useWaiting';
 
 const SAVE_DELAY = 400;
 const TABS = ['Setting', 'Cast', 'Secrets', 'Hazards', 'Treasure'];
@@ -107,6 +108,7 @@ export default function Scene() {
     if (pending.current) saveScene(pending.current);
   }, []);
 
+  const wait = useWaiting(!loaded || scene === undefined);
   const ready = loaded && !!scene;
   useEffect(() => {
     if (!experimental || !ready || play) return undefined;
@@ -120,7 +122,7 @@ export default function Scene() {
   const wide = useMediaQuery(WIDE_QUERY);
 
   if (!experimental) return <Navigate to="/" replace />;
-  if (!loaded || scene === undefined) return <div className={styles.page}><PageLoading className={styles.muted} /></div>;
+  if (wait.on) return <div className={`${styles.page} ${play && wide ? styles.pageWide : ''}`}><PageLoading wait={wait} shape="sheet" tiles={play ? 2 : 0} cards={play ? 3 : 0} side={play && wide} label="Loading the scene…" /></div>;
   if (!adventure || !scene || scene.adventureId !== id) return <Navigate to={`/adventure/${id}`} replace />;
 
   const update = (patch) => {

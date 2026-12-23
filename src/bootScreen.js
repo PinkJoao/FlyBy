@@ -10,6 +10,7 @@
 // FUNÇÕES
 //   holdBoot({ reopen }, doc?): segura a tela; devolve a função que solta. Com `reopen`, traz de volta a tela que já saiu
 //     (a troca da fonte de dados); sem, uma espera no meio do uso não a mostra.
+//   bootShowing(doc?): a tela está à frente agora (o useWaiting não conta o que ela cobre).
 //   release(doc): solta e agenda a conferência.
 //   settle(doc): esconde a tela se ninguém a segura.
 //
@@ -26,6 +27,12 @@ let holds = 0;
 /** Esconde a tela se ninguém a segura. */
 function settle(doc) {
   if (holds === 0) doc.getElementById('boot')?.classList.add('gone');
+}
+
+/** A tela de abertura está à frente agora? */
+export function bootShowing(doc = document) {
+  const el = doc.getElementById('boot');
+  return !!el && !el.classList.contains('gone');
 }
 
 /** Solta e agenda a conferência. */

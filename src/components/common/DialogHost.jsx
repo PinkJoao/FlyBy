@@ -34,6 +34,8 @@
 //     (`fit`, entre um mínimo legível e `maxWidth`); o preview tem largura fixa.
 //   - A profundidade conta também as janelas vivas abertas antes (PreviewLayer, `live` do store,
 //     DDL-0313): um diálogo por cima de uma delas ganha o voltar e entra pela direita.
+//   - `waiting` (DDL-0429, components/common/waiting.js) é a janela de um trabalho em curso: só o título e o anel, sem
+//     botão e sem como fechar; quem a abriu a fecha no fim.
 //   - As props de tema antigas (accent, bg, radius...) saíram: nenhuma chamada
 //     as usava.
 // -----------------------------------------------------------------------------
@@ -49,6 +51,7 @@ import Toggle from './Toggle';
 import Button from './Button';
 import ChoiceChips from './ChoiceChips';
 import { PreviewFrame } from './PreviewLayer';
+import Spinner from './Spinner';
 
 const EXIT_MS = 160;
 
@@ -85,6 +88,7 @@ function DialogCard({ dialog, depth, buried, onResolve }) {
     dismissable = true,
     dismissValue,
     maxWidth,
+    waiting = false,
   } = dialog;
 
   const [values, setValues] = useState(() =>
@@ -177,6 +181,7 @@ function DialogCard({ dialog, depth, buried, onResolve }) {
       <DialogCloseContext.Provider value={finish}>
         {message != null &&
           (preview || variant === 'menu' ? message : <div className={styles.message}>{message}</div>)}
+        {waiting && <div className={styles.waiting}><Spinner /></div>}
         {fields.length > 0 && <Fields fields={fields} values={values} setValues={setValues} />}
       </DialogCloseContext.Provider>
     </PreviewFrame>

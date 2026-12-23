@@ -331,7 +331,7 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
           db={creatureDb}
           currentId={null}
           heading="Add a monster to the scene"
-          hint={bestiary.loading ? 'Loading the creatures…' : undefined}
+          loading={bestiary.loading}
           onSelect={(m) => {
             setPicking(false);
             addMonster(m);

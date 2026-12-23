@@ -23,6 +23,7 @@ import { describeSource, sameSource, SRD_SOURCE, SOURCE_PLACEHOLDER } from '../d
 import { buildSetupLink, resolveSourceInput } from '../data/setupLink';
 import { describeProblem } from '../data/sourceAddress';
 import { alert, ask, confirm } from '../components/common/dialog';
+import { withWaiting } from '../components/common/waiting';
 
 /** As ações da fonte de dados. */
 export default function useGameData() {
@@ -79,7 +80,7 @@ export default function useGameData() {
       if (source?.kind !== 'srd') changeSource(SRD_SOURCE);
       return;
     }
-    const result = await resolveSourceInput(res.values.url);
+    const result = await withWaiting('Checking the address', () => resolveSourceInput(res.values.url));
     if (!result.ok && !result.base) {
       const title = result.reason === 'no-repo' ? 'Repository not found' : 'Invalid address';
       await alert({ title, message: describeProblem(result) });

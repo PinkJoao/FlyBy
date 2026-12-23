@@ -65,6 +65,7 @@ import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 import scenePlay from '../components/adventures/ScenePlay.module.css';
 import PageLoading from '../components/common/PageLoading';
+import useWaiting from '../hooks/useWaiting';
 
 const BUILD_TABS = ['Edit', 'Stat block'];
 
@@ -132,6 +133,7 @@ export default function Creature() {
   const cast = inScene ? sceneCast : solo;
   const doc = useScenePlay(inScene ? sid : null);
   const actions = useSceneActions({ play: doc, cast });
+  const wait = useWaiting(bestiary.loading || npcs === undefined || (inScene && (scene === undefined || !loaded || !doc.state)));
 
   if (!experimental) return <Navigate to="/" replace />;
   if (kind === 'npc' && npc === null) return <Navigate to={`/adventure/${id}`} replace />;
@@ -141,7 +143,7 @@ export default function Creature() {
   const groupId = cast.byId.has(unitId) ? unitId : unitId.replace(/#\d+$/, '');
   const group = cast.byId.get(groupId) ?? null;
   const memberAt = group ? Math.max(0, group.members.indexOf(unitId)) : 0;
-  const waiting = bestiary.loading || npcs === undefined || (inScene && (scene === undefined || !loaded || !doc.state));
+  const waiting = wait.on;
 
   const changeNpc = async (target, change) => {
     const next = { ...(npcs.find((n) => n.id === target.id) ?? target), ...change };
@@ -231,7 +233,7 @@ export default function Creature() {
         <AdventureMenu />
       </header>
 
-      {waiting && <PageLoading className={styles.muted}>Loading the creature…</PageLoading>}
+      {waiting && <PageLoading wait={wait} shape="sheet" top={false} portrait={false} stats={play} cards={play ? 1 : 0} tiles={play ? 4 : 0} side={play && wide} label="Loading the creature…" />}
       {!waiting && !group?.stats && !(!play && raw) && (
         <p className={styles.muted}>This creature is not in the current game data. Change the source in Settings, or pick another stat block.</p>
       )}

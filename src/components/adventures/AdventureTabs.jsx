@@ -63,6 +63,7 @@ import useSettingsStore from '../../store/settingsStore';
 import roster from '../../pages/Home.module.css';
 import styles from './AdventureTabs.module.css';
 import PageLoading from '../common/PageLoading';
+import useWaiting from '../../hooks/useWaiting';
 
 /** Pergunta um texto; devolve o texto, ou null se cancelou. */
 async function askText(title, label, current = '') {
@@ -89,6 +90,7 @@ export function ScenesTab({ adventureId }) {
   const prefix = useModePrefix();
   const navigate = useNavigate();
   const [scenes, setScenes] = useState(null);
+  const wait = useWaiting(!scenes);
   const listRef = useRef(null);
   useListMotion(listRef);
   const reload = useCallback(() => listScenes(adventureId).then(setScenes), [adventureId]);
@@ -96,7 +98,7 @@ export function ScenesTab({ adventureId }) {
     reload();
   }, [reload]);
 
-  if (!scenes) return <PageLoading className={styles.muted} />;
+  if (wait.on) return <PageLoading wait={wait} label="Loading the scenes…" />;
 
   const add = async () => {
     const name = await askText('New scene', 'Scene name');
@@ -311,6 +313,7 @@ export function NpcsTab({ adventureId }) {
   const navigate = useNavigate();
   const prefix = useModePrefix();
   const [npcs, setNpcs] = useState(null);
+  const wait = useWaiting(!npcs);
   const [picking, setPicking] = useState(false);
   const listRef = useRef(null);
   useListMotion(listRef);
@@ -320,7 +323,7 @@ export function NpcsTab({ adventureId }) {
     reload();
   }, [reload]);
 
-  if (!npcs) return <PageLoading className={styles.muted} />;
+  if (wait.on) return <PageLoading wait={wait} label="Loading the NPCs…" />;
 
   const rename = async (n) => {
     const name = await askText('Rename NPC', 'Name', n.name);
@@ -373,7 +376,7 @@ export function NpcsTab({ adventureId }) {
           db={creatureDb}
           currentId={null}
           heading="New NPC from a stat block"
-          hint={bestiary.loading ? 'Loading the creatures…' : undefined}
+          loading={bestiary.loading}
           onSelect={async (m) => {
             setPicking(false);
             await saveNpc(createNpc(adventureId, { name: m.name, creature: { name: m.name, source: m.source } }));
@@ -446,7 +449,7 @@ export function MonstersTab({ adventure, saveNow }) {
           db={creatureDb}
           currentId={null}
           heading="Add a monster"
-          hint={bestiary.loading ? 'Loading the creatures…' : undefined}
+          loading={bestiary.loading}
           exclude={(m) => chosen.has(keyOf(m))}
           onSelect={(m) => {
             setPicking(false);

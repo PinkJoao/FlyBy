@@ -10,41 +10,35 @@
 //   useBestiary(needed): { list, loading, error, load }.
 //
 // DECISÕES E ARMADILHAS
-//   - A lista é guardada por FONTE (a chave é a fonte serializada): trocar a fonte
-//     de dados descarta a anterior em vez de mostrar criaturas da fonte velha.
-//   - `load()` reaproveita a promessa em andamento: dois toques não baixam duas vezes.
+//   - A leitura e a guarda são do data/creatures.js, uma por fonte para o app inteiro (DDL-0429): a segunda tela que pede o
+//     bestiário já nasce com a lista, sem espera. Trocar a fonte descarta a anterior.
 // -----------------------------------------------------------------------------
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useData } from '../data/dataContext';
-import { loadBestiary } from '../data/bestiary';
-import { resolveCopies } from '../selector/copy';
+import { creaturesFor, creaturesNow } from '../data/creatures';
 
 /** O bestiário da fonte ativa: { list, loading, error, load }. */
 export default function useBestiary(needed) {
   const { db, source } = useData();
   const key = JSON.stringify(source ?? null);
-  const [got, setGot] = useState({ key: null, list: null, error: null });
-  const pending = useRef(null);
+  const [got, setGot] = useState(() => {
+    const list = creaturesNow(db, source);
+    return { key: list ? key : null, list, error: null };
+  });
 
   const load = useCallback(() => {
     if (got.key === key && got.list) return Promise.resolve(got.list);
-    if (pending.current?.key === key) return pending.current.promise;
-    const promise = loadBestiary({ db, source })
-      .then((raw) => {
-        const list = resolveCopies(raw);
+    return creaturesFor(db, source).then(
+      (list) => {
         setGot({ key, list, error: null });
         return list;
-      })
-      .catch((error) => {
+      },
+      (error) => {
         setGot({ key, list: null, error });
         return [];
-      })
-      .finally(() => {
-        if (pending.current?.promise === promise) pending.current = null;
-      });
-    pending.current = { key, promise };
-    return promise;
+      },
+    );
   }, [db, source, key, got]);
 
   useEffect(() => {

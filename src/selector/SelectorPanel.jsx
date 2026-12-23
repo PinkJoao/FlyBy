@@ -12,7 +12,7 @@
 //   uma barra inferior fixa (o carrinho, que recebe `setPreview`);
 //   `initialFilterState` pré-marca filtros (senão vale o da própria entity, como
 //   as variantes de cenário da espécie); `noPreview` faz a lista navegável do
-//   glossário (o toque no card já é a seleção); `title` e `hint` no cabeçalho;
+//   glossário (o toque no card já é a seleção); `title` e `hint` no cabeçalho; `loading` desenha os cards enquanto a lista não chega;
 //   `defaultView` ('list' ou 'cards') é o modo de quem abre, quando a pessoa ainda
 //   não escolheu um para o tipo.
 //
@@ -152,6 +152,8 @@ import useTutorialStore, { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import styles from './SelectorPanel.module.css';
 import { useBackLayer } from '../hooks/useBack';
+import useWaiting from '../hooks/useWaiting';
+import PageLoading from '../components/common/PageLoading';
 import Icon from '../components/common/Icon';
 import SortButton from '../components/common/SortButton';
 import { NAME_SORT, sortList } from '../sorting';
@@ -221,10 +223,12 @@ export default function SelectorPanel({
   noPreview,
   heading,
   hint,
+  loading = false,
   multi,
   defaultView = 'list',
   choiceId,
 }) {
+  const wait = useWaiting(loading);
   const [query, setQuery] = useState('');
   const [filterState, setFilterState] = useState(
     initialFilterState ?? entity?.initialFilterState ?? {},
@@ -754,7 +758,7 @@ export default function SelectorPanel({
           </aside>
 
           <main className={cards ? `${styles.results} ${styles.resultsCards} fade-scroll` : `${styles.results} fade-scroll`} ref={resultsRef} data-tour={TUT.SELECTOR_RESULTS} data-choice={choiceId} data-total={results.length}>
-            {cards && (
+            {cards && !wait.on && (
               <SelectorCarousel
                 entity={entity}
                 db={db}
@@ -770,7 +774,7 @@ export default function SelectorPanel({
                 )}
               />
             )}
-            {!cards && <ul className={styles.cards}>
+            {wait.on ? <PageLoading wait={wait} shape="picker" label="Loading the list…" /> : !cards && <ul className={styles.cards}>
               {shown.map((item) => {
                 const card = cardOf(item, entity, db);
                 const selected = item.id === currentId;
@@ -853,7 +857,7 @@ export default function SelectorPanel({
                 <PreviewShell source={preview.source} title={preview.name} footer={footerFor(preview)}>
                   <DetailView entity={entity} raw={preview} db={db} capImage hideHeader />
                 </PreviewShell>
-              ) : (
+              ) : !wait.on && (
                 <p className={styles.muted}>Nothing to show.</p>
               )}
             </aside>

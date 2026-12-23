@@ -22,6 +22,7 @@
 import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { alert, ask } from '../components/common/dialog';
+import { withWaiting } from '../components/common/waiting';
 import { adventureHasHistory, exportAdventure, importAdventure } from '../data/adventureRepo';
 import useAdventureStore from '../store/adventureStore';
 
@@ -37,7 +38,7 @@ export async function downloadAdventure(id) {
     if (!choice) return;
     history = choice === 'yes';
   }
-  const file = await exportAdventure(id, { history });
+  const file = await withWaiting('Exporting adventure', () => exportAdventure(id, { history }));
   if (!file) return;
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -61,8 +62,11 @@ export default function useAdventureImport() {
       e.target.value = '';
       if (!file) return;
       try {
-        const adventure = await importAdventure(JSON.parse(await file.text()));
-        await reload();
+        const adventure = await withWaiting('Importing adventure', async () => {
+          const made = await importAdventure(JSON.parse(await file.text()));
+          await reload();
+          return made;
+        });
         navigate(`/adventure/${adventure.id}`);
       } catch (err) {
         console.error('Failed to import adventure', err);

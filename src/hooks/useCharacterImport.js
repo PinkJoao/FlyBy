@@ -32,6 +32,7 @@ import { useNavigate } from 'react-router-dom';
 import useCharacterStore from '../store/characterStore';
 import { useData } from '../data/dataContext';
 import { alert, ask } from '../components/common/dialog';
+import { withWaiting } from '../components/common/waiting';
 import { builderIdOf } from '../engine/foundryImport';
 
 /** Pergunta se o arquivo substitui o personagem que já existe. */
@@ -79,7 +80,7 @@ export default function useCharacterImport() {
       try {
         if (!raw) throw new Error('Not JSON');
         const out = {};
-        const imported = await importJson(raw, db, out, { replaceId });
+        const imported = await withWaiting('Importing character', () => importJson(raw, db, out, { replaceId }));
         if (out.warnings?.length) {
           await alert({ title: 'Imported with notes', message: out.warnings.join('\n\n') });
         }

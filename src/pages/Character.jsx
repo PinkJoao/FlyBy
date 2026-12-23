@@ -105,6 +105,7 @@ import { PlayInner } from './Play';
 import sheetPage from './Builder.module.css';
 import styles from './Character.module.css';
 import PageLoading from '../components/common/PageLoading';
+import useWaiting from '../hooks/useWaiting';
 
 const MOVE = { duration: 280, easing: 'ease' };
 const APPEAR = { duration: 220, easing: 'ease-out' };
@@ -281,6 +282,7 @@ export default function Character() {
     setSideSlot(el);
   }, []);
 
+  const wait = useWaiting(!loaded);
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
@@ -303,7 +305,7 @@ export default function Character() {
     if (mode !== 'sheet') switchMode('sheet');
   };
 
-  if (!loaded) return <div className={sheetPage.page}><PageLoading /></div>;
+  if (wait.on) return <div className={sheetPage.page}><PageLoading wait={wait} shape="sheet" level stats cards={1} label="Loading the character…" /></div>;
   if (!character) {
     return (
       <div className={sheetPage.page}>

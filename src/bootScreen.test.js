@@ -15,14 +15,14 @@
 
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { holdBoot } from './bootScreen';
+import { bootShowing, holdBoot } from './bootScreen';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 /** Um documento com só a tela de abertura. */
 function fakeDoc() {
   const names = new Set();
-  const classList = { add: (n) => names.add(n), remove: (n) => names.delete(n) };
+  const classList = { add: (n) => names.add(n), remove: (n) => names.delete(n), contains: (n) => names.has(n) };
   return { getElementById: () => ({ classList }), gone: () => names.has('gone') };
 }
 
@@ -35,6 +35,16 @@ function token(css, theme, name) {
 describe('a tela de abertura', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it('bootShowing diz se ela está à frente, e é falso numa página sem ela', () => {
+    const doc = fakeDoc();
+    const free = holdBoot({ reopen: true }, doc);
+    expect(bootShowing(doc)).toBe(true);
+    free();
+    vi.runAllTimers();
+    expect(bootShowing(doc)).toBe(false);
+    expect(bootShowing({ getElementById: () => null })).toBe(false);
+  });
 
   it('fica enquanto alguém segura, mesmo na passagem do portão para a página', () => {
     const doc = fakeDoc();

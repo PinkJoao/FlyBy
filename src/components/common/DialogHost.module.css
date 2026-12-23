@@ -6,6 +6,7 @@
  *   .fields, .field, .fieldLabel, .input, .checkField: os campos de uma pergunta;
  *     o de sim ou não é o Toggle comum ("Remember my answer"), nunca a checkbox
  *     nativa, e a escolha é ChoiceChips, nunca o <select>.
+ *   .waiting: o anel da janela de um trabalho em curso.
  *
  * DECISÕES E ARMADILHAS
  *   - A janela (véu, moldura, topo, rodapé, saída) é a do PreviewFrame
@@ -62,4 +63,12 @@
 .input:focus {
   outline: none;
   border-color: var(--accent-border);
+}
+
+.waiting {
+  display: grid;
+  place-items: center;
+  padding: var(--space-2) 0;
+  font-size: 20px;
+  color: var(--accent);
 }

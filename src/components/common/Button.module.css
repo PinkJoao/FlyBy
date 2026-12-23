@@ -7,6 +7,7 @@
  *   .default, .primary, .danger, .link: as variantes.
  *   .sm, .xs, .lg: --control-h-sm, --control-h-xs e --control-h-lg.
  *   .block, .onPage: de linha inteira; solto na página (fundo --bg-soft).
+ *   .stack, .label, .away: os dois rótulos de um botão que pode trabalhar, um sobre o outro; o de fora escondido.
  *   .icon: o botão só de ícone, um quadrado da altura do tamanho.
  *
  * DECISÕES E ARMADILHAS
@@ -45,6 +46,27 @@
 .btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+.stack {
+  display: grid;
+}
+
+.label,
+.away {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.away {
+  visibility: hidden;
 }
 
 .default:hover:not(:disabled) {

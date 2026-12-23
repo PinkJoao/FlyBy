@@ -12,12 +12,13 @@
 //   Seg(props): um controle segmentado (escolha única).
 //   Check(props): uma caixa de marcar com rótulo.
 //   PdfExportPanel(props): o painel (aberto por showPdfExport, pdfExportDialog.jsx).
+//     create(): gera a ficha com o botão trabalhando.
 //
 // DECISÕES E ARMADILHAS
 //   - O atalho "Custom" não é clicável: ele só ACENDE quando as escolhas não
 //     batem com nenhum atalho, e então o Customize já vem aberto.
-//   - O export roda DEPOIS de fechar o diálogo (ação fecha antes de rodar,
-//     DDL-0098); a geração de uma ficha longa leva alguns segundos.
+//   - A janela fica aberta enquanto a ficha é montada (DDL-0429): o botão vira "Creating PDF…" e
+//     as opções param de responder. Pronta, ela fecha; se falhar, continua aberta com as mesmas opções.
 // -----------------------------------------------------------------------------
 
 import Button from './Button';
@@ -26,6 +27,8 @@ import { useState } from 'react';
 import useSettingsStore from '../../store/settingsStore';
 import { applyPreset, presetOf, FEATURE_GROUPS } from '../../pdf/pdfOptions';
 import { useDialogClose } from './dialogContext';
+import { alert } from './dialog';
+import { runShown } from './waiting';
 import Collapse from './Collapse';
 import SegmentedControl from './SegmentedControl';
 import styles from './PdfExportPanel.module.css';
@@ -62,7 +65,7 @@ function Check({ checked, label, onChange }) {
 
 /**
  * O painel de opções do PDF.
- * @param {{ onExport: (options: object) => void }} props
+ * @param {{ onExport: (options: object) => Promise<void> }} props
  */
 export default function PdfExportPanel({ onExport }) {
   const opts = useSettingsStore((s) => s.pdf);
@@ -70,96 +73,104 @@ export default function PdfExportPanel({ onExport }) {
   const close = useDialogClose();
   const preset = presetOf(opts);
   const [open, setOpen] = useState(preset === 'custom');
+  const [busy, setBusy] = useState(false);
+
+  /** Gera a ficha com o botão trabalhando; pronta, fecha a janela. */
+  const create = async () => {
+    setBusy(true);
+    try {
+      await runShown(() => onExport(opts));
+    } catch (e) {
+      setBusy(false);
+      await alert({ title: 'The PDF could not be created', message: String(e?.message ?? e) });
+      return;
+    }
+    close();
+  };
 
   const patch = (key, sub, value) => setOpts({ ...opts, [key]: { ...opts[key], [sub]: value } });
 
   return (
     <div className={styles.panel}>
-      <div className={styles.row}>
-        <span className={styles.label}>Look</span>
-        <Seg value={opts.theme} options={[['parchment', 'Parchment'], ['white', 'White']]} onChange={(v) => setOpts({ ...opts, theme: v })} />
-      </div>
-      <div className={styles.row}>
-        <span className={styles.label}>Paper</span>
-        <Seg value={opts.pageSize} options={[['A4', 'A4'], ['LETTER', 'Letter']]} onChange={(v) => setOpts({ ...opts, pageSize: v })} />
-      </div>
-      <div className={styles.row}>
-        <span className={styles.label}>Content</span>
-        <Seg
-          value={preset}
-          options={[['compact', 'Compact'], ['standard', 'Standard'], ['complete', 'Complete'], ['custom', 'Custom', true]]}
-          onChange={(v) => setOpts(applyPreset(opts, v))}
-        />
-      </div>
-      <p className={styles.hint}>
-        {preset === 'compact' && 'Feature names, the spell table and item names: a few pages for the table.'}
-        {preset === 'standard' && 'Full feature and spell text, magic item text and the species and subclass lore.'}
-        {preset === 'complete' && 'Every description, spell cards and lore: a full reference, many pages at high level.'}
-        {preset === 'custom' && 'Your own mix, below.'}
-      </p>
-
-      <Button variant="link" className={styles.more} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {open ? 'Hide options' : 'Customize'}
-      </Button>
-      <Collapse open={open}>
-        <div className={styles.custom}>
-          <h4 className={styles.heading}>Sections</h4>
-          <div className={styles.checks}>
-            <Check checked={opts.sections.combat} label="Combat page" onChange={(v) => patch('sections', 'combat', v)} />
-            <Check checked={opts.sections.features} label="Features & traits" onChange={(v) => patch('sections', 'features', v)} />
-            <Check checked={opts.sections.spells} label="Spellcasting" onChange={(v) => patch('sections', 'spells', v)} />
-            <Check checked={opts.sections.creatures} label="Summons & forms" onChange={(v) => patch('sections', 'creatures', v)} />
-            <Check checked={opts.sections.inventory} label="Equipment" onChange={(v) => patch('sections', 'inventory', v)} />
-            <Check checked={opts.sections.biography} label="Biography" onChange={(v) => patch('sections', 'biography', v)} />
-          </div>
-
-          <h4 className={styles.heading}>Detail</h4>
-          {FEATURE_GROUPS.map((g) => (
-            <div key={g} className={styles.row}>
-              <span className={styles.label}>{FEATURE_LABEL[g]}</span>
-              <Seg small value={opts.detail[g]} options={DETAIL} onChange={(v) => patch('detail', g, v)} />
-            </div>
-          ))}
-          <div className={styles.row}>
-            <span className={styles.label}>Spells</span>
-            <Seg small value={opts.detail.spells} options={[['table', 'Table'], ['cards', 'Table + cards']]} onChange={(v) => patch('detail', 'spells', v)} />
-          </div>
-          <div className={styles.row}>
-            <span className={styles.label}>Items</span>
-            <Seg small value={opts.detail.items} options={[['names', 'Names'], ['magic', 'Magic text'], ['all', 'All text']]} onChange={(v) => patch('detail', 'items', v)} />
-          </div>
-
-          <h4 className={styles.heading}>Flavor text</h4>
-          <div className={styles.checks}>
-            <Check checked={opts.flavor.species} label="Species lore" onChange={(v) => patch('flavor', 'species', v)} />
-            <Check checked={opts.flavor.classes} label="Class introduction" onChange={(v) => patch('flavor', 'classes', v)} />
-            <Check checked={opts.flavor.subclasses} label="Subclass introduction" onChange={(v) => patch('flavor', 'subclasses', v)} />
-            <Check checked={opts.flavor.items} label="Item lore" onChange={(v) => patch('flavor', 'items', v)} />
-          </div>
-
-          <h4 className={styles.heading}>Combat page</h4>
-          <div className={styles.checks}>
-            <Check checked={opts.fields.portrait} label="Portrait" onChange={(v) => patch('fields', 'portrait', v)} />
-            <Check checked={opts.fields.skills} label="Skills" onChange={(v) => patch('fields', 'skills', v)} />
-            <Check checked={opts.fields.attacks} label="Attacks" onChange={(v) => patch('fields', 'attacks', v)} />
-            <Check checked={opts.fields.resources} label="Resources (uses to tick)" onChange={(v) => patch('fields', 'resources', v)} />
-            <Check checked={opts.fields.proficiencies} label="Proficiencies" onChange={(v) => patch('fields', 'proficiencies', v)} />
-            <Check checked={opts.fields.tableBoxes} label="Boxes for play (HP, saves, notes)" onChange={(v) => patch('fields', 'tableBoxes', v)} />
-          </div>
+      <div className={styles.panel} inert={busy}>
+        <div className={styles.row}>
+          <span className={styles.label}>Look</span>
+          <Seg value={opts.theme} options={[['parchment', 'Parchment'], ['white', 'White']]} onChange={(v) => setOpts({ ...opts, theme: v })} />
         </div>
-      </Collapse>
+        <div className={styles.row}>
+          <span className={styles.label}>Paper</span>
+          <Seg value={opts.pageSize} options={[['A4', 'A4'], ['LETTER', 'Letter']]} onChange={(v) => setOpts({ ...opts, pageSize: v })} />
+        </div>
+        <div className={styles.row}>
+          <span className={styles.label}>Content</span>
+          <Seg
+            value={preset}
+            options={[['compact', 'Compact'], ['standard', 'Standard'], ['complete', 'Complete'], ['custom', 'Custom', true]]}
+            onChange={(v) => setOpts(applyPreset(opts, v))}
+          />
+        </div>
+        <p className={styles.hint}>
+          {preset === 'compact' && 'Feature names, the spell table and item names: a few pages for the table.'}
+          {preset === 'standard' && 'Full feature and spell text, magic item text and the species and subclass lore.'}
+          {preset === 'complete' && 'Every description, spell cards and lore: a full reference, many pages at high level.'}
+          {preset === 'custom' && 'Your own mix, below.'}
+        </p>
+
+        <Button variant="link" className={styles.more} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? 'Hide options' : 'Customize'}
+        </Button>
+        <Collapse open={open}>
+          <div className={styles.custom}>
+            <h4 className={styles.heading}>Sections</h4>
+            <div className={styles.checks}>
+              <Check checked={opts.sections.combat} label="Combat page" onChange={(v) => patch('sections', 'combat', v)} />
+              <Check checked={opts.sections.features} label="Features & traits" onChange={(v) => patch('sections', 'features', v)} />
+              <Check checked={opts.sections.spells} label="Spellcasting" onChange={(v) => patch('sections', 'spells', v)} />
+              <Check checked={opts.sections.creatures} label="Summons & forms" onChange={(v) => patch('sections', 'creatures', v)} />
+              <Check checked={opts.sections.inventory} label="Equipment" onChange={(v) => patch('sections', 'inventory', v)} />
+              <Check checked={opts.sections.biography} label="Biography" onChange={(v) => patch('sections', 'biography', v)} />
+            </div>
+
+            <h4 className={styles.heading}>Detail</h4>
+            {FEATURE_GROUPS.map((g) => (
+              <div key={g} className={styles.row}>
+                <span className={styles.label}>{FEATURE_LABEL[g]}</span>
+                <Seg small value={opts.detail[g]} options={DETAIL} onChange={(v) => patch('detail', g, v)} />
+              </div>
+            ))}
+            <div className={styles.row}>
+              <span className={styles.label}>Spells</span>
+              <Seg small value={opts.detail.spells} options={[['table', 'Table'], ['cards', 'Table + cards']]} onChange={(v) => patch('detail', 'spells', v)} />
+            </div>
+            <div className={styles.row}>
+              <span className={styles.label}>Items</span>
+              <Seg small value={opts.detail.items} options={[['names', 'Names'], ['magic', 'Magic text'], ['all', 'All text']]} onChange={(v) => patch('detail', 'items', v)} />
+            </div>
+
+            <h4 className={styles.heading}>Flavor text</h4>
+            <div className={styles.checks}>
+              <Check checked={opts.flavor.species} label="Species lore" onChange={(v) => patch('flavor', 'species', v)} />
+              <Check checked={opts.flavor.classes} label="Class introduction" onChange={(v) => patch('flavor', 'classes', v)} />
+              <Check checked={opts.flavor.subclasses} label="Subclass introduction" onChange={(v) => patch('flavor', 'subclasses', v)} />
+              <Check checked={opts.flavor.items} label="Item lore" onChange={(v) => patch('flavor', 'items', v)} />
+            </div>
+
+            <h4 className={styles.heading}>Combat page</h4>
+            <div className={styles.checks}>
+              <Check checked={opts.fields.portrait} label="Portrait" onChange={(v) => patch('fields', 'portrait', v)} />
+              <Check checked={opts.fields.skills} label="Skills" onChange={(v) => patch('fields', 'skills', v)} />
+              <Check checked={opts.fields.attacks} label="Attacks" onChange={(v) => patch('fields', 'attacks', v)} />
+              <Check checked={opts.fields.resources} label="Resources (uses to tick)" onChange={(v) => patch('fields', 'resources', v)} />
+              <Check checked={opts.fields.proficiencies} label="Proficiencies" onChange={(v) => patch('fields', 'proficiencies', v)} />
+              <Check checked={opts.fields.tableBoxes} label="Boxes for play (HP, saves, notes)" onChange={(v) => patch('fields', 'tableBoxes', v)} />
+            </div>
+          </div>
+        </Collapse>
+      </div>
 
       <PanelFoot>
-        <Button onClick={() => close()}>Cancel</Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            close();
-            onExport(opts);
-          }}
-        >
-          Export PDF
-        </Button>
+        <Button disabled={busy} onClick={() => close()}>Cancel</Button>
+        <Button variant="primary" busy={busy} busyLabel="Creating PDF…" onClick={create}>Export PDF</Button>
       </PanelFoot>
     </div>
   );

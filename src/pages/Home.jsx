@@ -77,6 +77,8 @@ import AdventureRoster from '../components/adventures/AdventureRoster';
 import useAdventureImport from '../hooks/useAdventureImport';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import PageLoading from '../components/common/PageLoading';
+import useWaiting from '../hooks/useWaiting';
+import { withWaiting } from '../components/common/waiting';
 import { portraitIcon } from '../components/common/portraitIcon';
 
 const VIEWS = [
@@ -161,8 +163,10 @@ export default function Home() {
 
 
   const handleExport = async (character) => {
-    await loadFoundryMechanics();
-    const actor = assembleFoundryActor(character, db);
+    const actor = await withWaiting('Exporting character', async () => {
+      await loadFoundryMechanics();
+      return assembleFoundryActor(character, db);
+    });
     const blob = new Blob([JSON.stringify(actor, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -198,6 +202,7 @@ export default function Home() {
   );
 
   const total = characters.length;
+  const wait = useWaiting(!loaded);
 
   const view = useSettingsStore((s) => s.selectorView?.roster ?? 'list');
   const setView = useSettingsStore((s) => s.setSelectorView);
@@ -358,8 +363,8 @@ export default function Home() {
         <div key={side} className={`${styles.side} ${slideClass(sideDir)}`}>
         {side === 'adventures' ? (
           <AdventureRoster view={view} viewToggle={viewToggle} />
-        ) : !loaded ? (
-          <PageLoading className={styles.muted} />
+        ) : wait.on ? (
+          <PageLoading wait={wait} shape="roster" view={view} label="Loading your characters…" />
         ) : total === 0 ? (
           <div className={styles.empty}>
             <p>No characters yet.</p>

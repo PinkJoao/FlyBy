@@ -35,6 +35,8 @@ import Tag from '../common/Tag';
 import Icon from '../common/Icon';
 import { turnText } from '../../engine/playSummons';
 import EntryContent from '../common/EntryContent';
+import PageLoading from '../common/PageLoading';
+import useWaiting from '../../hooks/useWaiting';
 import useDialogStore from '../../store/dialogStore';
 import styles from '../builder/SpellbookTab.module.css';
 
@@ -104,7 +106,8 @@ function ActionRow({ view, action, onAttack, onDamage }) {
  * @param {{ views: object[], loading?: boolean, onHp: Function, onAttack: Function, onDamage: Function, onDismiss: Function, onLight?: Function, lightKinds?: Function }} props
  */
 export default function SummonsTab({ views, loading = false, onHp, onAttack, onDamage, onDismiss, onLight, lightKinds = () => [], dataTour }) {
-  if (loading) return <p className={styles.empty}>Loading the creatures…</p>;
+  const wait = useWaiting(loading);
+  if (wait.on) return <PageLoading wait={wait} label="Loading the creatures…" />;
   if (!views.length) return <p className={styles.empty}>No summons right now.</p>;
   return (
     <div className={styles.tab} data-tour={dataTour}>

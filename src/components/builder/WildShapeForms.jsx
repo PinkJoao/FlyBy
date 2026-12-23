@@ -86,7 +86,7 @@ export default function WildShapeForms({ db, forms, limits, onChange }) {
           db={beastDb}
           currentId={null}
           heading="Add a Wild Shape form"
-          hint={bestiary.loading ? 'Loading the creatures…' : undefined}
+          loading={bestiary.loading}
           exclude={(m) => ids.has(keyOf(m)) || !formEligible(m, rule, limits)}
           onSelect={(m) => {
             const next = [...forms, { name: m.name, source: m.source }];

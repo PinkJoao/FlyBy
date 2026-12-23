@@ -42,6 +42,9 @@
 //     rewrite do Firebase devolve o index.html (200, text/html, medido). O Vite
 //     avisa por `vite:preloadError`; recarregar traz a versão nova inteira. A
 //     marca no sessionStorage impede o laço se o arquivo faltar também nela.
+//   - Saindo da página, o motor do Safari cancela o pedaço que ainda carregava e o Vite avisa como se ele tivesse sumido: a
+//     recarga cancelava a saída da pessoa (medido no WebKit, 7 em 169 aberturas; DDL-0428). Por LEAVING_GAP depois do
+//     `beforeunload` o aviso é ignorado; o prazo existe porque um link de download também dispara o `beforeunload` e a página fica.
 //   - No dev o `virtual:pwa-register` é um registro vazio (sem service worker):
 //     nada daqui roda ali.
 // -----------------------------------------------------------------------------
@@ -49,6 +52,7 @@
 export const CHECK_GAP = 60 * 1000;
 export const CHECK_EVERY = 30 * 60 * 1000;
 export const CHUNK_RELOAD_GAP = 10 * 1000;
+export const LEAVING_GAP = 5 * 1000;
 const CHUNK_KEY = 'flyby:chunkReloadAt';
 
 let state = { ready: false, dismissed: false };
@@ -117,7 +121,12 @@ function watchForUpdates(registration, win) {
 
 /** Liga o service worker, o aviso de versão nova, as checagens e a recuperação de pedaço perdido. */
 export function installAppUpdates(registerSW, win = window) {
+  let leftAt = -Infinity;
+  win.addEventListener('beforeunload', () => {
+    leftAt = Date.now();
+  });
   win.addEventListener('vite:preloadError', (event) => {
+    if (Date.now() - leftAt < LEAVING_GAP) return;
     if (!chunkReloadAllowed(sessionStore(win), Date.now())) return;
     event.preventDefault();
     win.location.reload();

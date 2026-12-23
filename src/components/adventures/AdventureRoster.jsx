@@ -32,6 +32,7 @@ import { buttonClass } from '../common/buttonClass';
 import { NAME_SORT } from '../../sorting';
 import { downloadAdventure } from '../../hooks/useAdventureImport';
 import styles from '../../pages/Home.module.css';
+import PageLoading from '../common/PageLoading';
 
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Recent', defaultDir: 'desc', dirLabels: ['Oldest first', 'Newest first'] },
@@ -130,7 +131,7 @@ export default function AdventureRoster({ view, viewToggle }) {
     );
   };
 
-  if (!loaded) return <p className={styles.muted}>Loading…</p>;
+  if (!loaded) return <PageLoading className={styles.muted} />;
 
   if (adventures.length === 0) {
     return (

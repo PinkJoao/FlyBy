@@ -109,6 +109,7 @@ import useSettingsStore from '../store/settingsStore';
 import { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import styles from './Combat.module.css';
+import PageLoading from '../components/common/PageLoading';
 
 /** A chave de um lugar da vez ("unidade|membro"; null sem lugar). */
 const placeKey = (x) => (x ? `${x.unit.id}|${x.member ?? ''}` : null);
@@ -206,7 +207,7 @@ export default function Combat() {
   }, [ready]);
 
   if (!experimental) return <Navigate to="/" replace />;
-  if (!loaded || scene === undefined || !state) return <div className={styles.page}><p className={styles.muted}>Loading…</p></div>;
+  if (!loaded || scene === undefined || !state) return <div className={styles.page}><PageLoading className={styles.muted} /></div>;
   if (!adventure || !scene || scene.adventureId !== id) return <Navigate to={`/adventure/${id}`} replace />;
   const scenePath = `/adventure/${id}/play/scene/${sid}`;
   if (!combatOn) return ending ? <div className={styles.page}><p className={styles.muted}>The combat is over.</p></div> : <Navigate to={scenePath} replace />;

@@ -13,6 +13,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import {
+  LEAVING_GAP,
   installAppUpdates,
   getUpdateState,
   dismissUpdate,
@@ -101,5 +102,18 @@ describe('installAppUpdates', () => {
     win.handlers['vite:preloadError'](again);
     expect(again.preventDefault).not.toHaveBeenCalled();
     expect(win.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload over someone leaving the page', () => {
+    vi.useFakeTimers();
+    const win = fakeWindow();
+    installAppUpdates(() => {}, win);
+    win.handlers.beforeunload();
+    win.handlers['vite:preloadError']({ preventDefault: vi.fn() });
+    expect(win.location.reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(LEAVING_GAP);
+    win.handlers['vite:preloadError']({ preventDefault: vi.fn() });
+    expect(win.location.reload).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });

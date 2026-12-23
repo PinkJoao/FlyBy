@@ -62,7 +62,7 @@
 .cartBarTotal {
   font-size: var(--fs-body);
   font-weight: 700;
-  opacity: 0.75;
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
@@ -174,7 +174,7 @@
 
 .cartRowPrice {
   font-size: var(--fs-label);
-  opacity: 0.6;
+  color: var(--text-dim);
 }
 
 .cartRowLine {

@@ -61,6 +61,7 @@ import { showImageViewer } from '../store/imageViewerStore';
 import SceneOverlays from '../components/adventures/SceneOverlays';
 import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
+import PageLoading from '../components/common/PageLoading';
 
 const SAVE_DELAY = 400;
 const TABS = ['Setting', 'Cast', 'Secrets', 'Hazards', 'Treasure'];
@@ -119,7 +120,7 @@ export default function Scene() {
   const wide = useMediaQuery(WIDE_QUERY);
 
   if (!experimental) return <Navigate to="/" replace />;
-  if (!loaded || scene === undefined) return <div className={styles.page}><p className={styles.muted}>Loading…</p></div>;
+  if (!loaded || scene === undefined) return <div className={styles.page}><PageLoading className={styles.muted} /></div>;
   if (!adventure || !scene || scene.adventureId !== id) return <Navigate to={`/adventure/${id}`} replace />;
 
   const update = (patch) => {

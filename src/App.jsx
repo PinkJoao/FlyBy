@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Só libera o app depois que o compêndio da fonte configurada está pronto
-//   (useDataEngine): enquanto checa ou atualiza mostra o UpdatingScreen; sem
+//   (useDataEngine): enquanto lê o aparelho segura a tela de abertura (BootHold, DDL-0428); só quando BAIXA dados mostra
+//   o UpdatingScreen; sem
 //   fonte, ou com um link de configuração de fonte nova, o SourceScreen; e num
 //   erro o ErrorScreen, que oferece voltar ao SRD embutido.
 //   Pronto, expõe o db pelo DataProvider e monta as rotas (Home, Builder, Wizard)
@@ -22,6 +23,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import useDataEngine from './hooks/useDataEngine';
 import DataProvider from './data/DataProvider';
+import BootHold from './components/common/BootHold';
 import UpdatingScreen from './components/common/UpdatingScreen';
 import ErrorScreen from './components/common/ErrorScreen';
 import SourceScreen from './components/common/SourceScreen';
@@ -43,9 +45,8 @@ import styles from './App.module.css';
 export default function App() {
   const { status, db, progress, stale, retry, forceCacheUpdate, source, missing, pending, changeSource, dismissLink } = useDataEngine();
 
-  if (status === 'checking' || status === 'updating') {
-    return <UpdatingScreen progress={progress} />;
-  }
+  if (status === 'checking') return <BootHold reopen />;
+  if (status === 'updating') return <UpdatingScreen progress={progress} />;
   if (status === 'choose') {
     return <SourceScreen pending={pending} onChoose={changeSource} onDismiss={dismissLink} />;
   }

@@ -73,7 +73,7 @@
 
 .counter {
   font-size: var(--fs-small);
-  opacity: 0.55;
+  color: var(--text-dim);
 }
 
 .counterOver {

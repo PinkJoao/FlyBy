@@ -62,6 +62,7 @@ import { isEmptyPatch } from '../../engine/creaturePatch';
 import useSettingsStore from '../../store/settingsStore';
 import roster from '../../pages/Home.module.css';
 import styles from './AdventureTabs.module.css';
+import PageLoading from '../common/PageLoading';
 
 /** Pergunta um texto; devolve o texto, ou null se cancelou. */
 async function askText(title, label, current = '') {
@@ -95,7 +96,7 @@ export function ScenesTab({ adventureId }) {
     reload();
   }, [reload]);
 
-  if (!scenes) return <p className={styles.muted}>Loading…</p>;
+  if (!scenes) return <PageLoading className={styles.muted} />;
 
   const add = async () => {
     const name = await askText('New scene', 'Scene name');
@@ -319,7 +320,7 @@ export function NpcsTab({ adventureId }) {
     reload();
   }, [reload]);
 
-  if (!npcs) return <p className={styles.muted}>Loading…</p>;
+  if (!npcs) return <PageLoading className={styles.muted} />;
 
   const rename = async (n) => {
     const name = await askText('Rename NPC', 'Name', n.name);

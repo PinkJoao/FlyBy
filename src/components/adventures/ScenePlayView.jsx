@@ -93,6 +93,7 @@ import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './ScenePlay.module.css';
 import page from '../../pages/Adventure.module.css';
+import PageLoading from '../common/PageLoading';
 
 /**
  * A cena em Play.
@@ -118,7 +119,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(tabs, shown, setTab);
   const listRef = useRef(null);
   useListMotion(listRef);
-  if (!state) return <p className={styles.muted}>Loading…</p>;
+  if (!state) return <PageLoading className={styles.muted} />;
 
   const creatures = cast.groups.filter((g) => g.kind !== 'player');
   const foes = creatures.filter((g) => isFoe(state, g));

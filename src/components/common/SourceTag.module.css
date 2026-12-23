@@ -11,8 +11,7 @@
   border: 0;
   background: none;
   font: inherit;
-  color: inherit;
-  opacity: 0.6;
+  color: var(--text-dim);
   cursor: pointer;
   text-decoration: underline dotted;
   text-underline-offset: 2px;

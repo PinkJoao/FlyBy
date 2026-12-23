@@ -47,6 +47,7 @@ import CantripsStep from '../components/wizard/steps/CantripsStep';
 import SpellsStep from '../components/wizard/steps/SpellsStep';
 import BackButton from '../components/common/BackButton';
 import { ask } from '../components/common/dialog';
+import PageLoading from '../components/common/PageLoading';
 
 const STEP_SCREENS = {
   intro: IntroStep,
@@ -78,7 +79,7 @@ export default function WizardPage() {
     if (!loaded) load();
   }, [loaded, load]);
 
-  if (!loaded) return <div style={{ padding: 24 }}>Loading…</div>;
+  if (!loaded) return <div style={{ padding: 24 }}><PageLoading /></div>;
   if (!character) {
     return (
       <div style={{ padding: 24 }}>

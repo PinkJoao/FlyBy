@@ -42,6 +42,7 @@
 import { useEffect, useState } from 'react';
 import Icon from '../common/Icon';
 import styles from './CompactBar.module.css';
+import { portraitIcon } from '../common/portraitIcon';
 
 /** A barra fina que aparece ao rolar: voltar, Build | Play e menu, e o retrato com os números quando cabem. */
 export default function CompactBar({ character, watch, detail, slotRef, back, center, end }) {
@@ -55,7 +56,7 @@ export default function CompactBar({ character, watch, detail, slotRef, back, ce
           {back}
           <button type="button" className={styles.who} onClick={toTop} title="Back to the top">
             <span className={styles.portrait}>
-              {character.meta.portrait ? <img src={character.meta.portrait} alt="" /> : <Icon name="portrait" />}
+              {character.meta.portrait ? <img src={character.meta.portrait} alt="" /> : <Icon name={portraitIcon(character)} />}
             </span>
           </button>
           <div ref={slotRef} className={styles.stats} />

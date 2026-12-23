@@ -76,6 +76,8 @@ import { buttonClass } from '../components/common/buttonClass';
 import AdventureRoster from '../components/adventures/AdventureRoster';
 import useAdventureImport from '../hooks/useAdventureImport';
 import { useSwipeNav } from '../hooks/useSwipeNav';
+import PageLoading from '../components/common/PageLoading';
+import { portraitIcon } from '../components/common/portraitIcon';
 
 const VIEWS = [
   { id: 'list', label: 'List', icon: 'viewList' },
@@ -241,7 +243,7 @@ export default function Home() {
             <img className={styles.avatarImg} src={c.meta.portrait} alt="" aria-hidden="true" />
           ) : (
             <span className={styles.avatar} aria-hidden="true">
-              {(c.meta.name || '?').charAt(0).toUpperCase()}
+              <Icon name={portraitIcon(c)} />
             </span>
           )}
           <span className={styles.info}>
@@ -357,7 +359,7 @@ export default function Home() {
         {side === 'adventures' ? (
           <AdventureRoster view={view} viewToggle={viewToggle} />
         ) : !loaded ? (
-          <p className={styles.muted}>Loading…</p>
+          <PageLoading className={styles.muted} />
         ) : total === 0 ? (
           <div className={styles.empty}>
             <p>No characters yet.</p>

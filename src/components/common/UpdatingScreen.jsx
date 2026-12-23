@@ -11,7 +11,7 @@ export default function UpdatingScreen({ progress }) {
   return (
     <div className={styles.wrap}>
       <div className={styles.card}>
-        <div className={styles.spinner} aria-hidden="true" />
+        <img className={styles.logo} src="/logo.svg" alt="" />
         <h1 className={styles.title}>Updating Compendiums…</h1>
         <p className={styles.subtitle}>
           Downloading the latest community data. This only happens once in a

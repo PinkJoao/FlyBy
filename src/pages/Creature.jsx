@@ -64,6 +64,7 @@ import { WIDE_QUERY } from '../breakpoints';
 import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 import scenePlay from '../components/adventures/ScenePlay.module.css';
+import PageLoading from '../components/common/PageLoading';
 
 const BUILD_TABS = ['Edit', 'Stat block'];
 
@@ -230,7 +231,7 @@ export default function Creature() {
         <AdventureMenu />
       </header>
 
-      {waiting && <p className={styles.muted}>Loading the creature…</p>}
+      {waiting && <PageLoading className={styles.muted}>Loading the creature…</PageLoading>}
       {!waiting && !group?.stats && !(!play && raw) && (
         <p className={styles.muted}>This creature is not in the current game data. Change the source in Settings, or pick another stat block.</p>
       )}

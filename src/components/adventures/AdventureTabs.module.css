@@ -30,8 +30,7 @@
 .muted {
   margin: 0;
   font-size: var(--fs-meta);
-  color: var(--text);
-  opacity: 0.75;
+  color: var(--text-dim);
 }
 
 .titleRow {

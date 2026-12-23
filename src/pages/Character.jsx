@@ -104,6 +104,7 @@ import { BuilderInner } from './Builder';
 import { PlayInner } from './Play';
 import sheetPage from './Builder.module.css';
 import styles from './Character.module.css';
+import PageLoading from '../components/common/PageLoading';
 
 const MOVE = { duration: 280, easing: 'ease' };
 const APPEAR = { duration: 220, easing: 'ease-out' };
@@ -302,7 +303,7 @@ export default function Character() {
     if (mode !== 'sheet') switchMode('sheet');
   };
 
-  if (!loaded) return <div className={sheetPage.page}>Loading…</div>;
+  if (!loaded) return <div className={sheetPage.page}><PageLoading /></div>;
   if (!character) {
     return (
       <div className={sheetPage.page}>

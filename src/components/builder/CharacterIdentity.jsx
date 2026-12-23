@@ -54,6 +54,7 @@ import PortraitSuggestionStrip from '../common/PortraitSuggestionStrip';
 import { TUT } from '../../tutorial/anchors';
 import IdentityBlock from './IdentityBlock';
 import styles from '../../pages/Builder.module.css';
+import { portraitIcon } from '../common/portraitIcon';
 
 /**
  * O bloco de identidade.
@@ -128,6 +129,7 @@ export default function CharacterIdentity({ character, save, slotRef }) {
         tour={TUT.SHEET_IDENTITY}
         image={character.meta.portrait}
         imageAlt="Portrait"
+        icon={portraitIcon(character)}
         imageTitle={character.meta.portrait ? 'View portrait' : 'Add a portrait'}
         onImage={character.meta.portrait ? openViewer : openPicker}
         imageExtra={<input ref={fileRef} type="file" accept="image/*" hidden onChange={onPortraitFile} />}

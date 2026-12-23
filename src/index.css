@@ -42,6 +42,9 @@
  *     do sistema.
  *   - --ornament é a cor dos cantos e filetes decorativos (src/decor.css); no
  *     papel é um marrom dourado mais forte, nos outros o accent bem suave.
+ *   - --text-dim (DDL-0428): o texto secundário apagado (rótulo de quadro, subtítulo de card, contador), 4,5:1 ou mais nos três
+ *     temas. Texto apagado usa ESTA cor, nunca `opacity`: a transparência sobre o --text-muted dava de 2,1 a 3,9:1. A
+ *     opacidade fica para um estado (gasto, desligado) e para ícone.
  *   - A escala de forma (DDL-0303, fase U1 do docs/UI-STUDY.md): --space-1 a 6
  *     (4, 8, 12, 16, 24, 32), --radius-control/field/card/layer, --control-h (40 px, um
  *     controle de linha numa página: busca, botão de ícone) --control-h-sm (34 px, nas
@@ -76,7 +79,8 @@
 :root {
   --text: #6b6375;
   --text-h: #08060d;
-  --text-muted: #8a8494;
+  --text-muted: #6e6879;
+  --text-dim: var(--text-muted);
   --bg: #fff;
   --bg-soft: #f7f6f9;
   --border: #e5e4e7;
@@ -173,6 +177,7 @@
   --text: #9ca3af;
   --text-h: #f3f4f6;
   --text-muted: #9aa0a6;
+  --text-dim: #878e99;
   --bg: #16171d;
   --bg-soft: #1c1d25;
   --border: #2e303a;
@@ -219,7 +224,7 @@
 :root[data-theme='paper'] {
   --text: #5b4636;
   --text-h: #2a1a0e;
-  --text-muted: #8a7560;
+  --text-muted: #6a5744;
   --bg: #f3e8d0;
   --bg-soft: #eadcbd;
   --border: #cdb98f;

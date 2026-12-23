@@ -52,6 +52,7 @@ import { TUT } from '../tutorial/anchors';
 import { maybeStartTutorial } from '../store/tutorialStore';
 import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
+import PageLoading from '../components/common/PageLoading';
 
 const SAVE_DELAY = 400;
 const TABS = ['Scenes', 'Monsters', 'NPCs', 'Party', 'World'];
@@ -94,7 +95,7 @@ export default function Adventure() {
 
   if (!experimental) return <Navigate to="/" replace />;
   if (pathname.endsWith('/play')) return <Navigate to={`/adventure/${id}`} replace />;
-  if (!loaded) return <div className={styles.page}><p className={styles.muted}>Loading…</p></div>;
+  if (!loaded) return <div className={styles.page}><PageLoading className={styles.muted} /></div>;
   if (!stored) return <Navigate to="/" replace />;
 
   const adventure = fields?.id === id ? { ...stored, ...fields.patch } : stored;

@@ -103,7 +103,7 @@ export default function AdventureRoster({ view, viewToggle }) {
     const note = (a.notes || '').trim().split(/\r?\n/)[0];
     return (
       <li key={a.id} className={styles.card}>
-        <button type="button" className={styles.cardMain} onClick={() => open(a)}>
+        <button type="button" className={styles.cardMain} data-press onClick={() => open(a)}>
           {a.cover ? (
             <img className={styles.avatarImg} src={a.cover} alt="" aria-hidden="true" />
           ) : (
@@ -166,7 +166,7 @@ export default function AdventureRoster({ view, viewToggle }) {
         <ul className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
           {!query && (
             <li className={`${styles.card} ${styles.newCard}`}>
-              <button type="button" className={styles.cardMain} onClick={createNew}>
+              <button type="button" className={styles.cardMain} data-press onClick={createNew}>
                 <span className={`${styles.avatar} ${styles.newIcon}`} aria-hidden="true">
                   <Icon name="plus" />
                 </span>

@@ -37,13 +37,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { tagLabelOf } from '../../engine/portraitSuggestions';
 import { useBackLayer } from '../../hooks/useBack';
 import { useSwipeNav } from '../../hooks/useSwipeNav';
-import { directionOf, reducedMotion, slideClass } from '../../motion';
+import { DUR, directionOf, reducedMotion, slideClass } from '../../motion';
 import Button from './Button';
 import Chip from './Chip';
 import Icon from './Icon';
 import styles from './PortraitTagPicker.module.css';
 
-const EXIT_MS = 120;
+const EXIT_MS = DUR.exit;
 
 /**
  * A tag casa a busca pelo rótulo, pelo id ou pela espécie/classe mãe.

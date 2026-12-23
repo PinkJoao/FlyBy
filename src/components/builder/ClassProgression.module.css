@@ -71,7 +71,7 @@
 .levelChevron {
   font-size: 10px;
   opacity: 0.7;
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .levelChevronClosed {
@@ -129,7 +129,7 @@
   margin-left: auto;
   font-size: var(--fs-label);
   opacity: 0.5;
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .chevronOpen {

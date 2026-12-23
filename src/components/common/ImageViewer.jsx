@@ -48,11 +48,11 @@ import styles from './ImageViewer.module.css';
 import { useBackLayer } from '../../hooks/useBack';
 import { useSwipeNav } from '../../hooks/useSwipeNav';
 import Icon from './Icon';
-import { reducedMotion, slideClass } from '../../motion';
+import { DUR, reducedMotion, slideClass } from '../../motion';
 import CloseButton from './CloseButton';
 
 const MAX_DOTS = 12;
-const EXIT_MS = 160;
+const EXIT_MS = DUR.exit;
 
 export default function ImageViewer() {
   const { open, images, index, actions, hide, setIndex } = useImageViewerStore();

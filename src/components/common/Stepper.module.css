@@ -53,6 +53,7 @@
 
 .minus,
 .plus {
+  composes: press from './Press.module.css';
   flex: none;
   width: var(--stp-btn-size, 22px);
   height: var(--stp-btn-size, 22px);

@@ -45,7 +45,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useDialogStore from '../../store/dialogStore';
 import { DialogCloseContext } from './dialogContext';
-import { reducedMotion } from '../../motion';
+import { DUR, reducedMotion } from '../../motion';
 import { useBackLayer } from '../../hooks/useBack';
 import styles from './DialogHost.module.css';
 import Toggle from './Toggle';
@@ -55,7 +55,7 @@ import { PreviewFrame } from './PreviewLayer';
 import Spinner from './Spinner';
 import Collapse from './Collapse';
 
-const EXIT_MS = 160;
+const EXIT_MS = DUR.exit;
 
 export default function DialogHost() {
   const dialogs = useDialogStore((s) => s.dialogs);

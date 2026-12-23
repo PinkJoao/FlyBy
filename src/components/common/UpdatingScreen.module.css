@@ -48,7 +48,7 @@
   height: 100%;
   background: var(--accent);
   border-radius: 999px;
-  transition: width 0.3s ease;
+  transition: width var(--dur-slide) var(--ease);
 }
 
 .count {

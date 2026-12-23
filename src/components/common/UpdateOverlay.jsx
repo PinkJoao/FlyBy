@@ -26,13 +26,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { subscribeUpdate, getUpdateState, applyUpdate, dismissUpdate } from '../../appUpdate';
 import { useBackLayer } from '../../hooks/useBack';
-import { reducedMotion } from '../../motion';
+import { DUR, reducedMotion } from '../../motion';
 import Button from './Button';
 import Icon from './Icon';
 import styles from './UpdateOverlay.module.css';
 
 const ARM_MS = 400;
-const EXIT_MS = 160;
+const EXIT_MS = DUR.exit;
 
 /** O overlay aberto: a logo, a frase e o Refresh. */
 function OverlayBody({ closing, onDismiss }) {

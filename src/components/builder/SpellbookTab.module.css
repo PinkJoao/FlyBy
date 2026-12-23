@@ -157,7 +157,7 @@
 .panelChevron {
   margin-left: auto;
   font-size: var(--fs-small);
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .panelChevronClosed {

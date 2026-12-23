@@ -86,7 +86,7 @@
   color: var(--text);
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.22s ease, background-color 0.15s ease;
+  transition: color var(--dur-slide) var(--ease), background-color var(--dur-tap) ease;
 }
 
 .md button {
@@ -167,7 +167,7 @@
 
 .seg[data-ready='true'] .thumb {
   transition:
-    transform 0.28s cubic-bezier(0.3, 0.9, 0.3, 1.15),
-    width 0.28s cubic-bezier(0.3, 0.9, 0.3, 1.15),
-    opacity 0.15s ease;
+    transform var(--dur-slide) var(--ease),
+    width var(--dur-slide) var(--ease),
+    opacity var(--dur-tap) ease;
 }

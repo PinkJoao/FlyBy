@@ -288,10 +288,10 @@
     border-width: 1px 0 0;
     border-radius: 16px 16px 0 0;
     background: var(--bg);
-    animation: sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: sheet-in var(--dur-enter) var(--ease);
   }
   .layerSheet.layerClosing .cardSheet {
-    animation: sheet-out 0.16s ease-in forwards;
+    animation: sheet-out var(--dur-exit) ease-in forwards;
   }
 }
 

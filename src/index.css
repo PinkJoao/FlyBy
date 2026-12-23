@@ -50,8 +50,9 @@
  *     controle de linha numa página: busca, botão de ícone) --control-h-sm (34 px, nas
  *     barras densas do seletor), --control-h-xs (30 px, dentro de uma linha de lista) e
  *     --control-h-lg (46 px, o rodapé do guia), --fs-*
- *     (rótulo 11 a título de página 26) e o movimento (--dur-enter, --dur-exit,
- *     --dur-slide, --dur-morph, --ease). Fica no :root e não muda por tema. Todo
+ *     (rótulo 11 a título de página 26) e o movimento, um tempo por USO (DDL-0431): --dur-tap (toque, hover, cor),
+ *     --dur-enter (algo surge ou muda de estado), --dur-exit (algo some), --dur-slide (algo muda de lugar ou de tamanho),
+ *     --dur-big (uma mudança grande) e --ease. O src/motion.js repete os mesmos números em DUR e EASE. Fica no :root e não muda por tema. Todo
  *     CSS de componente usa a escala onde o valor é dela (DDL-0313: 673 trocas exatas
  *     de tamanho de letra, espaço e raio; o raio de 10 px foi para --radius-field, 9);
  *     o valor fora da escala (6 px, 10 px de espaço, raio 12) fica escrito, de propósito.
@@ -146,10 +147,11 @@
   --fs-lead: 17px;
   --fs-title: 19px;
   --fs-page: 26px;
+  --dur-tap: 120ms;
   --dur-enter: 240ms;
   --dur-exit: 160ms;
   --dur-slide: 240ms;
-  --dur-morph: 400ms;
+  --dur-big: 400ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;

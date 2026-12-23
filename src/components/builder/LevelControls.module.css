@@ -31,6 +31,7 @@
 }
 
 .btn {
+  composes: press from '../common/Press.module.css';
   flex: none;
   width: 30px;
   height: 30px;

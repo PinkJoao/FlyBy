@@ -49,7 +49,7 @@
 //     num modo encolhe ao sumir e surge menor, crescendo. Quem some já saiu do DOM
 //     quando flip roda, então snapshot guarda uma CÓPIA (cloneNode) e o lugar dele na
 //     tela; vanish a põe no body, fixa nesse lugar, e anima. Os que surgem esperam
-//     110 ms e os que deslizam 100 ms, para o encolher aparecer antes: sem isso o HP
+//     DUR.tap, como os que deslizam, para o encolher aparecer antes: sem isso o HP
 //     e a CA subiam por cima das cópias do Level e do Alignment ainda visíveis (os
 //     números se sobrepunham). `fill: backwards` (nunca `both`, DDL-0100) os segura
 //     no estado inicial durante a espera.
@@ -64,8 +64,8 @@
 //   - Nível e descansos são a MESMA peça (`slot-mode`, `data-flip-morph`): ela não
 //     desliza, muda de LARGURA (as duas têm a mesma altura fixa, 37px), em três
 //     tempos: a cópia do conteúdo antigo (sem fundo nem borda, no body, por cima da
-//     caixa ainda no tamanho antigo) esmaece em 110 ms; a caixa vai à largura nova em
-//     230 ms; o conteúdo novo aparece em 150 ms. Antes a altura também animava (36,95
+//     caixa ainda no tamanho antigo) esmaece em DUR.tap; a caixa vai à largura nova em
+//     DUR.slide; o conteúdo novo aparece em DUR.tap. Antes a altura também animava (36,95
 //     para 36,6 px) e o conteúdo novo aparecia durante a mudança: os botões tremiam
 //     na vertical, reajustando em pequenos passos.
 //   - A coluna do histórico só desloca a página quando PRECISA (Character.module.css):
@@ -90,7 +90,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import useCharacterStore from '../store/characterStore';
 import { useData } from '../data/dataContext';
-import { reducedMotion } from '../motion';
+import { DUR, EASE, reducedMotion } from '../motion';
 import { deriveFromDb } from '../engine/resolve';
 import useTutorialStore from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
@@ -107,16 +107,16 @@ import styles from './Character.module.css';
 import PageLoading from '../components/common/PageLoading';
 import useWaiting from '../hooks/useWaiting';
 
-const MOVE = { duration: 280, easing: 'ease' };
-const APPEAR = { duration: 220, easing: 'ease-out' };
-const VANISH = { duration: 170, easing: 'ease-in' };
-const GROW = { duration: 240, easing: 'ease-out' };
+const MOVE = { duration: DUR.slide, easing: EASE };
+const APPEAR = { duration: DUR.enter, easing: 'ease-out' };
+const VANISH = { duration: DUR.exit, easing: 'ease-in' };
+const GROW = { duration: DUR.enter, easing: 'ease-out' };
 const SMALL = 'scale(0.82)';
-const SLIDE_WAIT = 100;
-const GROW_WAIT = 110;
-const MORPH_OUT = { duration: 110, easing: 'ease-out' };
-const MORPH_BOX = { duration: 230, easing: 'ease-in-out' };
-const MORPH_IN = { duration: 150, easing: 'ease-out' };
+const SLIDE_WAIT = DUR.tap;
+const GROW_WAIT = DUR.tap;
+const MORPH_OUT = { duration: DUR.tap, easing: 'ease-out' };
+const MORPH_BOX = { duration: DUR.slide, easing: 'ease-in-out' };
+const MORPH_IN = { duration: DUR.tap, easing: 'ease-out' };
 
 /** Onde estavam a página e cada pedaço marcado com `data-flip` (relativo à página). */
 function snapshot(page) {

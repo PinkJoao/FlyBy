@@ -28,6 +28,7 @@
 // -----------------------------------------------------------------------------
 
 import { useEffect, useEffectEvent } from 'react';
+import { DUR } from '../motion';
 
 const LOCK_PX = 10;
 const SWITCH_PX = 70;
@@ -58,9 +59,9 @@ export function useSwipeNav(ref, { onPrev, onNext, canPrev, canNext }) {
     let dx = 0;
 
     const reset = (animate) => {
-      el.style.transition = animate ? 'transform 0.2s ease' : '';
+      el.style.transition = animate ? 'transform var(--dur-slide) var(--ease)' : '';
       el.style.transform = '';
-      if (animate) setTimeout(() => (el.style.transition = ''), 220);
+      if (animate) setTimeout(() => (el.style.transition = ''), DUR.slide);
     };
 
     const onStart = (e) => {

@@ -120,6 +120,7 @@
 }
 
 .card {
+  composes: press from './Press.module.css';
   position: relative;
   display: block;
   width: 100%;
@@ -129,7 +130,7 @@
   background: var(--bg-soft);
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  transition: transform var(--dur-tap) ease, border-color var(--dur-tap) ease, box-shadow var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .card:not(.cardLoaded) {
@@ -159,7 +160,7 @@
   width: 100%;
   height: auto;
   opacity: 0;
-  transition: opacity 0.25s ease;
+  transition: opacity var(--dur-enter) ease;
 }
 
 .card:not(.cardLoaded) .cardImg {

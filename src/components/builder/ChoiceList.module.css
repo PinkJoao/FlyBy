@@ -132,6 +132,7 @@
 }
 
 .optionCard {
+  composes: press from '../common/Press.module.css';
   width: 100%;
   text-align: left;
   font: inherit;

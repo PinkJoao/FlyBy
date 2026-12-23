@@ -185,6 +185,7 @@
 }
 
 .portraitBox {
+  composes: press from '../../common/Press.module.css';
   flex: none;
   width: 96px;
   height: 96px;
@@ -326,6 +327,7 @@
 }
 
 .alignOption {
+  composes: press from '../../common/Press.module.css';
   width: 100%;
   text-align: left;
   font: inherit;
@@ -518,6 +520,7 @@
 }
 
 .kitCard {
+  composes: press from '../../common/Press.module.css';
   composes: card from '../../common/Card.module.css';
   display: block;
   width: 100%;

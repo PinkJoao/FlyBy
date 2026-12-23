@@ -58,6 +58,7 @@
 
 .tile {
   composes: card from '../common/Card.module.css';
+  composes: press from '../common/Press.module.css';
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -110,7 +111,7 @@ button.tileHead:hover {
   right: 12px;
   font-size: 10px;
   opacity: 0.75;
-  transition: transform 0.15s;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .tile.open .tileChevron {
@@ -203,6 +204,7 @@ button.tileHead:hover {
 }
 
 .alignBtn {
+  composes: press from '../common/Press.module.css';
   width: 100%;
   min-width: 0;
   max-width: 52px;
@@ -302,6 +304,7 @@ button.tileHead:hover {
 
 .ability {
   composes: card from '../common/Card.module.css';
+  composes: press from '../common/Press.module.css';
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -361,7 +364,7 @@ button.tileHead:hover {
   right: 7px;
   font-size: 9px;
   opacity: 0.75;
-  transition: transform 0.15s;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .ability.open .chevron {

@@ -57,7 +57,7 @@
   border-radius: 999px;
   background: var(--bg);
   box-sizing: border-box;
-  transition: background-color 180ms ease, border-color 180ms ease;
+  transition: background-color var(--dur-slide) var(--ease), border-color var(--dur-slide) var(--ease);
 }
 .knob {
   position: absolute;
@@ -68,7 +68,7 @@
   border-radius: 50%;
   background: var(--text-muted);
   transform: translate(0, -50%);
-  transition: transform 180ms cubic-bezier(0.3, 0.7, 0.4, 1), background-color 180ms ease;
+  transition: transform var(--dur-slide) var(--ease), background-color var(--dur-slide) var(--ease);
 }
 .on .track {
   border-color: var(--accent-border);

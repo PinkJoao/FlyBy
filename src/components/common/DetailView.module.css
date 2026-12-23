@@ -106,7 +106,7 @@
 .expandoChevron {
   font-size: var(--fs-label);
   opacity: 0.5;
-  transition: transform 0.15s;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .expandoOpen .expandoChevron {

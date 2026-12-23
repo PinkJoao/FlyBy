@@ -150,7 +150,7 @@ export function ScenesTab({ adventureId }) {
           const isNext = s === next;
           return (
             <li key={s.id} data-motion-key={s.id} className={`${roster.card} ${s.played ? styles.played : ''} ${isNext ? styles.next : ''}`}>
-              <button type="button" className={roster.cardMain} onClick={() => navigate(`/adventure/${adventureId}${prefix}/scene/${s.id}`)}>
+              <button type="button" className={roster.cardMain} data-press onClick={() => navigate(`/adventure/${adventureId}${prefix}/scene/${s.id}`)}>
                 <span className={roster.info}>
                   <span className={styles.titleRow}>
                     <span className={roster.name}>{i + 1}. {s.name || 'Untitled scene'}</span>
@@ -290,7 +290,7 @@ function useCreatures() {
 function CreatureRow({ name, sub, onOpen, menu, motionKey }) {
   return (
     <li className={roster.card} data-motion-key={motionKey}>
-      <button type="button" className={roster.cardMain} onClick={onOpen}>
+      <button type="button" className={roster.cardMain} data-press onClick={onOpen}>
         <span className={roster.avatar} aria-hidden="true">{(name || '?').charAt(0).toUpperCase()}</span>
         <span className={roster.info}>
           <span className={roster.name}>{name || 'Unnamed'}</span>

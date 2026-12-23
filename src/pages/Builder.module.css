@@ -90,6 +90,7 @@ button.guideBtnAlert {
 }
 
 .portrait {
+  composes: press from '../components/common/Press.module.css';
   width: 88px;
   height: 88px;
   flex: none;

@@ -104,7 +104,7 @@
   display: flex;
   align-items: flex-end;
   background: rgba(0, 0, 0, 0.45);
-  animation: sel-scrim-in 0.2s ease backwards;
+  animation: sel-scrim-in var(--dur-enter) ease backwards;
 }
 .detailSheet {
   display: flex;
@@ -115,13 +115,13 @@
   border-top: 1px solid var(--border);
   border-radius: 16px 16px 0 0;
   overflow: hidden;
-  animation: sel-sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: sel-sheet-in var(--dur-enter) var(--ease) backwards;
 }
 .detailClosing {
-  animation: sel-fade-out 0.16s ease-in forwards;
+  animation: sel-fade-out var(--dur-exit) ease-in forwards;
 }
 .detailClosing .detailSheet {
-  animation: sel-sheet-out 0.16s ease-in forwards;
+  animation: sel-sheet-out var(--dur-exit) ease-in forwards;
 }
 @keyframes sel-sheet-in {
   from {
@@ -189,7 +189,7 @@
   display: grid;
   grid-template-columns: 220px 1fr 320px;
   min-height: 0;
-  transition: grid-template-columns 0.22s ease;
+  transition: grid-template-columns var(--dur-slide) var(--ease);
 }
 .bodyNoPreview {
   grid-template-columns: 220px 1fr;
@@ -308,6 +308,7 @@
   height: 1px;
 }
 .card {
+  composes: press from '../components/common/Press.module.css';
   width: 100%;
   height: 100%;
   box-sizing: border-box;
@@ -323,7 +324,7 @@
   background: var(--bg-soft);
   color: inherit;
   font: inherit;
-  transition: border-color 0.12s ease;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 .card:hover {
   border-color: var(--accent-border);
@@ -478,7 +479,7 @@
     border-top: 1px solid var(--border);
     border-radius: 16px 16px 0 0;
     transform: translateY(100%);
-    transition: transform 0.25s ease;
+    transition: transform var(--dur-slide) var(--ease);
     z-index: 10;
   }
   .filtersOpen {

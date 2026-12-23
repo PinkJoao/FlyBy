@@ -250,6 +250,7 @@ export default function Home() {
         <button
           type="button"
           className={styles.cardMain}
+          data-press
           onClick={() => navigate(c.meta?.creating ? `/build/${c.id}/wizard` : `/build/${c.id}`)}
         >
           {c.meta.portrait ? (
@@ -400,7 +401,7 @@ export default function Home() {
               <ul className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
                 {!query && (
                   <li className={`${styles.card} ${styles.newCard}`}>
-                    <button type="button" className={styles.cardMain} onClick={createNew}>
+                    <button type="button" className={styles.cardMain} data-press onClick={createNew}>
                       <span className={`${styles.avatar} ${styles.newIcon}`} aria-hidden="true">
                         <Icon name="plus" />
                       </span>

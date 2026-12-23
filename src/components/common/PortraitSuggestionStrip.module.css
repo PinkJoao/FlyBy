@@ -68,9 +68,10 @@
 }
 
 .thumb {
+  composes: press from './Press.module.css';
   padding: 0;
   cursor: pointer;
-  transition: border-color 0.15s;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .thumb:hover {

@@ -22,9 +22,7 @@
 // -----------------------------------------------------------------------------
 
 import { useLayoutEffect, useRef } from 'react';
-import { reducedMotion } from '../motion';
-
-const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+import { DUR, EASE, reducedMotion } from '../motion';
 
 /** O mapa id -> topo de cada item, em relação ao topo da lista. */
 function positions(root) {
@@ -48,9 +46,9 @@ export default function useListMotion(ref) {
       const key = el.dataset.motionKey;
       if (prev.has(key)) {
         const dy = prev.get(key) - now.get(key);
-        if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 320, easing: EASE });
+        if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: DUR.slide, easing: EASE });
       } else if (prev.size > 0) {
-        el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+        el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: DUR.enter, easing: EASE });
       }
     }
   });

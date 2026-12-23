@@ -8,5 +8,5 @@
 .outer {
   overflow-x: visible;
   overflow-y: clip;
-  transition: height 0.26s ease;
+  transition: height var(--dur-slide) var(--ease);
 }

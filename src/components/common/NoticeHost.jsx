@@ -19,9 +19,10 @@ import { createPortal } from 'react-dom';
 import useNoticeStore from '../../store/noticeStore';
 import Icon from './Icon';
 import styles from './NoticeHost.module.css';
+import { DUR } from '../../motion';
 
 const NOTICE_MS = 4000;
-const EXIT_MS = 160;
+const EXIT_MS = DUR.exit;
 
 /** Um aviso, do aparecer ao sumir. */
 function Notice({ notice, onGone }) {

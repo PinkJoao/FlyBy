@@ -131,11 +131,12 @@
 }
 
 .card {
+  composes: press from '../components/common/Press.module.css';
   composes: card from '../components/common/Card.module.css';
   display: flex;
   align-items: stretch;
   overflow: hidden;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 .card:hover {
   border-color: var(--accent-border);

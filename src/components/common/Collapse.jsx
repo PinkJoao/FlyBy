@@ -21,10 +21,10 @@
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
-import { reducedMotion } from '../../motion';
+import { DUR, reducedMotion } from '../../motion';
 import styles from './Collapse.module.css';
 
-const MS = 220;
+const MS = DUR.slide;
 
 /**
  * O corpo animado de um card expansível.

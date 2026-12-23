@@ -53,6 +53,7 @@
 }
 
 .act {
+  composes: press from '../common/Press.module.css';
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -68,16 +69,12 @@
   background: color-mix(in srgb, var(--tone) 9%, var(--bg-soft));
   color: var(--text-h);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  transition: background var(--dur-tap) ease, border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .act:hover:not(:disabled) {
   border-color: var(--tone);
   background: color-mix(in srgb, var(--tone) 18%, var(--bg-soft));
-}
-
-.act:active:not(:disabled) {
-  transform: scale(0.98);
 }
 
 .act:disabled {

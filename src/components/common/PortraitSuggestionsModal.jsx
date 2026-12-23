@@ -65,7 +65,7 @@ import {
 } from '../../engine/portraitSuggestions';
 import { useBackLayer } from '../../hooks/useBack';
 import useMediaQuery from '../../hooks/useMediaQuery';
-import { reducedMotion } from '../../motion';
+import { DUR, reducedMotion } from '../../motion';
 import ErrorBoundary from './ErrorBoundary';
 import { openPortraitPreview } from './portraitPreview';
 import PortraitSearchLinks from './PortraitSearchLinks';
@@ -83,7 +83,7 @@ import { NARROW_QUERY } from '../../breakpoints';
 const PAGE_SIZE = 24;
 const RANK_LIMIT = 600;
 const SCROLL_SLACK = 32;
-const EXIT_MS = 160;
+const EXIT_MS = DUR.exit;
 const GENDER_GROUP = ['male', 'female', 'other'];
 const AGE_GROUP = ['young', 'adult', 'elder'];
 const ARMOR_GROUP = ['heavy-armor', 'medium-armor', 'light-armor', 'clothes'];

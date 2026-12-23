@@ -54,7 +54,7 @@
 
 .cardClickable {
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--dur-tap) ease, background-color var(--dur-tap) ease;
 }
 
 .cardClickable:hover {

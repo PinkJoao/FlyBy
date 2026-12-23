@@ -43,33 +43,33 @@
  * -------------------------------------------------------------------------- */
 
 .motion-next {
-  animation: motion-slide-next 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation: motion-slide-next var(--dur-slide) var(--ease) backwards;
 }
 
 .motion-prev {
-  animation: motion-slide-prev 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation: motion-slide-prev var(--dur-slide) var(--ease) backwards;
 }
 
 .motion-page {
-  animation: motion-fade 0.2s ease-out backwards;
+  animation: motion-fade var(--dur-enter) ease-out backwards;
 }
 
 .motion-pop {
-  animation: motion-pop 0.16s ease-out backwards;
+  animation: motion-pop var(--dur-enter) var(--ease) backwards;
 }
 
 .motion-rise {
-  animation: motion-rise 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation: motion-rise var(--dur-enter) var(--ease) backwards;
 }
 
 .motion-num-up {
   display: inline-block;
-  animation: motion-num-up 0.22s ease-out backwards;
+  animation: motion-num-up var(--dur-enter) ease-out backwards;
 }
 
 .motion-num-down {
   display: inline-block;
-  animation: motion-num-down 0.22s ease-out backwards;
+  animation: motion-num-down var(--dur-enter) ease-out backwards;
 }
 
 @keyframes motion-num-up {
@@ -122,7 +122,7 @@
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 0.24s;
+  animation-duration: var(--dur-slide);
 }
 ::view-transition-old(sel-head) {
   display: none;
@@ -131,8 +131,8 @@
   animation: none;
 }
 ::view-transition-group(sel-hero) {
-  animation-duration: 0.42s;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation-duration: var(--dur-big);
+  animation-timing-function: var(--ease);
   overflow: clip;
   border-radius: 14px;
 }
@@ -143,16 +143,16 @@
   object-position: 50% 0;
 }
 ::view-transition-old(sel-hero) {
-  animation: motion-vt-out 0.18s ease-out both;
+  animation: motion-vt-out var(--dur-exit) ease-out both;
 }
 ::view-transition-new(sel-hero) {
-  animation: motion-vt-in 0.3s ease-in 0.06s both;
+  animation: motion-vt-in var(--dur-enter) ease-in calc(var(--dur-tap) / 2) both;
 }
 ::view-transition-new(sel-strip) {
-  animation: motion-rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both;
+  animation: motion-rise var(--dur-big) var(--ease) calc(var(--dur-tap) / 2) both;
 }
 ::view-transition-old(sel-strip) {
-  animation: motion-vt-sink 0.2s ease-in both;
+  animation: motion-vt-sink var(--dur-exit) ease-in both;
 }
 
 @keyframes motion-vt-in {

@@ -72,7 +72,7 @@
   height: 100%;
   background: var(--accent);
   border-radius: 4px;
-  transition: width 0.25s ease;
+  transition: width var(--dur-slide) var(--ease);
 }
 .parts {
   width: 100%;
@@ -95,7 +95,7 @@
   transition: width var(--dur-slide) var(--ease);
 }
 .partDone {
-  animation: part-glow 0.9s var(--ease);
+  animation: part-glow calc(var(--dur-big) * 2) var(--ease);
 }
 @keyframes part-glow {
   0% {

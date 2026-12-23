@@ -67,6 +67,7 @@
 }
 
 .restBtn {
+  composes: press from '../components/common/Press.module.css';
   flex: none;
   height: 31px;
   padding: 0 var(--space-3);
@@ -197,6 +198,7 @@
 }
 
 .rollBtn {
+  composes: press from '../components/common/Press.module.css';
   appearance: none;
   display: inline-flex;
   flex-direction: column;
@@ -221,10 +223,6 @@
 .rollBtn:hover {
   border-color: var(--accent-border);
   color: var(--accent);
-}
-
-.rollBtn:active {
-  background: var(--accent-bg);
 }
 
 .rollLabel {

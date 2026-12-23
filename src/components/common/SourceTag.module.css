@@ -15,7 +15,7 @@
   cursor: pointer;
   text-decoration: underline dotted;
   text-underline-offset: 2px;
-  transition: opacity 0.12s, color 0.12s;
+  transition: opacity var(--dur-tap) ease, color var(--dur-tap) ease;
 }
 
 .tag:hover,

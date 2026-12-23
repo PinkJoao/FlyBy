@@ -834,7 +834,7 @@ export default function SelectorPanel({
                   <li key={item.id} data-item-id={item.id}>
                     {renderCardActions ? (
                       <div className={`${styles.card} ${styles.cardBox} ${showThumb ? styles.cardWithThumb : ''} ${stateCls}`} style={cardVars(shape)}>
-                        <button type="button" className={styles.cardInfo} {...info}>
+                        <button type="button" className={styles.cardInfo} {...info} data-press>
                           {body}
                         </button>
                         <div className={styles.cardActions}>{renderCardActions(item.raw)}</div>

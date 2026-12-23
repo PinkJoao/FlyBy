@@ -35,11 +35,10 @@
 // -----------------------------------------------------------------------------
 
 import { useLayoutEffect, useRef } from 'react';
-import { reducedMotion } from '../../motion';
+import { DUR, EASE, reducedMotion } from '../../motion';
 import styles from './TabPanel.module.css';
 
-const DURATION = 240;
-const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+const DURATION = DUR.slide;
 const SLIDE_PX = 28;
 const DEPTH = 4;
 

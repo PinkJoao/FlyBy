@@ -51,7 +51,7 @@ const SPEED_LABEL = { walk: 'Walk', fly: 'Fly', swim: 'Swim', climb: 'Climb', bu
 export function RollTile({ value, label, onRoll, title, flip }) {
   return (
     <div className={sheet.tile} data-flip={flip} data-flip-scale="">
-      <RollButton className={sheet.tileHead} title={title} onRoll={onRoll}>
+      <RollButton className={sheet.tileHead} press title={title} onRoll={onRoll}>
         <span className={`${sheet.tileChevron} ${styles.icon}`}><Icon name="dice" /></span>
         <span className={sheet.value}>{value}</span>
         <span className={sheet.label}>{label}</span>
@@ -65,7 +65,7 @@ export function ExpandTile({ value, label, note, changed, flip, title, children 
   const [open, setOpen] = useState(false);
   return (
     <div className={open ? `${sheet.tile} ${sheet.open}` : sheet.tile} data-flip={flip} data-flip-scale="">
-      <button type="button" className={sheet.tileHead} onClick={() => setOpen((v) => !v)} aria-expanded={open} title={title}>
+      <button type="button" className={sheet.tileHead} data-press onClick={() => setOpen((v) => !v)} aria-expanded={open} title={title}>
         <span className={sheet.tileChevron}><Icon name="chevron" /></span>
         <span className={changed ? `${sheet.value} ${styles.changed}` : sheet.value}>{value}</span>
         <span className={sheet.label}>{label}</span>

@@ -84,7 +84,7 @@ export default function Chip({
     return (
       <span className={cls} title={title}>
         {onClick ? (
-          <button type="button" className={styles.labelBtn} onClick={onClick} disabled={disabled}>
+          <button type="button" className={styles.labelBtn} onClick={onClick} disabled={disabled} data-press>
             {body}
           </button>
         ) : (

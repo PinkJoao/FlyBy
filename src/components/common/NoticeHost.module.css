@@ -35,7 +35,7 @@
   color: var(--text-h);
   font-size: var(--fs-body);
   line-height: 1.35;
-  transition: opacity 0.16s ease-in;
+  transition: opacity var(--dur-exit) ease-in;
 }
 
 .icon {

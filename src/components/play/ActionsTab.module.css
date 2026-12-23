@@ -34,6 +34,7 @@
 }
 
 .card {
+  composes: press from '../common/Press.module.css';
   appearance: none;
   display: flex;
   flex-direction: column;
@@ -48,7 +49,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, opacity 0.15s;
+  transition: border-color var(--dur-tap) ease, opacity var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .card:hover {
@@ -96,7 +97,7 @@
 
 .chev {
   display: inline-flex;
-  transition: transform 0.2s;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .chevOpen {

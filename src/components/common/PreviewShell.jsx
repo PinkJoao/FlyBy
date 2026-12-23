@@ -53,7 +53,7 @@ export default function PreviewShell({ kicker, source, title, titleId, onClose, 
     const frame = sheet ? root.current?.parentElement : null;
     if (!frame || (!dragY && !frame.style.transform)) return;
     frame.style.transform = dragY ? `translateY(${dragY}px)` : '';
-    frame.style.transition = dragY ? 'none' : 'transform 0.2s ease';
+    frame.style.transition = dragY ? 'none' : 'transform var(--dur-slide) var(--ease)';
     if (!dragY) frame.addEventListener('transitionend', () => { frame.style.transition = ''; }, { once: true });
   }, [dragY, sheet]);
 

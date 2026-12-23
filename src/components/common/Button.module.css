@@ -19,6 +19,7 @@
  * -------------------------------------------------------------------------- */
 
 .btn {
+  composes: press from './Press.module.css';
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -35,7 +36,7 @@
   background: var(--bg);
   color: var(--text-h);
   cursor: pointer;
-  transition: border-color 0.12s ease, filter 0.12s ease, background-color 0.12s ease;
+  transition: border-color var(--dur-tap) ease, filter var(--dur-tap) ease, background-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .btn:focus-visible {
@@ -101,6 +102,10 @@
   font-size: var(--fs-meta);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.btn.link:active:not(:disabled) {
+  scale: none;
 }
 
 .link:hover:not(:disabled) {

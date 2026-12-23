@@ -1,20 +1,24 @@
 // =============================================================================
-// cssClasses.test: toda classe usada no código existe no CSS Module
+// cssClasses.test: toda classe usada no código existe no CSS Module, e o CSS serve a todo navegador
 // =============================================================================
 // O QUE FAZ
 //   Uma classe de CSS Module que não existe não dá erro: vira `undefined` e o
 //   elemento sai sem estilo. Foi assim que a faixa de círculos das magias do jogo e o
 //   "Buy" do carrinho da loja ficaram botões nativos quando o CSS deles saiu numa
 //   limpeza (DDL-0317). Aqui cada `styles.x` de cada arquivo é procurado no
-//   `.module.css` importado.
+//   `.module.css` importado. Confere também o que some num navegador: o prefixo escrito à mão e a animação de rolagem
+//   sem `@supports` (DDL-0425).
 //
 // FUNÇÕES
 //   walk(dir, ends): os arquivos de uma pasta com uma das terminações.
 //   missingClasses(file): as classes usadas no arquivo que o CSS não tem.
+//   withoutSupports(css): o CSS sem os blocos `@supports`.
 //
 // DECISÕES E ARMADILHAS
 //   - Só o acesso direto (`styles.nome`) é conferido; o dinâmico (`styles[x]`) não dá
 //     para ler do texto.
+//   - O `-webkit-backdrop-filter` escrito depois do padrão fazia o build guardar só o prefixado, que o Chrome e o
+//     Firefox não aceitam (o desfoque da barra de abas sumiu); o build põe o prefixo sozinho.
 //   - O nome do import no próprio caminho ('./econ.module.css') não é uso.
 // -----------------------------------------------------------------------------
 
@@ -48,6 +52,17 @@ function missingClasses(file) {
   return [...new Set(out)];
 }
 
+/** O CSS sem os blocos `@supports`. */
+function withoutSupports(css) {
+  let out = css;
+  for (let at = out.indexOf('@supports'); at >= 0; at = out.indexOf('@supports')) {
+    let end = out.indexOf('{', at) + 1;
+    for (let depth = 1; depth > 0 && end < out.length; end += 1) depth += { '{': 1, '}': -1 }[out[end]] ?? 0;
+    out = out.slice(0, at) + out.slice(end);
+  }
+  return out;
+}
+
 describe('classes de CSS Module', () => {
   it('toda classe usada existe no CSS', () => {
     const problems = walk(ROOT, ['.jsx', '.js'])
@@ -55,5 +70,17 @@ describe('classes de CSS Module', () => {
       .map((f) => [path.relative(ROOT, f), missingClasses(f)])
       .filter(([, list]) => list.length);
     expect(problems).toEqual([]);
+  });
+});
+
+describe('CSS em todo navegador', () => {
+  const sheets = walk(ROOT, ['.css']).map((f) => [path.relative(ROOT, f), readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')]);
+
+  it('ninguém escreve o prefixo do backdrop-filter à mão', () => {
+    expect(sheets.filter(([, css]) => css.includes('-webkit-backdrop-filter')).map(([f]) => f)).toEqual([]);
+  });
+
+  it('a animação ligada à rolagem fica dentro de um @supports', () => {
+    expect(sheets.filter(([, css]) => withoutSupports(css).includes('animation-timeline:')).map(([f]) => f)).toEqual([]);
   });
 });

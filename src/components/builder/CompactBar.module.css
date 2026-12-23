@@ -60,7 +60,6 @@
   padding: 0 var(--bar-bleed, 24px);
   background: color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
   transform: translateY(-100%);
   opacity: 0;

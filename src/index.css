@@ -67,7 +67,7 @@
  *   - Borda dura x esmaecido (DDL-0419): a linha fica onde DELIMITA (a moldura de um card, a borda de uma janela, a
  *     divisória entre zonas lado a lado); onde o conteúdo só PASSA por baixo de um topo ou some no fim de uma caixa que
  *     rola, o corte vira esmaecido (.fade-scroll na caixa). Sem linha do tempo de rolagem (Firefox) a caixa só não
- *     esmaece. A U1 acusa a caixa que rola sem máscara ("caixa sem esmaecido", testing/ui/lint.js).
+ *     esmaece: por isso a animação fica no @supports; solta, ela parava no fim e o topo ficava sempre apagado (DDL-0425). A U1 acusa a caixa que rola sem máscara ("caixa sem esmaecido", testing/ui/lint.js).
  *   - A máscara não vai numa caixa com algo preso (sticky) dentro dela: ele esmaeceria junto. O topo que precisa ficar
  *     à vista sai da caixa que rola (o cabeçalho dos filtros do seletor, o do histórico do mestre) e só a lista rola;
  *     a barra do combate presa ao pé do histórico do jogador fica, e a caixa dele usa só o -top.
@@ -368,15 +368,20 @@ svg.icon {
 .fade-scroll-top {
   -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
   mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
-  animation: fade-scroll-in linear both, fade-scroll-out linear both;
-  animation-timeline: scroll(self), scroll(self);
-  animation-range: 0px 24px, calc(100% - 24px) 100%;
 }
 
-.fade-scroll-top {
-  animation: fade-scroll-in linear both;
-  animation-timeline: scroll(self);
-  animation-range: 0px 24px;
+@supports (animation-timeline: scroll()) {
+  .fade-scroll {
+    animation: fade-scroll-in linear both, fade-scroll-out linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0px 24px, calc(100% - 24px) 100%;
+  }
+
+  .fade-scroll-top {
+    animation: fade-scroll-in linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0px 24px;
+  }
 }
 
 @property --fade-top {

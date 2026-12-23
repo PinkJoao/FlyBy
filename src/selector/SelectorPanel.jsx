@@ -241,6 +241,7 @@ export default function SelectorPanel({
   useBackLayer(showFilters, () => setShowFilters(false));
   useBackLayer(!!detailItem, () => setDetailItem(null));
   const dragStart = useRef(null);
+  const dragBy = useRef(0);
   const dragged = useRef(false);
 
   const phone = useMediaQuery(PHONE_QUERY);
@@ -263,20 +264,21 @@ export default function SelectorPanel({
 
   const onGrabStart = (e) => {
     dragStart.current = e.clientY;
+    dragBy.current = 0;
     dragged.current = false;
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onGrabMove = (e) => {
     if (dragStart.current == null) return;
     const dy = Math.max(0, e.clientY - dragStart.current);
+    dragBy.current = dy;
     if (dy > 4) dragged.current = true;
     setDragY(dy);
   };
   const onGrabEnd = () => {
     if (dragStart.current == null) return;
-    const dy = dragY;
     dragStart.current = null;
-    if (dy > DRAWER_CLOSE_PX) closeFilters();
+    if (dragBy.current > DRAWER_CLOSE_PX) closeFilters();
     else setDragY(0);
   };
   const onGrabClick = () => {

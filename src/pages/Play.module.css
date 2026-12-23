@@ -211,7 +211,6 @@
   font: inherit;
   line-height: 1.15;
   user-select: none;
-  -webkit-user-select: none;
   touch-action: manipulation;
 }
 

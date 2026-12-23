@@ -1,0 +1,209 @@
+// =============================================================================
+// invite: o convite e a resposta de uma sessão, curtos o bastante para um QR
+// =============================================================================
+// O QUE FAZ
+//   A oferta (ou a resposta) de um canal de dados WebRTC é um texto de uns 700 caracteres, quase todo fixo. Aqui
+//   ficam só as partes que mudam (a credencial, a impressão digital, os endereços) num bloco de bytes escrito em
+//   base64url, e o texto inteiro é refeito do outro lado.
+//
+// FUNÇÕES
+//   packInvite({ type, sdp, id }): o código curto de uma oferta ou resposta; `id` liga a resposta ao convite dela.
+//   unpackInvite(code): { type, sdp, id }; lança InviteError se o código não serve.
+//   newInviteId(): um id aleatório de 32 bits.
+//   candidateKinds(sdp): quantos endereços de cada tipo o aparelho ofereceu ("name" é o `.local`), para o relatório.
+//   InviteError: o erro com a frase que a tela mostra.
+//   Por dentro: field(sdp, re, what), candidatesOf(sdp), addressBytes(address), addressText(kind, bytes),
+//     toCode(bytes), fromCode(code), sdpOf(parts), writer(), reader(bytes).
+//
+// DECISÕES E ARMADILHAS
+//   - O código leva a impressão digital do certificado: quem o leu na mesa liga com aquele aparelho e nenhum outro.
+//   - Só UDP e só endereços diretos (`host` e `srflx`): o TCP não ajuda na mesma rede e dobraria o QR.
+//   - O navegador esconde o IP local atrás de um nome `<uuid>.local`: vira os 16 bytes do uuid.
+//   - A prioridade dos endereços é refeita pela ordem em que vieram: só a ordem importa para o ICE.
+//   - O código vem de fora (câmera, texto colado): todo tamanho é conferido antes de ler, e o que vai para o SDP
+//     é conferido por caractere, para uma credencial não carregar uma linha a mais.
+// -----------------------------------------------------------------------------
+
+const VERSION = 1;
+const PREFIX = 'FB';
+const TYPES = ['offer', 'answer'];
+const KINDS = ['name', 'ip4', 'ip6'];
+const TYPS = ['host', 'srflx'];
+const MAX_CANDIDATES = 6;
+const ICE_TEXT = /^[A-Za-z0-9+/]+$/;
+const MID_TEXT = /^[A-Za-z0-9]{1,16}$/;
+
+/** Um código que não serve, com a frase para a tela. */
+export class InviteError extends Error {}
+
+/** Um id aleatório de 32 bits. */
+export function newInviteId() {
+  return crypto.getRandomValues(new Uint32Array(1))[0];
+}
+
+/** Um campo do SDP, ou o erro dizendo qual faltou. */
+function field(sdp, re, what) {
+  const m = sdp.match(re);
+  if (!m) throw new InviteError(`This browser gave an incomplete connection (${what}).`);
+  return m[1].trim();
+}
+
+/** Os bytes de um endereço e o tipo dele, ou null se não é um que o código leva. */
+function addressBytes(address) {
+  const name = address.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.local$/i);
+  if (name) return { kind: 'name', bytes: name[1].replaceAll('-', '').match(/../g).map((h) => parseInt(h, 16)) };
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(address)) {
+    const bytes = address.split('.').map(Number);
+    return bytes.every((b) => b < 256) ? { kind: 'ip4', bytes } : null;
+  }
+  if (!/^[0-9a-f:]+$/i.test(address) || !address.includes(':')) return null;
+  const [head, tail] = address.split('::');
+  const a = head ? head.split(':') : [];
+  const b = tail ? tail.split(':') : [];
+  const groups = address.includes('::') ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b] : a;
+  if (groups.length !== 8) return null;
+  return { kind: 'ip6', bytes: groups.flatMap((g) => [parseInt(g, 16) >> 8, parseInt(g, 16) & 255]) };
+}
+
+/** O endereço de volta ao texto do SDP. */
+function addressText(kind, bytes) {
+  if (kind === 'ip4') return bytes.join('.');
+  const hex = bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (kind === 'ip6') return hex.match(/.{4}/g).join(':');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}.local`;
+}
+
+/** Os endereços UDP diretos do SDP, na ordem de prioridade. */
+function candidatesOf(sdp) {
+  const found = [];
+  for (const m of sdp.matchAll(/^a=candidate:\S+ 1 (\S+) (\d+) (\S+) (\d+) typ (\S+)/gm)) {
+    const address = addressBytes(m[3]);
+    if (m[1].toLowerCase() !== 'udp' || !TYPS.includes(m[5]) || !address) continue;
+    found.push({ ...address, port: Number(m[4]), typ: m[5], priority: Number(m[2]) });
+  }
+  return found.sort((x, y) => y.priority - x.priority).slice(0, MAX_CANDIDATES);
+}
+
+/** Quantos endereços de cada tipo o aparelho ofereceu. */
+export function candidateKinds(sdp) {
+  const out = {};
+  for (const c of candidatesOf(sdp)) out[c.kind] = (out[c.kind] ?? 0) + 1;
+  return out;
+}
+
+/** Bytes em base64url, com o prefixo do app. */
+function toCode(bytes) {
+  return PREFIX + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+/** O código de volta aos bytes. */
+function fromCode(code) {
+  const text = String(code ?? '').replace(/\s+/g, '');
+  if (!text.startsWith(PREFIX) || text.length > 600) throw new InviteError('This is not a FlyBy session code.');
+  try {
+    return [...atob(text.slice(PREFIX.length).replaceAll('-', '+').replaceAll('_', '/'))].map((c) => c.charCodeAt(0));
+  } catch {
+    throw new InviteError('This code is damaged. Copy or scan it again.');
+  }
+}
+
+/** Escreve bytes, números e textos curtos em sequência. */
+function writer() {
+  const out = [];
+  return {
+    out,
+    byte: (n) => out.push(n & 255),
+    bytes: (list) => out.push(...list),
+    text: (s) => out.push(s.length, ...[...s].map((c) => c.charCodeAt(0))),
+  };
+}
+
+/** Lê o que o writer escreveu, com o erro de código cortado. */
+function reader(bytes) {
+  let at = 0;
+  const take = (n) => {
+    if (at + n > bytes.length) throw new InviteError('This code is incomplete. Copy or scan it again.');
+    at += n;
+    return bytes.slice(at - n, at);
+  };
+  return { take, byte: () => take(1)[0], text: () => String.fromCharCode(...take(take(1)[0])), done: () => at === bytes.length };
+}
+
+/**
+ * O código curto de uma oferta ou de uma resposta.
+ * @param {{ type: 'offer'|'answer', sdp: string, id: number }} opts
+ */
+export function packInvite({ type, sdp, id }) {
+  const w = writer();
+  w.byte(VERSION);
+  w.byte(TYPES.indexOf(type));
+  w.bytes([id >>> 24, id >>> 16, id >>> 8, id].map((n) => n & 255));
+  w.text(field(sdp, /^a=mid:(.+)$/m, 'media id'));
+  w.text(field(sdp, /^a=ice-ufrag:(.+)$/m, 'credential'));
+  w.text(field(sdp, /^a=ice-pwd:(.+)$/m, 'credential'));
+  const print = field(sdp, /^a=fingerprint:sha-256 (.+)$/im, 'fingerprint').split(':').map((h) => parseInt(h, 16));
+  if (print.length !== 32) throw new InviteError('This browser gave an incomplete connection (fingerprint).');
+  w.bytes(print);
+  const candidates = candidatesOf(sdp);
+  if (!candidates.length) throw new InviteError('This device has no network address to share. Check the Wi-Fi.');
+  w.byte(candidates.length);
+  for (const c of candidates) {
+    w.byte(KINDS.indexOf(c.kind) | (TYPS.indexOf(c.typ) << 4));
+    w.bytes(c.bytes);
+    w.bytes([c.port >> 8, c.port & 255]);
+  }
+  return toCode(w.out);
+}
+
+/** O SDP inteiro a partir das partes. */
+function sdpOf({ type, mid, ufrag, pwd, print, candidates }) {
+  return [
+    'v=0',
+    'o=- 1 2 IN IP4 127.0.0.1',
+    's=-',
+    't=0 0',
+    `a=group:BUNDLE ${mid}`,
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+    'c=IN IP4 0.0.0.0',
+    ...candidates.map((c, i) => `a=candidate:${i + 1} 1 udp ${2113937151 - i * 256} ${c.address} ${c.port} typ ${c.typ}${c.typ === 'srflx' ? ' raddr 0.0.0.0 rport 0' : ''}`),
+    `a=ice-ufrag:${ufrag}`,
+    `a=ice-pwd:${pwd}`,
+    `a=fingerprint:sha-256 ${print.map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(':')}`,
+    `a=setup:${type === 'offer' ? 'actpass' : 'active'}`,
+    `a=mid:${mid}`,
+    'a=sctp-port:5000',
+    'a=max-message-size:262144',
+    '',
+  ].join('\r\n');
+}
+
+/**
+ * O código de volta à oferta ou à resposta.
+ * @param {string} code
+ * @returns {{ type: 'offer'|'answer', sdp: string, id: number }}
+ */
+export function unpackInvite(code) {
+  const r = reader(fromCode(code));
+  if (r.byte() !== VERSION) throw new InviteError('The two devices have different versions of FlyBy. Update both and try again.');
+  const type = TYPES[r.byte()];
+  const id = r.take(4).reduce((n, b) => n * 256 + b, 0);
+  const mid = r.text();
+  const ufrag = r.text();
+  const pwd = r.text();
+  const print = r.take(32);
+  const count = r.byte();
+  const damaged = new InviteError('This code is damaged. Copy or scan it again.');
+  if (!type || !MID_TEXT.test(mid) || !ICE_TEXT.test(ufrag) || !ICE_TEXT.test(pwd) || count < 1 || count > MAX_CANDIDATES) throw damaged;
+  const candidates = [];
+  for (let i = 0; i < count; i += 1) {
+    const head = r.byte();
+    const kind = KINDS[head & 15];
+    const typ = TYPS[head >> 4];
+    if (!kind || !typ) throw damaged;
+    const address = addressText(kind, r.take(kind === 'ip4' ? 4 : 16));
+    const [hi, lo] = r.take(2);
+    candidates.push({ address, typ, port: hi * 256 + lo });
+  }
+  if (!r.done()) throw damaged;
+  return { type, id, sdp: sdpOf({ type, mid, ufrag, pwd, print, candidates }) };
+}

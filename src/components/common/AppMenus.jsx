@@ -30,7 +30,8 @@
 //     que vier PRIMEIRO; o padrão do plano é 500 ações ou 30 dias (DDL-0108).
 //   - "Features in development" liga o que ainda não foi publicado; o play mode saiu dele no lançamento
 //     (DDL-0283) e as opções do jogo (dados, sons, munição, histórico) ficam sempre. Com ele ligado aparecem
-//     "Load test characters" e "Remove test characters" (DDL-0218, src/dev).
+//     "Load test characters" e "Remove test characters" (DDL-0218, src/dev) e "Session test" (a tela da fase R0 da sessão
+//     conectada, DDL-0423).
 //   - Update e o link da mesa só existem com fonte por URL: o SRD embutido não tem
 //     o que re-baixar nem endereço a passar.
 //   - A Character Guidance aparece duas vezes, de propósito: em Settings é o
@@ -38,6 +39,7 @@
 //     personagem aberto (`meta.guided`). Os subtítulos dizem qual é qual.
 // -----------------------------------------------------------------------------
 
+import { useNavigate } from 'react-router-dom';
 import MenuList from './MenuList';
 import useSettingsStore from '../../store/settingsStore';
 import useTutorialStore from '../../store/tutorialStore';
@@ -74,6 +76,7 @@ async function onRemoveTestCharacters() {
 }
 
 export function SettingsMenu({ onReplayTutorials }) {
+  const navigate = useNavigate();
   const theme = useSettingsStore((s) => s.theme);
   const setTheme = useSettingsStore((s) => s.setTheme);
   const { source, chooseSource, updateData, copySetupLink } = useGameData();
@@ -159,7 +162,7 @@ export function SettingsMenu({ onReplayTutorials }) {
         { heading: 'Experimental' },
         {
           label: 'Features in development',
-          sub: 'Tools that are still being built; today, the SRD test characters and Adventures (the game master side)',
+          sub: 'Tools that are still being built; today, the SRD test characters, Adventures (the game master side) and the session test',
           checked: experimental,
           toggle: true,
           keepOpen: true,
@@ -169,6 +172,7 @@ export function SettingsMenu({ onReplayTutorials }) {
           ? [
               { label: 'Load test characters', sub: 'The SRD model characters of every class, at levels 3, 11 and 20', onClick: onLoadTestCharacters },
               { label: 'Remove test characters', sub: 'Deletes only the model characters from this device', onClick: onRemoveTestCharacters },
+              { label: 'Session test', sub: 'Connect two devices on the same Wi-Fi and measure the connection', onClick: () => navigate('/session-test') },
             ]
           : []),
       ]}

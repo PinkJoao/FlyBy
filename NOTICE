@@ -264,7 +264,18 @@ original path. They are a separate work aggregated with this project and do not
 change the license of its source code.
 
 
-7. Not affiliated
+7. QR code libraries (MIT and Apache-2.0)
+-----------------------------------------
+
+uqr (https://github.com/unjs/uqr) draws the QR codes, under the MIT License, whose
+text is in section 2: Copyright (c) Project Nayuki; Copyright (c) 2023 Anthony Fu.
+
+jsQR (https://github.com/cozmo/jsQR) reads them, under the Apache License, Version
+2.0, available at https://www.apache.org/licenses/LICENSE-2.0. It is included
+unmodified.
+
+
+8. Not affiliated
 -----------------
 
 FlyBy is an unofficial fan-made tool. It is not affiliated with, endorsed,

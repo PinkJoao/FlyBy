@@ -21,7 +21,8 @@
 
 import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { alert, ask } from '../components/common/dialog';
+import { ask, problem } from '../components/common/dialog';
+import { importProblem } from '../problems';
 import { withWaiting } from '../components/common/waiting';
 import { adventureHasHistory, exportAdventure, importAdventure } from '../data/adventureRepo';
 import useAdventureStore from '../store/adventureStore';
@@ -61,16 +62,22 @@ export default function useAdventureImport() {
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file) return;
+      let raw = null;
+      try {
+        raw = JSON.parse(await file.text());
+      } catch {
+        raw = null;
+      }
       try {
         const adventure = await withWaiting('Importing adventure', async () => {
-          const made = await importAdventure(JSON.parse(await file.text()));
+          const made = await importAdventure(raw);
           await reload();
           return made;
         });
         navigate(`/adventure/${adventure.id}`);
       } catch (err) {
         console.error('Failed to import adventure', err);
-        await alert({ title: 'Import failed', message: 'That file is not a FlyBy adventure file.' });
+        await problem(importProblem(raw, 'adventure', err));
       }
     },
     [navigate, reload],

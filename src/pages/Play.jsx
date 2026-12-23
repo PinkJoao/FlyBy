@@ -317,7 +317,8 @@ import { CombatDock, CombatFloat, RoundBadge } from '../components/play/CombatCo
 import PlayHistory from '../components/play/PlayHistory';
 import RevertFormButton from '../components/play/RevertFormButton';
 import Icon from '../components/common/Icon';
-import { alert, ask, confirm } from '../components/common/dialog';
+import { alert, ask, confirm, problem } from '../components/common/dialog';
+import { missingCreature, rollProblem } from '../problems';
 import useTutorialStore, { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import { ABILITY_FULL } from '../components/builder/labels';
@@ -570,7 +571,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     try {
       event = build(options);
     } catch (e) {
-      await alert({ title: 'Could not roll', message: String(e?.message ?? e) });
+      await problem(rollProblem(e));
       return;
     }
     const riders = riderSpendOps(options.applied, catalog);
@@ -826,9 +827,10 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     }
     if (p.form) {
       return async () => {
-        const creature = (await bestiary.load()).find((c) => c.name === p.form);
+        const all = await bestiary.load();
+        const creature = all.find((c) => c.name === p.form);
         if (creature) showDetailPopup({ entity: creatureEntity, raw: creature, db });
-        else alert({ title: event.label, message: 'The creature of this form is not in the configured source.' });
+        else alert({ title: event.label, message: missingCreature(all) });
       };
     }
     const added = event.kind === 'modifier' ? (event.ops ?? []).find((o) => o.op === 'modifier' && o.add)?.add : null;
@@ -900,7 +902,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       event = activityEvent({ catalog, state, action, activity, options: { ...options, applied, only, noCost, free: !!extra.free, critical: options.critical || !!extra.critical } });
       if (weaponOps.length) event = { ...event, ops: [...event.ops, ...weaponOps] };
     } catch (e) {
-      await alert({ title: 'Could not use it', message: String(e?.message ?? e) });
+      await problem(rollProblem(e, 'Nothing was used'));
       return;
     }
     record(event, extra.free ? null : costOfActivation(activity.activation?.type));
@@ -1400,9 +1402,10 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
   /** O companheiro de uma feature de classe (Steel Defender, Primal Companion): escolhe a criatura e invoca. */
   const summonFromFeature = async (feature) => {
-    const list = featureSummons(await bestiary.load(), feature.name, feature.source);
+    const all = await bestiary.load();
+    const list = featureSummons(all, feature.name, feature.source);
     if (!list.length) {
-      await alert({ title: feature.name, message: 'The creature is not in the bestiary of this data source.' });
+      await alert({ title: feature.name, message: missingCreature(all) });
       return;
     }
     let creature = list[0];
@@ -1444,7 +1447,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     const list = await bestiary.load();
     const creature = list.find((m) => m.name === pick.name && m.source === pick.source) ?? list.find((m) => m.name === pick.name);
     if (!creature) {
-      await alert({ title: pick.name, message: 'This form is not in the bestiary of this data source.' });
+      await alert({ title: pick.name, message: missingCreature(list) });
       return;
     }
     const ws = (character.classes ?? []).map((c) => wildShapeOf(db, c)).find(Boolean);
@@ -1623,7 +1626,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     try {
       event = itemUseEvent({ catalog, state, character, entry, options: { applyHeal } });
     } catch (e) {
-      await alert({ title: 'Could not use it', message: String(e?.message ?? e) });
+      await problem(rollProblem(e, 'Nothing was used'));
       return;
     }
     record(event, itemCostOf(entry.raw));

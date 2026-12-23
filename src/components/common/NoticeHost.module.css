@@ -1,0 +1,48 @@
+/* =============================================================================
+ * NoticeHost.module.css: o aviso curto no pé da tela
+ * =============================================================================
+ * O QUE FAZ
+ *   A posição e a caixa do aviso (NoticeHost.jsx), no desenho do aviso de rolagem do jogo (Play.module.css .toast).
+ *
+ * CLASSES
+ *   .host: a faixa do pé, sem receber toque; .notice: o aviso; .icon: a marca; .leaving: a saída.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Soma --dock-h (a barra de abas presa ao pé) e a área de gestos do celular, como o aviso de rolagem.
+ *   - z-index: acima dos diálogos (1000), dos menus (1100) e do visor de imagem (1200), abaixo da versão nova (1300).
+ * -------------------------------------------------------------------------- */
+
+.host {
+  position: fixed;
+  inset: auto 0 calc(18px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+  z-index: 1250;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 440px;
+  padding: 10px 16px;
+  border-radius: 22px;
+  border: 1px solid var(--accent-border);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  color: var(--text-h);
+  font-size: var(--fs-body);
+  line-height: 1.35;
+  transition: opacity 0.16s ease-in;
+}
+
+.icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.leaving {
+  opacity: 0;
+}

@@ -5,11 +5,11 @@
 //   Os itens no mesmo visual do dropdown do MenuButton, para os submenus que
 //   abrem numa janelinha (dialog.js, `menu()`). Itens:
 //     { heading }: um título de grupo;
-//     { label, sub?, onClick?, href?, disabled?, danger?, checked?, keepOpen?, busyLabel? }:
+//     { label, sub?, onClick?, href?, disabled?, danger?, checked?, keepOpen?, busyLabel?, onProblem? }:
 //       uma ação. `checked` (true ou false) faz dela uma opção de escolha única,
 //       com a marca redonda; com `toggle`, um liga/desliga de marca quadrada;
 //       `keepOpen` não fecha o diálogo ao tocar; com `busyLabel` a ação demora: o item
-//       fica com o anel e esse rótulo, e a janela fecha quando ela termina (DDL-0429).
+//       fica com o anel e esse rótulo, e a janela fecha quando ela termina (DDL-0429); se falhar, fecha e chama `onProblem(erro)`.
 //
 // FUNÇÕES
 //   MenuList({ items }): a lista.
@@ -44,9 +44,13 @@ export default function MenuList({ items }) {
     setBusy(i);
     try {
       await runShown(item.onClick);
-    } finally {
+    } catch (e) {
       close();
+      if (!item.onProblem) throw e;
+      item.onProblem(e);
+      return;
     }
+    close();
   };
   return (
     <div className={styles.list} role="menu">

@@ -64,7 +64,7 @@ import MenuButton from '../components/common/MenuButton';
 import { openGlossary } from '../store/glossaryStore';
 import { FEEDBACK_URL } from '../feedback';
 import useTutorialStore, { seedTutorials } from '../store/tutorialStore';
-import { confirm, ask, menu } from '../components/common/dialog';
+import { confirm, ask, menu, problem } from '../components/common/dialog';
 import { isSamsungInternet, isStandalone, chromeIntentUrl } from '../installHint';
 import { SettingsMenu } from '../components/common/AppMenus';
 import styles from './Home.module.css';
@@ -78,6 +78,7 @@ import useAdventureImport from '../hooks/useAdventureImport';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import PageLoading from '../components/common/PageLoading';
 import useWaiting from '../hooks/useWaiting';
+import { foundryProblem } from '../problems';
 import { withWaiting } from '../components/common/waiting';
 import { portraitIcon } from '../components/common/portraitIcon';
 
@@ -163,10 +164,17 @@ export default function Home() {
 
 
   const handleExport = async (character) => {
-    const actor = await withWaiting('Exporting character', async () => {
-      await loadFoundryMechanics();
-      return assembleFoundryActor(character, db);
-    });
+    let actor;
+    try {
+      actor = await withWaiting('Exporting character', async () => {
+        await loadFoundryMechanics();
+        return assembleFoundryActor(character, db);
+      });
+    } catch (e) {
+      console.error('Failed to export the character', e);
+      await problem(foundryProblem(e));
+      return;
+    }
     const blob = new Blob([JSON.stringify(actor, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

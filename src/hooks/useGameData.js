@@ -15,6 +15,8 @@
 //     embutido não tem o que re-baixar nem endereço a passar).
 //   - O campo aceita o endereço, um link do GitHub ou um link de configuração colado, e o testa
 //     antes de gravar (resolveSourceInput); a falha pergunta, não bloqueia.
+//   - O link copiado avisa no pé da tela; o que ele faz está escrito no item do menu (AppMenus). Só a cópia que falha abre a
+//     janela, com o link para copiar à mão (DDL-0430).
 //   - Funciona dentro de uma janela do DialogHost (o SettingsMenu), que fica dentro do DataProvider.
 // -----------------------------------------------------------------------------
 
@@ -23,6 +25,7 @@ import { describeSource, sameSource, SRD_SOURCE, SOURCE_PLACEHOLDER } from '../d
 import { buildSetupLink, resolveSourceInput } from '../data/setupLink';
 import { describeProblem } from '../data/sourceAddress';
 import { alert, ask, confirm } from '../components/common/dialog';
+import { copyText, notify } from '../components/common/notify';
 import { withWaiting } from '../components/common/waiting';
 
 /** As ações da fonte de dados. */
@@ -42,13 +45,11 @@ export default function useGameData() {
   /** Copia o link de configuração da fonte atual, para mandar à mesa. */
   const copySetupLink = async () => {
     const link = buildSetupLink(window.location.origin, source.base);
-    const copied = await navigator.clipboard.writeText(link).then(() => true, () => false);
-    await alert({
-      title: copied ? 'Setup link copied' : 'Setup link',
-      message:
-        `${link}\n\n` +
-        'Send it to your players. Opening it the first time sets FlyBy to this game data; opening it again changes nothing, so they can keep using it as the site link.',
-    });
+    if (await copyText(link)) {
+      notify('Setup link copied');
+      return;
+    }
+    await alert({ title: 'The link was not copied', message: `Select it here and copy it:\n\n${link}` });
   };
 
   /** Escolhe a fonte de dados: o SRD embutido ou um endereço do usuário. */

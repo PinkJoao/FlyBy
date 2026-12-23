@@ -28,6 +28,7 @@ import UpdatingScreen from './components/common/UpdatingScreen';
 import ErrorScreen from './components/common/ErrorScreen';
 import SourceScreen from './components/common/SourceScreen';
 import DialogHost from './components/common/DialogHost';
+import NoticeHost from './components/common/NoticeHost';
 import GlossaryOverlay from './components/common/GlossaryOverlay';
 import ImageViewer from './components/common/ImageViewer';
 import TutorialOverlay from './components/common/TutorialOverlay';
@@ -79,6 +80,7 @@ export default function App() {
       </div>
       <GlossaryOverlay />
       <DialogHost />
+      <NoticeHost />
       <ImageViewer />
       <TutorialOverlay />
     </DataProvider>

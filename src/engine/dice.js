@@ -107,7 +107,7 @@ export function sequenceRng(values, fallback = cryptoRng) {
   const rng = (faces) => {
     if (!queue.length) return fallback(faces);
     const v = queue.shift();
-    if (!Number.isInteger(v) || v < 1 || v > faces) throw new DiceError(`${v} is not a valid result for a d${faces}.`);
+    if (!Number.isInteger(v) || v < 1 || v > faces) throw Object.assign(new DiceError(`${v} is not a valid result for a d${faces}.`), { faces });
     return v;
   };
   return rng;

@@ -27,7 +27,8 @@ import { useState } from 'react';
 import useSettingsStore from '../../store/settingsStore';
 import { applyPreset, presetOf, FEATURE_GROUPS } from '../../pdf/pdfOptions';
 import { useDialogClose } from './dialogContext';
-import { alert } from './dialog';
+import { problem } from './dialog';
+import { pdfProblem } from '../../problems';
 import { runShown } from './waiting';
 import Collapse from './Collapse';
 import SegmentedControl from './SegmentedControl';
@@ -82,7 +83,8 @@ export default function PdfExportPanel({ onExport }) {
       await runShown(() => onExport(opts));
     } catch (e) {
       setBusy(false);
-      await alert({ title: 'The PDF could not be created', message: String(e?.message ?? e) });
+      console.error('Failed to create the PDF', e);
+      await problem(pdfProblem(e));
       return;
     }
     close();

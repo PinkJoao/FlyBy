@@ -24,6 +24,7 @@ import { Navigate } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import Button from '../components/common/Button';
 import { alert } from '../components/common/dialog';
+import { copyText, notify } from '../components/common/notify';
 import QrCode from '../components/session/QrCode';
 import QrScanner from '../components/session/QrScanner';
 import { useLeaveTo } from '../hooks/useBack';
@@ -94,7 +95,7 @@ export default function SessionTest() {
     try {
       return await fn();
     } catch (e) {
-      setProblem(e instanceof InviteError ? e.message : 'The connection could not be prepared on this device.');
+      setProblem(e instanceof InviteError ? e.message : 'This browser could not prepare the connection. Try again, or use another browser on this device.');
       return null;
     }
   };
@@ -128,8 +129,8 @@ export default function SessionTest() {
   };
 
   const copy = async (text, what) => {
-    const copied = await navigator.clipboard.writeText(text).then(() => true, () => false);
-    await alert({ title: copied ? `${what} copied` : what, message: copied ? 'Paste it where you need it.' : text });
+    if (await copyText(text)) notify(`${what} copied`);
+    else await alert({ title: `${what} not copied`, message: `Select it here and copy it:\n\n${text}` });
   };
 
   const report = () => [

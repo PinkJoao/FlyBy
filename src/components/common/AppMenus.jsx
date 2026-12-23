@@ -48,7 +48,10 @@ import { guidanceActive } from '../wizard/guidancePendencies';
 import { describeSource } from '../../data/dataSource';
 import useGameData from '../../hooks/useGameData';
 import { THEME_CHOICES } from '../../theme';
-import { confirm, alert } from './dialog';
+import { confirm, problem } from './dialog';
+import { foundryProblem } from '../../problems';
+import { notify } from './notify';
+import { withWaiting } from './waiting';
 import { loadTestCharacters, removeTestCharacters } from '../../dev/testCharacters';
 
 const GUIDANCE_CHOICES = [
@@ -64,15 +67,15 @@ const HISTORY_DAY_CHOICES = [7, 30, 90];
 /** Grava os personagens modelo, perguntando antes. */
 async function onLoadTestCharacters() {
   if (!(await confirm({ title: 'Load test characters', message: 'Adds the SRD model characters (every class at levels 3, 11 and 20) to this device. Loading again replaces them.', confirmLabel: 'Load' }))) return;
-  const n = await loadTestCharacters();
-  await alert({ title: 'Test characters', message: `${n} model characters are on your list.` });
+  const n = await withWaiting('Adding the model characters', loadTestCharacters);
+  notify(`${n} model characters added`);
 }
 
 /** Tira os personagens modelo, perguntando antes. */
 async function onRemoveTestCharacters() {
   if (!(await confirm({ title: 'Remove test characters', message: 'Deletes the model characters and their play history from this device. Your own characters stay.', confirmLabel: 'Remove', danger: true }))) return;
   const n = await removeTestCharacters();
-  await alert({ title: 'Test characters', message: n ? `${n} model characters removed.` : 'No model characters were on this device.' });
+  notify(n ? `${n} model characters removed` : 'There were no model characters here');
 }
 
 export function SettingsMenu({ onReplayTutorials }) {
@@ -105,7 +108,7 @@ export function SettingsMenu({ onReplayTutorials }) {
         ...(source?.kind === 'url'
           ? [
               { label: 'Update game data', sub: 'Re-download from the data source', onClick: updateData },
-              { label: 'Copy setup link', sub: 'A link that sets up the same data for your players', onClick: copySetupLink },
+              { label: 'Copy setup link', sub: 'Players who open it get this game data. They can keep it as their link to FlyBy', onClick: copySetupLink },
             ]
           : []),
         { heading: 'Theme' },
@@ -185,7 +188,7 @@ export function SheetFilesMenu({ onExportFoundry, onExportPdf, onImport }) {
   return (
     <MenuList
       items={[
-        { label: 'Export to Foundry VTT', sub: 'Foundry actor JSON', busyLabel: 'Creating the file…', onClick: onExportFoundry },
+        { label: 'Export to Foundry VTT', sub: 'Foundry actor JSON', busyLabel: 'Creating the file…', onClick: onExportFoundry, onProblem: (e) => problem(foundryProblem(e)) },
         { label: 'Export PDF', sub: 'Printable character sheet', onClick: onExportPdf },
         { label: 'Import character', sub: 'Opens a new character from a Foundry file', onClick: onImport },
       ]}

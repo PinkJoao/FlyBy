@@ -23,7 +23,7 @@ export default function ErrorScreen({ onRetry, source, onUseSrd }) {
         <p className={styles.subtitle}>
           {fromUrl
             ? `Couldn't download the game data from ${describeSource(source)}, and there's no saved copy from this source yet. Check your connection or the address, or explore with the built-in SRD 5.2 content.`
-            : "Couldn't load the game data. Try again."}
+            : "The built-in game data did not load. Check your connection and try again."}
         </p>
         <div className={styles.actions}>
           {fromUrl && onUseSrd ? <Button onPage onClick={onUseSrd}>Use the built-in SRD 5.2</Button> : null}

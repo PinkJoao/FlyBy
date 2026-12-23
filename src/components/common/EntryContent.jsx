@@ -54,6 +54,7 @@ import { showRulePopup } from './RulePopup';
 import { showDetailPopup } from './detailPopup';
 import { alert } from './dialog';
 import { creaturesFor } from '../../data/creatures';
+import { missingCreature } from '../../problems';
 import creatureEntity, { pickCreature } from '../../selector/entities/creature';
 import styles from './EntryContent.module.css';
 
@@ -216,13 +217,13 @@ function CreatureLink({ content }) {
       list = await creaturesFor(ctx.db, ctx.source);
     } catch {
       setBusy(false);
-      alert({ title: display, message: 'The creatures could not be loaded. Check the connection and try again.' });
+      alert({ title: display, message: missingCreature([]) });
       return;
     }
     setBusy(false);
     const raw = pickCreature(list, name, source);
     if (!raw) {
-      alert({ title: display, message: 'This creature is not in your data source, so its stat block cannot be shown.' });
+      alert({ title: display, message: missingCreature(list) });
       return;
     }
     showDetailPopup({ entity: creatureEntity, raw, db: ctx.db });

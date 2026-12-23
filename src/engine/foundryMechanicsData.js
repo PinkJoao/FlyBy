@@ -13,6 +13,7 @@
 //   foundryMechanics(): os registros já carregados, ou null.
 //
 // DECISÕES E ARMADILHAS
+//   - Uma falha não fica guardada: sem isso, um download perdido condenava todo export seguinte até recarregar (DDL-0430).
 //   - Sem carregar, o export funciona e só perde essas mecânicas (a magia cai no
 //     overlay e no dado do 5etools; o item no dado do 5etools). Quem EXPORTA
 //     (o menu da ficha, a lista de personagens, os scripts) chama
@@ -30,6 +31,10 @@ export async function loadFoundryMechanics() {
     .then(([spells, items]) => {
       loaded = { spells: spells.SRD_SPELL_ACTIVITIES, items: items.SRD_ITEM_MECHANICS };
       return loaded;
+    })
+    .catch((error) => {
+      pending = null;
+      throw error;
     });
   return pending;
 }

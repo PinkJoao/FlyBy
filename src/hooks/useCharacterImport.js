@@ -22,6 +22,8 @@
 //   - Os AVISOS da conversão (o que o ator trazia e o nosso modelo não guarda)
 //     não interrompem o import, mas são mostrados: o jogador não pode descobrir
 //     depois que um conteúdo sumiu (DDL-0080).
+//   - Só entra o que é personagem (`fileKindOf`, src/problems.js): uma aventura ou um monstro do Foundry viravam um
+//     personagem vazio, porque o migrate completa qualquer objeto (DDL-0430).
 //   - Um arquivo com o id de um personagem que já está neste aparelho (`builderIdOf`, o
 //     jogador que subiu de nível, DDL-0359) pergunta se substitui: "Replace" mantém o id
 //     (as aventuras seguem apontando), "Keep both" cria uma cópia com id novo.
@@ -31,7 +33,8 @@ import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useCharacterStore from '../store/characterStore';
 import { useData } from '../data/dataContext';
-import { alert, ask } from '../components/common/dialog';
+import { alert, ask, problem } from '../components/common/dialog';
+import { fileKindOf, importProblem } from '../problems';
 import { withWaiting } from '../components/common/waiting';
 import { builderIdOf } from '../engine/foundryImport';
 
@@ -70,7 +73,7 @@ export default function useCharacterImport() {
       } catch {
         raw = null;
       }
-      const existing = raw ? getById(builderIdOf(raw)) : null;
+      const existing = fileKindOf(raw) === 'character' ? getById(builderIdOf(raw)) : null;
       let replaceId = null;
       if (existing) {
         const choice = await askReplace(existing);
@@ -78,7 +81,7 @@ export default function useCharacterImport() {
         if (choice === 'replace') replaceId = existing.id;
       }
       try {
-        if (!raw) throw new Error('Not JSON');
+        if (fileKindOf(raw) !== 'character') throw new Error('Not a character file.');
         const out = {};
         const imported = await withWaiting('Importing character', () => importJson(raw, db, out, { replaceId }));
         if (out.warnings?.length) {
@@ -87,11 +90,7 @@ export default function useCharacterImport() {
         navigate(`/build/${imported.id}`);
       } catch (err) {
         console.error('Failed to import character', err);
-        await alert({
-          title: 'Import failed',
-          message:
-            'That file could not be imported. Make sure it is a Foundry VTT actor JSON (or one exported from this app).',
-        });
+        await problem(importProblem(raw, 'character', err));
       }
     },
     [importJson, getById, db, navigate],

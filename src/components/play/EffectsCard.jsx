@@ -27,12 +27,14 @@
 //     máximo (Beacon of Hope) (DDL-0260).
 //   - A criatura do mestre usa o mesmo card (DDL-0373) com `title` e sem `onAddCustom` (a cena guarda o efeito só
 //     pelo nome do causador): sem ele, o "Add custom effect" não aparece.
+//   - A linha que entra e a que sai se movem (useListMotion, DDL-0432); o vazio é uma linha da lista também.
 //   - O efeito ligado por concentração diz que acaba com ela: tirar a concentração
 //     o tira junto (engine/playEffects).
 // -----------------------------------------------------------------------------
 
 import Button from '../common/Button';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import useListMotion from '../../hooks/useListMotion';
 import { SKILL_LABEL } from '../builder/labels';
 import Icon from '../common/Icon';
 import Collapse from '../common/Collapse';
@@ -92,6 +94,8 @@ function effectLines(m, combat) {
  */
 export default function EffectsCard({ modifiers, combat, onAdd, onAddCustom = null, onRemove, title = 'Effects' }) {
   const [open, setOpen] = useState(false);
+  const listRef = useRef(null);
+  useListMotion(listRef);
   const list = modifiers ?? [];
 
   return (
@@ -109,10 +113,10 @@ export default function EffectsCard({ modifiers, combat, onAdd, onAddCustom = nu
 
       <Collapse open={open}>
         <div className={card.body}>
-          {list.length === 0 && <p className={card.empty}>{onAddCustom ? "No effects. Can't find one in Add effect? Create a custom effect." : 'No effects.'}</p>}
-          <ul className={styles.list}>
+          <ul ref={listRef} className={styles.list}>
+            {list.length === 0 && <li key="_none" data-motion-key="_none" className={card.empty}>{onAddCustom ? "No effects. Can't find one in Add effect? Create a custom effect." : 'No effects.'}</li>}
             {list.map((m) => (
-              <li key={m.id} className={styles.row}>
+              <li key={m.id} data-motion-key={m.id} className={styles.row}>
                 <div className={styles.rowMain}>
                   <span className={styles.rowName}>{m.label}</span>
                   {effectLines(m, combat).map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}

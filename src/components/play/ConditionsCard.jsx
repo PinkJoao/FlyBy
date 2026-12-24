@@ -25,13 +25,16 @@
 //     regra: não mexe em rolagem, então o card não promete efeito nenhum. A cena do mestre (DDL-0381) põe no card
 //     as condições do lugar (Darkness, Difficult Terrain, um perigo do ambiente) e dá a linha curta de cada uma por
 //     `noteOf(id)` e o nome escrito por `nameOf(id)`.
+//   - A linha que entra e a que sai se movem (useListMotion, DDL-0432); o "No conditions." é uma linha da lista também, para
+//     trocar de lugar com a primeira sem a lista sumir.
 //   - A exaustão 6 mata: o aviso fica no card, aberto ou não, porque é o fim do
 //     personagem e não um detalhe.
 // -----------------------------------------------------------------------------
 
 import Stepper from '../common/Stepper';
 import Button from '../common/Button';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import useListMotion from '../../hooks/useListMotion';
 import { CONDITIONS, conditionName } from '../../engine/playEffects';
 import Icon from '../common/Icon';
 import Collapse from '../common/Collapse';
@@ -65,6 +68,8 @@ function effectLines(c, level, levels = true) {
  */
 export default function ConditionsCard({ conditions, concentration, combat, inspiration = false, onInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, title = 'Conditions', levels = true, noteOf = null, nameOf = conditionName }) {
   const [open, setOpen] = useState(false);
+  const listRef = useRef(null);
+  useListMotion(listRef);
   const active = Object.entries(conditions ?? {}).filter(([, level]) => level > 0);
   const count = active.length + (concentration ? 1 : 0) + (inspiration ? 1 : 0);
   const names = [
@@ -92,10 +97,10 @@ export default function ConditionsCard({ conditions, concentration, combat, insp
       <Collapse open={open}>
         <div className={card.body}>
           {onInspiration && <Toggle size="sm" checked={inspiration} onChange={onInspiration} label="Heroic Inspiration" hint="Spend it from Reroll on a roll in the history" />}
-          {count === 0 && <p className={card.empty}>No conditions.</p>}
-          <ul className={styles.list}>
+          <ul ref={listRef} className={styles.list}>
+            {count === 0 && <li key="_none" data-motion-key="_none" className={card.empty}>No conditions.</li>}
             {concentration && (
-              <li className={styles.row}>
+              <li key="_concentration" data-motion-key="_concentration" className={styles.row}>
                 <div className={styles.rowMain}>
                   <button type="button" className={styles.rowName} onClick={() => onInfo('concentration')}>Concentration</button>
                   <span className={styles.rowNote}>On {concentration.name}</span>
@@ -114,7 +119,7 @@ export default function ConditionsCard({ conditions, concentration, combat, insp
             {active.map(([id, level]) => {
               const c = CONDITIONS[id];
               return (
-                <li key={id} className={styles.row}>
+                <li key={id} data-motion-key={id} className={styles.row}>
                   <div className={styles.rowMain}>
                     <button type="button" className={styles.rowName} onClick={() => onInfo(id)}>{nameOf(id)}</button>
                     {[...effectLines(c, level, levels), ...(noteOf?.(id) ? [noteOf(id)] : [])].map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}

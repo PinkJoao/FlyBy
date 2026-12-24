@@ -99,6 +99,7 @@ import SourceTag from '../common/SourceTag';
 import CombatSection from './CombatSection';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
+import HpBar from '../common/HpBar';
 import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
 import useTabSwipe from '../../hooks/useTabSwipe';
@@ -459,6 +460,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
           value={<>{v.current}<span className={tiles.max}>/{v.max}</span></>}
           label="Hit Points"
           note={v.temp > 0 ? `+${v.temp} temporary` : v.down ? 'Down' : null}
+          bar={v.max > 0 ? <HpBar key={member} v={v} className={tiles.hpBar} /> : null}
           title="Heal or hurt"
         >
           <div className={tiles.acts}>

@@ -11,7 +11,7 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Fica num arquivo só dele: um componente que exporta uma função quebra o fast refresh
-//     (react-refresh/only-export-components), como o hpTone.
+//     (react-refresh/only-export-components).
 // -----------------------------------------------------------------------------
 
 import { memberOf } from '../../engine/sceneState';

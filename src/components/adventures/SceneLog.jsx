@@ -72,7 +72,7 @@ export default function SceneLog({ play, actions, title = 'History', focus = nul
   const body = none ? (
     <p className={scene.muted}>{`Nothing about ${focus.name} yet.`}</p>
   ) : doc.events.length ? (
-    <PlayHistory doc={doc} onDamage={actions.onDamage} live={{ actionsOf: actions.actionsOf }} show={filtered} />
+    <PlayHistory doc={doc} onDamage={actions.onDamage} live={{ actionsOf: actions.actionsOf }} show={filtered} filterKey={filtered ? focus.name : 'all'} />
   ) : (
     <p className={scene.muted}>Nothing happened yet. The rolls of the creatures and what you log of the players show here, and you can undo them.</p>
   );

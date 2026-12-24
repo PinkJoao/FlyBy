@@ -12,7 +12,6 @@
 // FUNÇÕES
 //   InitiativeStrip({ order, state, turn, turnMember, selected, shown, onPick, tour, hp, economy }): a faixa (`selected`: a
 //     chave "unidade|membro" do lugar em foco marcado; `shown`: a do lugar que está na tela; `tour`: a chave do tutorial).
-//   Bar({ v }): a barra de PV de um membro (a cor pelo hpTone, o mesmo da InitiativeList, DDL-0407).
 //
 // DECISÕES E ARMADILHAS
 //   - `data-wheel-x` (DDL-0130): a roda do mouse rola a faixa de lado, com o esmaecido das bordas.
@@ -24,21 +23,10 @@
 import { useRef } from 'react';
 import { memberLabel, memberView, orderPlaces } from '../../engine/sceneState';
 import useActiveInView from '../../hooks/useActiveInView';
+import HpBar from '../common/HpBar';
 import EconomyPips from './EconomyPips';
 import { usedOf } from './economyOf';
-import { hpTone } from './hpTone';
 import styles from './ScenePlay.module.css';
-
-/** A barra de PV de um membro. */
-function Bar({ v }) {
-  return (
-    <span className={styles.stripBars} aria-hidden="true">
-      <span className={styles.stripBar}>
-        <span className={hpTone(v)} style={{ width: `${v.max ? Math.max(0, Math.min(100, (v.current / v.max) * 100)) : 0}%` }} />
-      </span>
-    </span>
-  );
-}
 
 /**
  * A faixa de iniciativa.
@@ -73,7 +61,7 @@ export default function InitiativeStrip({ order, state, turn, turnMember = null,
               {hp && v?.conditions.length > 0 && <span className={styles.stripDot} title="Has a condition" />}
               {economy && <EconomyPips className={styles.stripEcon} used={usedOf(economy, state, g.kind === 'player' ? g.id : member)} />}
             </span>
-            {hp && v && g.max != null && <Bar v={v} />}
+            {hp && v && g.max != null && <HpBar v={v} className={styles.stripBar} />}
           </button>
         );
       })}

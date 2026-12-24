@@ -15,10 +15,11 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Usa o CSS da Home (§6.4: o que parece a lista de personagens usa o CSS dela).
+//   - Os cards que entram, saem e mudam de lugar se movem, como na lista de personagens (useListMotion, DDL-0432).
 //   - Sem o recurso em desenvolvimento ligado, a Home nem mostra este lado (DDL-0358).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAdventureStore from '../../store/adventureStore';
 import { orderAdventures } from '../../pages/roster';
@@ -34,6 +35,7 @@ import { downloadAdventure } from '../../hooks/useAdventureImport';
 import styles from '../../pages/Home.module.css';
 import PageLoading from '../common/PageLoading';
 import useWaiting from '../../hooks/useWaiting';
+import useListMotion from '../../hooks/useListMotion';
 
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Recent', defaultDir: 'desc', dirLabels: ['Oldest first', 'Newest first'] },
@@ -69,6 +71,8 @@ export default function AdventureRoster({ view, viewToggle }) {
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('recent');
   const [sortDir, setSortDir] = useState('desc');
+  const listRef = useRef(null);
+  useListMotion(listRef, `${view}|${query}`);
 
   const wait = useWaiting(!loaded);
   useEffect(() => {
@@ -102,7 +106,7 @@ export default function AdventureRoster({ view, viewToggle }) {
   const renderCard = (a) => {
     const note = (a.notes || '').trim().split(/\r?\n/)[0];
     return (
-      <li key={a.id} className={styles.card}>
+      <li key={a.id} data-motion-key={a.id} className={styles.card}>
         <button type="button" className={styles.cardMain} data-press onClick={() => open(a)}>
           {a.cover ? (
             <img className={styles.avatarImg} src={a.cover} alt="" aria-hidden="true" />
@@ -163,7 +167,7 @@ export default function AdventureRoster({ view, viewToggle }) {
       </div>
 
       <div className={`${styles.listScroll} fade-scroll`}>
-        <ul className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
+        <ul ref={listRef} className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
           {!query && (
             <li className={`${styles.card} ${styles.newCard}`}>
               <button type="button" className={styles.cardMain} data-press onClick={createNew}>

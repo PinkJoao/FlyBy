@@ -29,6 +29,8 @@
 //     (`selectorView.roster`). O "New Character" é o PRIMEIRO card em todos, e some
 //     durante uma busca. Cada card tem os dois caminhos lado a lado, só com ícone: Build
 //     (o martelo) e Play (o play), DDL-0309; a atribuição fica presa ao pé da página.
+//   - Duplicar, apagar e ordenar movem só os cards que mudam (useListMotion, DDL-0432); buscar e trocar de vista trocam a
+//     lista de uma vez.
 //   - Criar respeita a Character Guidance: 'ask' pergunta, com "remember my
 //     answer". O guiado vai para a rota do wizard, marca `meta.creating` e usa
 //     Standard Array; "just the sheet" grava `guided: false`.
@@ -78,6 +80,7 @@ import useAdventureImport from '../hooks/useAdventureImport';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import PageLoading from '../components/common/PageLoading';
 import useWaiting from '../hooks/useWaiting';
+import useListMotion from '../hooks/useListMotion';
 import { foundryProblem } from '../problems';
 import { withWaiting } from '../components/common/waiting';
 import { portraitIcon } from '../components/common/portraitIcon';
@@ -220,6 +223,8 @@ export default function Home() {
   const side = experimental ? homeMode : 'characters';
   const [sideDir, setSideDir] = useState(null);
   const mainRef = useRef(null);
+  const listRef = useRef(null);
+  useListMotion(listRef, `${view}|${query}`);
   /** Troca o lado (Characters | Adventures), deslizando do lado dele. */
   const switchSide = (v) => {
     setSideDir(v === 'adventures' ? 'next' : 'prev');
@@ -246,7 +251,7 @@ export default function Home() {
   const renderCard = (c) => {
     const summary = classNames(c);
     return (
-      <li key={c.id} className={styles.card}>
+      <li key={c.id} data-motion-key={c.id} className={styles.card}>
         <button
           type="button"
           className={styles.cardMain}
@@ -398,7 +403,7 @@ export default function Home() {
             </div>
 
             <div className={`${styles.listScroll} fade-scroll`}>
-              <ul className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
+              <ul ref={listRef} className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
                 {!query && (
                   <li className={`${styles.card} ${styles.newCard}`}>
                     <button type="button" className={styles.cardMain} data-press onClick={createNew}>

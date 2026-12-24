@@ -6,6 +6,8 @@
  *   .icon: o ícone do canto, sem a rotação do chevron da ficha.
  *   .max: o "/38" do HP, menor.
  *   .note: a linha a mais (o HP temporário).
+ *   .hpBar: a barra de PV no pé da cabeça do quadro, fora do fluxo (o número não sai do lugar), a 7 px da borda.
+ *   .tight: a cabeça com a barra E a nota: as linhas se juntam, senão os PV temporários encostavam na barra.
  *   .changed: o número mudado por condição ou efeito.
  *   .acts: a coluna dos botões do tile aberto (HP, movimento), com o mesmo
  *     respiro lateral das linhas do tile (.breakRow), longe das bordas do card.
@@ -39,6 +41,18 @@
   font-size: clamp(10px, 3vw, 12px);
   font-weight: 600;
   color: var(--accent);
+}
+
+.tight {
+  line-height: 1.25;
+}
+
+.hpBar {
+  --hp-bar-h: 4px;
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 7px;
 }
 
 .changed {

@@ -15,7 +15,6 @@
 //     `onPick(unit, member)`, `waiting` (os grupos fora da ordem), `onJoin(group)`, `nameOf(member)`, `isDown(unit)`, `tour`,
 //     `label` (o nome da navegação: "Initiative list" na gaveta do celular, DDL-0408), `economy` (o turnEconomy do motor).
 //   scrollToRow(row): rola só a coluna que rola (a zona da lista, a gaveta) até a linha, sem mexer na página.
-//   HpBar({ v }): a barra de PV de um membro, com a cor do corte do Bloodied (hpTone).
 //   Marks({ unit, state }): o ponto de condição e "Conc" de uma unidade.
 //
 // DECISÕES E ARMADILHAS
@@ -29,7 +28,7 @@
 //     na linha do grupo: cada membro tem o próprio gasto. Com barra de PV ele vai para o fim da linha do PV (DDL-0415): na
 //     primeira linha, com a CA, ele apertava o nome ("Captain Mira of the Silver Watch" em três linhas).
 //   - A linha da vez e a do foco mudam de fundo e de borda por transição (o fundo desliza de uma linha à outra no Next
-//     turn), e a barra de PV encolhe e cresce no lugar (DDL-0413); a vez rola para a vista quando a lista passa da altura
+//     turn), e a barra de PV mostra o golpe no lugar (o HpBar comum, DDL-0432); a vez rola para a vista quando a lista passa da altura
 //     (scrollToRow, nunca scrollIntoView: ele rolaria a página também, como diz o useActiveInView). Um lugar que muda na
 //     ordem (iniciativa nova, um grupo que entra ou se separa) desliza até o lugar novo (useListMotion).
 // -----------------------------------------------------------------------------
@@ -37,24 +36,14 @@
 import { useEffect, useRef } from 'react';
 import useListMotion from '../../hooks/useListMotion';
 import AnimatedNumber from '../common/AnimatedNumber';
+import HpBar from '../common/HpBar';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
 import { memberOf, memberView } from '../../engine/sceneState';
 import EconomyPips from './EconomyPips';
 import { usedOf } from './economyOf';
-import { hpTone } from './hpTone';
 import { reducedMotion } from '../../motion';
 import styles from './InitiativeList.module.css';
-
-/** A barra de PV de um membro. */
-function HpBar({ v }) {
-  const pct = v.max ? Math.max(0, Math.min(100, (v.current / v.max) * 100)) : 0;
-  return (
-    <span className={styles.bar} aria-hidden="true">
-      <span className={hpTone(v)} style={{ width: `${pct}%` }} />
-    </span>
-  );
-}
 
 /** Rola só a coluna que rola até a linha, sem mexer na página. */
 function scrollToRow(row) {
@@ -119,7 +108,7 @@ export default function InitiativeList({ order, state, turn, turnMember = null, 
               {u.ac != null && <span className={styles.ac}>AC {u.ac}</span>}
               {single && u.max != null && (
                 <span className={styles.hpLine}>
-                  <HpBar v={single} />
+                  <HpBar v={single} className={styles.bar} />
                   <span className={styles.hpText}>{single.down ? 'down' : <><AnimatedNumber value={single.current} />/{single.max}</>}</span>
                   <EconomyPips used={usedOf(economy, state, actor)} />
                 </span>
@@ -140,7 +129,7 @@ export default function InitiativeList({ order, state, turn, turnMember = null, 
                   {u.max == null && <EconomyPips className={styles.econ} used={usedOf(economy, state, m)} />}
                   {u.max != null && (
                     <span className={styles.hpLine}>
-                      <HpBar v={v} />
+                      <HpBar v={v} className={styles.bar} />
                       <span className={styles.hpText}>{v.down ? 'down' : <><AnimatedNumber value={v.current} />/{v.max}</>}</span>
                       <EconomyPips used={usedOf(economy, state, m)} />
                     </span>

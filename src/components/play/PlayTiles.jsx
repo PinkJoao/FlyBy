@@ -11,7 +11,7 @@
 // FUNÇÕES
 //   PlayTiles(props): os quatro tiles.
 //   RollTile(props): o tile que rola (a iniciativa).
-//   ExpandTile(props): um tile que expande ali mesmo (HP, movimento, CA).
+//   ExpandTile(props): um tile que expande ali mesmo (HP, movimento, CA); `bar` é a barra no pé da cabeça (o HpBar).
 //   ActButton(props): um botão do tile aberto (ícone, rótulo, valor e tom).
 //   RollTile, ExpandTile e ActButton são exportados: a ficha da criatura e a cena do mestre desenham os mesmos
 //   tiles (DDL-0372).
@@ -32,6 +32,7 @@
 //     botão é Move, não Walk (DDL-0121, adendo): o movimento pode ser a nado, em voo.
 //   - Move e Dash só valem em combate (o movimento do turno nasce no Roll
 //     initiative); fora dele ficam desativados, sem aviso (o title diz por quê).
+//   - O quadro Hit Points tem a barra fina de PV no pé (DDL-0432), sempre à vista no jogo, a mesma das telas do mestre.
 //   - Um número mudado por condição ou efeito (CA, deslocamento) leva a cor de
 //     destaque, como na antiga faixa de números.
 // -----------------------------------------------------------------------------
@@ -41,6 +42,7 @@ import { formatBonus } from '../../engine/math';
 import Icon from '../common/Icon';
 import Collapse from '../common/Collapse';
 import AnimatedNumber from '../common/AnimatedNumber';
+import HpBar from '../common/HpBar';
 import RollButton from './RollButton';
 import sheet from '../builder/StatsHeader.module.css';
 import styles from './PlayTiles.module.css';
@@ -61,15 +63,16 @@ export function RollTile({ value, label, onRoll, title, flip }) {
 }
 
 /** Um tile que expande ali mesmo, com o corpo dado. */
-export function ExpandTile({ value, label, note, changed, flip, title, children }) {
+export function ExpandTile({ value, label, note, bar = null, changed, flip, title, children }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={open ? `${sheet.tile} ${sheet.open}` : sheet.tile} data-flip={flip} data-flip-scale="">
-      <button type="button" className={sheet.tileHead} data-press onClick={() => setOpen((v) => !v)} aria-expanded={open} title={title}>
+      <button type="button" className={bar && note ? `${sheet.tileHead} ${styles.tight}` : sheet.tileHead} data-press onClick={() => setOpen((v) => !v)} aria-expanded={open} title={title}>
         <span className={sheet.tileChevron}><Icon name="chevron" /></span>
         <span className={changed ? `${sheet.value} ${styles.changed}` : sheet.value}>{value}</span>
         <span className={sheet.label}>{label}</span>
         {note && <span className={styles.note}>{note}</span>}
+        {bar}
       </button>
       <Collapse open={open}>
         <div className={sheet.tileBody}>{children}</div>
@@ -107,6 +110,7 @@ export default function PlayTiles({
         value={<><AnimatedNumber value={hp.current} /><span className={styles.max}>/{hp.max}</span></>}
         label="Hit Points"
         note={hp.temp > 0 ? `+${hp.temp} temporary` : null}
+        bar={hp.max > 0 ? <HpBar v={hp} className={styles.hpBar} /> : null}
         title="Heal, hurt or spend hit dice"
       >
         <div className={styles.acts}>

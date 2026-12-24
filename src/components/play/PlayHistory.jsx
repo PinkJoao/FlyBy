@@ -53,6 +53,8 @@
 //   - `days={false}` tira o separador de dia (o último card sob os tiles da ficha da criatura, DDL-0369).
 //   - `show(event)` esconde os cards que não passam (o filtro "All | <ator>" do combate do mestre, DDL-0409); o desfeito
 //     segue pelo índice no documento inteiro, então desfazer e refazer não mudam com o filtro.
+//   - O card novo entra no topo e os outros descem; o que uma ação nova descarta sai (useListMotion, DDL-0432). Trocar o
+//     filtro (`filterKey`) troca a lista de uma vez.
 //   - `live.actionsOf(event)` dá botões a mais por card ({ label, onClick, primary }): o "Apply to" do dano
 //     de um monstro na cena do mestre (DDL-0369). Os cards da cena usam as linhas do `payload.lines` no dano
 //     e no combate (e no Cast de uma magia do monstro, DDL-0379, e nos testes e ataques, como o "also uses" do
@@ -74,6 +76,8 @@
 //     foi gravado, então o refazer mostra o mesmo cartão (DDL-0108).
 // -----------------------------------------------------------------------------
 
+import { useRef } from 'react';
+import useListMotion from '../../hooks/useListMotion';
 import { ABILITY_FULL } from '../builder/labels';
 import styles from './PlayHistory.module.css';
 import Button from '../common/Button';
@@ -398,7 +402,7 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
     : readable ? { onClick } : {};
   const cls = [styles.card, undone ? styles.undone : '', readable ? styles.cardClickable : ''].filter(Boolean).join(' ');
   return (
-    <li className={cls} {...cardProps}>
+    <li className={cls} data-motion-key={event.id} {...cardProps}>
       <div className={styles.head}>
         <span className={styles.kind}>{event.kind === 'use' && event.payload?.spellKey ? 'Spell' : KIND_LABEL[event.kind] ?? event.kind}</span>
         {whole ? (
@@ -517,7 +521,9 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
  * O histórico: do mais novo para o mais velho, separado por dia.
  * @param {{ doc: object|null, onDamage?: Function, onConcentration?: Function, concentrating?: boolean, onSpell?: Function, onFeatureEffect?: Function, onReroll?: Function, live?: object, show?: (event: object) => boolean }} props
  */
-export default function PlayHistory({ doc, onDamage, onConcentration, concentrating = false, onSpell, onFeatureEffect, onReroll, onRead, canRead, live, days = true, show = null }) {
+export default function PlayHistory({ doc, onDamage, onConcentration, concentrating = false, onSpell, onFeatureEffect, onReroll, onRead, canRead, live, days = true, show = null, filterKey = null }) {
+  const listRef = useRef(null);
+  useListMotion(listRef, filterKey);
   const events = doc?.events ?? [];
   if (!events.length) {
     return <p className={styles.empty}>Nothing rolled yet. Your rolls and actions show up here, and you can undo them.</p>;
@@ -529,7 +535,7 @@ export default function PlayHistory({ doc, onDamage, onConcentration, concentrat
     if (show && !show(e)) continue;
     const day = dayLabel(e.at);
     if (days && day !== lastDay) {
-      items.push(<li key={`day-${day}`} className={styles.day}>{day}</li>);
+      items.push(<li key={`day-${day}`} data-motion-key={`day-${day}`} className={styles.day}>{day}</li>);
       lastDay = day;
     }
     items.push(
@@ -549,5 +555,5 @@ export default function PlayHistory({ doc, onDamage, onConcentration, concentrat
       />,
     );
   }
-  return <ul className={styles.list}>{items}</ul>;
+  return <ul ref={listRef} className={styles.list}>{items}</ul>;
 }

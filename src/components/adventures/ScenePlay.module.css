@@ -5,7 +5,7 @@
  *   .columns, .main, .side: uma coluna; a partir de 1140 px, a página e o log ao lado (sticky).
  *   (Os tiles são os do jogador: PlayTiles com o CSS da ficha, DDL-0372.)
  *   .strip, .stripItem, .stripTurn, .stripSelected, .stripDown, .stripInit, .stripName, .stripLine: a faixa de
- *     iniciativa (InitiativeStrip). .stripHp, .stripBars, .stripBar, .barOk, .barMid, .barLow, .stripDot: as barras de
+ *     iniciativa (InitiativeStrip). .stripHp, .stripBar, .stripDot: a barra (o HpBar comum) de
  *     PV e o ponto de condição da faixa com PV (DDL-0388; no celular, na página de combate, DDL-0407). .stripEcon: o
  *     marcador de gasto do item (DDL-0413).
  *   .saveRow, .damageLine, .damageTop, .typeMenu, .preview, .previewLine: o turno do jogador (PlayerActionPanel,
@@ -132,35 +132,8 @@
   background: var(--warning);
 }
 
-.stripBars {
-  display: flex;
-  gap: 3px;
-}
-
 .stripBar {
-  flex: 1;
-  min-width: 12px;
-  height: 4px;
-  border-radius: 2px;
-  overflow: hidden;
-  background: var(--border);
-}
-
-.barOk,
-.barMid,
-.barLow {
-  display: block;
-  height: 100%;
-  transition: width var(--dur-big) var(--ease), background-color var(--dur-enter) var(--ease);
-}
-.barOk {
-  background: var(--success);
-}
-.barMid {
-  background: var(--warning);
-}
-.barLow {
-  background: var(--danger);
+  --hp-bar-h: 4px;
 }
 
 .stripInit {
@@ -271,6 +244,7 @@
 }
 
 .combatants {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;

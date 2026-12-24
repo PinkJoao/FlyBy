@@ -2,68 +2,54 @@
 // useScenePlay: o documento de jogo de uma cena do mestre, vivo na tela
 // =============================================================================
 // O QUE FAZ
-//   Carrega da tabela `scenePlay` (data/adventureRepo) o log de eventos da cena e expõe o estado no
+//   Lê do dono dos documentos (store/liveDocs, tabela `scenePlay`) o log de eventos da cena e expõe o estado no
 //   cursor (engine/sceneState) com gravar, desfazer e refazer, como o usePlayDoc do jogador.
 //   Sem `sceneId` (a ficha de uma criatura aberta fora de uma cena), o documento vive só na memória.
 //
 // FUNÇÕES
 //   useScenePlay(sceneId): { doc, state, record(event), undo(), redo(), canUndo, canRedo }.
+//   looseDocs(): o documento só de memória da criatura fora de uma cena.
 //
 // DECISÕES E ARMADILHAS
-//   - O documento mais recente mora num ref (dois toques rápidos partem do último) e as gravações
-//     entram numa fila, na ordem das ações, como no usePlayDoc.
+//   - O documento é um só para o app inteiro (store/liveDocs): a cena, o combate e a ficha da criatura leem e gravam
+//     o mesmo, e a sessão conectada também.
 //   - Sem janela de histórico: o log da cena fica inteiro com ela, para a próxima sessão lembrar.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { getScenePlay, saveScenePlay } from '../data/adventureRepo';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { createLiveDocs, sceneDocs } from '../store/liveDocs';
 import { canRedo, canUndo, recordEvent, redoEvent, undoEvent } from '../engine/playState';
 import { createSceneDoc, currentSceneState } from '../engine/sceneState';
+
+const LOOSE = 'loose';
+
+/** Um documento só de memória, para a criatura aberta fora de uma cena. */
+function looseDocs() {
+  const docs = createLiveDocs();
+  docs.put(LOOSE, createSceneDoc(null));
+  return docs;
+}
 
 /**
  * O documento de jogo de uma cena, com gravar, desfazer e refazer.
  * @param {string|null} sceneId
  */
 export default function useScenePlay(sceneId) {
-  const [doc, setDoc] = useState(() => (sceneId ? null : createSceneDoc(null)));
-  const docRef = useRef(doc);
-  const queue = useRef(Promise.resolve());
-
-  useEffect(() => {
-    if (!sceneId) return undefined;
-    let live = true;
-    getScenePlay(sceneId).then((d) => {
-      if (!live) return;
-      docRef.current = d;
-      setDoc(d);
-    });
-    return () => {
-      live = false;
-    };
-  }, [sceneId]);
-
-  const commit = (next) => {
-    docRef.current = next;
-    setDoc(next);
-    if (sceneId) queue.current = queue.current.then(() => saveScenePlay(next)).catch(() => {});
-  };
-
-  const move = (step) => {
-    const r = docRef.current ? step(docRef.current) : null;
-    if (r) commit(r.doc);
-    return r;
-  };
-
+  const [loose] = useState(looseDocs);
+  const docs = sceneId ? sceneDocs : loose;
+  const id = sceneId || LOOSE;
+  const subscribe = useCallback((fn) => docs.subscribe(id, fn), [docs, id]);
+  const doc = useSyncExternalStore(subscribe, () => docs.read(id));
   const state = useMemo(() => (doc ? currentSceneState(doc) : null), [doc]);
 
   return {
     doc,
     state,
     record: (event) => {
-      if (event && docRef.current) commit(recordEvent(docRef.current, event).doc);
+      if (event) docs.change(id, (cur) => recordEvent(cur, event), { wait: true });
     },
-    undo: () => move(undoEvent),
-    redo: () => move(redoEvent),
+    undo: () => docs.change(id, undoEvent),
+    redo: () => docs.change(id, redoEvent),
     canUndo: !!doc && canUndo(doc),
     canRedo: !!doc && canRedo(doc),
   };

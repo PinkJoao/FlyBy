@@ -2,10 +2,10 @@
 // usePlayDoc: o documento de jogo de um personagem, vivo na tela
 // =============================================================================
 // O QUE FAZ
-//   Carrega da tabela `play` (data/playRepo) o log de eventos do personagem e
-//   expõe o estado no cursor (engine/playState) com as três ações do play mode:
-//   gravar um evento, desfazer e refazer. Cada mudança grava no banco, que
-//   compacta pela janela do histórico das configurações (settingsStore).
+//   Lê do dono dos documentos (store/liveDocs, tabela `play`) o log de eventos do
+//   personagem e expõe o estado no cursor (engine/playState) com as três ações do
+//   play mode: gravar um evento, desfazer e refazer. Cada mudança grava no banco,
+//   que compacta pela janela do histórico das configurações.
 //
 // FUNÇÕES
 //   usePlayDoc(characterId): { doc, state, record(event), undo(), redo(), clear(),
@@ -13,11 +13,8 @@
 //     quando não há o que fazer.
 //
 // DECISÕES E ARMADILHAS
-//   - O documento mais recente mora num ref além do estado: dois toques rápidos
-//     (rolar e desfazer) partem do documento do toque anterior, nunca de um
-//     render antigo. As gravações entram numa FILA, na ordem das ações.
-//   - A compactação acontece ao gravar e devolve outro documento; ele só substitui
-//     o da tela se nenhuma ação nova chegou enquanto gravava.
+//   - O documento é um só para o app inteiro (store/liveDocs): dois toques rápidos partem do
+//     documento do toque anterior, nunca de um render antigo, e a sessão conectada grava no mesmo.
 //   - Operações de PERSONAGEM (inventário, moedas) vão para o personagem pelo
 //     characterStore ao gravar, desfazer e refazer (applyCharacterOps); as que
 //     conflitam voltam em `conflicts` para a tela avisar, e o cursor anda mesmo
@@ -26,10 +23,9 @@
 //     só o desfazer acaba (DDL-0155).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import useSettingsStore from '../store/settingsStore';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import useCharacterStore from '../store/characterStore';
-import { getPlay, savePlay } from '../data/playRepo';
+import { playDocs } from '../store/liveDocs';
 import {
   currentPlayState, recordEvent, undoEvent, redoEvent, canUndo, canRedo, characterOps, applyCharacterOps, clearPlayHistory,
 } from '../engine/playState';
@@ -39,37 +35,9 @@ import {
  * @param {string} characterId
  */
 export default function usePlayDoc(characterId) {
-  const limits = useSettingsStore((s) => s.playHistory);
   const saveCharacter = useCharacterStore((s) => s.save);
-  const [doc, setDoc] = useState(null);
-  const docRef = useRef(null);
-  const queue = useRef(Promise.resolve());
-
-  useEffect(() => {
-    let live = true;
-    getPlay(characterId).then((d) => {
-      if (!live) return;
-      docRef.current = d;
-      setDoc(d);
-    });
-    return () => {
-      live = false;
-    };
-  }, [characterId]);
-
-  const commit = (next) => {
-    docRef.current = next;
-    setDoc(next);
-    queue.current = queue.current
-      .then(() => savePlay(next, { limits }))
-      .then(({ doc: saved, folded }) => {
-        if (folded && docRef.current === next) {
-          docRef.current = saved;
-          setDoc(saved);
-        }
-      })
-      .catch(() => {});
-  };
+  const subscribe = useCallback((fn) => playDocs.subscribe(characterId, fn), [characterId]);
+  const doc = useSyncExternalStore(subscribe, () => playDocs.read(characterId));
 
   const applyToCharacter = (ops, direction) => {
     if (!ops.length) return [];
@@ -81,20 +49,14 @@ export default function usePlayDoc(characterId) {
   };
 
   const record = (event) => {
-    const cur = docRef.current;
-    if (!cur) return [];
     const conflicts = applyToCharacter(characterOps(event), 'forward');
-    commit(recordEvent(cur, event).doc);
+    playDocs.change(characterId, (cur) => recordEvent(cur, event), { wait: true });
     return conflicts;
   };
 
   const move = (step, direction) => {
-    const cur = docRef.current;
-    const r = cur ? step(cur) : null;
-    if (!r) return null;
-    const conflicts = applyToCharacter(characterOps(r.event), direction);
-    commit(r.doc);
-    return { event: r.event, conflicts };
+    const r = playDocs.change(characterId, step);
+    return r ? { event: r.event, conflicts: applyToCharacter(characterOps(r.event), direction) } : null;
   };
 
   const state = useMemo(() => (doc ? currentPlayState(doc) : null), [doc]);
@@ -106,7 +68,7 @@ export default function usePlayDoc(characterId) {
     undo: () => move(undoEvent, 'backward'),
     redo: () => move(redoEvent, 'forward'),
     clear: () => {
-      if (docRef.current) commit(clearPlayHistory(docRef.current));
+      playDocs.change(characterId, (cur) => ({ doc: clearPlayHistory(cur) }));
     },
     canUndo: !!doc && canUndo(doc),
     canRedo: !!doc && canRedo(doc),

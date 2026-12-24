@@ -2,23 +2,26 @@
 // QrScanner: ler um QR com a câmera, dentro do app
 // =============================================================================
 // O QUE FAZ
-//   Abre a câmera de trás, procura um QR algumas vezes por segundo (session/qr) e entrega o texto. Se a câmera não
-//   foca, dá para trocar de câmera ou tirar uma foto com o aplicativo do aparelho. Sem câmera ou sem permissão, diz o
+//   Abre a câmera de trás, procura um QR algumas vezes por segundo (session/qr) e entrega o texto. Se uma
+//   câmera não lê, passa sozinho para a outra; dá também para trocar à mão ou tirar uma foto com o aplicativo do aparelho. Sem câmera ou sem permissão, diz o
 //   motivo; quem usa o componente oferece colar o código.
 //
 // FUNÇÕES
 //   QrScanner({ onRead, onLog }): o quadro da câmera e as saídas; `onRead(text, by)` a cada código novo lido, por
 //     'camera' ou 'photo'; `onLog(text)` conta que câmera abriu, para o relatório.
 //     readPhoto(file): procura o código numa foto.
-//   openCamera(deviceId): a câmera pedida, ou a de trás que sabe focar. focuses(stream): se ela foca sozinha.
+//   openCamera(deviceId): a câmera pedida, a que leu da última vez, ou a de trás. focuses(stream): se ela foca sozinha.
+//   lastCamera(), keepCamera(deviceId): a câmera que leu, guardada no aparelho.
 //   focusOn(stream): liga o foco contínuo. backCameras(): as câmeras de trás do aparelho. stop(stream): solta a câmera.
 //   problemOf(error): a frase de um erro da câmera.
 //
 // DECISÕES E ARMADILHAS
 //   - Dentro do app de propósito: no iPhone, o QR lido pela câmera do sistema abre o Safari, que não tem os
 //     personagens do app instalado.
-//   - O celular com várias lentes pode entregar a que não foca (a grande angular): se a primeira não tem foco contínuo
-//     e outra de trás tem, fica a outra. O navegador só diz o nome das câmeras depois da permissão.
+//   - O que a lente diz do foco não diz se ela lê: num Samsung, a de foco automático nunca leu o QR e a de foco fixo leu na
+//     hora, três vezes em três (DDL-0438). Por isso ninguém escolhe pela ficha dela: sem leitura em `SWITCH_MS`, passa
+//     para a outra, e a que leu abre primeiro na próxima. Quem troca à mão fica com a que escolheu.
+//   - O navegador só diz o nome das câmeras depois da permissão.
 //   - Sem pedir tamanho, o navegador entrega 640 x 480, pouco para um QR: o pedido é 1920 x 1080, como preferência.
 //   - Só o meio da imagem é lido e mostrado, ampliado: com o código maior no quadro, a pessoa afasta o celular, e a
 //     lente consegue focar. O recorte (`PART`) é o mesmo no CSS (.view video).
@@ -34,6 +37,8 @@ const EVERY_MS = 150;
 const PART = 0.7;
 const SIDE = 800;
 const PHOTO_SIDES = [1600, 1000, 600];
+const SWITCH_MS = 6000;
+const CAMERA_KEY = 'flyby-qr-camera';
 
 /** A frase de um erro da câmera. */
 function problemOf(error) {
@@ -63,22 +68,30 @@ async function backCameras() {
   return back.length ? back : all;
 }
 
-/** Abre a câmera pedida, ou a de trás, trocando a que não foca por uma que foque. */
+/** A câmera que leu da última vez, ou null. */
+function lastCamera() {
+  try {
+    return localStorage.getItem(CAMERA_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda a câmera que leu. */
+function keepCamera(deviceId) {
+  try {
+    if (deviceId) localStorage.setItem(CAMERA_KEY, deviceId);
+  } catch { /* sem armazenamento, o leitor só não lembra */ }
+}
+
+/** Abre a câmera pedida, ou a que leu da última vez, ou a de trás que o aparelho escolhe. */
 async function openCamera(deviceId) {
   const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
   const open = (which) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...which, ...size } });
   if (deviceId) return open({ deviceId: { exact: deviceId } });
-  const first = await open({ facingMode: 'environment' });
-  if (focuses(first) !== false) return first;
-  const used = first.getVideoTracks()[0].getSettings().deviceId;
-  const others = (await backCameras()).filter((d) => d.deviceId !== used);
-  stop(first);
-  for (const other of others) {
-    const stream = await open({ deviceId: { exact: other.deviceId } }).catch(() => null);
-    if (stream && focuses(stream)) return stream;
-    stop(stream);
-  }
-  return open({ facingMode: 'environment' });
+  const kept = lastCamera();
+  const again = kept ? await open({ deviceId: { exact: kept } }).catch(() => null) : null;
+  return again ?? open({ facingMode: 'environment' });
 }
 
 /** O leitor de QR. */
@@ -87,7 +100,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
   const photo = useRef(null);
   const [problem, setProblem] = useState('');
   const [missed, setMissed] = useState(false);
-  const [wanted, setWanted] = useState(null);
+  const [wanted, setWanted] = useState({ id: null, byHand: false });
   const [cameras, setCameras] = useState({ list: [], used: null });
   const read = useEffectEvent((text) => onRead(text, 'camera'));
   const tell = useEffectEvent((text) => onLog(text));
@@ -96,13 +109,14 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
     let live = true;
     let stream = null;
     let timer = null;
+    let switcher = null;
     let last = null;
     let turn = 0;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
     const start = async () => {
-      const opening = openCamera(wanted).then((s) => {
+      const opening = openCamera(wanted.id).then((s) => {
         stream = s;
         if (!live) stop(s);
         return s;
@@ -119,6 +133,8 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
       setCameras({ list: list.map((d) => d.deviceId), used });
       const focus = focuses(media);
       tell(`Camera ${list.findIndex((d) => d.deviceId === used) + 1} of ${list.length}, ${el.videoWidth} x ${el.videoHeight}, focus: ${focus == null ? 'unknown' : focus ? 'automatic' : 'fixed'}`);
+      const other = list[(list.findIndex((d) => d.deviceId === used) + 1) % list.length]?.deviceId;
+      if (!wanted.byHand && other && other !== used) switcher = setTimeout(() => setWanted({ id: other, byHand: false }), SWITCH_MS);
       const look = () => {
         if (!live) return;
         if (el.videoWidth) {
@@ -131,6 +147,8 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
           const text = reader(ctx.getImageData(0, 0, side, side), turn % 2 ? 'dontInvert' : 'onlyInvert');
           if (text && text !== last) {
             last = text;
+            clearTimeout(switcher);
+            keepCamera(used);
             read(text);
           }
         }
@@ -148,6 +166,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
     return () => {
       live = false;
       clearTimeout(timer);
+      clearTimeout(switcher);
       stop(stream);
     };
   }, [wanted]);
@@ -189,7 +208,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
         </>
       )}
       <div className={styles.actions}>
-        {!problem && cameras.list.length > 1 && <Button onClick={() => setWanted(next)}>Change camera</Button>}
+        {!problem && cameras.list.length > 1 && <Button onClick={() => setWanted({ id: next, byHand: true })}>Change camera</Button>}
         <Button onClick={() => photo.current.click()}>Take a photo instead</Button>
         <input
           ref={photo}

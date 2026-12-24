@@ -242,7 +242,7 @@ export default function Scene() {
           </div>
         </>
       )}
-      <SceneOverlays actions={actions} />
+      <SceneOverlays actions={actions} sceneId={sid} />
     </div>
   );
 }

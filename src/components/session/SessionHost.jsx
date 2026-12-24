@@ -37,6 +37,7 @@ export default function SessionHost() {
   const scene = useSessionStore((s) => s.host?.scene);
   const calling = useSessionStore((s) => !!s.guest?.table?.call || !!s.guest?.asks?.length);
   const turn = useSessionStore((s) => (yourTurn(s.guest?.table) ? `${s.guest.table.fight}|${s.guest.table.round}` : null));
+  const said = useSessionStore((s) => s.guest?.said);
   const works = useSessionStore((s) => s.guest?.status === 'on' || Object.values(s.host?.seats ?? {}).some((x) => x.state === 'connected'));
 
   useWakeLock(inSession && keepAwake);
@@ -52,6 +53,10 @@ export default function SessionHost() {
     notify('Your turn');
     navigator.vibrate?.(200);
   }, [turn]);
+
+  useEffect(() => {
+    if (said) notify(said.text);
+  }, [said]);
 
   return (
     <>

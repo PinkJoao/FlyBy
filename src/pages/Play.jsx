@@ -271,6 +271,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../data/dataContext';
 import usePlayDoc from '../hooks/usePlayDoc';
+import useTableActs from '../hooks/useTableActs';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { directionOf, slideClass } from '../motion';
@@ -480,6 +481,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const { db } = useData();
   const baseCatalog = useMemo(() => derivePlayCatalog(character, db, { derived }), [character, db, derived]);
   const play = usePlayDoc(character.id);
+  const acts = useTableActs(character.id);
   const wide = useMediaQuery(WIDE_QUERY);
   const summonsActive = (play.state?.summons?.length ?? 0) > 0;
   const form = play.state?.form ?? null;
@@ -571,10 +573,11 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const hitDice = hitDiceLeft(catalog, state);
 
   /** Pergunta no diálogo (ou não, no atalho), rola, grava o evento e mostra o total. */
-  const roll = async (build, dialog, quick, effects = [], cost = null) => {
+  const roll = async (build, { aim: aimKind = null, ...dialog }, quick, effects = [], cost = null) => {
+    const aim = acts.aimOf(aimKind);
     let options = { mode: 'normal', critical: !!dialog.defaultCritical };
     if (!quick) {
-      options = await askRoll({ ...dialog, effects });
+      options = await askRoll({ ...dialog, effects, aim });
       if (!options) return;
     }
     options = { ...options, applied: applyEffects(effects, quick ? null : options.effectIds) };
@@ -587,15 +590,16 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     }
     const riders = riderSpendOps(options.applied, catalog);
     if (riders.ops.length) event = { ...event, ops: [...event.ops, ...riders.ops], payload: { ...event.payload, spent: riders.lines } };
-    record(event, cost);
+    record(aim ? acts.aimed(event, aim, options.at ?? aim.picked) : event, cost);
     return options.applied;
   };
 
   /** Grava o evento (com o custo do turno, em combate) e mostra o aviso. */
   const record = (event, cost = null) => {
     const op = cost ? economyOp(state, cost) : null;
-    const final = op ? { ...event, ops: [...event.ops, op] } : event;
+    const final = acts.mark(op ? { ...event, ops: [...event.ops, op] } : event, cost);
     const conflicts = play.record(final);
+    acts.tell(final);
     const motion = { setting: diceAnimation, reduced: reducedMotion() };
     const show = d20Show(final);
     const tray = show ? null : trayShow(final);
@@ -895,8 +899,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     const needs = activity.scalable || activity.heal || activity.attack || (activity.damage ?? []).length > 0
       || (activity.consumes ?? []).some((c) => c.spellSlot != null);
     let options = {};
+    const aim = acts.aimOf(activity.attack ? 'one' : activity.heal ? 'heal' : activity.save || (activity.damage ?? []).length ? 'many' : null);
     if (needs) {
-      options = await askUse({ title: activityLabel(action, activity), catalog, state, action, activity, only });
+      options = await askUse({ title: activityLabel(action, activity), catalog, state, action, activity, only, aim });
       if (!options) return;
     }
     let noCost = false;
@@ -916,7 +921,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       await problem(rollProblem(e, 'Nothing was used'));
       return;
     }
-    record(event, extra.free ? null : costOfActivation(activity.activation?.type));
+    record(aim && needs ? acts.aimed(event, aim, options.at ?? []) : event, extra.free ? null : costOfActivation(activity.activation?.type));
   };
 
   /** O "Roll damage" do cartão de uma feature que rolou só o ataque: sem gastar de novo. */
@@ -1094,9 +1099,12 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     let transformSelf = false;
     const stores = spell.level > 0 && !spell.itemUid && !cost.noSlot ? (catalog.spellStores ?? []).filter((s) => s.room >= spell.level && s.maxLevel >= spell.level) : [];
     const targeted = spellModifier(spell, catalog)?.self === false;
-    if (!way || creatures.length || light || transformRule || stores.length || targeted) {
-      const r = await askCast({ catalog, state, origin, spell, creatures, light, transform: transformRule, stores });
+    const aim = spell.mechanics?.save && !spell.mechanics.damage?.dice && !spell.mechanics.attack ? acts.aimOf('many') : null;
+    let at = null;
+    if (!way || creatures.length || light || transformRule || stores.length || targeted || aim) {
+      const r = await askCast({ catalog, state, origin, spell, creatures, light, transform: transformRule, stores, aim });
       if (!r) return;
+      at = r.at;
       way = way ?? r.way;
       onSelf = !!r.onSelf;
       summon = r.summon;
@@ -1136,7 +1144,8 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       if (!weaponOps) return;
     }
     const takeOp = way.stored ? takeStoredOp(character, way.stored.uid, way.stored.index) : null;
-    const castEv = withOps(castEvent({ catalog, state, origin, spell, way, onSelf, choice }), [...(cost.spend ? [{ op: 'spend', key: cost.spend.key, amount: cost.spend.amount }] : []), ...summonExtra, ...(takeOp ? [takeOp] : [])]);
+    const cast = castEvent({ catalog, state, origin, spell, way, onSelf, choice });
+    const castEv = withOps(aim ? acts.aimed(cast, aim, at ?? []) : cast, [...(cost.spend ? [{ op: 'spend', key: cost.spend.key, amount: cost.spend.amount }] : []), ...summonExtra, ...(takeOp ? [takeOp] : [])]);
     const weaponPick = strikeWith?.name ?? (weaponOps.find((o) => o.add)?.add?.notes?.[0] ?? '').replace(`${spell.name}: `, '');
     record({ ...castEv, ops: [...castEv.ops, ...weaponOps], payload: { ...castEv.payload, ...(weaponPick && weaponPick !== spell.name ? { option: weaponPick } : {}) } }, costOfActivation(cost.cost));
     const tempFormula = spellTempFormula(spell, way.level);
@@ -1250,7 +1259,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const rollSpellHeal = (origin, spell, level, quick = false) =>
     roll(
       (options) => spellHealEvent({ catalog, state, origin, spell, level, options }),
-      { title: `${spell.name}: healing`, kind: 'damage', parts: healParts(origin, spell, level, catalog), rollData: catalog.rollData, healOption: true },
+      { title: `${spell.name}: healing`, kind: 'damage', parts: healParts(origin, spell, level, catalog), rollData: catalog.rollData, healOption: true, aim: 'heal' },
       quick,
     );
 
@@ -1550,6 +1559,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       },
       {
         title: `${attack.name}: attack`,
+        aim: 'one',
         kind: 'd20',
         parts: attack.toHit?.parts ?? [{ label: 'Spell attack', formula: attack.attack?.bonus ?? 0 }],
         rollData: catalog.rollData,
@@ -1575,6 +1585,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       },
       {
         title: `${attack.name}: damage`,
+        aim: canCrit(attack) ? 'one' : 'many',
         kind: 'damage',
         parts: damageParts(attack),
         rollData: catalog.rollData,
@@ -1752,8 +1763,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     if (r?.conflicts?.length) {
       alert({ title: `Could not ${verb} everything`, message: 'An item changed in Build mode since this action, so it was left as it is now.' });
     }
+    return r?.event;
   };
-  const undo = () => moveCursor(play.undo, 'undo');
+  const undo = () => acts.untell(moveCursor(play.undo, 'undo'));
   /** Limpa o histórico depois de confirmar (o estado atual fica; o desfazer acaba). */
   const clearHistory = async () => {
     const ok = await confirm({
@@ -1764,7 +1776,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     });
     if (ok) play.clear();
   };
-  const redo = () => moveCursor(play.redo, 'redo');
+  const redo = () => acts.tell(moveCursor(play.redo, 'redo'));
 
   const lastApplied = play.doc && play.doc.cursor > 0 ? play.doc.events[play.doc.cursor - 1] : null;
   const nextUndone = play.doc && play.doc.cursor < play.doc.events.length ? play.doc.events[play.doc.cursor] : null;

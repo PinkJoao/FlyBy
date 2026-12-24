@@ -276,7 +276,7 @@ export default function Creature() {
           </div>
         </>
       )}
-      <SceneOverlays actions={actions} />
+      <SceneOverlays actions={actions} sceneId={sid} />
     </div>
   );
 }

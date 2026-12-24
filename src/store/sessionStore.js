@@ -7,18 +7,22 @@
 //
 // FUNÇÕES
 //   useSessionStore: { host, guest, inviting }, com `inviting` enquanto a janela do convite está aberta.
-//     host: { adventureId, link, asks, seats, net, scene, calls, inbox } ou null: `scene` é a cena que a mesa acompanha
+//     host: { adventureId, link, asks, seats, net, scene, calls, inbox, acts } ou null: `scene` é a cena que a mesa acompanha
 //       ({ id, at }); `calls`, a iniciativa de cada personagem ('asked' ou o total que ele rolou); `inbox`, o que os jogadores
-//       mandaram e a cena ainda não tratou ({ id, from, msg }).
-//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks } ou null: `table` é a mesa
+//       mandaram e a cena ainda não tratou ({ id, from, msg }); `acts`, o que eles fizeram e o mestre ainda não
+//       aplicou ({ from, act, fight }, engine/sessionAct), que cai com o fim do combate.
+//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said } ou null: `table` é a mesa
 //       (engine/sessionTable); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
-//       vez já mandados, até a mesa responder.
+//       vez já mandados, até a mesa responder; `said`, o último resultado que o mestre mandou.
 //   useSeats(): os jogadores ligados, por personagem.
 //   Mestre: startHost(adventureId), endHost(), acceptAsk(id), refuseAsk(id), hostCode(), readAnswer(code).
 //     showScene(sceneId, fighting): a cena aberta em jogo. showTable(table): a mesa da cena, para todos. takeInbox(id): a mensagem foi tratada.
 //     callInitiative(ids): pede a iniciativa a estes e só a eles; o total de quem já rolou fica. setCall(id, value): o de um só (null esquece).
+//     hearAct(from, act), hearUnact(from, id): o que um jogador fez ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
+//     ruleAct(item, ruled): o ataque acertou e espera o dano. sayResult(to, text): o resultado, para o jogador.
 //   Jogador: joinSession(character, secret), joinByCode(character, code), askAgain(), leaveSession(), publishVitals(characterId, vitals).
 //     sayInitiative(characterId, total), endTurn(), sayAnswer(text): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
+//     sayAct(act), sayUnact(id): o que a ficha rolou, ou desfez. setAim(aim): os últimos alvos, por jeito ('harm' ou 'heal').
 //     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative' ou { concentration: dc }), ou null.
 //     setAsk(id, patch): um pedido do mestre à ficha (engine/sessionAsk): `go`, `back` e `done` dizem em que pé está; sem `patch`, some.
 //   Os dois: sendAsks(sent), takeBackAsks(sent): o que o histórico da cena manda à ficha dos jogadores, e o que desfaz.
@@ -27,7 +31,7 @@
 //   linkNearby(): um endereço da rede desta sessão, para o pedido da permissão.
 //   Por dentro: read(), write(part, value): o que fica no aparelho. keepHost(patch), keepGuest(patch): mudam só uma parte dele.
 //     setHost(patch), setGuest(patch): o que as telas veem. tellTable(): manda a mesa. setCalls(calls): os pedidos de iniciativa.
-//     setAsks(change): os pedidos do mestre. hearAsk(msg): o que ele mandou. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
+//     setActs(change): o que os jogadores fizeram. setAsks(change): os pedidos do mestre. hearAsk(msg): o que ele mandou. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
 //     openHost(saved), openGuest(character, saved): abrem um lado. resumeGuest(saved): o do jogador, de novo.
 //     seatPlayer(adventureId, hello): o jogador aceito no grupo.
 //
@@ -43,6 +47,7 @@
 
 import { create } from 'zustand';
 import { helloOf, matchPlayer } from '../engine/session';
+import { mergeAct, unact } from '../engine/sessionAct';
 import { tableFor, yourTurn } from '../engine/sessionTable';
 import { createPlayer } from '../schema/adventure';
 import { createGuest } from '../session/guest';
@@ -157,7 +162,7 @@ async function seatPlayer(adventureId, hello) {
 const tellTable = () => host?.table((id) => tableFor(table, id, useSessionStore.getState().host?.calls[id] === 'asked'));
 
 /** Abre a sessão do mestre com um segredo. */
-async function openHost({ adventureId, secret, passes, trays = {}, scene = null, calls = {}, inbox = [] }) {
+async function openHost({ adventureId, secret, passes, trays = {}, scene = null, calls = {}, inbox = [], acts = [] }) {
   const base = mailboxBase();
   const h = createHost({
     secret,
@@ -177,9 +182,9 @@ async function openHost({ adventureId, secret, passes, trays = {}, scene = null,
   });
   host = h;
   table = NO_TABLE;
-  hostKept = { adventureId, secret, passes, trays, scene, calls, inbox };
+  hostKept = { adventureId, secret, passes, trays, scene, calls, inbox, acts };
   write('host', hostKept);
-  useSessionStore.setState({ host: { adventureId, link: base ? joinLink(window.location.origin, secret) : null, scene, calls, inbox, ...h.view() } });
+  useSessionStore.setState({ host: { adventureId, link: base ? joinLink(window.location.origin, secret) : null, scene, calls, inbox, acts, ...h.view() } });
   await h.open();
 }
 
@@ -195,8 +200,40 @@ export function showScene(sceneId, fighting) {
 /** A mesa da cena, para todos os jogadores. */
 export function showTable(next) {
   table = next;
+  if (useSessionStore.getState().host?.acts.some((a) => a.fight !== next.fight)) setActs((acts) => acts.filter((a) => a.fight === next.fight));
   tellTable();
 }
+
+/** Troca a lista do que os jogadores fizeram e o mestre ainda não aplicou. */
+function setActs(change) {
+  const now = useSessionStore.getState().host;
+  if (!now) return;
+  const acts = change(now.acts);
+  setHost({ acts });
+  keepHost({ acts });
+}
+
+/** Um jogador fez algo neste combate. */
+export const hearAct = (from, act) => table.fight && setActs((acts) => mergeAct(acts, { from, act, fight: table.fight }));
+
+/** O jogador desfez algo: true se ainda esperava o mestre. */
+export function hearUnact(from, id) {
+  const next = unact(useSessionStore.getState().host?.acts ?? [], from, id);
+  if (next) setActs(() => next);
+  return !!next;
+}
+
+/** Tira um cartão, já aplicado ou dispensado. */
+export const takeAct = (item) => setActs((acts) => acts.filter((a) => a.act.id !== item.act.id));
+
+/** Põe um cartão de volta. */
+export const keepAct = (item) => setActs((acts) => [...acts.filter((a) => a.act.id !== item.act.id), item]);
+
+/** O mestre disse se o ataque acertou: o cartão espera o dano. */
+export const ruleAct = (item, ruled) => setActs((acts) => acts.map((a) => (a.act.id === item.act.id ? { ...a, act: { ...a.act, ruled } } : a)));
+
+/** O resultado, para o jogador. */
+export const sayResult = (to, text) => text && host?.say(to, { t: 'result', text });
 
 /** Muda os pedidos de iniciativa e avisa quem mudou. */
 function setCalls(calls) {
@@ -346,12 +383,20 @@ export function setAsk(id, patch = null) {
   setAsks((asks) => asks.flatMap((a) => (a.id === id ? (patch ? [{ ...a, ...patch }] : []) : patch?.done && a.done ? [] : [a])));
 }
 
+/** O que o jogador fez, ou desfez, para o mestre. */
+export const sayAct = (act) => guest?.say({ t: 'act', act });
+export const sayUnact = (id) => guest?.say({ t: 'unact', id });
+
+/** Os últimos alvos escolhidos, por jeito ('harm' ou 'heal'). */
+export const setAim = (aim) => useSessionStore.setState((s) => (s.guest ? { guest: { ...s.guest, aim: { ...s.guest.aim, ...aim } } } : s));
+
 /** Uma linha do jogador para o histórico da cena do mestre. */
 export const sayAnswer = (text) => guest?.say({ t: 'answer', text });
 
 /** O que o mestre mandou: um pedido novo, ou tirar um. */
 function hearAsk(msg) {
   if (msg.t === 'ask') setAsks((asks) => [...asks.filter((a) => a.id !== msg.ask.id), { id: msg.ask.id, ask: msg.ask }]);
+  if (msg.t === 'result') setGuest({ said: { text: msg.text } });
   if (msg.t === 'takeBack') setAsks((asks) => [...asks.filter((a) => a.id !== msg.id), { ...asks.find((a) => a.id === msg.id), id: msg.id, back: 'dm' }]);
 }
 

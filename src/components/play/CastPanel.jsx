@@ -29,6 +29,7 @@
 // -----------------------------------------------------------------------------
 
 import PanelFoot from '../common/PanelFoot';
+import AimField from './AimField';
 import { useEffect, useRef, useState } from 'react';
 import { castWays } from '../../engine/playCast';
 import { spellModifier } from '../../engine/playEffects';
@@ -44,13 +45,14 @@ import { creatureStats } from '../../engine/creature';
  * O conteúdo do diálogo de lançar.
  * @param {{ catalog: object, state: object, origin: object, spell: object, creatures?: object[] }} props
  */
-export default function CastPanel({ catalog, state, origin, spell, creatures = [], light = false, transform = null, stores = [] }) {
+export default function CastPanel({ catalog, state, origin, spell, creatures = [], light = false, transform = null, stores = [], aim = null }) {
   const close = useDialogClose();
   const ways = castWays(catalog, state, spell);
   const first = ways.find((w) => w.left == null || w.left > 0) ?? ways[0];
   const [pick, setPick] = useState(first?.id ?? null);
   const effect = spellModifier(spell, catalog);
   const [onSelf, setOnSelf] = useState(false);
+  const [at, setAt] = useState(aim?.picked ?? []);
   const [summonOn, setSummonOn] = useState(creatures.length > 0 || light);
   const [selfOn, setSelfOn] = useState(transform?.kind === 'shapechange');
   const [creatureIdx, setCreatureIdx] = useState(0);
@@ -80,7 +82,7 @@ export default function CastPanel({ catalog, state, origin, spell, creatures = [
     const summon = summonOn && many ? { pick: true, count: Math.max(1, Number(count) || 1) }
       : summonOn && creature ? { creature, variant: chosenVariant, count: Math.max(1, Number(count) || 1) }
         : summonOn && light ? { light: true } : null;
-    if (way) close({ way, onSelf, summon, transform: !!transform && selfOn, store: storeOn && store ? store : null });
+    if (way) close({ way, at, onSelf, summon, transform: !!transform && selfOn, store: storeOn && store ? store : null });
   };
 
   return (
@@ -136,6 +138,8 @@ export default function CastPanel({ catalog, state, origin, spell, creatures = [
           )}
         </div>
       )}
+      {aim && <AimField aim={aim} value={at} onChange={setAt} />}
+
       <PanelFoot>
         <Button onClick={() => close(null)}>Cancel</Button>
         <Button ref={btnRef} type="submit" variant="primary" disabled={!pick}>{storeOn && store ? 'Store' : 'Cast'}</Button>

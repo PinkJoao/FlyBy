@@ -14,7 +14,7 @@
 //     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
 //     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
 //     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading, currentId, scope), prepOf(entry, level, player),
-//     logPlayerAction(player, economy), sendTo, endCondition, triggerHazard(hazard, quick) } (o turno do
+//     logPlayerAction(player, economy, start, card), applyHeal(player, chosen, card), sendTo, endCondition, triggerHazard(hazard, quick) } (o turno do
 //     jogador, DDL-0389 e DDL-0390), rollRepeatSave(member, label, name), reminders() (fora da vez, DDL-0391). Por dentro também:
 //     effectsOf e previewEffects (os efeitos do turno, com a concentração).
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
@@ -61,6 +61,7 @@
 //   - Reações (DDL-0391): o rollTest com `reaction` (o membro) grava o gasto junto da rolagem; o turno do jogador fora da vez
 //     vai com `reaction` (o botão Reaction da janela por etapas). Os lembretes (reminders) são o offTurnReminders do motor sobre o
 //     documento da cena; a salvaguarda que se repete rola direto, com o bônus do bloco, como as do turno do jogador.
+//   - O que chega da ficha de um jogador ligado (`card`, engine/sessionAct) vai no evento (`payload.item`): desfazer devolve o cartão.
 //   - A janela por etapas do jogador (DDL-0394): logPlayerAction(player, economy) abre o PlayerActionPanel com o gasto do turno
 //     (Action, Bonus action, Free action, Reaction); como o painel do jogador, ele fecha para o seletor da página ({ pick,
 //     scope, draft }) e volta com o rascunho; uma fonte escolhida entra por withPicked (a do glossário e Custom perguntam o
@@ -90,6 +91,7 @@ import { applyEffects, conditionId, makeModifier, sourceModifier, spellEffectCho
 import { roundsOf, withRounds } from '../engine/playCombat';
 import { askHeal, askHurt, askModifier } from '../components/play/playDialogs';
 import { vitalsView } from '../engine/session';
+import { healActEvent, resultText, sentOf } from '../engine/sessionAct';
 import { askNoteEvent, newAsk } from '../engine/sessionAsk';
 import { creatureSpells } from '../engine/creatureSpells';
 import { useData } from '../data/dataContext';
@@ -97,7 +99,7 @@ import { ask, confirm } from '../components/common/dialog';
 import { d20Show, shouldAnimate, shouldTray, trayShow } from '../dice3d/rollShow';
 import { reducedMotion } from '../motion';
 import useSettingsStore from '../store/settingsStore';
-import { callInitiative, setCall, useSeats } from '../store/sessionStore';
+import { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
@@ -551,19 +553,28 @@ export default function useSceneActions({ play, cast }) {
     return [...base, ...log.effects.filter((e) => e.kind === 'effect').map((e) => ({ kind: 'effect', name: e.modifier?.label ?? e.name }))];
   };
   /** Grava o turno do jogador: os efeitos viram modificadores do jogo como no "Add effect" da ficha. */
-  const applyPlayer = async (player, log) => {
+  const applyPlayer = async (player, log, item = null) => {
     const effects = await effectsOf(player, log, (e) => effectModifier(e.source ?? { name: e.name }));
-    play.record(resultOf(player, log, effects));
+    const event = resultOf(player, log, effects);
+    const sent = sentOf(player, { ...log, effects });
+    const { lines } = event.payload;
+    play.record({ ...event, payload: { ...event.payload, ...(sent.length ? { sent, lines: [...lines, 'Sent to their sheet'] } : {}), ...(item ? { item } : {}) } });
+    if (item) sayResult(item.from, resultText(item.act.name, log));
+  };
+  /** A cura que um jogador ligado fez em outros. */
+  const applyHeal = (player, chosen, item) => {
+    const event = healActEvent({ player, act: item.act, state, targets: chosen });
+    play.record({ ...event, payload: { ...event.payload, item } });
   };
 
   /** A janela por etapas de uma ação do jogador (DDL-0394): reabre depois de cada escolha no seletor da página. */
-  const logPlayerAction = async (group, economy) => {
-    let draft = null;
+  const logPlayerAction = async (group, economy, start = null, card = null) => {
+    let draft = start;
     for (;;) {
       const res = await askPlayerAction({ player: group, economy, actions: api, draft });
       if (!res) return;
       if (res.log) {
-        await applyPlayer(group, res.log);
+        await applyPlayer(group, res.log, card);
         return;
       }
       const cur = res.draft;
@@ -589,6 +600,6 @@ export default function useSceneActions({ play, cast }) {
   /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
   const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u) });
 
-  const api = { order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endCondition, triggerHazard };
+  const api = { order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endCondition, triggerHazard };
   return api;
 }

@@ -9,6 +9,9 @@
 //   SessionTable({ adventureId, scene }): `scene` é { id, at }: a cena em jogo e quando foi aberta (relida a cada abertura).
 //
 // DECISÕES E ARMADILHAS
+//   - O que um jogador desfez sai da cena mesmo depois de aplicado, com um aviso; se só o dano saiu, o ataque volta a esperar.
+//   - A concentração que acaba na ficha acaba na cena (os efeitos ligados a ela saem), mas só quando muda lá: a que o mestre anotou
+//     por um jogador que não a lançou no app fica.
 //   - Fica no App, não na página do combate: o mestre abre o Party no meio da luta e a mesa não pode parar.
 //   - O fim da vez só vale se ainda é a vez dele, no mesmo combate e na mesma rodada: um "End turn" que esperou a ligação voltar
 //     não pode passar a vez de outro.
@@ -16,15 +19,18 @@
 //   - Uma mensagem por vez, conferida na lista de agora: no modo de desenvolvimento o efeito roda duas vezes.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getScene, listNpcs } from '../../data/adventureRepo';
-import { initiativeOrder, nextTurnEvent, playerInitiativeEvent } from '../../engine/sceneState';
+import { concentrationEvent, initiativeOrder, memberOf, nextTurnEvent, playerInitiativeEvent } from '../../engine/sceneState';
+import { dropAct, unact } from '../../engine/sessionAct';
 import { answerNoteEvent } from '../../engine/sessionAsk';
 import { tableOf } from '../../engine/sessionTable';
 import useSceneCast from '../../hooks/useSceneCast';
 import useScenePlay from '../../hooks/useScenePlay';
 import useAdventureStore from '../../store/adventureStore';
-import useSessionStore, { setCall, showTable, takeInbox, useSeats } from '../../store/sessionStore';
+import { sceneDocs } from '../../store/liveDocs';
+import useSessionStore, { hearAct, hearUnact, keepAct, setCall, showTable, takeBackAsks, takeInbox, useSeats } from '../../store/sessionStore';
+import { notify } from '../common/notify';
 
 export default function SessionTable({ adventureId, scene: open }) {
   const adventure = useAdventureStore((s) => s.adventures.find((a) => a.id === adventureId) ?? null);
@@ -51,6 +57,17 @@ export default function SessionTable({ adventureId, scene: open }) {
     if (text) showTable(JSON.parse(text));
   }, [text]);
 
+  const held = useRef({});
+  useEffect(() => {
+    if (!ready) return;
+    for (const unit of cast.groups.filter((g) => seats[g.characterId]?.vitals)) {
+      const now = seats[unit.characterId].vitals.concentration;
+      const was = held.current[unit.characterId];
+      held.current[unit.characterId] = now;
+      if (was && was !== now && memberOf(state, unit.id).concentration?.name === was) play.record(concentrationEvent({ state, member: unit.id, name: unit.name }));
+    }
+  }, [ready, seats, cast, state, play]);
+
   useEffect(() => {
     const now = useSessionStore.getState().host;
     const next = ready ? now?.inbox[0] : null;
@@ -67,6 +84,16 @@ export default function SessionTable({ adventureId, scene: open }) {
         setCall(from, null);
       }
     }
+    if (msg.t === 'act') hearAct(from, msg.act);
+    if (msg.t === 'unact' && !hearUnact(from, msg.id)) {
+      const dropped = sceneDocs.change(open.id, (cur) => dropAct(cur, from, msg.id))?.dropped;
+      if (dropped) {
+        const { item, sent } = dropped.payload;
+        takeBackAsks(sent);
+        unact([item], from, msg.id).forEach(keepAct);
+        notify(`${unit.name} took back: ${item.act.name}`);
+      }
+    }
     if (msg.t === 'answer') play.record(answerNoteEvent({ player: unit, text: msg.text }));
     if (msg.t === 'endTurn') {
       const table = JSON.parse(text);
@@ -74,7 +101,7 @@ export default function SessionTable({ adventureId, scene: open }) {
         play.record(nextTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, statsOf: cast.statsOf, maxOf: cast.maxOf }));
       }
     }
-  }, [ready, inbox, state, cast, play, text]);
+  }, [ready, inbox, state, cast, play, text, open.id]);
 
   return null;
 }

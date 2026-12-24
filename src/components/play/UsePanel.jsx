@@ -31,13 +31,14 @@ import SegmentedControl from '../common/SegmentedControl';
 import styles from './PlayPanels.module.css';
 import Button from '../common/Button';
 import Toggle from '../common/Toggle';
+import AimField from './AimField';
 import DamageTypePicker from './DamageTypePicker';
 
 /**
  * O conteúdo do diálogo de usar uma feature.
  * @param {{ catalog: object, state: object, action: object, activity: object }} props
  */
-export default function UsePanel({ catalog, state, activity, only = null }) {
+export default function UsePanel({ catalog, state, activity, only = null, aim = null }) {
   const close = useDialogClose();
   const slotCost = (activity.consumes ?? []).find((c) => c.spellSlot != null);
   const minSlot = slotCost ? Number.parseInt(slotCost.spellSlot, 10) || 1 : null;
@@ -51,6 +52,7 @@ export default function UsePanel({ catalog, state, activity, only = null }) {
   const [bonus, setBonus] = useState('');
   const typeChoice = (activity.damage ?? []).find((p) => (p.types ?? []).length > 1)?.types ?? null;
   const [damageType, setDamageType] = useState(typeChoice?.[0] ?? null);
+  const [at, setAt] = useState(aim?.picked ?? []);
   const btnRef = useRef(null);
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function UsePanel({ catalog, state, activity, only = null }) {
     return () => clearTimeout(t);
   }, []);
 
-  const options = { scaling, slotLevel, applyHeal, mode, bonus, ...(typeChoice ? { damageType } : {}) };
+  const options = { scaling, slotLevel, applyHeal, mode, bonus, ...(aim ? { at: aim.heal && applyHeal ? [] : at } : {}), ...(typeChoice ? { damageType } : {}) };
   const costs = resolveCosts(catalog, state, activity, options);
   const nameOf = (key) => (catalog.resources ?? []).find((r) => r.key === key)?.name ?? key;
 
@@ -107,6 +109,7 @@ export default function UsePanel({ catalog, state, activity, only = null }) {
       {activity.heal && (
         <Toggle checked={applyHeal} onChange={setApplyHeal} label={tempHeal ? 'Gain the Temporary Hit Points' : 'Heal myself with it'} />
       )}
+      {aim && !(aim.heal && applyHeal) && <AimField aim={aim} value={at} onChange={setAt} />}
       {activity.attack && only !== 'effect' && (
         <SegmentedControl
           block

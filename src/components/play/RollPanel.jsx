@@ -69,6 +69,7 @@ import useSettingsStore from '../../store/settingsStore';
 import styles from './RollPanel.module.css';
 import Button from '../common/Button';
 import Toggle from '../common/Toggle';
+import AimField from './AimField';
 
 const HITS = [
   { value: 'normal', label: 'Normal hit' },
@@ -124,7 +125,7 @@ function shownFormula(text, data) {
  * @param {{ kind: 'd20'|'damage', parts: { label: string, formula: string|number }[], rollData: object,
  *   defaultMode?: string, defaultCritical?: boolean, versatileDice?: string|null, note?: string, healOption?: boolean, effects?: object[] }} props
  */
-export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal', defaultCritical = false, canCrit = true, versatileDice = null, hands = null, defaultGrip = 'one', shield = null, damageTypes = null, note = '', healOption = false, effects = [] }) {
+export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal', defaultCritical = false, canCrit = true, versatileDice = null, hands = null, defaultGrip = 'one', shield = null, damageTypes = null, note = '', healOption = false, effects = [], aim = null }) {
   const close = useDialogClose();
   const [mode, setMode] = useState(defaultMode);
   const [bonus, setBonus] = useState('');
@@ -137,6 +138,7 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
   const physical = physicalDice === 'all' || (physicalDice === 'd20' && kind === 'd20');
   const [manualText, setManualText] = useState('');
   const [applyHeal, setApplyHeal] = useState(false);
+  const [at, setAt] = useState(aim?.picked ?? []);
   const [effectIds, setEffectIds] = useState(() => effects.filter((e) => e.defaultOn).map((e) => e.id));
   const rollRef = useRef(null);
 
@@ -164,7 +166,7 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
   const submit = (e) => {
     e.preventDefault();
     if (bonusError || manualError) return;
-    close({ mode, bonus: String(bonus).trim(), manual: manual ?? [], critical, versatile, applyHeal, effectIds, ...(damageType ? { damageType } : {}) });
+    close({ mode, bonus: String(bonus).trim(), manual: manual ?? [], critical, versatile, applyHeal, effectIds, ...(aim ? { at: applyHeal ? [] : at } : {}), ...(damageType ? { damageType } : {}) });
   };
 
   return (
@@ -176,6 +178,8 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
         )}
       </p>
       {note && <p className={styles.note}>{note}</p>}
+
+      {aim && !applyHeal && <AimField aim={aim} value={at} onChange={setAt} />}
 
       {effects.length > 0 && (
         <div className={styles.effects}>

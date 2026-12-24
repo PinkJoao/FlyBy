@@ -17,7 +17,6 @@
 // FUNÇÕES
 //   StartCombatPanel(props), PlayerPanel(props), ApplyPanel(props), CombatSummaryPanel(props): os painéis.
 //   SummaryRow(props): uma linha do resumo, o nome e o valor.
-//   TargetChips(props): os alvos em chips (os membros vivos, e os jogadores quando `players`).
 //
 // DECISÕES E ARMADILHAS
 //   - Do jogador nada é guardado além da iniciativa durante o combate (DDL-0364): o que ele fez vira
@@ -36,6 +35,7 @@ import { useDialogClose } from '../common/dialogContext';
 import AmountStepper from '../play/AmountStepper';
 import EconomyButtons from './EconomyButtons';
 import DamageTypePicker from '../play/DamageTypePicker';
+import TargetChips from '../play/TargetChips';
 import useSessionStore from '../../store/sessionStore';
 import Toggle from '../common/Toggle';
 import { SaveFields, SendButtons } from '../session/SendPanels';
@@ -43,19 +43,6 @@ import panel from '../play/PlayPanels.module.css';
 
 const NO_CALLS = {};
 const SAVES = [['none', 'No save'], ['saved', 'Saved'], ['failed', 'Failed']];
-
-/** Os alvos em chips: cada um liga e desliga. */
-function TargetChips({ targets, chosen, onToggle }) {
-  return (
-    <div className={panel.chips}>
-      {targets.map((t) => (
-        <Chip key={t.key} active={chosen.includes(t.key)} onClick={() => onToggle(t.key)}>
-          {t.name}{t.hp ? ` · ${t.hp}` : ''}
-        </Chip>
-      ))}
-    </div>
-  );
-}
 
 /**
  * A iniciativa dos jogadores antes do combate.

@@ -432,6 +432,7 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
           {event.kind === 'damageRoll' && (event.payload?.types ?? []).length > 0 && (
             <Tag>{event.payload.types.join(' / ')}</Tag>
           )}
+          {event.payload?.at?.length > 0 && <Tag>{`At ${event.payload.at.map((t) => t.name).join(', ')}`}</Tag>}
           {save && <Tag>DC {save.dc} {ABILITY_FULL[save.ability] ?? save.ability} save</Tag>}
           {detail.tags.map((t) => (
             <Tag key={t.text} tone={HISTORY_TONE[t.tone] ?? undefined}>{t.text}</Tag>

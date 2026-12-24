@@ -124,7 +124,7 @@ function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) 
   const conc = memberOf(state, unit.id).concentration;
   const seat = useSeats()[unit.characterId];
   const theirs = seat?.vitals?.conditions ?? [];
-  const theirConc = seat?.vitals?.concentration;
+  const theirConc = seat?.vitals?.concentration === conc?.name ? null : seat?.vitals?.concentration;
   return (
     <div className={styles.player}>
       <div className={styles.playerHead}>
@@ -407,7 +407,7 @@ export default function Combat() {
           turnTour={TUT.SCENE_TURN_POD}
         />
       )}
-      <SceneOverlays actions={actions} />
+      <SceneOverlays actions={actions} sceneId={sid} />
     </div>
   );
 }

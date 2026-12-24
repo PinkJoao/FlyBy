@@ -22,20 +22,7 @@ import useDialogStore from '../../store/dialogStore';
 import useSessionStore, { setAsk, setTodo } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import Button from '../common/Button';
-import styles from './Session.module.css';
-
-/** Um cartão. */
-function Card({ label, title, text, children }) {
-  return (
-    <section className={`${styles.ask} motion-rise`} role="alert" aria-label={label ?? title}>
-      <div className={styles.askText}>
-        <strong className={styles.askName}>{title}</strong>
-        {text && <span className={styles.meta}>{text}</span>}
-      </div>
-      <div className={styles.askActions}>{children}</div>
-    </section>
-  );
-}
+import Card from './SessionCard';
 
 /** O cartão de um pedido do mestre. */
 function AskCard({ item, open, here }) {

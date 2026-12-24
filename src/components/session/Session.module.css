@@ -239,6 +239,12 @@
   overflow-wrap: anywhere;
 }
 
+.askLine {
+  font-size: var(--fs-small);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .askActions {
   display: flex;
   flex-wrap: wrap;

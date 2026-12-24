@@ -9,17 +9,19 @@
 // FUNÇÕES
 //   useScenePlay(sceneId): { doc, state, record(event), undo(), redo(), canUndo, canRedo }.
 //   looseDocs(): o documento só de memória da criatura fora de uma cena.
+//   went(event): o que um evento que passou a valer manda aos jogadores, e o cartão que ele resolve.
 //
 // DECISÕES E ARMADILHAS
 //   - O documento é um só para o app inteiro (store/liveDocs): a cena, o combate e a ficha da criatura leem e gravam
 //     o mesmo, e a sessão conectada também.
 //   - O evento com `payload.sent` leva os pedidos às fichas dos jogadores ligados ao ser gravado ou refeito, e os tira ao ser desfeito
 //     (DDL-0446).
+//   - O evento com `payload.item` (o que chegou da ficha de um jogador) tira o cartão dele ao valer e o devolve ao ser desfeito.
 //   - Sem janela de histórico: o log da cena fica inteiro com ela, para a próxima sessão lembrar.
 // -----------------------------------------------------------------------------
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { sendAsks, takeBackAsks } from '../store/sessionStore';
+import { keepAct, sendAsks, takeAct, takeBackAsks } from '../store/sessionStore';
 import { createLiveDocs, sceneDocs } from '../store/liveDocs';
 import { canRedo, canUndo, recordEvent, redoEvent, undoEvent } from '../engine/playState';
 import { createSceneDoc, currentSceneState } from '../engine/sceneState';
@@ -31,6 +33,13 @@ function looseDocs() {
   const docs = createLiveDocs();
   docs.put(LOOSE, createSceneDoc(null));
   return docs;
+}
+
+/** Um evento que passou a valer: o que ele manda aos jogadores, e o cartão que ele resolve. */
+function went(event) {
+  const { sent, item } = event?.payload ?? {};
+  sendAsks(sent);
+  if (item) takeAct(item);
 }
 
 /**
@@ -51,10 +60,14 @@ export default function useScenePlay(sceneId) {
     record: (event) => {
       if (!event) return;
       docs.change(id, (cur) => recordEvent(cur, event), { wait: true });
-      sendAsks(event.payload?.sent);
+      went(event);
     },
-    undo: () => takeBackAsks(docs.change(id, undoEvent)?.event.payload?.sent),
-    redo: () => sendAsks(docs.change(id, redoEvent)?.event.payload?.sent),
+    undo: () => {
+      const { sent, item } = docs.change(id, undoEvent)?.event.payload ?? {};
+      takeBackAsks(sent);
+      if (item) keepAct(item);
+    },
+    redo: () => went(docs.change(id, redoEvent)?.event),
     canUndo: !!doc && canUndo(doc),
     canRedo: !!doc && canRedo(doc),
   };

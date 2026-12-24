@@ -13,6 +13,7 @@
 //   describeAddresses(sdp): o que o aparelho ofereceu, sem o endereço: "ip4 private on wifi", "hidden" (o `.local`).
 //   sameNetwork(a, b): os tipos ('ip4', 'ip6') em que dois SDP estão na mesma rede; [] se em nenhum, null quando não dá
 //     para saber (só nomes `.local`).
+//   gatewayOf(sdp): o endereço `.1` da rede local do aparelho, ou null se ele não a mostra.
 //   renewCandidates(sdp, turn): os endereços do SDP com outra identidade a cada volta, para o navegador testá-los de novo.
 //   InviteError: o erro com a frase que a tela mostra.
 //   Por dentro: field(sdp, re, what), candidatesOf(sdp), addressBytes(address), addressText(kind, bytes),
@@ -120,6 +121,12 @@ function carrierOf(cost) {
 /** O que o aparelho ofereceu, um texto por endereço, sem mostrar o endereço. */
 export function describeAddresses(sdp) {
   return candidatesOf(sdp).map((c) => (c.kind === 'name' ? 'hidden' : `${c.kind} ${scopeOf(c)}${carrierOf(c.cost)}`));
+}
+
+/** O endereço `.1` da rede local de um SDP, ou null. */
+export function gatewayOf(sdp) {
+  const own = candidatesOf(sdp).find((c) => c.kind === 'ip4' && scopeOf(c) === 'private');
+  return own ? [...own.bytes.slice(0, 3), 1].join('.') : null;
 }
 
 /** As redes dos endereços de um SDP: as três primeiras partes do IPv4 e a metade alta do IPv6. */

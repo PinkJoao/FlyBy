@@ -11,6 +11,7 @@
 //     invite(): o código do convite (host). join(code): lê o convite e devolve o código da resposta (guest).
 //     accept(code): lê a resposta (host). send(data): manda um valor; false se não há canal aberto. close(): encerra.
 //     packets(): quantos testes de rede saíram, foram respondidos e chegaram do outro lado, para o relatório.
+//     gateway(): um endereço da rede local, para o pedido da permissão (session/nearby); undefined se não se sabe a rede.
 //     view(): { state, rtt, path, returns, unheard }, o que a tela mostra; `unheard` é nenhum pacote ter chegado do outro lado; `state` é 'idle', 'waiting', 'linking' (a resposta foi
 //     lida), 'failed' (não se acharam a tempo, e seguem tentando), 'connected', 'lost', 'invite' (precisa de um convite
 //     novo) ou 'closed'.
@@ -44,7 +45,7 @@
 //   - Sem STUN: serve à mesma rede. Fora dela é a fase R6.
 // -----------------------------------------------------------------------------
 
-import { InviteError, describeAddresses, newInviteId, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
+import { InviteError, describeAddresses, gatewayOf, newInviteId, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
 import { TIMES, recoveryStep, sleepGap } from './recovery';
 
 const GATHER_MS = 4000;
@@ -316,6 +317,7 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
     },
     send: (data) => post('data', data),
     packets: () => count(),
+    gateway: () => [first?.pc.localDescription, first?.pc.remoteDescription].map((d) => d && gatewayOf(d.sdp)).find(Boolean),
     view: () => ({ state, rtt, path, returns, unheard }),
     close() {
       set('closed');

@@ -11,6 +11,7 @@
 //     start(role): cria a ligação de um lado. run(fn): chama a ligação e mostra o erro dela.
 //     onCode(text, by): um código do convite ou da resposta, por 'camera', 'photo' ou 'paste'. copy(text): copia e avisa.
 //     report(): o texto do "Copy report" (a hora, o lado, o navegador, os pacotes e o registro).
+//   NearbySteps(): os passos para liberar a permissão "Dispositivos próximos". ask(): pede essa permissão ao navegador.
 //   PasteCode({ onCode }): o campo do código colado. Step({ title, children }): um card.
 //   system(): o sistema e o navegador com a versão de verdade, e a permissão de rede local, para o registro.
 //   clock(at): a hora de uma linha do registro. network(): a rede que o navegador diz usar ('wifi', 'cellular'), ou '' se não diz.
@@ -38,6 +39,7 @@ import { useLeaveTo } from '../hooks/useBack';
 import useWakeLock from '../hooks/useWakeLock';
 import { InviteError } from '../session/invite';
 import { createLink } from '../session/link';
+import { askNearby, nearbyNeed, nearbyWorks } from '../session/nearby';
 import useSettingsStore from '../store/settingsStore';
 import { APP_VERSION } from '../version';
 import styles from '../components/session/Session.module.css';
@@ -80,6 +82,18 @@ function Step({ title, children }) {
   );
 }
 
+/** Os passos para liberar a permissão pelas configurações do Android. */
+function NearbySteps() {
+  return (
+    <ol className={styles.steps}>
+      <li>Open the phone settings, then Apps, then this browser, then Permissions.</li>
+      <li>Set Nearby devices to Allow.</li>
+      <li>Go back to the browser&apos;s page in the settings and tap Force stop.</li>
+      <li>Open FlyBy again and come back to this screen.</li>
+    </ol>
+  );
+}
+
 /** O campo do código colado. */
 function PasteCode({ onCode }) {
   const [text, setText] = useState('');
@@ -107,8 +121,21 @@ export default function SessionTest() {
   const [problem, setProblem] = useState('');
   const [view, setView] = useState({ state: 'idle', rtt: null, path: null, returns: 0, unheard: false });
   const [log, setLog] = useState([]);
+  const [need, setNeed] = useState(null);
 
   useEffect(() => () => link.current?.close(), []);
+
+  useEffect(() => {
+    let live = true;
+    nearbyNeed().then((n) => live && setNeed(n), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (view.state === 'connected') nearbyWorks();
+  }, [view.state]);
 
   useWakeLock(!!role);
 
@@ -134,6 +161,12 @@ export default function SessionTest() {
     }
   };
 
+  const ask = async () => {
+    note('Asking the browser for the nearby devices permission');
+    await askNearby(link.current?.gateway());
+    note('The browser finished asking');
+  };
+
   const start = async (next) => {
     link.current?.close();
     const l = createLink({
@@ -151,6 +184,7 @@ export default function SessionTest() {
     setRole(next);
     setScanning(next === 'guest');
     if (next === 'host') setCode((await run(() => l.invite())) ?? '');
+    if (next === 'host' && need === 'ask') ask();
   };
 
   const onCode = async (text, by) => {
@@ -160,6 +194,7 @@ export default function SessionTest() {
       if (!answer) return;
       setCode(answer);
       setScanning(false);
+      if (need === 'ask') ask();
       return;
     }
     if ((await run(() => link.current.accept(text).then(() => true)))) setScanning(false);
@@ -197,6 +232,13 @@ export default function SessionTest() {
         <Step title="Connect two devices">
           <p>Open this screen on two devices on the same Wi-Fi. One shows an invite, the other reads it. Nothing from your characters is sent.</p>
           {network() === 'cellular' && <p className={styles.problem}>This device is on mobile data. Connect it to the same Wi-Fi as the other one.</p>}
+          {need === 'ask' && <p>This phone may ask to find and connect to nearby devices. Allow it, or the two devices cannot connect.</p>}
+          {need === 'steps' && (
+            <>
+              <p>On this phone, the browser needs a permission first, and it cannot ask for it by itself. If you have not allowed it yet:</p>
+              <NearbySteps />
+            </>
+          )}
           <div className={styles.actions}>
             <Button variant="primary" onClick={() => start('host')}>Show an invite</Button>
             <Button onClick={() => start('guest')}>Read an invite</Button>
@@ -234,13 +276,8 @@ export default function SessionTest() {
           {view.state === 'linking' && <p>The answer was read. Keep this screen open on both devices.</p>}
           {view.state === 'failed' && view.unheard && (
             <>
-              <p>Nothing arrived from the other device. On Android 17 and newer, the browser needs a permission to reach another device, even on your own Wi-Fi or hotspot, and it may not ask for it. On each Android phone:</p>
-              <ol className={styles.steps}>
-                <li>Open the phone settings, then Apps, then this browser, then Permissions.</li>
-                <li>Set Nearby devices to Allow.</li>
-                <li>Go back to the browser&apos;s page in the settings and tap Force stop.</li>
-                <li>Open FlyBy again and start a new invite.</li>
-              </ol>
+              <p>Nothing arrived from the other device. On Android 17 and newer, the browser needs a permission to reach another device, even on your own Wi-Fi or hotspot. On each Android phone:</p>
+              <NearbySteps />
               <p>If one browser still fails with the permission on, try another one, such as Chrome, with the same steps. Guest and work Wi-Fi can also keep devices apart.</p>
             </>
           )}
@@ -249,6 +286,7 @@ export default function SessionTest() {
           <div className={styles.actions}>
             {linked && <Button variant="primary" onClick={roll}>Send a roll</Button>}
             {log.length > 0 && <Button onClick={async () => copy(report(await link.current.packets()), 'Report')}>Copy report</Button>}
+            {view.state === 'failed' && need === 'ask' && <Button onClick={ask}>Ask for the permission</Button>}
             <Button variant={view.state === 'failed' ? 'primary' : undefined} onClick={() => start(role)}>Start again</Button>
           </div>
         </Step>

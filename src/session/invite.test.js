@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { InviteError, describeAddresses, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
+import { InviteError, describeAddresses, gatewayOf, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
 
 const PRINT = Array.from({ length: 32 }, (_, i) => (i * 7).toString(16).padStart(2, '0').toUpperCase()).join(':');
 const NAME = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.local';
@@ -53,6 +53,12 @@ describe('invite', () => {
       'hidden', 'ip6 public on mobile data', 'ip4 carrier on mobile data', 'ip4 private on wifi', 'ip4 private on wifi with VPN', 'ip6 link on cable',
     ]);
     expect(describeAddresses(unpackInvite(packInvite({ type: 'offer', sdp, id: 1 })).sdp)[3]).toBe('ip4 private');
+  });
+
+  it('acha a rede local do aparelho, sem confundir com a dos dados móveis', () => {
+    const at = (...list) => sdpWith(list.map((a, i) => `a=candidate:${i} 1 udp ${900 - i} ${a} 4000${i} typ host`));
+    expect(gatewayOf(at('192.0.0.4', '2001:db8::1', '10.42.7.33'))).toBe('10.42.7.1');
+    expect(gatewayOf(sdpWith([HOST]))).toBe(null);
   });
 
   it('diz quando o código é de outra versão do app', () => {

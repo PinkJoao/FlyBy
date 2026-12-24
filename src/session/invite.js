@@ -10,12 +10,13 @@
 //   packInvite({ type, sdp, id }): o código curto de uma oferta ou resposta; `id` liga a resposta ao convite dela.
 //   unpackInvite(code): { type, sdp, id }; lança InviteError se o código não serve.
 //   newInviteId(): um id aleatório de 32 bits.
-//   candidateKinds(sdp): quantos endereços de cada tipo o aparelho ofereceu ("name" é o `.local`), para o relatório.
-//   sameNetwork(a, b): se dois SDP têm endereço na mesma rede; null quando não dá para saber (só nomes `.local`).
+//   describeAddresses(sdp): o que o aparelho ofereceu, sem o endereço: "ip4 private on wifi", "hidden" (o `.local`).
+//   sameNetwork(a, b): os tipos ('ip4', 'ip6') em que dois SDP estão na mesma rede; [] se em nenhum, null quando não dá
+//     para saber (só nomes `.local`).
 //   renewCandidates(sdp, turn): os endereços do SDP com outra identidade a cada volta, para o navegador testá-los de novo.
 //   InviteError: o erro com a frase que a tela mostra.
 //   Por dentro: field(sdp, re, what), candidatesOf(sdp), addressBytes(address), addressText(kind, bytes),
-//     toCode(bytes), fromCode(code), sdpOf(parts), writer(), reader(bytes), networksOf(sdp).
+//     toCode(bytes), fromCode(code), sdpOf(parts), writer(), reader(bytes), networksOf(sdp), scopeOf(c), carrierOf(cost).
 //
 // DECISÕES E ARMADILHAS
 //   - O código leva a impressão digital do certificado: quem o leu na mesa liga com aquele aparelho e nenhum outro.
@@ -25,6 +26,10 @@
 //   - Só UDP e só endereços diretos (`host` e `srflx`): o TCP não ajuda na mesma rede e dobraria o QR.
 //   - O navegador esconde o IP local atrás de um nome `<uuid>.local`: vira os 16 bytes do uuid.
 //   - A prioridade dos endereços é refeita pela ordem em que vieram: só a ordem importa para o ICE.
+//   - O 192.0.0.x é o IPv4 que o Android inventa no 4G e no 5G (464XLAT), igual em todo celular, e o fe80:: existe em toda rede:
+//     nenhum dos dois prova a mesma rede.
+//   - O tipo da rede sai do `network-cost` do navegador (0 cabo, 10 Wi-Fi, 250 ou mais dados móveis, mais 1 com VPN);
+//     sem a permissão da câmera ele vem 999 e o endereço vem escondido.
 //   - O código vem de fora (câmera, texto colado): todo tamanho é conferido antes de ler, e o que vai para o SDP
 //     é conferido por caractere, para uma credencial não carregar uma linha a mais.
 // -----------------------------------------------------------------------------
@@ -84,10 +89,10 @@ function addressText(kind, bytes) {
 /** Os endereços UDP diretos do SDP, na ordem de prioridade. */
 function candidatesOf(sdp) {
   const found = [];
-  for (const m of sdp.matchAll(/^a=candidate:\S+ 1 (\S+) (\d+) (\S+) (\d+) typ (\S+)/gm)) {
+  for (const m of sdp.matchAll(/^a=candidate:\S+ 1 (\S+) (\d+) (\S+) (\d+) typ (\S+)(?:.* network-cost (\d+))?/gm)) {
     const address = addressBytes(m[3]);
     if (m[1].toLowerCase() !== 'udp' || !TYPS.includes(m[5]) || !address) continue;
-    found.push({ ...address, port: Number(m[4]), typ: m[5], priority: Number(m[2]) });
+    found.push({ ...address, port: Number(m[4]), typ: m[5], priority: Number(m[2]), cost: Number(m[6]) });
   }
   return found.sort((x, y) => y.priority - x.priority).slice(0, MAX_CANDIDATES);
 }
@@ -97,23 +102,39 @@ export function renewCandidates(sdp, turn) {
   return candidatesOf(sdp).map((c, i) => `candidate:${turn * 100 + i} 1 udp ${2113937151 - (turn * 8 + i) * 256} ${addressText(c.kind, c.bytes)} ${c.port} typ ${c.typ}${c.typ === 'srflx' ? ' raddr 0.0.0.0 rport 0' : ''}`);
 }
 
-/** Quantos endereços de cada tipo o aparelho ofereceu. */
-export function candidateKinds(sdp) {
-  const out = {};
-  for (const c of candidatesOf(sdp)) out[c.kind] = (out[c.kind] ?? 0) + 1;
-  return out;
+/** De onde é um endereço: 'private', 'public', 'carrier' (da operadora) ou 'link' (só do próprio cabo ou antena). */
+function scopeOf({ kind, bytes: [a, b, c] }) {
+  if (kind === 'ip6') return a === 0xfe && b >> 6 === 2 ? 'link' : a >> 1 === 0x7e ? 'private' : 'public';
+  if ((a === 192 && b === 0 && c === 0) || (a === 100 && b >> 6 === 1)) return 'carrier';
+  if (a === 169 && b === 254) return 'link';
+  return a === 10 || (a === 172 && b >> 4 === 1) || (a === 192 && b === 168) ? 'private' : 'public';
+}
+
+/** O tipo de rede pelo custo que o navegador dá a ela, ou '' se ele não diz. */
+function carrierOf(cost) {
+  if (!Number.isFinite(cost) || cost >= 999) return '';
+  const name = cost >= 250 ? 'mobile data' : cost >= 50 ? 'another network' : cost >= 10 ? 'wifi' : 'cable';
+  return ` on ${name}${cost % 10 === 1 ? ' with VPN' : ''}`;
+}
+
+/** O que o aparelho ofereceu, um texto por endereço, sem mostrar o endereço. */
+export function describeAddresses(sdp) {
+  return candidatesOf(sdp).map((c) => (c.kind === 'name' ? 'hidden' : `${c.kind} ${scopeOf(c)}${carrierOf(c.cost)}`));
 }
 
 /** As redes dos endereços de um SDP: as três primeiras partes do IPv4 e a metade alta do IPv6. */
 function networksOf(sdp) {
-  return candidatesOf(sdp).filter((c) => c.kind !== 'name').map((c) => `${c.kind} ${c.bytes.slice(0, c.kind === 'ip4' ? 3 : 8).join('.')}`);
+  return candidatesOf(sdp).filter((c) => c.kind !== 'name').map((c) => ({
+    kind: c.kind,
+    net: ['private', 'public'].includes(scopeOf(c)) ? c.bytes.slice(0, c.kind === 'ip4' ? 3 : 8).join('.') : null,
+  }));
 }
 
-/** Se os dois lados têm endereço na mesma rede; null se um deles só mostra nomes. */
+/** Os tipos de endereço em que os dois lados estão na mesma rede; null se um deles só mostra nomes. */
 export function sameNetwork(a, b) {
   const [x, y] = [networksOf(a), networksOf(b)];
   if (!x.length || !y.length) return null;
-  return x.some((n) => y.includes(n));
+  return ['ip4', 'ip6'].filter((kind) => x.some((n) => n.kind === kind && n.net && y.some((m) => m.kind === kind && m.net === n.net)));
 }
 
 /** Bytes em 41 sinais, com o prefixo do app: dois bytes em três sinais, e o que sobra em dois. */

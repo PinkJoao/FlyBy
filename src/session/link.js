@@ -11,7 +11,7 @@
 //     invite(): o código do convite (host). join(code): lê o convite e devolve o código da resposta (guest).
 //     accept(code): lê a resposta (host). send(data): manda um valor; false se não há canal aberto. close(): encerra.
 //     packets(): quantos testes de rede saíram, foram respondidos e chegaram do outro lado, para o relatório.
-//     view(): { state, rtt, path, returns }, o que a tela mostra; `state` é 'idle', 'waiting', 'linking' (a resposta foi
+//     view(): { state, rtt, path, returns, unheard }, o que a tela mostra; `unheard` é nenhum pacote ter chegado do outro lado; `state` é 'idle', 'waiting', 'linking' (a resposta foi
 //     lida), 'failed' (não se acharam a tempo, e seguem tentando), 'connected', 'lost', 'invite' (precisa de um convite
 //     novo) ou 'closed'.
 //   Por dentro:
@@ -34,6 +34,8 @@
 //     um IP repetido igual é ignorado (só o nome `.local` era testado de novo, e o defeito passou no PC).
 //   - Na mesma rede, a ligação falha igual com o outro aparelho calado (dormindo, em outro aplicativo) e com a resposta de
 //     uma tentativa anterior dele: deste lado não dá para separar, e a tela diz as duas coisas.
+//   - Nenhum pacote chegar, com os dois lados mandando, é a rede barrando um aparelho do outro (Wi-Fi de visitante,
+//     de escola, de trabalho; dados móveis; VPN): nada do que o app repete resolve, e a tela diz para usar outra rede.
 //   - O navegador apaga a conta de um caminho quando desiste dele (15 s): ela é lida a cada batida e guardada.
 //   - O mesmo convite lido de novo devolve a MESMA resposta: outra conexão deixaria a resposta já mostrada sem dono.
 //   - No registro, "first: checking" no mestre é o primeiro pacote do jogador chegando, não a resposta lida.
@@ -41,7 +43,7 @@
 //   - Sem STUN: serve à mesma rede. Fora dela é a fase R6.
 // -----------------------------------------------------------------------------
 
-import { InviteError, candidateKinds, newInviteId, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
+import { InviteError, describeAddresses, newInviteId, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
 import { TIMES, recoveryStep, sleepGap } from './recovery';
 
 const GATHER_MS = 4000;
@@ -89,6 +91,7 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
   let giveUp = null;
   let answered = null;
   let joining = null;
+  let unheard = false;
 
   const set = (next) => {
     if (state === next || state === 'closed') return;
@@ -134,7 +137,7 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
 
   const compare = (sdp) => {
     const same = sameNetwork(first.pc.localDescription.sdp, sdp);
-    onLog(`Same network as the other device: ${same == null ? 'unknown' : same ? 'yes' : 'it does not look like it'}`);
+    onLog(`Same network as the other device: ${same == null ? 'unknown' : same.length ? `yes (${same.join(', ')})` : 'it does not look like it'}`);
   };
 
   const post = (kind, data) => {
@@ -251,7 +254,7 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
 
   const codeOf = (peer, type) => {
     const { sdp } = peer.pc.localDescription;
-    onLog(`Addresses offered: ${Object.entries(candidateKinds(sdp)).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`);
+    onLog(`Addresses offered: ${describeAddresses(sdp).join(', ') || 'none'}`);
     return packInvite({ type, sdp, id: inviteId });
   };
 
@@ -306,12 +309,13 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
         if (state !== 'linking') return;
         const since = (k) => (now[k] == null ? null : now[k] - (before[k] ?? 0));
         onLog(`The devices did not find each other. Since the answer: ${since('sent')} sent, ${since('answered')} answered, ${since('received') ?? '?'} received`);
+        unheard = now.received === 0;
         set('failed');
       }, GIVE_UP_MS);
     },
     send: (data) => post('data', data),
     packets: () => count(),
-    view: () => ({ state, rtt, path, returns }),
+    view: () => ({ state, rtt, path, returns, unheard }),
     close() {
       set('closed');
       clearInterval(timer);

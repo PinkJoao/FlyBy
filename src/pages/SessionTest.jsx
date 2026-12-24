@@ -12,14 +12,14 @@
 //     onCode(text, by): um código do convite ou da resposta, por 'camera', 'photo' ou 'paste'. copy(text): copia e avisa.
 //     report(): o texto do "Copy report" (a hora, o lado, o navegador, os pacotes e o registro).
 //   PasteCode({ onCode }): o campo do código colado. Step({ title, children }): um card.
-//   clock(at): a hora de uma linha do registro.
+//   clock(at): a hora de uma linha do registro. network(): a rede que o navegador diz usar ('wifi', 'cellular'), ou '' se não diz.
 //
 // DECISÕES E ARMADILHAS
 //   - A ligação mora na página: sair dela encerra. Na fase R1 ela sobe para um store acima das rotas.
 //   - "Start again" mantém o registro: o que deu errado antes é o que o relatório precisa contar. Um erro de leitura e
 //     a saída da tela também entram nele.
 //   - Lida a resposta, a tela passa a "Connecting", nunca de volta ao passo 1: parecia que a leitura tinha falhado.
-//   - O relatório não leva endereço de rede nenhum, só quantos havia de cada tipo.
+//   - O relatório não leva endereço de rede nenhum, só o tipo de cada um e da rede (Wi-Fi, dados móveis, VPN).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
@@ -51,6 +51,9 @@ const STATES = {
 
 /** A hora de uma linha do registro. */
 const clock = (at) => new Date(at).toLocaleTimeString('en-GB');
+
+/** A rede que o navegador diz usar, ou '' onde ele não diz. */
+const network = () => navigator.connection?.type ?? '';
 
 /** Um passo, num card. */
 function Step({ title, children }) {
@@ -87,7 +90,7 @@ export default function SessionTest() {
   const [code, setCode] = useState('');
   const [scanning, setScanning] = useState(false);
   const [problem, setProblem] = useState('');
-  const [view, setView] = useState({ state: 'idle', rtt: null, path: null, returns: 0 });
+  const [view, setView] = useState({ state: 'idle', rtt: null, path: null, returns: 0, unheard: false });
   const [log, setLog] = useState([]);
 
   useEffect(() => () => link.current?.close(), []);
@@ -126,6 +129,7 @@ export default function SessionTest() {
     });
     link.current = l;
     if (role) note('Started again');
+    note(`This device says it is on: ${network() || 'unknown'}`);
     setCode('');
     setView(l.view());
     setRole(next);
@@ -176,6 +180,7 @@ export default function SessionTest() {
       {!role && (
         <Step title="Connect two devices">
           <p>Open this screen on two devices on the same Wi-Fi. One shows an invite, the other reads it. Nothing from your characters is sent.</p>
+          {network() === 'cellular' && <p className={styles.problem}>This device is on mobile data. Connect it to the same Wi-Fi as the other one.</p>}
           <div className={styles.actions}>
             <Button variant="primary" onClick={() => start('host')}>Show an invite</Button>
             <Button onClick={() => start('guest')}>Read an invite</Button>
@@ -211,7 +216,13 @@ export default function SessionTest() {
             {view.state === 'connected' && view.rtt != null ? ` (${view.rtt} ms)` : ''}
           </p>
           {view.state === 'linking' && <p>The answer was read. Keep this screen open on both devices.</p>}
-          {view.state === 'failed' && <p>The other device is not answering. Open this screen on it and keep it in front: they connect by themselves. If nothing happens, check that both are on the same Wi-Fi, with any VPN off, and tap Start again on both.</p>}
+          {view.state === 'failed' && view.unheard && (
+            <>
+              <p>Nothing arrived from the other device. If its screen was open all this time, the network does not let the two devices talk. Guest, work and school Wi-Fi often do this, and so do mobile data and VPN.</p>
+              <p>Try the hotspot of one phone: turn it on, connect the other device to it, and tap Start again on both.</p>
+            </>
+          )}
+          {view.state === 'failed' && !view.unheard && <p>The other device is not answering. Open this screen on it and keep it in front: they connect by themselves. If nothing happens, check that both are on the same Wi-Fi, with any VPN off, and tap Start again on both.</p>}
           {linked && <p>Lock the phone for 10 seconds, then 1 minute, then 5 minutes. After each one, unlock it and wait for Connected. Then copy the report from both devices.</p>}
           <div className={styles.actions}>
             {linked && <Button variant="primary" onClick={roll}>Send a roll</Button>}

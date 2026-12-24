@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { InviteError, candidateKinds, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
+import { InviteError, describeAddresses, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
 
 const PRINT = Array.from({ length: 32 }, (_, i) => (i * 7).toString(16).padStart(2, '0').toUpperCase()).join(':');
 const NAME = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.local';
@@ -46,6 +46,15 @@ describe('invite', () => {
     expect(code.length).toBeLessThanOrEqual(224);
   });
 
+  it('diz de que rede vem cada endereço, sem mostrar o endereço', () => {
+    const on = (n, address, cost) => `a=candidate:${n} 1 udp ${900 - n} ${address} 4000${n} typ host generation 0 network-id 1 network-cost ${cost}`;
+    const sdp = sdpWith([on(1, '2001:db8::1', 900), on(2, '192.0.0.4', 250), on(3, '192.168.0.12', 10), on(4, '10.8.0.2', 11), on(5, 'fe80::1', 0), HOST]);
+    expect(describeAddresses(sdp)).toEqual([
+      'hidden', 'ip6 public on mobile data', 'ip4 carrier on mobile data', 'ip4 private on wifi', 'ip4 private on wifi with VPN', 'ip6 link on cable',
+    ]);
+    expect(describeAddresses(unpackInvite(packInvite({ type: 'offer', sdp, id: 1 })).sdp)[3]).toBe('ip4 private');
+  });
+
   it('diz quando o código é de outra versão do app', () => {
     expect(() => unpackInvite('FBAQAAAAABATAEQWIrLw')).toThrow(/different versions/);
   });
@@ -60,9 +69,11 @@ describe('invite', () => {
 
   it('compara a rede dos dois lados', () => {
     const at = (...list) => sdpWith(list.map((a, i) => `a=candidate:${i} 1 udp ${100 - i} ${a} 40000 typ host`));
-    expect(sameNetwork(at('192.168.0.12'), at('10.0.0.5', '192.168.0.77'))).toBe(true);
-    expect(sameNetwork(at('2001:db8:1:2::1'), at('2001:db8:1:2:9::1'))).toBe(true);
-    expect(sameNetwork(at('192.168.0.12'), at('192.168.1.12'))).toBe(false);
+    expect(sameNetwork(at('192.168.0.12'), at('10.0.0.5', '192.168.0.77'))).toEqual(['ip4']);
+    expect(sameNetwork(at('2001:db8:1:2::1'), at('2001:db8:1:2:9::1'))).toEqual(['ip6']);
+    expect(sameNetwork(at('192.168.0.12'), at('192.168.1.12'))).toEqual([]);
+    expect(sameNetwork(at('192.0.0.4', '2001:db8:1:2::1'), at('192.0.0.4', '2001:db8:1:3::1'))).toEqual([]);
+    expect(sameNetwork(at('fe80::1'), at('fe80::2'))).toEqual([]);
     expect(sameNetwork(at('192.168.0.12'), sdpWith([HOST]))).toBe(null);
   });
 
@@ -72,7 +83,7 @@ describe('invite', () => {
       'a=candidate:2 1 udp 200 fe80::1:2 40001 typ host',
       'a=candidate:3 1 tcp 300 192.168.0.12 9 typ host tcptype active',
     ]);
-    expect(candidateKinds(sdp)).toEqual({ ip6: 1, ip4: 1 });
+    expect(describeAddresses(sdp)).toHaveLength(2);
     const back = unpackInvite(packInvite({ type: 'answer', sdp, id: 9 })).sdp;
     expect(back.indexOf('fe80:0000:0000:0000:0000:0000:0001:0002 40001')).toBeGreaterThan(0);
     expect(back.indexOf('fe80')).toBeLessThan(back.indexOf('192.168.0.12 40000'));

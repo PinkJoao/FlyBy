@@ -34,8 +34,9 @@
 //     um IP repetido igual é ignorado (só o nome `.local` era testado de novo, e o defeito passou no PC).
 //   - Na mesma rede, a ligação falha igual com o outro aparelho calado (dormindo, em outro aplicativo) e com a resposta de
 //     uma tentativa anterior dele: deste lado não dá para separar, e a tela diz as duas coisas.
-//   - Nenhum pacote chegar, com os dois lados mandando, é a rede barrando um aparelho do outro (Wi-Fi de visitante,
-//     de escola, de trabalho; dados móveis; VPN): nada do que o app repete resolve, e a tela diz para usar outra rede.
+//   - Nenhum pacote chegar, com os dois lados mandando, é um bloqueio: no Android 17, o navegador sem a
+//     permissão "Dispositivos próximos" (visto também pelo hotspot, sem roteador no meio), ou um Wi-Fi que isola os
+//     aparelhos. Nada do que o app repete resolve: a tela diz o que fazer.
 //   - O navegador apaga a conta de um caminho quando desiste dele (15 s): ela é lida a cada batida e guardada.
 //   - O mesmo convite lido de novo devolve a MESMA resposta: outra conexão deixaria a resposta já mostrada sem dono.
 //   - No registro, "first: checking" no mestre é o primeiro pacote do jogador chegando, não a resposta lida.

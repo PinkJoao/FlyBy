@@ -5,6 +5,7 @@
  *   .page, .top, .title: a coluna da tela de teste, a barra com o voltar e o título.
  *   .card, .cardTitle: um passo, num card.
  *   .qr: o quadro branco do QR. .view: o quadro da câmera. .problem: o que deu errado e o que fazer.
+ *   .steps: os passos numerados do que fazer.
  *   .actions: os botões de um passo. .paste: o campo do código colado, com o botão ao lado.
  *   .status, .dot, .on, .off: o estado da ligação, com o ponto na cor dele.
  *   .log: o que aconteceu, uma linha por vez.
@@ -79,6 +80,11 @@
   height: 100%;
   object-fit: cover;
   transform: scale(1.4286);
+}
+
+.steps {
+  margin: 0 0 12px;
+  padding-left: 22px;
 }
 
 .problem {

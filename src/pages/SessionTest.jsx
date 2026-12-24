@@ -12,6 +12,7 @@
 //     onCode(text, by): um código do convite ou da resposta, por 'camera', 'photo' ou 'paste'. copy(text): copia e avisa.
 //     report(): o texto do "Copy report" (a hora, o lado, o navegador, os pacotes e o registro).
 //   PasteCode({ onCode }): o campo do código colado. Step({ title, children }): um card.
+//   system(): o sistema e o navegador com a versão de verdade, e a permissão de rede local, para o registro.
 //   clock(at): a hora de uma linha do registro. network(): a rede que o navegador diz usar ('wifi', 'cellular'), ou '' se não diz.
 //
 // DECISÕES E ARMADILHAS
@@ -19,6 +20,9 @@
 //   - "Start again" mantém o registro: o que deu errado antes é o que o relatório precisa contar. Um erro de leitura e
 //     a saída da tela também entram nele.
 //   - Lida a resposta, a tela passa a "Connecting", nunca de volta ao passo 1: parecia que a leitura tinha falhado.
+//   - O Android 17 barra o navegador de falar com a rede local, hotspot incluído, sem a permissão "Dispositivos próximos", e só
+//     a aplica depois de o navegador ser fechado à força. Os pacotes somem sem erro: a tela só tem o zero recebidos como sinal.
+//   - O "Android 10; K" do navegador é um texto fixo: a versão de verdade vem do `userAgentData`, que o Firefox e o Safari não têm.
 //   - O relatório não leva endereço de rede nenhum, só o tipo de cada um e da rede (Wi-Fi, dados móveis, VPN).
 // -----------------------------------------------------------------------------
 
@@ -54,6 +58,17 @@ const clock = (at) => new Date(at).toLocaleTimeString('en-GB');
 
 /** A rede que o navegador diz usar, ou '' onde ele não diz. */
 const network = () => navigator.connection?.type ?? '';
+
+/** O sistema e o navegador com a versão de verdade, e a permissão de rede local; '' onde o navegador não diz. */
+async function system() {
+  const facts = await navigator.userAgentData?.getHighEntropyValues(['platformVersion', 'fullVersionList']).catch(() => null);
+  const allowed = await navigator.permissions?.query({ name: 'local-network-access' }).catch(() => null);
+  const browser = facts?.fullVersionList?.filter((b) => !/not.*brand/i.test(b.brand)).map((b) => `${b.brand} ${b.version}`).join(', ');
+  return [
+    facts && `System: ${facts.platform} ${facts.platformVersion}. Browser: ${browser || 'unknown'}.`,
+    allowed && `Local network permission for this site: ${allowed.state}.`,
+  ].filter(Boolean).join(' ');
+}
 
 /** Um passo, num card. */
 function Step({ title, children }) {
@@ -130,6 +145,7 @@ export default function SessionTest() {
     link.current = l;
     if (role) note('Started again');
     note(`This device says it is on: ${network() || 'unknown'}`);
+    if (!role) system().then((text) => text && note(text), () => {});
     setCode('');
     setView(l.view());
     setRole(next);
@@ -218,8 +234,14 @@ export default function SessionTest() {
           {view.state === 'linking' && <p>The answer was read. Keep this screen open on both devices.</p>}
           {view.state === 'failed' && view.unheard && (
             <>
-              <p>Nothing arrived from the other device. If its screen was open all this time, the network does not let the two devices talk. Guest, work and school Wi-Fi often do this, and so do mobile data and VPN.</p>
-              <p>Try the hotspot of one phone: turn it on, connect the other device to it, and tap Start again on both.</p>
+              <p>Nothing arrived from the other device. On Android 17 and newer, the browser needs a permission to reach another device, even on your own Wi-Fi or hotspot, and it may not ask for it. On each Android phone:</p>
+              <ol className={styles.steps}>
+                <li>Open the phone settings, then Apps, then this browser, then Permissions.</li>
+                <li>Set Nearby devices to Allow.</li>
+                <li>Go back to the browser&apos;s page in the settings and tap Force stop.</li>
+                <li>Open FlyBy again and start a new invite.</li>
+              </ol>
+              <p>If one browser still fails with the permission on, try another one, such as Chrome, with the same steps. Guest and work Wi-Fi can also keep devices apart.</p>
             </>
           )}
           {view.state === 'failed' && !view.unheard && <p>The other device is not answering. Open this screen on it and keep it in front: they connect by themselves. If nothing happens, check that both are on the same Wi-Fi, with any VPN off, and tap Start again on both.</p>}

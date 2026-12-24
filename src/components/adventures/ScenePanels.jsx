@@ -37,6 +37,8 @@ import AmountStepper from '../play/AmountStepper';
 import EconomyButtons from './EconomyButtons';
 import DamageTypePicker from '../play/DamageTypePicker';
 import useSessionStore from '../../store/sessionStore';
+import Toggle from '../common/Toggle';
+import { SaveFields, SendButtons } from '../session/SendPanels';
 import panel from '../play/PlayPanels.module.css';
 
 const NO_CALLS = {};
@@ -104,7 +106,7 @@ export function StartCombatPanel({ players, creatures = [] }) {
  * O painel do jogador: a iniciativa (durante o combate) e os botões do turno, que abrem a janela por etapas (DDL-0403).
  * @param {{ player: object, combat: boolean, initiative: number|null }} props
  */
-export function PlayerPanel({ player, combat, initiative }) {
+export function PlayerPanel({ player, combat, initiative, linked = false }) {
   const close = useDialogClose();
   const [init, setInit] = useState(initiative == null ? '' : String(initiative));
   const initChanged = combat && init !== '' && Math.trunc(Number(init)) !== initiative;
@@ -121,6 +123,7 @@ export function PlayerPanel({ player, combat, initiative }) {
         <span className={panel.label}>What did they do?</span>
         <EconomyButtons onPick={(economy) => withInit({ economy })} />
       </div>
+      {linked && <SendButtons onPick={(send) => withInit({ send })} />}
       {initChanged && (
         <PanelFoot>
           <Button variant="primary" onClick={() => withInit({})}>Save the initiative</Button>
@@ -132,35 +135,50 @@ export function PlayerPanel({ player, combat, initiative }) {
 
 /**
  * O "Apply to" do dano de um monstro.
- * @param {{ amount: number, types: string[], targets: object[] }} props
+ * @param {{ amount: number, types: string[], targets: object[], dcSave?: { ability: string, dc: number, onSave: string }|null }} props
  */
-export function ApplyPanel({ amount, types, targets }) {
+export function ApplyPanel({ amount, types, targets, dcSave = null }) {
   const close = useDialogClose();
   const [chosen, setChosen] = useState([]);
   const [value, setValue] = useState(String(amount ?? ''));
   const [type, setType] = useState(types[0] ?? '');
   const [save, setSave] = useState('none');
+  const [asks, setAsks] = useState(!!dcSave);
+  const [their, setTheir] = useState(dcSave ? { ...dcSave, dc: String(dcSave.dc) } : { ability: 'dex', dc: '13', onSave: 'half' });
   const n = Math.max(0, Math.trunc(Number(value) || 0));
+  const picked = chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean);
+  const linked = picked.filter((t) => t.linked);
+  const dc = Math.trunc(Number(their.dc) || 0);
+  const asking = asks && linked.length > 0 && dc > 0;
   const toggle = (key) => setChosen((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   return (
     <form
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        if (chosen.length && n > 0) close({ targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, save: save === 'none' ? null : save });
+        if (chosen.length && n > 0) close({ targets: picked, amount: n, type, save: save === 'none' ? null : save, ask: asking ? { ...their, dc } : null });
       }}
     >
       <div className={panel.field}>
         <span className={panel.label}>Targets</span>
         <TargetChips targets={targets} chosen={chosen} onToggle={toggle} />
-        <span className={panel.note}>A player only goes into the log: they take the damage on their own sheet.</span>
+        {linked.length > 0 && <span className={panel.note}>A connected player takes it on their own sheet, with their resistances.</span>}
+        {picked.some((t) => !t.member && !t.linked) && <span className={panel.note}>A player who is not connected only goes into the log: they take the damage on their own sheet.</span>}
       </div>
       <AmountStepper value={value} onChange={setValue} jumps={[5, 10]} label="Damage" autoFocus={false} />
       {types.length > 1 && <DamageTypePicker types={types} value={type} onChange={setType} />}
-      <div className={panel.field}>
-        <span className={panel.label}>Save for half damage</span>
-        <SegmentedControl block ariaLabel="Save for half damage" value={save} onChange={setSave} options={SAVES} />
-      </div>
+      {linked.length > 0 && (
+        <div className={panel.field}>
+          <Toggle checked={asks} onChange={setAsks} label="Connected players roll the save" size="sm" />
+          {asks && <SaveFields value={their} onChange={setTheir} />}
+        </div>
+      )}
+      {!(asking && linked.length === picked.length) && (
+        <div className={panel.field}>
+          <span className={panel.label}>{asking ? 'Save of the others' : 'Save for half damage'}</span>
+          <SegmentedControl block ariaLabel="Save for half damage" value={save} onChange={setSave} options={SAVES} />
+        </div>
+      )}
       <PanelFoot>
         <Button type="submit" variant="danger" disabled={!chosen.length || n <= 0}>Apply</Button>
       </PanelFoot>

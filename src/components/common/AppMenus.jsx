@@ -102,6 +102,8 @@ export function SettingsMenu({ onReplayTutorials }) {
   const setTrackAmmo = useSettingsStore((s) => s.setTrackAmmo);
   const keepAwake = useSettingsStore((s) => s.keepAwake);
   const setKeepAwake = useSettingsStore((s) => s.setKeepAwake);
+  const askFirst = useSettingsStore((s) => s.askFirst);
+  const setAskFirst = useSettingsStore((s) => s.setAskFirst);
   const inSession = useSessionStore((s) => !!(s.host || s.guest));
 
   return (
@@ -156,6 +158,7 @@ export function SettingsMenu({ onReplayTutorials }) {
           ? [
               { heading: 'Connected session' },
               { label: 'Keep the screen on', sub: 'While this device is in a session. Off saves battery, and the connection returns when you unlock', checked: keepAwake, toggle: true, keepOpen: true, onClick: () => setKeepAwake(!keepAwake) },
+              { label: 'Ask me first', sub: 'Damage, healing and conditions from the DM wait for your OK', checked: askFirst, toggle: true, keepOpen: true, onClick: () => setAskFirst(!askFirst) },
             ]
           : []),
         { heading: 'Play history' },

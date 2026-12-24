@@ -112,6 +112,7 @@ import { TUT } from '../tutorial/anchors';
 import styles from './Combat.module.css';
 import PageLoading from '../components/common/PageLoading';
 import SeatLine from '../components/session/SeatLine';
+import { SendButtons } from '../components/session/SendPanels';
 import { useSeats } from '../store/sessionStore';
 import useWaiting from '../hooks/useWaiting';
 
@@ -122,7 +123,8 @@ const placeKey = (x) => (x ? `${x.unit.id}|${x.member ?? ''}` : null);
 function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) {
   const conc = memberOf(state, unit.id).concentration;
   const seat = useSeats()[unit.characterId];
-  const theirs = [...(seat?.vitals?.concentration ? [`Concentrating: ${seat.vitals.concentration}`] : []), ...(seat?.vitals?.conditions ?? [])];
+  const theirs = seat?.vitals?.conditions ?? [];
+  const theirConc = seat?.vitals?.concentration;
   return (
     <div className={styles.player}>
       <div className={styles.playerHead}>
@@ -135,7 +137,12 @@ function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) 
         {menu && <span className={styles.headMenu}>{menu}</span>}
       </div>
       {seat && <SeatLine seat={seat} />}
-      {theirs.length > 0 && <div className={styles.theirs}>{theirs.map((t) => <Tag key={t}>{t}</Tag>)}</div>}
+      {(theirConc || theirs.length > 0) && (
+        <div className={styles.theirs}>
+          {theirConc && <Tag>{`Concentrating: ${theirConc}`}</Tag>}
+          {theirs.map((t) => <Chip key={t} size="sm" active onRemove={() => actions.endCondition(unit, t)} removeLabel={`End ${t} on ${unit.name}`}>{t}</Chip>)}
+        </div>
+      )}
       {conc && (
         <div>
           <Chip active onRemove={() => play.record(concentrationEvent({ state, member: unit.id, name: unit.name }))} removeLabel={`End ${unit.name}'s concentration`}>
@@ -143,6 +150,7 @@ function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) 
           </Chip>
         </div>
       )}
+      {seat && <SendButtons onPick={(what) => actions.sendTo(unit, what)} />}
       <EconomyButtons size="lg" onPick={(e) => actions.logPlayerAction(unit, e)} />
       <p className={styles.muted}>Each button opens the step window: what they did, the targets with their AC and hit points, the hit or the save, the damage and the effects.</p>
       <CombatSection name={unit.name} onLeave={() => actions.leaveCombat(unit)} />

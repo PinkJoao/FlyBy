@@ -12,6 +12,7 @@
  *   .session: a sessão no topo do Party. .strip, .stripRow, .stripText: a faixa no topo da ficha do jogador, com a linha
  *     do estado e a ordem do combate (OrderStrip); .stale: a ordem de antes de a ligação cair.
  *   .ask, .askText, .askName, .askActions: um pedido para entrar. .float: os pedidos por cima de qualquer página.
+ *   .sends: os botões do que o mestre manda à ficha.
  *   .picks, .picked: a escolha do personagem. .seat, .seatBar, .seatText, .away: um jogador ligado, e o que não responde.
  *   .log: o que aconteceu, uma linha por vez.
  *
@@ -240,6 +241,7 @@
 
 .askActions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -258,6 +260,12 @@
 
 .float .ask {
   box-shadow: var(--shadow);
+}
+
+.sends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .picks {

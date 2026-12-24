@@ -13,10 +13,13 @@
 // DECISÕES E ARMADILHAS
 //   - O documento é um só para o app inteiro (store/liveDocs): a cena, o combate e a ficha da criatura leem e gravam
 //     o mesmo, e a sessão conectada também.
+//   - O evento com `payload.sent` leva os pedidos às fichas dos jogadores ligados ao ser gravado ou refeito, e os tira ao ser desfeito
+//     (DDL-0446).
 //   - Sem janela de histórico: o log da cena fica inteiro com ela, para a próxima sessão lembrar.
 // -----------------------------------------------------------------------------
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { sendAsks, takeBackAsks } from '../store/sessionStore';
 import { createLiveDocs, sceneDocs } from '../store/liveDocs';
 import { canRedo, canUndo, recordEvent, redoEvent, undoEvent } from '../engine/playState';
 import { createSceneDoc, currentSceneState } from '../engine/sceneState';
@@ -46,10 +49,12 @@ export default function useScenePlay(sceneId) {
     doc,
     state,
     record: (event) => {
-      if (event) docs.change(id, (cur) => recordEvent(cur, event), { wait: true });
+      if (!event) return;
+      docs.change(id, (cur) => recordEvent(cur, event), { wait: true });
+      sendAsks(event.payload?.sent);
     },
-    undo: () => docs.change(id, undoEvent),
-    redo: () => docs.change(id, redoEvent),
+    undo: () => takeBackAsks(docs.change(id, undoEvent)?.event.payload?.sent),
+    redo: () => sendAsks(docs.change(id, redoEvent)?.event.payload?.sent),
     canUndo: !!doc && canUndo(doc),
     canRedo: !!doc && canRedo(doc),
   };

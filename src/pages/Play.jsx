@@ -118,6 +118,7 @@
 //       (withResourceMax), então toda aba e todo evento leem o mesmo número.
 //     checkAbility(ability), saveAbility(ability, quick): o Check (o seletor de
 //       perícia e então a rolagem) e o Save de um card de atributo.
+//     rollAskedSave(ask): a salvaguarda que o mestre pediu pela sessão (useTableAsks, DDL-0446).
 //     pickCondition(raw), conditionInfo(id): a condição escolhida no painel seletor
 //       (a concentração pergunta no quê) e a regra dela.
 //     pickEffectSource(source): o causador escolhido no Add effect (o efeito
@@ -309,6 +310,7 @@ import InventoryTab from '../components/play/InventoryTab';
 import SummonsTab from '../components/play/SummonsTab';
 import useBestiary from '../hooks/useBestiary';
 import useSessionVitals from '../hooks/useSessionVitals';
+import useTableAsks from '../hooks/useTableAsks';
 import useTableSync from '../hooks/useTableSync';
 import { summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
 import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../engine/resolve';
@@ -1370,6 +1372,25 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
   const saveAbility = (ability, quick) => rollTest({ type: 'save', id: ability }, `${ABILITY_FULL[ability]} save`, quick);
 
+  /** A salvaguarda que o mestre pediu: resolve com o total, ou null se o jogador fechou a rolagem. */
+  const rollAskedSave = async (ask) => {
+    const test = { type: 'save', id: ask.ability };
+    const name = `${ABILITY_FULL[ask.ability]} save`;
+    let total = null;
+    await roll(
+      (options) => {
+        const event = rollTestEvent({ catalog, test, name, options });
+        total = event.rolls.total;
+        return event;
+      },
+      { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, note: `DC ${ask.dc}${ask.from ? `, from ${ask.from}` : ''}. The result goes to the DM` },
+      false,
+      rollEffects(state, catalog, rollOf(catalog, test)),
+    );
+    return total;
+  };
+  useTableAsks({ characterId: character.id, doc: play.doc, state: play.state, catalog, record: play.record, rollSave: rollAskedSave });
+
   /** O teste de uma ferramenta: pergunta o atributo e rola. */
   const rollTool = async (name) => {
     const r = await ask({
@@ -1657,9 +1678,10 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
   const rollInitiative = (quick) => (state.combat && !called ? rollTest({ type: 'initiative' }, 'Initiative', quick) : startCombat(quick));
   useEffect(() => {
-    if (todo !== 'initiative' || !play.state) return;
+    if (!todo || !play.state) return;
     setTodo(null);
-    startCombat(false);
+    if (todo === 'initiative') startCombat(false);
+    else if (todo.concentration) rollConcentration(todo.concentration);
   });
 
   /** O Move e o Dash do card de movimento: quantos pés, e quanto sobra. */

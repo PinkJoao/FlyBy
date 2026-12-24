@@ -24,6 +24,7 @@
 //     casa pelo nome: dois "Aria" ficariam trocados.
 // -----------------------------------------------------------------------------
 
+import { readAsk } from './sessionAsk';
 import { classNames, totalLevel } from '../schema/character';
 import { CONDITIONS, conditionName } from './playEffects';
 
@@ -125,6 +126,14 @@ export function readMessage(raw) {
     }
     case 'endTurn':
       return { t: 'endTurn', fight: text(raw.fight, 64), round: int(raw.round, 1, 9999) };
+    case 'ask': {
+      const ask = readAsk(raw.ask);
+      return ask && { t: 'ask', ask };
+    }
+    case 'takeBack':
+      return { t: 'takeBack', id: text(raw.id, 64) };
+    case 'answer':
+      return text(raw.text, 200) ? { t: 'answer', text: text(raw.text, 200) } : null;
     case 'table':
       return readTable(raw);
     case 'bye':

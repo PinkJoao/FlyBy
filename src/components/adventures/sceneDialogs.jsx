@@ -8,6 +8,7 @@
 // FUNÇÕES
 //   openPanel(title, content): abre um painel num diálogo.
 //   askStartCombat(props), askPlayer(props), askApply(props): os três painéis.
+//   askSave({ name }): a salvaguarda pedida a um jogador ligado (session/SendPanels, DDL-0446).
 //   askPlayerAction(props): a janela por etapas de uma ação do jogador (PlayerActionPanel, DDL-0394), com o gasto no título.
 //   showCombatSummary(summary): o resumo do fim na janela de prévia; resolve 'treasure' ou 'done' (DDL-0392).
 //   askInfluence(props): a ação Influence sobre uma pessoa da cena (InfluencePanel, DDL-0398).
@@ -18,6 +19,7 @@
 //   - Arquivo à parte por causa do react-refresh (um arquivo de componentes não exporta funções).
 // -----------------------------------------------------------------------------
 
+import { SavePanel } from '../session/SendPanels';
 import useDialogStore from '../../store/dialogStore';
 import { ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
 import PlayerActionPanel from './PlayerActionPanel';
@@ -79,6 +81,11 @@ export function askHazardCheck({ hazard, what, players }) {
       labels={spot ? ['Spotted', 'Missed'] : ['Disarmed', 'Failed']}
     />
   ));
+}
+
+/** A salvaguarda pedida a um jogador ligado; resolve { ability, dc, onSave, amount, type } ou null. */
+export function askSave({ name }) {
+  return openPanel(`Ask ${name} for a save`, <SavePanel />);
 }
 
 /** O "Apply to" de um dano. */

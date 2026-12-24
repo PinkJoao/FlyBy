@@ -10,7 +10,7 @@
 //     host: { adventureId, link, asks, seats, net, scene, calls, inbox } ou null: `scene` é a cena que a mesa acompanha
 //       ({ id, at }); `calls`, a iniciativa de cada personagem ('asked' ou o total que ele rolou); `inbox`, o que os jogadores
 //       mandaram e a cena ainda não tratou ({ id, from, msg }).
-//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo } ou null: `table` é a mesa
+//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks } ou null: `table` é a mesa
 //       (engine/sessionTable); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
 //       vez já mandados, até a mesa responder.
 //   useSeats(): os jogadores ligados, por personagem.
@@ -18,13 +18,16 @@
 //     showScene(sceneId, fighting): a cena aberta em jogo. showTable(table): a mesa da cena, para todos. takeInbox(id): a mensagem foi tratada.
 //     callInitiative(ids): pede a iniciativa a estes e só a eles; o total de quem já rolou fica. setCall(id, value): o de um só (null esquece).
 //   Jogador: joinSession(character, secret), joinByCode(character, code), askAgain(), leaveSession(), publishVitals(characterId, vitals).
-//     sayInitiative(characterId, total), endTurn(): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
-//     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative'), ou null.
+//     sayInitiative(characterId, total), endTurn(), sayAnswer(text): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
+//     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative' ou { concentration: dc }), ou null.
+//     setAsk(id, patch): um pedido do mestre à ficha (engine/sessionAsk): `go`, `back` e `done` dizem em que pé está; sem `patch`, some.
+//   Os dois: sendAsks(sent), takeBackAsks(sent): o que o histórico da cena manda à ficha dos jogadores, e o que desfaz.
 //   resumeSession({ asHost }): retoma o que estava aberto antes de a página recarregar. rejoin(secret): volta à sessão deste convite,
 //     se este aparelho já foi aceito nela; devolve o personagem, ou null.
 //   linkNearby(): um endereço da rede desta sessão, para o pedido da permissão.
 //   Por dentro: read(), write(part, value): o que fica no aparelho. keepHost(patch), keepGuest(patch): mudam só uma parte dele.
-//     setHost(patch), setGuest(patch): o que as telas veem. tellTable(): manda a mesa. setCalls(calls): os pedidos de iniciativa. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
+//     setHost(patch), setGuest(patch): o que as telas veem. tellTable(): manda a mesa. setCalls(calls): os pedidos de iniciativa.
+//     setAsks(change): os pedidos do mestre. hearAsk(msg): o que ele mandou. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
 //     openHost(saved), openGuest(character, saved): abrem um lado. resumeGuest(saved): o do jogador, de novo.
 //     seatPlayer(adventureId, hello): o jogador aceito no grupo.
 //
@@ -248,7 +251,7 @@ export const hostCode = () => host.showCode();
 export const readAnswer = (code) => host.readAnswer(code);
 
 /** Abre o lado do jogador para um personagem. */
-function openGuest(character, { secret, pass, adventure = '', tray = null, seen = null }) {
+function openGuest(character, { secret, pass, adventure = '', tray = null, seen = null, asks = [] }) {
   guest?.leave();
   const hello = helloOf(character);
   const g = createGuest({
@@ -258,6 +261,7 @@ function openGuest(character, { secret, pass, adventure = '', tray = null, seen 
     tray,
     hello,
     onTable: (next) => guest === g && setGuest({ table: next, ...(next.call ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) }),
+    onSay: (msg) => guest === g && hearAsk(msg),
     onTray: (box) => guest === g && keepGuest({ tray: box }),
     onChange: () => {
       if (guest !== g) return;
@@ -276,8 +280,8 @@ function openGuest(character, { secret, pass, adventure = '', tray = null, seen 
     },
   });
   guest = g;
-  guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, welcomed: !!pass };
-  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, ...g.view() } });
+  guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, welcomed: !!pass };
+  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, asks, ...g.view() } });
   return g;
 }
 
@@ -329,6 +333,37 @@ export function endTurn() {
 
 /** O que um cartão da sessão pediu à ficha em jogo, ou null. */
 export const setTodo = (todo) => setGuest({ todo });
+
+/** Troca a lista de pedidos do mestre a esta ficha. */
+function setAsks(change) {
+  const asks = change(useSessionStore.getState().guest?.asks ?? []);
+  setGuest({ asks });
+  keepGuest({ asks });
+}
+
+/** Muda um pedido do mestre: `go` (o jogador deixou), `back` (tirar da ficha), `done` (o que ele fez). Sem `patch`, some. */
+export function setAsk(id, patch = null) {
+  setAsks((asks) => asks.flatMap((a) => (a.id === id ? (patch ? [{ ...a, ...patch }] : []) : patch?.done && a.done ? [] : [a])));
+}
+
+/** Uma linha do jogador para o histórico da cena do mestre. */
+export const sayAnswer = (text) => guest?.say({ t: 'answer', text });
+
+/** O que o mestre mandou: um pedido novo, ou tirar um. */
+function hearAsk(msg) {
+  if (msg.t === 'ask') setAsks((asks) => [...asks.filter((a) => a.id !== msg.ask.id), { id: msg.ask.id, ask: msg.ask }]);
+  if (msg.t === 'takeBack') setAsks((asks) => [...asks.filter((a) => a.id !== msg.id), { ...asks.find((a) => a.id === msg.id), id: msg.id, back: 'dm' }]);
+}
+
+/** Manda pedidos às fichas dos jogadores desta sessão. */
+export function sendAsks(sent = []) {
+  for (const { to, ask } of sent) if (useSessionStore.getState().host?.seats[to]) host.say(to, { t: 'ask', ask });
+}
+
+/** Volta atrás em pedidos já mandados. */
+export function takeBackAsks(sent = []) {
+  for (const { to, ask } of sent) if (useSessionStore.getState().host?.seats[to]) host.say(to, { t: 'takeBack', id: ask.id });
+}
 
 /** O combate e a rodada que a ficha já acompanhou. */
 export function markSeen(seen) {

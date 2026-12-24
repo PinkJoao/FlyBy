@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   Enquanto há sessão e uma cena em jogo, manda a ordem, a rodada e a vez aos jogadores a cada mudança, e trata o que eles
-//   mandam: a iniciativa que rolaram e o fim da vez deles. Não desenha nada.
+//   mandam: a iniciativa que rolaram, o fim da vez deles e o resultado de uma salvaguarda. Não desenha nada.
 //
 // FUNÇÕES
 //   SessionTable({ adventureId, scene }): `scene` é { id, at }: a cena em jogo e quando foi aberta (relida a cada abertura).
@@ -19,6 +19,7 @@
 import { useEffect, useState } from 'react';
 import { getScene, listNpcs } from '../../data/adventureRepo';
 import { initiativeOrder, nextTurnEvent, playerInitiativeEvent } from '../../engine/sceneState';
+import { answerNoteEvent } from '../../engine/sessionAsk';
 import { tableOf } from '../../engine/sessionTable';
 import useSceneCast from '../../hooks/useSceneCast';
 import useScenePlay from '../../hooks/useScenePlay';
@@ -66,6 +67,7 @@ export default function SessionTable({ adventureId, scene: open }) {
         setCall(from, null);
       }
     }
+    if (msg.t === 'answer') play.record(answerNoteEvent({ player: unit, text: msg.text }));
     if (msg.t === 'endTurn') {
       const table = JSON.parse(text);
       if (table.fight === msg.fight && table.round === msg.round && state.combat.turn === unit.id) {

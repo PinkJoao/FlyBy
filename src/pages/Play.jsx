@@ -118,7 +118,7 @@
 //       (withResourceMax), então toda aba e todo evento leem o mesmo número.
 //     checkAbility(ability), saveAbility(ability, quick): o Check (o seletor de
 //       perícia e então a rolagem) e o Save de um card de atributo.
-//     rollAskedSave(ask): a salvaguarda que o mestre pediu pela sessão (useTableAsks, DDL-0446).
+//     rollAsked(ask): a salvaguarda ou o teste que o mestre pediu pela sessão (useTableAsks, DDL-0446).
 //     pickCondition(raw), conditionInfo(id): a condição escolhida no painel seletor
 //       (a concentração pergunta no quê) e a regra dela.
 //     pickEffectSource(source): o causador escolhido no Add effect (o efeito
@@ -272,6 +272,7 @@ import { createPortal } from 'react-dom';
 import { useData } from '../data/dataContext';
 import usePlayDoc from '../hooks/usePlayDoc';
 import useTableActs from '../hooks/useTableActs';
+import { askText, skillCode } from '../engine/sessionAsk';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { directionOf, slideClass } from '../motion';
@@ -320,6 +321,7 @@ import { resolveSpellObj } from '../engine/spells';
 import RollButton from '../components/play/RollButton';
 import { CombatDock, CombatFloat, RoundBadge } from '../components/play/CombatControls';
 import PlayHistory from '../components/play/PlayHistory';
+import SharedHistory from '../components/session/SharedHistory';
 import RevertFormButton from '../components/play/RevertFormButton';
 import Icon from '../components/common/Icon';
 import { alert, ask, confirm, problem } from '../components/common/dialog';
@@ -1381,10 +1383,12 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
   const saveAbility = (ability, quick) => rollTest({ type: 'save', id: ability }, `${ABILITY_FULL[ability]} save`, quick);
 
-  /** A salvaguarda que o mestre pediu: resolve com o total, ou null se o jogador fechou a rolagem. */
-  const rollAskedSave = async (ask) => {
-    const test = { type: 'save', id: ask.ability };
-    const name = `${ABILITY_FULL[ask.ability]} save`;
+  /** A salvaguarda ou o teste que o mestre pediu: resolve com o total, ou null se o jogador fechou a rolagem. */
+  const rollAsked = async (ask) => {
+    const check = ask.what === 'check';
+    const test = check ? { type: 'skill', id: skillCode(ask.skill) } : { type: 'save', id: ask.ability };
+    const name = check ? askText(ask) : `${ABILITY_FULL[ask.ability]} save`;
+    const why = check ? 'The DM asked for it' : `DC ${ask.dc}${ask.from ? `, from ${ask.from}` : ''}`;
     let total = null;
     await roll(
       (options) => {
@@ -1392,13 +1396,13 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
         total = event.rolls.total;
         return event;
       },
-      { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, note: `DC ${ask.dc}${ask.from ? `, from ${ask.from}` : ''}. The result goes to the DM` },
+      { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, defaultMode: ask.mode, note: `${why}. The result goes to the DM` },
       false,
       rollEffects(state, catalog, rollOf(catalog, test)),
     );
     return total;
   };
-  useTableAsks({ characterId: character.id, doc: play.doc, state: play.state, catalog, record: play.record, rollSave: rollAskedSave });
+  useTableAsks({ characterId: character.id, doc: play.doc, state: play.state, catalog, record: play.record, rollAsked });
 
   /** O teste de uma ferramenta: pergunta o atributo e rola. */
   const rollTool = async (name) => {
@@ -1914,7 +1918,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
           {activeTab === 'History' && (
             <>
               <div className={styles.historySticky}>{historyHead}</div>
-              <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
+              <SharedHistory mine="You">
+                <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
+              </SharedHistory>
             </>
           )}
 
@@ -1962,7 +1968,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
             <HistoryHead onUndo={undo} onRedo={redo} onClear={clearHistory} canUndo={play.canUndo} canRedo={play.canRedo} canClear={!!play.doc?.events.length} lastLabel={lastApplied?.label} nextLabel={nextUndone?.label} round={state.combat ? state.combat.round : null} />
           </div>
           <div className={`${styles.sideScroll} fade-scroll-top`}>
-            <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
+            <SharedHistory mine="You">
+              <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
+            </SharedHistory>
             {state.combat && <CombatDock available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />}
           </div>
         </div>,

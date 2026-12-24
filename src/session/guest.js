@@ -6,8 +6,9 @@
 //   sozinha, pede de novo com a prova de que já foi aceito, sem ninguém tocar em nada.
 //
 // FUNÇÕES
-//   createGuest({ secret, base, pass, tray, hello, onChange, onWelcome, onTable, onSay, onTray, deps }): a sessão deste aparelho.
+//   createGuest({ secret, base, pass, tray, hello, onChange, onWelcome, onTable, onSay, onTray, onPicture, deps }): a sessão deste aparelho.
 //     `onTable(table)` é a mesa a cada mudança; `onSay(msg)`, uma vez cada, o que o mestre manda pela caixa numerada (session/tray).
+//     `onPicture({ id, src })`, a imagem que o mestre mostra; a mesma chega de novo a cada volta.
 //     ask(): pede para entrar (ou de novo). enterByCode(code): a entrada pelos dois códigos; devolve o código da resposta.
 //     publish(vitals): os sinais de agora. say(msg): uma mensagem numerada ao mestre, que espera na caixa se a ligação caiu.
 //     leave(): avisa o mestre e sai. stop(): sai sem avisar, para outra aba assumir.
@@ -30,6 +31,7 @@ import { readMessage } from '../engine/session';
 import { endedMark } from './host';
 import { createLink } from './link';
 import { createMailbox } from './mailbox';
+import { createGather } from './picture';
 import { newSecret, openRoom, proofOf } from './room';
 import { createTray } from './tray';
 
@@ -42,9 +44,9 @@ const BYE_MS = 400;
  * O lado do jogador.
  * @param {{ secret: string|null, base: string|null, pass?: string|null, tray?: object|null, hello: object, onChange?: () => void,
  *   onWelcome?: (welcome: { adventure: string, pass: string|null, secret: string|null }) => void, onTable?: (table: object) => void,
- *   onSay?: (msg: object) => void, onTray?: (box: object) => void, deps?: object }} opts
+ *   onSay?: (msg: object) => void, onTray?: (box: object) => void, onPicture?: (picture: { id: string, src: string }) => void, deps?: object }} opts
  */
-export function createGuest({ secret, base, pass = null, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, deps = {} }) {
+export function createGuest({ secret, base, pass = null, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   let room = null;
   let box = null;
@@ -65,6 +67,8 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
     },
     onSave: (box) => onTray(box),
   });
+
+  const gather = createGather((picture) => onPicture(picture));
 
   const set = (next) => {
     const shown = joined && ['starting', 'waiting', 'linking', 'failed', 'offline'].includes(next) ? 'lost' : next;
@@ -110,6 +114,7 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
       onWelcome({ adventure: msg.adventure, pass, secret });
     }
     if (msg?.t === 'table' && (from === link || from === trying?.link)) onTable(msg);
+    if (msg?.t === 'picture') gather.take(msg);
     if (msg?.t === 'bye' && from === link) out('ended');
   };
 

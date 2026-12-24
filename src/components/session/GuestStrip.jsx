@@ -16,6 +16,7 @@
 
 import { useNavigate } from 'react-router-dom';
 import { actingRow, nextRow, yourTurn } from '../../engine/sessionTable';
+import { showImageViewer } from '../../store/imageViewerStore';
 import useSessionStore, { endTurn, leaveSession } from '../../store/sessionStore';
 import Button from '../common/Button';
 import { confirm } from '../common/dialog';
@@ -66,6 +67,7 @@ export default function GuestStrip({ characterId }) {
         </span>
       </span>
       {fresh && <Button size="sm" variant="primary" onClick={() => navigate('/join')}>Read a code</Button>}
+      {guest.picture?.seen && <Button size="sm" onClick={() => showImageViewer([{ src: guest.picture.src, alt: 'From the DM' }])}>Picture</Button>}
       {fight && yourTurn(fight) && <Button size="sm" variant="primary" busy={ending} busyLabel="Ending" onClick={endTurn}>End turn</Button>}
       <Button size="sm" onClick={leave}>{over ? 'Close' : 'Leave'}</Button>
       </div>

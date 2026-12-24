@@ -2,13 +2,14 @@
 // sessionAsk: o que o mestre manda à ficha de um jogador
 // =============================================================================
 // O QUE FAZ
-//   O pedido que sai do aparelho do mestre (dano, cura, PV temporários ou máximos, condição, efeito, salvaguarda), a leitura dele no
+//   O pedido que sai do aparelho do mestre (dano, cura, PV temporários ou máximos, condição, efeito, salvaguarda, teste de perícia), a leitura dele no
 //   aparelho do jogador, os eventos que ele vira no histórico DA FICHA, e o que o jogador responde.
 //
 // FUNÇÕES
 //   newAsk(what, fields): um pedido com nome próprio (`id`).
 //   readAsk(raw): o pedido recebido, campo a campo, ou null. Por dentro: readModifier(raw, spell), readEffect(raw): o efeito, só com o
 //     que a ficha conhece; int(v, min, max), word(v, max): um número e um texto dentro do limite.
+//   skillCode(name): o código de uma perícia pelo nome ("Perception"), ou null: só perícia se pede à ficha, ferramenta não.
 //   askText(ask): "8 fire damage", "Heals 5 HP", "Prone", "Dexterity save, DC 15".
 //   askEvents({ ask, state, catalog, evasion, total }): os eventos da ficha; na salvaguarda, `total` é o que o jogador rolou.
 //   passed(ask, total): se a salvaguarda passou.
@@ -21,6 +22,7 @@
 // DECISÕES E ARMADILHAS
 //   - Cada lado só escreve no próprio histórico: o pedido vira um evento da ficha, com as defesas, a Evasion e os temporários que só a
 //     ficha conhece. O mestre manda o dano CHEIO.
+//   - O teste de perícia não diz a CD ao jogador, e não vira evento do pedido: a rolagem já entra no histórico da ficha.
 //   - O evento leva `sid`, o id do pedido: é o que impede o mesmo pedido de valer duas vezes (a página pode fechar entre gravar e
 //     confirmar) e o que o Undo procura.
 //   - Voltar atrás TIRA o evento do histórico em vez de criar um contrário: o estado é a soma dos eventos, então o que veio depois
@@ -33,6 +35,7 @@ import { ABILITY_NAME } from './playChecks';
 import { healEvent, hurtEvent, maxHpEvent, tempHpEvent } from './playHealth';
 import { makeEvent } from './playState';
 import { withRounds } from './playCombat';
+import { SKILL_NAME } from './proficiency';
 import { makeId } from '../schema/character';
 
 const TRAIT = { immune: 'immune', resist: 'resistant', vulnerable: 'vulnerable', 'resist+vulnerable': 'resistant and vulnerable' };
@@ -43,6 +46,9 @@ const TARGET = /^[a-zA-Z]+(:[a-zA-Z ]+)?$/;
 const int = (v, min, max) => (Number.isFinite(v) ? Math.min(max, Math.max(min, Math.trunc(v))) : null);
 /** Um texto de até `max` letras. */
 const word = (v, max = 60) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** O código de uma perícia pelo nome dela, ou null. */
+export const skillCode = (name) => Object.keys(SKILL_NAME).find((k) => SKILL_NAME[k] === name) ?? null;
 
 /** Um pedido novo. */
 export function newAsk(what, fields = {}) {
@@ -109,6 +115,10 @@ export function readAsk(raw) {
       if (!dc || !Object.hasOwn(ABILITY_NAME, raw.ability)) return null;
       return { ...base, ability: raw.ability, dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(amount ? { amount, type } : {}) };
     }
+    case 'check': {
+      const skill = skillCode(raw.skill);
+      return skill && { ...base, skill: SKILL_NAME[skill], mode: ['advantage', 'disadvantage'].includes(raw.mode) ? raw.mode : 'normal' };
+    }
     default:
       return null;
   }
@@ -123,6 +133,7 @@ export function askText(ask) {
     case 'max': return `+${ask.amount} maximum HP`;
     case 'condition': return ask.level > 0 ? `${conditionName(ask.condition)}${ask.level > 1 ? ` ${ask.level}` : ''}` : `${conditionName(ask.condition)} ends`;
     case 'effect': return ask.modifier.label;
+    case 'check': return `${ask.skill} check`;
     default: return `${ABILITY_NAME[ask.ability]} save, DC ${ask.dc}`;
   }
 }
@@ -142,6 +153,7 @@ export function askEvents({ ask, state, catalog, evasion = false, total = null, 
     case 'max': return [mark(maxHpEvent({ state, catalog, amount, now }))];
     case 'condition': return [mark(conditionEvent({ state, id: ask.condition, level: ask.level, now }))];
     case 'effect': return [mark(modifierEvent({ modifier: withRounds(makeModifier(ask.modifier), state, ask.rounds), now }))];
+    case 'check': return [];
     default: {
       const saved = passed(ask, total);
       if (!amount || (saved && ask.onSave === 'none')) return [];
@@ -164,6 +176,7 @@ export function askDone(ask, events, total = null) {
 /** O que o mestre precisa saber de volta, ou null. */
 export function askAnswer(ask, events, total = null) {
   const hurt = events.find((e) => e.kind === 'damage')?.payload;
+  if (ask.what === 'check') return `${askText(ask)}, ${total}`;
   if (ask.what === 'save') return `${ABILITY_NAME[ask.ability]} save, ${askDone(ask, events, total)}`;
   return hurt && ask.save !== 'saved' && hurt.taken !== ask.amount ? `${askText(ask)}, ${askDone(ask, events)}` : null;
 }

@@ -20,7 +20,7 @@
 // -----------------------------------------------------------------------------
 
 import { actOf } from '../engine/sessionAct';
-import useSessionStore, { sayAct, sayUnact, setAim } from '../store/sessionStore';
+import useSessionStore, { sayAct, sayUnact, setAim, shareRoll } from '../store/sessionStore';
 
 const withPayload = (event, more) => ({ ...event, payload: { ...event.payload, ...more } });
 
@@ -47,7 +47,13 @@ export default function useTableActs(characterId) {
       const act = live ? actOf(event, { targets: (event.payload?.at ?? []).map((t) => t.key), economy: cost }) : null;
       return act || event.payload?.act ? withPayload(event, { act }) : event;
     },
-    tell: (event) => event?.payload?.act && sayAct(event.payload.act),
-    untell: (event) => event?.payload?.act && sayUnact(event.payload.act.id),
+    tell: (event) => {
+      shareRoll(event, { characterId });
+      if (event?.payload?.act) sayAct(event.payload.act);
+    },
+    untell: (event) => {
+      shareRoll(event, { characterId, gone: true });
+      if (event?.payload?.act) sayUnact(event.payload.act.id);
+    },
   };
 }

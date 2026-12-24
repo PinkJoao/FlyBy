@@ -3,11 +3,11 @@
 // =============================================================================
 // O QUE FAZ
 //   Trata os pedidos que chegaram a este personagem (engine/sessionAsk), um por vez: o dano, a cura, a condição e o efeito entram no
-//   histórico da ficha na hora (ou depois do "Apply", com "Ask me first"); a salvaguarda espera o jogador rolar; o que foi tirado, pelo
+//   histórico da ficha na hora (ou depois do "Apply", com "Ask me first"); a salvaguarda e o teste esperam o jogador rolar; o que foi tirado, pelo
 //   mestre ou pelo Undo, sai do histórico.
 //
 // FUNÇÕES
-//   useTableAsks({ characterId, doc, state, catalog, record, rollSave }): `rollSave(ask)` abre a rolagem e resolve com o total, ou null.
+//   useTableAsks({ characterId, doc, state, catalog, record, rollAsked }): `rollAsked(ask)` abre a rolagem e resolve com o total, ou null.
 //   Por dentro: hasEvasion(catalog, state): se a Evasion vale agora. fulfil(...): grava os eventos de um pedido e diz o que mudou.
 //
 // DECISÕES E ARMADILHAS
@@ -26,6 +26,7 @@ import useSessionStore, { sayAnswer, setAsk } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 
 const NONE = [];
+const ROLLED = ['save', 'check'];
 
 /** Se a Evasion vale agora. */
 const hasEvasion = (catalog, state) => (catalog.features ?? []).some((f) => f === 'evasion' || f === 'leading evasion') && !conditionList(state).ids.includes('incapacitated');
@@ -33,6 +34,11 @@ const hasEvasion = (catalog, state) => (catalog.features ?? []).some((f) => f ==
 /** Grava o que um pedido faz na ficha e marca como feito. */
 function fulfil({ ask, characterId, catalog, record, total = null }) {
   const doc = playDocs.read(characterId);
+  if (ask.what === 'check') {
+    setAsk(ask.id);
+    sayAnswer(askAnswer(ask, [], total), { ask: ask.id, total });
+    return;
+  }
   if (hasAsk(doc, ask.id)) {
     setAsk(ask.id, { done: { text: '' } });
     return;
@@ -45,13 +51,13 @@ function fulfil({ ask, characterId, catalog, record, total = null }) {
   if (answer) sayAnswer(answer);
 }
 
-export default function useTableAsks({ characterId, doc, state, catalog, record, rollSave }) {
+export default function useTableAsks({ characterId, doc, state, catalog, record, rollAsked }) {
   const asks = useSessionStore((s) => (s.guest?.characterId === characterId ? s.guest.asks : null)) ?? NONE;
   const askFirst = useSettingsStore((s) => s.askFirst);
 
   useEffect(() => {
     if (!doc || !state) return;
-    const next = asks.find((a) => a.back || (!a.done && (a.go || (!askFirst && a.ask.what !== 'save'))));
+    const next = asks.find((a) => a.back || (!a.done && (a.go || (!askFirst && !ROLLED.includes(a.ask.what)))));
     if (!next) return;
     const { id, ask, back } = next;
     if (back) {
@@ -61,13 +67,13 @@ export default function useTableAsks({ characterId, doc, state, catalog, record,
       else if (undone) sayAnswer(`took back ${askText(ask)}`);
       return;
     }
-    if (ask.what !== 'save') {
+    if (!ROLLED.includes(ask.what)) {
       fulfil({ ask, characterId, catalog, record });
       return;
     }
     setAsk(id, { go: false });
-    rollSave(ask).then((total) => {
+    rollAsked(ask).then((total) => {
       if (total != null) fulfil({ ask, characterId, catalog, record, total });
     });
-  }, [asks, askFirst, doc, state, catalog, characterId, record, rollSave]);
+  }, [asks, askFirst, doc, state, catalog, characterId, record, rollAsked]);
 }

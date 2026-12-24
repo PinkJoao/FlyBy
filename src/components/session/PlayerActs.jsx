@@ -23,7 +23,7 @@ import { useData } from '../../data/dataContext';
 import { actText, draftOf, resultText } from '../../engine/sessionAct';
 import sourceEntity from '../../selector/entities/source';
 import useDialogStore from '../../store/dialogStore';
-import useSessionStore, { ruleAct, sayResult, takeAct } from '../../store/sessionStore';
+import useSessionStore, { ruleAct, sayResult, takeAct, useSeats } from '../../store/sessionStore';
 import { actionDraft, hitOf, logOf, withSource } from '../adventures/composerDraft';
 import Button from '../common/Button';
 import Card from './SessionCard';
@@ -40,6 +40,7 @@ function spellOf(db, act) {
 /** Um cartão. */
 function ActCard({ item, unit, actions, more }) {
   const { db } = useData();
+  const seats = useSeats();
   const [outcomes, setOutcomes] = useState(null);
   const [busy, setBusy] = useState(false);
   const { act, from } = item;
@@ -47,7 +48,7 @@ function ActCard({ item, unit, actions, more }) {
   const spell = spellOf(db, act);
   const base = actionDraft(act.economy);
   const draft = { ...draftOf(spell ? withSource(base, spell, actions.prepOf(spell, act.level, unit)) : base, act, targets), outcomes };
-  const chosen = targets.filter((t) => draft.chosen.includes(t.key));
+  const chosen = targets.filter((t) => draft.chosen.includes(t.key)).map((t) => ({ ...t, ac: t.ac ?? seats[t.characterId]?.vitals?.ac ?? null }));
   const creatures = chosen.filter((t) => t.member);
   const log = logOf(draft, targets);
   const attack = act.kind === 'attack';
@@ -68,7 +69,8 @@ function ActCard({ item, unit, actions, more }) {
   const dismiss = <Button onClick={() => takeAct(item)}>Dismiss</Button>;
 
   if (attack) {
-    const hits = creatures.length > 0 && creatures.every((t) => hitOf(draft, t) !== 'miss');
+    const known = chosen.filter((t) => t.member || t.ac != null);
+    const hits = known.length > 0 && known.every((t) => hitOf(draft, t) !== 'miss');
     const rule = (hit) => {
       if (hit) {
         ruleAct(item, 'hit');
@@ -81,11 +83,11 @@ function ActCard({ item, unit, actions, more }) {
         sayResult(from, `${act.name}: missed`);
       }
     };
-    const against = chosen.map((t) => (t.member ? `${t.name}, AC ${t.ac ?? '-'}: ${hitOf(draft, t) === 'miss' ? 'misses' : 'hits'}` : t.name));
+    const against = chosen.map((t) => (known.includes(t) ? `${t.name}, AC ${t.ac ?? '-'}: ${hitOf(draft, t) === 'miss' ? 'misses' : 'hits'}` : t.name));
     return (
       <Card title={title} text={text} lines={against}>
         <Button variant={hits ? 'primary' : 'default'} onClick={() => rule(true)} disabled={busy}>Hit</Button>
-        <Button variant={creatures.length && !hits ? 'primary' : 'default'} onClick={() => rule(false)} disabled={busy}>Miss</Button>
+        <Button variant={known.length && !hits ? 'primary' : 'default'} onClick={() => rule(false)} disabled={busy}>Miss</Button>
         {dismiss}
       </Card>
     );

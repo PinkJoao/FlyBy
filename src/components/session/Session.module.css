@@ -14,6 +14,7 @@
  *   .ask, .askText, .askName, .askActions: um pedido para entrar. .float: os pedidos por cima de qualquer página.
  *   .sends: os botões do que o mestre manda à ficha.
  *   .picks, .picked: a escolha do personagem. .seat, .seatBar, .seatText, .away: um jogador ligado, e o que não responde.
+ *   .shared, .feed, .feedText, .feedTotal: o alternador do histórico, e as rolagens da mesa, uma por linha.
  *   .log: o que aconteceu, uma linha por vez.
  *
  * DECISÕES E ARMADILHAS
@@ -309,4 +310,38 @@
   font-size: var(--fs-meta);
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+.shared {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.feedText {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.feedTotal {
+  font-weight: 700;
+  white-space: nowrap;
 }

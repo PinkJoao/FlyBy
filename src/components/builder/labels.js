@@ -15,23 +15,4 @@ export const ABILITY_FULL = {
   int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma',
 };
 
-export const SKILL_LABEL = {
-  acr: 'Acrobatics',
-  ani: 'Animal Handling',
-  arc: 'Arcana',
-  ath: 'Athletics',
-  dec: 'Deception',
-  his: 'History',
-  ins: 'Insight',
-  itm: 'Intimidation',
-  inv: 'Investigation',
-  med: 'Medicine',
-  nat: 'Nature',
-  prc: 'Perception',
-  prf: 'Performance',
-  per: 'Persuasion',
-  rel: 'Religion',
-  slt: 'Sleight of Hand',
-  ste: 'Stealth',
-  sur: 'Survival',
-};
+export { SKILL_NAME as SKILL_LABEL } from '../../engine/proficiency';

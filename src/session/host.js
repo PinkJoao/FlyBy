@@ -12,12 +12,14 @@
 //     accept(id), refuse(id): a resposta do mestre a um pedido.
 //     showCode(), readAnswer(code): a entrada pelos dois códigos, sem o serviço.
 //     table(fn): a mesa de cada jogador (`fn(characterId)` devolve a mensagem), mandada a quem mudou e a quem volta.
+//     show({ id, src }): uma imagem a todos (session/picture), e a quem voltar depois; false se ela não pode ir.
 //     say(id, msg): uma mensagem numerada a um jogador; espera na caixa se ele está fora. pending(id): quantas ele não confirmou.
 //     stop(): larga tudo sem avisar ninguém, para outra aba assumir.
 //     end(): avisa os jogadores, fecha as ligações e deixa a sala marcada como encerrada.
 //   endedMark(id): onde fica essa marca na sala.
 //   Por dentro: linkFor(seat), moved(seat, link), heard(seat, link, raw), sit(hello, link), admit(ask), onAsk(id, text), free(seat),
-//     trayOf(id), a caixa de um jogador; tell(seat), a mesa dele, se mudou; greet(seat, link), o que se diz a cada ligação que abre.
+//     trayOf(id), a caixa de um jogador; tell(seat), a mesa dele, se mudou; greet(seat, link), o que se diz a cada ligação que abre;
+//     paint(seat), a imagem de agora.
 //
 // DECISÕES E ARMADILHAS
 //   - Um pedido "de novo" (`again`) vem de quem ainda tenta a ligação antiga: ele espera enquanto ela estiver boa deste lado,
@@ -33,6 +35,7 @@
 import { readHello, readMessage } from '../engine/session';
 import { createLink } from './link';
 import { createMailbox } from './mailbox';
+import { cutPicture } from './picture';
 import { newSecret, openRoom, proofOf } from './room';
 import { createTray } from './tray';
 
@@ -62,6 +65,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
   let codeSeat = null;
   let done = false;
   let tableOf = null;
+  let pieces = [];
 
   const trayOf = (id) => {
     if (!trays.has(id)) {
@@ -87,11 +91,14 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     if (msg && said !== seat.told && seat.link?.send(msg)) seat.told = said;
   };
 
+  const paint = (seat) => pieces.every((m) => seat.link?.send(m));
+
   const greet = (seat, link) => {
     link.send({ t: 'welcome', adventure: adventure(), pass: kept[seat.hello.id], secret: base ? secret : null });
     seat.told = null;
     tell(seat);
     trayOf(seat.hello.id).resend();
+    paint(seat);
   };
 
   const free = (seat) => {
@@ -258,6 +265,11 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     table(fn) {
       tableOf = fn;
       for (const seat of seats.values()) tell(seat);
+    },
+    show(picture) {
+      pieces = cutPicture(picture);
+      for (const seat of seats.values()) if (seat.state === 'connected') paint(seat);
+      return pieces.length > 0;
     },
     say: (id, msg) => trayOf(id).push(msg),
     pending: (id) => trays.get(id)?.pending() ?? 0,

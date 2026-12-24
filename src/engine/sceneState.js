@@ -1695,7 +1695,7 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
     }
     lines.push(`${tg.name}: ${head.join('; ') || 'nothing'}`);
   }
-  if (others.length) lines.push(`Also: ${others.join(', ')}`);
+  if (others.length) lines.push(`${others.length < targets.length ? 'Also' : 'On'}: ${others.join(', ')}`);
   return makeEvent('note', {
     label: `${player}${ECONOMY_TAG[spent] ?? ''}: ${what || { attack: 'Attack', save: 'Saving throw', damage: 'Damage', effect: 'Effect' }[mode] || 'Turn'}`,
     ops,

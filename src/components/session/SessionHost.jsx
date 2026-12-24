@@ -35,7 +35,7 @@ export default function SessionHost() {
   const inSession = useSessionStore((s) => !!s.host || (!!s.guest && !['ended', 'refused'].includes(s.guest.status)));
   const adventureId = useSessionStore((s) => s.host?.adventureId);
   const scene = useSessionStore((s) => s.host?.scene);
-  const calling = useSessionStore((s) => !!s.guest?.table?.call || !!s.guest?.asks?.length);
+  const calling = useSessionStore((s) => !!s.guest?.table?.call || !!s.guest?.asks?.length || s.guest?.picture?.seen === false);
   const turn = useSessionStore((s) => (yourTurn(s.guest?.table) ? `${s.guest.table.fight}|${s.guest.table.round}` : null));
   const said = useSessionStore((s) => s.guest?.said);
   const works = useSessionStore((s) => s.guest?.status === 'on' || Object.values(s.host?.seats ?? {}).some((x) => x.state === 'connected'));

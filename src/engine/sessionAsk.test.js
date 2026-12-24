@@ -69,6 +69,14 @@ describe('o pedido do mestre', () => {
     expect(dropAsk(back, hit.id)).toBeNull();
   });
 
+  it('o teste de perícia: lido, sem CD, e a resposta com o total', () => {
+    const ask = readAsk({ ...newAsk('check', { skill: 'Perception', mode: 'advantage' }), dc: 15 });
+    expect(ask).toMatchObject({ what: 'check', skill: 'Perception', mode: 'advantage' });
+    expect(ask).not.toHaveProperty('dc');
+    expect([askText(ask), askAnswer(ask, [], 17), askEvents({ ask, state: emptyPlayState(), catalog })]).toEqual(['Perception check', 'Perception check, 17', []]);
+    expect(readAsk(newAsk('check', { skill: "Thieves' Tools" }))).toBeNull();
+  });
+
   it('a cena guarda o que mandou, e a quem', () => {
     const ask = newAsk('heal', { amount: 5 });
     const e = askNoteEvent({ player: { id: 'p:1', name: 'Aria', characterId: 'c1' }, asks: [ask] });

@@ -7,24 +7,31 @@
 //
 // FUNÇÕES
 //   useSessionStore: { host, guest, inviting }, com `inviting` enquanto a janela do convite está aberta.
-//     host: { adventureId, link, asks, seats, net, scene, calls, inbox, acts } ou null: `scene` é a cena que a mesa acompanha
+//     host: { adventureId, link, asks, seats, net, scene, calls, inbox, acts, checks } ou null: `scene` é a cena que a mesa acompanha
 //       ({ id, at }); `calls`, a iniciativa de cada personagem ('asked' ou o total que ele rolou); `inbox`, o que os jogadores
 //       mandaram e a cena ainda não tratou ({ id, from, msg }); `acts`, o que eles fizeram e o mestre ainda não
-//       aplicou ({ from, act, fight }, engine/sessionAct), que cai com o fim do combate.
-//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said } ou null: `table` é a mesa
+//       aplicou ({ from, act, fight }, engine/sessionAct), que cai com o fim do combate; `checks`, o teste pedido a cada personagem
+//       pela janela aberta ({ ask, total }), só na memória.
+//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said, picture, feed } ou null: `table` é a mesa
 //       (engine/sessionTable); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
-//       vez já mandados, até a mesa responder; `said`, o último resultado que o mestre mandou.
+//       vez já mandados, até a mesa responder; `said`, o último resultado que o mestre mandou; `picture`, a
+//       imagem que ele mostra ({ id, src, seen }), só na memória.
+//     Os dois têm `feed`, as últimas rolagens da mesa (engine/sessionFeed), só na memória.
 //   useSeats(): os jogadores ligados, por personagem.
 //   Mestre: startHost(adventureId), endHost(), acceptAsk(id), refuseAsk(id), hostCode(), readAnswer(code).
 //     showScene(sceneId, fighting): a cena aberta em jogo. showTable(table): a mesa da cena, para todos. takeInbox(id): a mensagem foi tratada.
 //     callInitiative(ids): pede a iniciativa a estes e só a eles; o total de quem já rolou fica. setCall(id, value): o de um só (null esquece).
 //     hearAct(from, act), hearUnact(from, id): o que um jogador fez ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
+//     askChecks(ids, { skill, mode }), hearCheck(from, msg), endChecks(ids): os testes que uma janela do mestre pede às fichas.
 //     ruleAct(item, ruled): o ataque acertou e espera o dano. sayResult(to, text): o resultado, para o jogador.
 //   Jogador: joinSession(character, secret), joinByCode(character, code), askAgain(), leaveSession(), publishVitals(characterId, vitals).
 //     sayInitiative(characterId, total), endTurn(), sayAnswer(text): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
 //     sayAct(act), sayUnact(id): o que a ficha rolou, ou desfez. setAim(aim): os últimos alvos, por jeito ('harm' ou 'heal').
 //     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative' ou { concentration: dc }), ou null.
 //     setAsk(id, patch): um pedido do mestre à ficha (engine/sessionAsk): `go`, `back` e `done` dizem em que pé está; sem `patch`, some.
+//     sawPicture(): o jogador já viu a imagem.
+//   Do mestre também: showPicture(src): uma imagem na tela de todos (session/picture).
+//   shareRoll(event, { gone, characterId }): uma rolagem para a mesa, do mestre (sem `characterId`) ou da ficha; spreadRoll(roll, from): por dentro, a todos.
 //   Os dois: sendAsks(sent), takeBackAsks(sent): o que o histórico da cena manda à ficha dos jogadores, e o que desfaz.
 //   resumeSession({ asHost }): retoma o que estava aberto antes de a página recarregar. rejoin(secret): volta à sessão deste convite,
 //     se este aparelho já foi aceito nela; devolve o personagem, ou null.
@@ -47,6 +54,9 @@
 
 import { create } from 'zustand';
 import { helloOf, matchPlayer } from '../engine/session';
+import { newAsk } from '../engine/sessionAsk';
+import { addRoll, rollOf } from '../engine/sessionFeed';
+import useSettingsStore from './settingsStore';
 import { mergeAct, unact } from '../engine/sessionAct';
 import { tableFor, yourTurn } from '../engine/sessionTable';
 import { createPlayer } from '../schema/adventure';
@@ -175,6 +185,10 @@ async function openHost({ adventureId, secret, passes, trays = {}, scene = null,
     onPasses: (next) => host === h && keepHost({ passes: next }),
     onTrays: (next) => host === h && keepHost({ trays: next }),
     onSay: (from, msg) => {
+      if (msg.t === 'roll') {
+        spreadRoll({ ...msg.roll, who: h.view().seats[from]?.hello?.name ?? '' }, from);
+        return;
+      }
       const list = [...useSessionStore.getState().host.inbox, { id: newSecret(), from, msg }];
       setHost({ inbox: list });
       keepHost({ inbox: list });
@@ -184,7 +198,7 @@ async function openHost({ adventureId, secret, passes, trays = {}, scene = null,
   table = NO_TABLE;
   hostKept = { adventureId, secret, passes, trays, scene, calls, inbox, acts };
   write('host', hostKept);
-  useSessionStore.setState({ host: { adventureId, link: base ? joinLink(window.location.origin, secret) : null, scene, calls, inbox, acts, ...h.view() } });
+  useSessionStore.setState({ host: { adventureId, link: base ? joinLink(window.location.origin, secret) : null, scene, calls, inbox, acts, checks: {}, feed: [], ...h.view() } });
   await h.open();
 }
 
@@ -288,7 +302,7 @@ export const hostCode = () => host.showCode();
 export const readAnswer = (code) => host.readAnswer(code);
 
 /** Abre o lado do jogador para um personagem. */
-function openGuest(character, { secret, pass, adventure = '', tray = null, seen = null, asks = [] }) {
+function openGuest(character, { secret, pass, adventure = '', tray = null, seen = null, asks = [], saw = null }) {
   guest?.leave();
   const hello = helloOf(character);
   const g = createGuest({
@@ -300,6 +314,10 @@ function openGuest(character, { secret, pass, adventure = '', tray = null, seen 
     onTable: (next) => guest === g && setGuest({ table: next, ...(next.call ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) }),
     onSay: (msg) => guest === g && hearAsk(msg),
     onTray: (box) => guest === g && keepGuest({ tray: box }),
+    onPicture: (picture) => {
+      if (guest !== g || useSessionStore.getState().guest?.picture?.id === picture.id) return;
+      setGuest({ picture: { ...picture, seen: guestKept.saw === picture.id } });
+    },
     onChange: () => {
       if (guest !== g) return;
       const view = g.view();
@@ -317,8 +335,8 @@ function openGuest(character, { secret, pass, adventure = '', tray = null, seen 
     },
   });
   guest = g;
-  guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, welcomed: !!pass };
-  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, asks, ...g.view() } });
+  guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, saw, welcomed: !!pass };
+  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, asks, feed: [], ...g.view() } });
   return g;
 }
 
@@ -391,11 +409,12 @@ export const sayUnact = (id) => guest?.say({ t: 'unact', id });
 export const setAim = (aim) => useSessionStore.setState((s) => (s.guest ? { guest: { ...s.guest, aim: { ...s.guest.aim, ...aim } } } : s));
 
 /** Uma linha do jogador para o histórico da cena do mestre. */
-export const sayAnswer = (text) => guest?.say({ t: 'answer', text });
+export const sayAnswer = (text, more = {}) => guest?.say({ t: 'answer', text, ...more });
 
 /** O que o mestre mandou: um pedido novo, ou tirar um. */
 function hearAsk(msg) {
   if (msg.t === 'ask') setAsks((asks) => [...asks.filter((a) => a.id !== msg.ask.id), { id: msg.ask.id, ask: msg.ask }]);
+  if (msg.t === 'roll') setGuest({ feed: addRoll(useSessionStore.getState().guest?.feed ?? [], msg.roll) });
   if (msg.t === 'result') setGuest({ said: { text: msg.text } });
   if (msg.t === 'takeBack') setAsks((asks) => [...asks.filter((a) => a.id !== msg.id), { ...asks.find((a) => a.id === msg.id), id: msg.id, back: 'dm' }]);
 }
@@ -403,6 +422,67 @@ function hearAsk(msg) {
 /** Manda pedidos às fichas dos jogadores desta sessão. */
 export function sendAsks(sent = []) {
   for (const { to, ask } of sent) if (useSessionStore.getState().host?.seats[to]) host.say(to, { t: 'ask', ask });
+}
+
+/** Pede um teste a estes personagens; o pedido anterior a cada um deles sai. */
+export function askChecks(ids, fields) {
+  const checks = useSessionStore.getState().host?.checks;
+  if (!checks) return;
+  const sent = ids.map((to) => ({ to, ask: newAsk('check', fields) }));
+  endChecks(ids);
+  setHost({ checks: { ...Object.fromEntries(Object.entries(checks).filter(([to]) => !ids.includes(to))), ...Object.fromEntries(sent.map(({ to, ask }) => [to, { ask, total: null }])) } });
+  sendAsks(sent);
+}
+
+/** O total de um teste pedido: true se a janela dele ainda está aberta. */
+export function hearCheck(from, msg) {
+  const checks = useSessionStore.getState().host?.checks;
+  if (msg.total == null || checks?.[from]?.ask.id !== msg.ask) return false;
+  setHost({ checks: { ...checks, [from]: { ...checks[from], total: msg.total } } });
+  return true;
+}
+
+/** Esquece os testes pedidos (a estes, ou a todos) e tira da ficha os que ninguém rolou. */
+export function endChecks(ids = null) {
+  const checks = useSessionStore.getState().host?.checks ?? {};
+  const gone = Object.entries(checks).filter(([to]) => !ids || ids.includes(to));
+  if (!gone.length) return;
+  setHost({ checks: Object.fromEntries(Object.entries(checks).filter(([to]) => ids && !ids.includes(to))) });
+  takeBackAsks(gone.filter(([, c]) => c.total == null).map(([to, c]) => ({ to, ask: c.ask })));
+}
+
+/** Uma rolagem na lista do mestre, e nos aparelhos dos outros jogadores ligados. */
+function spreadRoll(roll, from = null) {
+  const now = useSessionStore.getState().host;
+  if (!now) return;
+  setHost({ feed: addRoll(now.feed, roll) });
+  for (const [id, seat] of Object.entries(now.seats)) if (id !== from && seat.state === 'connected') host.say(id, { t: 'roll', roll });
+}
+
+/** O que este aparelho rolou, ou desfez (`gone`), para a mesa ver, se quem rolou deixa. */
+export function shareRoll(event, { gone = false, characterId = null } = {}) {
+  const line = rollOf(event);
+  const { shareRolls, dmRolls } = useSettingsStore.getState();
+  const now = useSessionStore.getState();
+  if (!line) return;
+  const roll = gone ? { id: line.id, gone } : line;
+  if (characterId == null) {
+    if (dmRolls || gone) spreadRoll({ ...roll, who: 'The DM' });
+  } else if (guest && now.guest?.characterId === characterId && (shareRolls || gone)) {
+    setGuest({ feed: addRoll(now.guest.feed, { ...roll, who: 'You' }) });
+    guest.say({ t: 'roll', roll });
+  }
+}
+
+/** Mostra uma imagem a todos os jogadores; false se ela não pode ir. */
+export const showPicture = (src) => host?.show({ id: newSecret(), src }) ?? false;
+
+/** O jogador já viu a imagem do mestre: o cartão some, e o botão da tira continua a abri-la. */
+export function sawPicture() {
+  const picture = useSessionStore.getState().guest?.picture;
+  if (!picture) return;
+  setGuest({ picture: { ...picture, seen: true } });
+  keepGuest({ saw: picture.id });
 }
 
 /** Volta atrás em pedidos já mandados. */

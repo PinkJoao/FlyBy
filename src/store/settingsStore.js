@@ -31,6 +31,7 @@
 //   ligado por padrão.
 //   keepAwake: a tela acesa enquanto uma sessão conectada está aberta (DDL-0444); ligada por padrão.
 //   askFirst: o que o mestre manda espera o jogador aceitar (DDL-0446); desligado por padrão.
+//   shareRolls, dmRolls: a mesa vê o que a ficha rola (ligado) e o que o mestre rola (desligado), DDL-0448.
 //   diceSound: os sons dos dados e dos críticos (src/dice3d/sounds.js, DDL-0157);
 //   ligado por padrão.
 //   selectorView: o modo de exibição escolhido por tipo de seletor ({ class: 'cards',
@@ -59,7 +60,7 @@ import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, keepAwake: true, askFirst: false, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
 
 function load() {
   try {
@@ -78,7 +79,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -139,6 +140,18 @@ const useSettingsStore = create((set, get) => ({
   /** Liga ou desliga a pergunta antes de o mestre mudar a ficha. */
   setAskFirst: (on) => {
     set({ askFirst: !!on });
+    persist(get());
+  },
+
+  /** Liga ou desliga mostrar à mesa o que a ficha rola. */
+  setShareRolls: (on) => {
+    set({ shareRolls: !!on });
+    persist(get());
+  },
+
+  /** Liga ou desliga mostrar aos jogadores o que o mestre rola. */
+  setDmRolls: (on) => {
+    set({ dmRolls: !!on });
     persist(get());
   },
 

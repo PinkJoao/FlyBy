@@ -21,7 +21,7 @@
 // -----------------------------------------------------------------------------
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { keepAct, sendAsks, takeAct, takeBackAsks } from '../store/sessionStore';
+import { keepAct, sendAsks, shareRoll, takeAct, takeBackAsks } from '../store/sessionStore';
 import { createLiveDocs, sceneDocs } from '../store/liveDocs';
 import { canRedo, canUndo, recordEvent, redoEvent, undoEvent } from '../engine/playState';
 import { createSceneDoc, currentSceneState } from '../engine/sceneState';
@@ -35,11 +35,12 @@ function looseDocs() {
   return docs;
 }
 
-/** Um evento que passou a valer: o que ele manda aos jogadores, e o cartão que ele resolve. */
+/** Um evento que passou a valer: o que ele manda aos jogadores, o cartão que ele resolve, e a rolagem que a mesa vê. */
 function went(event) {
   const { sent, item } = event?.payload ?? {};
   sendAsks(sent);
   if (item) takeAct(item);
+  shareRoll(event);
 }
 
 /**
@@ -63,7 +64,9 @@ export default function useScenePlay(sceneId) {
       went(event);
     },
     undo: () => {
-      const { sent, item } = docs.change(id, undoEvent)?.event.payload ?? {};
+      const event = docs.change(id, undoEvent)?.event;
+      const { sent, item } = event?.payload ?? {};
+      shareRoll(event, { gone: true });
       takeBackAsks(sent);
       if (item) keepAct(item);
     },

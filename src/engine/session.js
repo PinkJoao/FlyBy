@@ -10,7 +10,7 @@
 //   helloOf(character): a apresentação: versão, id, nome, nível e classes.
 //   vitalsOf({ hp, ac, conditions, concentration }): os sinais: PV, máximo, temporário, CA, condições e concentração.
 //   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total } e
-//     'endTurn' { fight, round }. Do mestre: 'welcome' e 'table' (engine/sessionTable). Dos dois: 'bye'.
+//     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). Dos dois: 'roll' (engine/sessionFeed) e 'bye'.
 //   readHello(raw), readVitals(raw), readTable(raw): cada uma, conferida, ou null.
 //   vitalsView(vitals): { current, max, temp, down }, como a barra de PV e a lista de iniciativa leem.
 //   matchPlayer(party, hello): o jogador do grupo que é este personagem, ou null.
@@ -26,6 +26,7 @@
 
 import { readAct } from './sessionAct';
 import { readAsk } from './sessionAsk';
+import { readRoll } from './sessionFeed';
 import { classNames, totalLevel } from '../schema/character';
 import { CONDITIONS, conditionName } from './playEffects';
 
@@ -134,7 +135,7 @@ export function readMessage(raw) {
     case 'takeBack':
       return { t: 'takeBack', id: text(raw.id, 64) };
     case 'answer':
-      return text(raw.text, 200) ? { t: 'answer', text: text(raw.text, 200) } : null;
+      return text(raw.text, 200) ? { t: 'answer', text: text(raw.text, 200), ask: text(raw.ask, 64) || null, total: int(raw.total, -99, 999) } : null;
     case 'act': {
       const act = readAct(raw.act);
       return act && { t: 'act', act };
@@ -143,6 +144,15 @@ export function readMessage(raw) {
       return { t: 'unact', id: text(raw.id, 64) };
     case 'result':
       return text(raw.text, 300) ? { t: 'result', text: text(raw.text, 300) } : null;
+    case 'roll': {
+      const roll = readRoll(raw.roll);
+      return roll && { t: 'roll', roll };
+    }
+    case 'picture': {
+      const of = int(raw.of, 1, 80);
+      const n = int(raw.n, 0, 79);
+      return of && n != null && typeof raw.data === 'string' && raw.data.length <= 40_000 ? { t: 'picture', id: text(raw.id, 64), n, of, data: raw.data } : null;
+    }
     case 'table':
       return readTable(raw);
     case 'bye':

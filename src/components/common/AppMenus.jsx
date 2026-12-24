@@ -104,6 +104,10 @@ export function SettingsMenu({ onReplayTutorials }) {
   const setKeepAwake = useSettingsStore((s) => s.setKeepAwake);
   const askFirst = useSettingsStore((s) => s.askFirst);
   const setAskFirst = useSettingsStore((s) => s.setAskFirst);
+  const shareRolls = useSettingsStore((s) => s.shareRolls);
+  const setShareRolls = useSettingsStore((s) => s.setShareRolls);
+  const dmRolls = useSettingsStore((s) => s.dmRolls);
+  const setDmRolls = useSettingsStore((s) => s.setDmRolls);
   const inSession = useSessionStore((s) => !!(s.host || s.guest));
 
   return (
@@ -159,6 +163,8 @@ export function SettingsMenu({ onReplayTutorials }) {
               { heading: 'Connected session' },
               { label: 'Keep the screen on', sub: 'While this device is in a session. Off saves battery, and the connection returns when you unlock', checked: keepAwake, toggle: true, keepOpen: true, onClick: () => setKeepAwake(!keepAwake) },
               { label: 'Ask me first', sub: 'Damage, healing and conditions from the DM wait for your OK', checked: askFirst, toggle: true, keepOpen: true, onClick: () => setAskFirst(!askFirst) },
+              { label: 'Share my rolls', sub: 'The table sees what your character rolls', checked: shareRolls, toggle: true, keepOpen: true, onClick: () => setShareRolls(!shareRolls) },
+              ...(experimental ? [{ label: 'Show the DM rolls', sub: 'The players see what you roll as the DM', checked: dmRolls, toggle: true, keepOpen: true, onClick: () => setDmRolls(!dmRolls) }] : []),
             ]
           : []),
         { heading: 'Play history' },

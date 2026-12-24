@@ -29,7 +29,7 @@ import useSceneCast from '../../hooks/useSceneCast';
 import useScenePlay from '../../hooks/useScenePlay';
 import useAdventureStore from '../../store/adventureStore';
 import { sceneDocs } from '../../store/liveDocs';
-import useSessionStore, { hearAct, hearUnact, keepAct, setCall, showTable, takeBackAsks, takeInbox, useSeats } from '../../store/sessionStore';
+import useSessionStore, { hearAct, hearCheck, hearUnact, keepAct, setCall, showTable, takeBackAsks, takeInbox, useSeats } from '../../store/sessionStore';
 import { notify } from '../common/notify';
 
 export default function SessionTable({ adventureId, scene: open }) {
@@ -94,7 +94,7 @@ export default function SessionTable({ adventureId, scene: open }) {
         notify(`${unit.name} took back: ${item.act.name}`);
       }
     }
-    if (msg.t === 'answer') play.record(answerNoteEvent({ player: unit, text: msg.text }));
+    if (msg.t === 'answer' && !hearCheck(from, msg)) play.record(answerNoteEvent({ player: unit, text: msg.text }));
     if (msg.t === 'endTurn') {
       const table = JSON.parse(text);
       if (table.fight === msg.fight && table.round === msg.round && state.combat.turn === unit.id) {

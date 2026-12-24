@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { InviteError, candidateKinds, packInvite, sameNetwork, unpackInvite } from './invite';
+import { InviteError, candidateKinds, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
 
 const PRINT = Array.from({ length: 32 }, (_, i) => (i * 7).toString(16).padStart(2, '0').toUpperCase()).join(':');
 const NAME = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.local';
@@ -48,6 +48,14 @@ describe('invite', () => {
 
   it('diz quando o código é de outra versão do app', () => {
     expect(() => unpackInvite('FBAQAAAAABATAEQWIrLw')).toThrow(/different versions/);
+  });
+
+  it('renova os endereços com outra identidade e prioridade menor, no mesmo lugar', () => {
+    const [one] = renewCandidates(sdpWith([HOST]), 1);
+    const [two] = renewCandidates(sdpWith([HOST]), 2);
+    for (const line of [one, two]) expect(line).toContain(` ${NAME} 51249 typ host`);
+    expect(one.split(' ')[0]).not.toBe(two.split(' ')[0]);
+    expect(Number(one.split(' ')[3])).toBeGreaterThan(Number(two.split(' ')[3]));
   });
 
   it('compara a rede dos dois lados', () => {

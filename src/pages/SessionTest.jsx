@@ -9,8 +9,8 @@
 // FUNÇÕES
 //   SessionTest(): a página, por passos: escolher o lado, trocar os códigos, ligar, ligado.
 //     start(role): cria a ligação de um lado. run(fn): chama a ligação e mostra o erro dela.
-//     onCode(text): um código lido ou colado, do convite ou da resposta. copy(text): copia e avisa.
-//     report(): o texto do "Copy report" (a hora, o lado, o navegador e o registro).
+//     onCode(text, by): um código do convite ou da resposta, por 'camera', 'photo' ou 'paste'. copy(text): copia e avisa.
+//     report(): o texto do "Copy report" (a hora, o lado, o navegador, os pacotes e o registro).
 //   PasteCode({ onCode }): o campo do código colado. Step({ title, children }): um card.
 //   clock(at): a hora de uma linha do registro.
 //
@@ -70,7 +70,7 @@ function PasteCode({ onCode }) {
       className={styles.paste}
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim()) onCode(text);
+        if (text.trim()) onCode(text.trim(), 'paste');
       }}
     >
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Or paste the code" aria-label="Session code" autoComplete="off" spellCheck={false} />
@@ -133,7 +133,8 @@ export default function SessionTest() {
     if (next === 'host') setCode((await run(() => l.invite())) ?? '');
   };
 
-  const onCode = async (text) => {
+  const onCode = async (text, by) => {
+    note(`Code read by ${by}`);
     if (role === 'guest') {
       const answer = await run(() => link.current.join(text));
       if (!answer) return;
@@ -149,10 +150,11 @@ export default function SessionTest() {
     else await alert({ title: `${what} not copied`, message: `Select it here and copy it:\n\n${text}` });
   };
 
-  const report = () => [
+  const report = ({ sent, answered: back, received }) => [
     `FlyBy ${APP_VERSION} session test, ${new Date().toISOString()}`,
     `Side: ${role}. State: ${view.state}. Round trip: ${view.rtt ?? '-'} ms. Returns: ${view.returns}, last through ${view.path ?? '-'}.`,
     navigator.userAgent,
+    `Packets: ${sent} sent, ${back} answered, ${received ?? '?'} received`,
     ...log.map((l) => `${clock(l.at)} ${l.text}`),
   ].join('\n');
 
@@ -184,7 +186,7 @@ export default function SessionTest() {
       {role && !linked && !answered && code && !scanning && (
         <Step title={role === 'host' ? '1. Show this to the other device' : '2. Now show this to the first device'}>
           <QrCode text={code} label={role === 'host' ? 'Invite code' : 'Answer code'} />
-          <p>Keep this screen open on both devices until they connect.</p>
+          <p>Keep this screen open on both devices until they connect. If you copy the code, come back here after sending it.</p>
           <div className={styles.actions}>
             {role === 'host' && <Button variant="primary" onClick={() => setScanning(true)}>Read the answer</Button>}
             <Button onClick={() => copy(code, 'Code')}>Copy code</Button>
@@ -194,7 +196,7 @@ export default function SessionTest() {
 
       {role && !linked && !answered && scanning && (
         <Step title={role === 'host' ? '3. Read the answer' : '1. Read the invite'}>
-          <QrScanner onRead={onCode} />
+          <QrScanner onRead={onCode} onLog={note} />
           <PasteCode onCode={onCode} />
         </Step>
       )}
@@ -209,11 +211,11 @@ export default function SessionTest() {
             {view.state === 'connected' && view.rtt != null ? ` (${view.rtt} ms)` : ''}
           </p>
           {view.state === 'linking' && <p>The answer was read. Keep this screen open on both devices.</p>}
-          {view.state === 'failed' && <p>Check that both devices are on the same Wi-Fi, not a guest network, with any VPN off and this screen open. Then tap Start again on both. If the Wi-Fi blocks it, use the hotspot of one of the phones.</p>}
+          {view.state === 'failed' && <p>The other device is not answering. Open this screen on it and keep it in front: they connect by themselves. If nothing happens, check that both are on the same Wi-Fi, with any VPN off, and tap Start again on both.</p>}
           {linked && <p>Lock the phone for 10 seconds, then 1 minute, then 5 minutes. After each one, unlock it and wait for Connected. Then copy the report from both devices.</p>}
           <div className={styles.actions}>
             {linked && <Button variant="primary" onClick={roll}>Send a roll</Button>}
-            {log.length > 0 && <Button onClick={() => copy(report(), 'Report')}>Copy report</Button>}
+            {log.length > 0 && <Button onClick={async () => copy(report(await link.current.packets()), 'Report')}>Copy report</Button>}
             <Button variant={view.state === 'failed' ? 'primary' : undefined} onClick={() => start(role)}>Start again</Button>
           </div>
         </Step>

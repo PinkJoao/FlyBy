@@ -7,7 +7,8 @@
 //   motivo; quem usa o componente oferece colar o código.
 //
 // FUNÇÕES
-//   QrScanner({ onRead }): o quadro da câmera e as saídas; `onRead(text)` a cada código novo lido.
+//   QrScanner({ onRead, onLog }): o quadro da câmera e as saídas; `onRead(text, by)` a cada código novo lido, por
+//     'camera' ou 'photo'; `onLog(text)` conta que câmera abriu, para o relatório.
 //     readPhoto(file): procura o código numa foto.
 //   openCamera(deviceId): a câmera pedida, ou a de trás que sabe focar. focuses(stream): se ela foca sozinha.
 //   focusOn(stream): liga o foco contínuo. backCameras(): as câmeras de trás do aparelho. stop(stream): solta a câmera.
@@ -81,14 +82,15 @@ async function openCamera(deviceId) {
 }
 
 /** O leitor de QR. */
-export default function QrScanner({ onRead }) {
+export default function QrScanner({ onRead, onLog = () => {} }) {
   const video = useRef(null);
   const photo = useRef(null);
   const [problem, setProblem] = useState('');
   const [missed, setMissed] = useState(false);
   const [wanted, setWanted] = useState(null);
   const [cameras, setCameras] = useState({ list: [], used: null });
-  const read = useEffectEvent((text) => onRead(text));
+  const read = useEffectEvent((text) => onRead(text, 'camera'));
+  const tell = useEffectEvent((text) => onLog(text));
 
   useEffect(() => {
     let live = true;
@@ -113,7 +115,10 @@ export default function QrScanner({ onRead }) {
       await el.play();
       const list = await backCameras().catch(() => []);
       if (!live) return;
-      setCameras({ list: list.map((d) => d.deviceId), used: media.getVideoTracks()[0].getSettings().deviceId });
+      const used = media.getVideoTracks()[0].getSettings().deviceId;
+      setCameras({ list: list.map((d) => d.deviceId), used });
+      const focus = focuses(media);
+      tell(`Camera ${list.findIndex((d) => d.deviceId === used) + 1} of ${list.length}, ${el.videoWidth} x ${el.videoHeight}, focus: ${focus == null ? 'unknown' : focus ? 'automatic' : 'fixed'}`);
       const look = () => {
         if (!live) return;
         if (el.videoWidth) {
@@ -136,7 +141,9 @@ export default function QrScanner({ onRead }) {
 
     start().catch((e) => {
       stop(stream);
-      if (live) setProblem(problemOf(e));
+      if (!live) return;
+      tell(`Camera problem: ${e?.name ?? 'unknown'}`);
+      setProblem(problemOf(e));
     });
     return () => {
       live = false;
@@ -159,7 +166,7 @@ export default function QrScanner({ onRead }) {
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
         const text = reader(ctx.getImageData(0, 0, canvas.width, canvas.height), 'attemptBoth');
         if (text) {
-          onRead(text);
+          onRead(text, 'photo');
           return;
         }
       }

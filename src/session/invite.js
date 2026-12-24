@@ -12,6 +12,7 @@
 //   newInviteId(): um id aleatório de 32 bits.
 //   candidateKinds(sdp): quantos endereços de cada tipo o aparelho ofereceu ("name" é o `.local`), para o relatório.
 //   sameNetwork(a, b): se dois SDP têm endereço na mesma rede; null quando não dá para saber (só nomes `.local`).
+//   renewCandidates(sdp, turn): os endereços do SDP com outra identidade a cada volta, para o navegador testá-los de novo.
 //   InviteError: o erro com a frase que a tela mostra.
 //   Por dentro: field(sdp, re, what), candidatesOf(sdp), addressBytes(address), addressText(kind, bytes),
 //     toCode(bytes), fromCode(code), sdpOf(parts), writer(), reader(bytes), networksOf(sdp).
@@ -89,6 +90,11 @@ function candidatesOf(sdp) {
     found.push({ ...address, port: Number(m[4]), typ: m[5], priority: Number(m[2]) });
   }
   return found.sort((x, y) => y.priority - x.priority).slice(0, MAX_CANDIDATES);
+}
+
+/** Os endereços com identidade nova e prioridade menor: repetido igual, o navegador o ignora. */
+export function renewCandidates(sdp, turn) {
+  return candidatesOf(sdp).map((c, i) => `candidate:${turn * 100 + i} 1 udp ${2113937151 - (turn * 8 + i) * 256} ${addressText(c.kind, c.bytes)} ${c.port} typ ${c.typ}${c.typ === 'srflx' ? ' raddr 0.0.0.0 rport 0' : ''}`);
 }
 
 /** Quantos endereços de cada tipo o aparelho ofereceu. */

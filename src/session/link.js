@@ -10,11 +10,13 @@
 //   createLink({ role, onChange, onMessage, onLog }): a ligação.
 //     invite(): o código do convite (host). join(code): lê o convite e devolve o código da resposta (guest).
 //     accept(code): lê a resposta (host). send(data): manda um valor; false se não há canal aberto. close(): encerra.
+//     packets(): quantos testes de rede saíram, foram respondidos e chegaram do outro lado, para o relatório.
 //     view(): { state, rtt, path, returns }, o que a tela mostra; `state` é 'idle', 'waiting', 'linking' (a resposta foi
 //     lida), 'failed' (não se acharam a tempo, e seguem tentando), 'connected', 'lost', 'invite' (precisa de um convite
 //     novo) ou 'closed'.
 //   Por dentro:
-//     nudge(sdp): repete os endereços do outro lado até ligar. compare(sdp): anota se a rede parece a mesma.
+//     count(): a soma dos testes de rede da primeira conexão, até agora.
+//     nudge(sdp): renova os endereços do outro lado, enquanto o navegador desistiu deles. compare(sdp): anota se a rede parece a mesma.
 //     gathered(pc): espera o aparelho listar os endereços. newPeer(label): uma conexão com os avisos dela.
 //     adopt(peer, channel): o canal passa a ser o da sessão. hear(peer, raw): uma mensagem que chegou.
 //     post(kind, data): manda uma mensagem de controle. offerSpare(), answerSpare(sdp), openSpare(): a reserva.
@@ -28,13 +30,18 @@
 //   - Só a última reserva de cada lado fica aberta; a anterior fecha quando chega outra, menos se virou a em uso.
 //   - O convite aceita uma resposta só, a que traz o id dele: a de outro convite daria uma ligação muda.
 //   - Um aparelho que dorme ou sai da tela entre os dois códigos deixa morrer os caminhos já testados, e o navegador
-//     não os tenta de novo: a ligação ficava em "waiting" para sempre. Por isso os endereços são repetidos (`nudge`).
+//     não os tenta de novo: a ligação ficava em "waiting" para sempre. Por isso os endereços são repetidos (`nudge`), com outra identidade:
+//     um IP repetido igual é ignorado (só o nome `.local` era testado de novo, e o defeito passou no PC).
+//   - Na mesma rede, a ligação falha igual com o outro aparelho calado (dormindo, em outro aplicativo) e com a resposta de
+//     uma tentativa anterior dele: deste lado não dá para separar, e a tela diz as duas coisas.
+//   - O navegador apaga a conta de um caminho quando desiste dele (15 s): ela é lida a cada batida e guardada.
+//   - O mesmo convite lido de novo devolve a MESMA resposta: outra conexão deixaria a resposta já mostrada sem dono.
 //   - No registro, "first: checking" no mestre é o primeiro pacote do jogador chegando, não a resposta lida.
 //   - O relógio é o Date.now, não o performance.now: em alguns sistemas o segundo para enquanto o aparelho dorme.
 //   - Sem STUN: serve à mesma rede. Fora dela é a fase R6.
 // -----------------------------------------------------------------------------
 
-import { InviteError, candidateKinds, newInviteId, packInvite, sameNetwork, unpackInvite } from './invite';
+import { InviteError, candidateKinds, newInviteId, packInvite, renewCandidates, sameNetwork, unpackInvite } from './invite';
 import { TIMES, recoveryStep, sleepGap } from './recovery';
 
 const GATHER_MS = 4000;
@@ -62,6 +69,7 @@ function gathered(pc) {
  */
 export function createLink({ role, onChange = () => {}, onMessage = () => {}, onLog = () => {} }) {
   const peers = new Set();
+  const pairs = new Map();
   let state = 'idle';
   let active = null;
   let first = null;
@@ -80,6 +88,7 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
   let nudger = null;
   let giveUp = null;
   let answered = null;
+  let joining = null;
 
   const set = (next) => {
     if (state === next || state === 'closed') return;
@@ -101,11 +110,25 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
     return peer;
   };
 
+  const count = async () => {
+    const stats = first ? await first.pc.getStats().catch(() => null) : null;
+    for (const p of stats?.values() ?? []) if (p.type === 'candidate-pair') pairs.set(p.id, p);
+    const sum = { sent: 0, answered: 0, received: null };
+    for (const p of pairs.values()) {
+      sum.sent += p.requestsSent ?? 0;
+      sum.answered += p.responsesReceived ?? 0;
+      if (p.requestsReceived != null) sum.received = (sum.received ?? 0) + p.requestsReceived;
+    }
+    return sum;
+  };
+
   const nudge = (sdp) => {
-    const lines = [...sdp.matchAll(/^a=(candidate:.+)$/gm)].map((m) => m[1].trim());
+    let turn = 0;
     clearInterval(nudger);
     nudger = setInterval(() => {
-      for (const candidate of lines) first.pc.addIceCandidate({ candidate, sdpMLineIndex: 0 }).catch(() => {});
+      if (!['disconnected', 'failed'].includes(first.pc.iceConnectionState)) return;
+      turn += 1;
+      for (const candidate of renewCandidates(sdp, turn)) first.pc.addIceCandidate({ candidate, sdpMLineIndex: 0 }).catch(() => {});
     }, NUDGE_MS);
   };
 
@@ -159,9 +182,13 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
     tick = now;
     if (slept) {
       wokeAt = now;
-      onLog(`This device was asleep for ${Math.round(slept / 1000)} s`);
+      onLog(`This page was paused for ${Math.round(slept / 1000)} s`);
     }
-    if (!lastSeen || state === 'closed') return;
+    if (state === 'closed') return;
+    if (!lastSeen) {
+      count();
+      return;
+    }
     post('ping', now);
     const step = recoveryStep({ now, lastSeen, wokeAt, spareReady: !!mine?.answer, spareAt });
     if (step === 'ok') return;
@@ -212,10 +239,6 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
       lastSeen ||= Date.now();
       clearInterval(nudger);
       clearTimeout(giveUp);
-      if (!timer) {
-        tick = Date.now();
-        timer = setInterval(beat, TIMES.beat);
-      }
       post('ping', Date.now());
       if (role === 'host' && before && before !== peer) setTimeout(() => before !== active && retire(before), RETIRE_MS);
       offerSpare().catch(() => onLog('Could not prepare a spare connection'));
@@ -223,6 +246,8 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
     if (channel.readyState === 'open') opened();
     else channel.addEventListener('open', opened);
   }
+
+  timer = setInterval(beat, TIMES.beat);
 
   const codeOf = (peer, type) => {
     const { sdp } = peer.pc.localDescription;
@@ -241,18 +266,25 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
       set('waiting');
       return code;
     },
-    async join(code) {
-      const { type, sdp, id } = unpackInvite(code);
-      if (type !== 'offer') throw new InviteError('This is an answer code. Scan the invite on the other device.');
-      first = newPeer('first');
-      inviteId = id;
-      await first.pc.setRemoteDescription({ type, sdp });
-      await first.pc.setLocalDescription(await first.pc.createAnswer());
-      await gathered(first.pc);
-      const answer = codeOf(first, 'answer');
-      compare(sdp);
-      nudge(sdp);
-      set('waiting');
+    join(code) {
+      if (joining?.code === code) return joining.answer;
+      const answer = (async () => {
+        const { type, sdp, id } = unpackInvite(code);
+        if (type !== 'offer') throw new InviteError('This is an answer code. Scan the invite on the other device.');
+        if (first) retire(first);
+        first = newPeer('first');
+        inviteId = id;
+        await first.pc.setRemoteDescription({ type, sdp });
+        await first.pc.setLocalDescription(await first.pc.createAnswer());
+        await gathered(first.pc);
+        const text = codeOf(first, 'answer');
+        compare(sdp);
+        nudge(sdp);
+        set('waiting');
+        return text;
+      })();
+      joining = { code, answer };
+      answer.catch(() => { joining = null; });
       return answer;
     },
     async accept(code) {
@@ -267,13 +299,18 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
       compare(sdp);
       nudge(sdp);
       set('linking');
-      giveUp = setTimeout(() => {
+      const before = await count();
+      if (state !== 'linking') return;
+      giveUp = setTimeout(async () => {
+        const now = await count();
         if (state !== 'linking') return;
-        onLog('The devices did not find each other');
+        const since = (k) => (now[k] == null ? null : now[k] - (before[k] ?? 0));
+        onLog(`The devices did not find each other. Since the answer: ${since('sent')} sent, ${since('answered')} answered, ${since('received') ?? '?'} received`);
         set('failed');
       }, GIVE_UP_MS);
     },
     send: (data) => post('data', data),
+    packets: () => count(),
     view: () => ({ state, rtt, path, returns }),
     close() {
       set('closed');

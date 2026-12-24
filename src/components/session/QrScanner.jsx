@@ -11,6 +11,7 @@
 //     'camera' ou 'photo'; `onLog(text)` conta que câmera abriu, para o relatório.
 //     readPhoto(file): procura o código numa foto.
 //   openCamera(deviceId): a câmera pedida, a que leu da última vez, ou a de trás que foca sozinha.
+//   exposuresOf(track): as exposições a alternar, da normal à mais escura que a câmera aceita.
 //   focuses(stream): se ela foca sozinha. lastCamera(), keepCamera(deviceId): a câmera que leu, guardada no aparelho.
 //   backCameras(): as câmeras de trás do aparelho. stop(stream): solta a câmera.
 //   problemOf(error): a frase de um erro da câmera.
@@ -22,6 +23,9 @@
 //     a lente que foca mostra e lê um recorte bem menor (`PART_FAR`): encher o quadro já deixa o celular longe o bastante. Com o
 //     recorte antigo enchia-se o quadro a uns 12 cm, e nos testes de 2026-12-24 ela nunca leu (DDL-0441).
 //   - A lente de foco fixo (`manual`) não tem o que refocar: reabri-la, como no DDL-0440, não adiantou.
+//   - Nas oito leituras medidas em celular, nas duas lentes, o código foi lido até 1 s depois de a câmera ABRIR, nunca depois. A
+//     explicação que cabe é a exposição: ela abre escura e clareia pelo ambiente, e a tela do outro estoura ou borra. Por
+//     isso o leitor alterna a exposição (`EXPOSE_MS`), onde a câmera deixa, e o registro diz com qual leu (DDL-0442).
 //   - Nenhuma lente é certeza: sem leitura em `SWITCH_MS`, passa para a outra, e a que leu abre primeiro na próxima. Quem
 //     troca à mão fica com a que escolheu. O foco contínuo não é pedido: no Chromium do Android ele já é o padrão.
 //   - O navegador só diz o nome das câmeras depois da permissão.
@@ -41,6 +45,7 @@ const PART_FAR = 0.4;
 const SIDE = 800;
 const PHOTO_SIDES = [1600, 1000, 600];
 const SWITCH_MS = 6000;
+const EXPOSE_MS = 1500;
 const CAMERA_KEY = 'flyby-qr-lens';
 
 /** A frase de um erro da câmera. */
@@ -57,6 +62,14 @@ const stop = (stream) => stream?.getTracks().forEach((t) => t.stop());
 function focuses(stream) {
   const modes = stream.getVideoTracks()[0]?.getCapabilities?.().focusMode;
   return modes ? modes.includes('continuous') : null;
+}
+
+/** As exposições a alternar: a normal, meia e a mais escura que a câmera aceita. */
+function exposuresOf(track) {
+  const { min = 0, step = 0 } = track.getCapabilities?.().exposureCompensation ?? {};
+  if (!(min < 0)) return [0];
+  const half = step > 0 ? Math.round(min / 2 / step) * step : min / 2;
+  return [0, half, min];
 }
 
 /** As câmeras de trás do aparelho, ou todas, se nenhuma diz de que lado é. */
@@ -120,6 +133,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
     let stream = null;
     let timer = null;
     let switcher = null;
+    let exposer = null;
     let last = null;
     let turn = 0;
     const canvas = document.createElement('canvas');
@@ -148,12 +162,26 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
       tell(`Camera ${list.findIndex((d) => d.deviceId === used) + 1} of ${list.length}, ${el.videoWidth} x ${el.videoHeight}, focus: ${focusMode?.join(', ') || 'unknown'}${nearest}. Reader: ${native ? 'system and own' : 'own'}`);
       const other = list[(list.findIndex((d) => d.deviceId === used) + 1) % list.length]?.deviceId;
       let picture = null;
+      const opened = Date.now();
+      const exposures = exposuresOf(track);
+      const seen = [];
+      let at = 0;
+      const note = () => {
+        if (!picture) return;
+        const { bright, sharp } = pictureOf(picture);
+        seen[at % exposures.length] = `exposure ${exposures[at % exposures.length].toFixed(1)}: ${bright}% too bright, sharpness ${sharp}`;
+      };
+      if (exposures.length > 1) {
+        exposer = setInterval(() => {
+          note();
+          at += 1;
+          track.applyConstraints({ advanced: [{ exposureCompensation: exposures[at % exposures.length] }] }).catch(() => {});
+        }, EXPOSE_MS);
+      }
       if (!wanted.byHand && other && other !== used) {
         switcher = setTimeout(() => {
-          if (picture) {
-            const { bright, sharp } = pictureOf(picture);
-            tell(`No code seen: ${bright}% too bright, sharpness ${sharp}`);
-          }
+          note();
+          tell(`No code seen. ${seen.filter(Boolean).join('; ')}`);
           setWanted({ id: other, byHand: false });
         }, SWITCH_MS);
       }
@@ -167,11 +195,15 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
           ctx.drawImage(el, (el.videoWidth - part) / 2, (el.videoHeight - part) / 2, part, part, 0, 0, side, side);
           turn += 1;
           picture = ctx.getImageData(0, 0, side, side);
-          const text = reader(picture, turn % 2 ? 'dontInvert' : 'onlyInvert') ?? await native?.(el);
+          const own = reader(picture, turn % 2 ? 'dontInvert' : 'onlyInvert');
+          const text = own ?? await native?.(el);
           if (!live) return;
           if (text && text !== last) {
             last = text;
             clearTimeout(switcher);
+            clearInterval(exposer);
+            note();
+            tell(`Read ${((Date.now() - opened) / 1000).toFixed(1)} s after opening, by the ${own ? 'own' : 'system'} reader. ${seen[at % exposures.length]}`);
             keepCamera(used);
             read(text);
           }
@@ -191,6 +223,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
       live = false;
       clearTimeout(timer);
       clearTimeout(switcher);
+      clearInterval(exposer);
       stop(stream);
     };
   }, [wanted]);

@@ -4,13 +4,15 @@
  * CLASSES
  *   .page, .top, .title: a coluna da tela de teste, a barra com o voltar e o título.
  *   .card, .cardTitle: um passo, num card.
- *   .qr: o quadro branco do QR. .video: a imagem da câmera. .problem: por que a câmera não abriu.
+ *   .qr: o quadro branco do QR. .view: o quadro da câmera. .problem: o que deu errado e o que fazer.
  *   .actions: os botões de um passo. .paste: o campo do código colado, com o botão ao lado.
  *   .status, .dot, .on, .off: o estado da ligação, com o ponto na cor dele.
  *   .log: o que aconteceu, uma linha por vez.
  *
  * DECISÕES E ARMADILHAS
- *   - O QR é branco em todo tema: um leitor não lê o claro sobre escuro.
+ *   - O QR é branco em todo tema: um leitor não lê o claro sobre escuro. No celular ele passa um pouco da margem do
+ *     card: cada pixel a mais ajuda a câmera do outro.
+ *   - A imagem da câmera é ampliada em 1 / 0,7 dentro do quadro: mostra só a parte que o leitor lê (PART, QrScanner).
  * -------------------------------------------------------------------------- */
 
 .page {
@@ -47,9 +49,11 @@
 }
 
 .qr {
-  width: min(100%, 320px);
+  --qr: min(100% + 28px, 400px);
+  width: var(--qr);
   aspect-ratio: 1;
-  margin: 0 auto 14px;
+  margin: 0 calc((100% - var(--qr)) / 2) 14px;
+  color-scheme: only light;
   background: #fff;
   border-radius: 8px;
 }
@@ -60,14 +64,21 @@
   height: 100%;
 }
 
-.video {
-  display: block;
-  width: 100%;
-  max-height: 60svh;
-  margin-bottom: 14px;
+.view {
+  width: min(100%, 60svh, 400px);
+  aspect-ratio: 1;
+  margin: 0 auto 14px;
+  overflow: hidden;
   background: #000;
   border-radius: 8px;
+}
+
+.view video {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+  transform: scale(1.4286);
 }
 
 .problem {
@@ -83,6 +94,7 @@
 .paste {
   display: flex;
   gap: 8px;
+  margin-top: 14px;
 }
 
 .paste input {

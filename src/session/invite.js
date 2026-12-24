@@ -3,20 +3,24 @@
 // =============================================================================
 // O QUE FAZ
 //   A oferta (ou a resposta) de um canal de dados WebRTC é um texto de uns 700 caracteres, quase todo fixo. Aqui
-//   ficam só as partes que mudam (a credencial, a impressão digital, os endereços) num bloco de bytes escrito em
-//   base64url, e o texto inteiro é refeito do outro lado.
+//   ficam só as partes que mudam (a credencial, a impressão digital, os endereços) num bloco de bytes escrito com 41
+//   sinais, e o texto inteiro é refeito do outro lado.
 //
 // FUNÇÕES
 //   packInvite({ type, sdp, id }): o código curto de uma oferta ou resposta; `id` liga a resposta ao convite dela.
 //   unpackInvite(code): { type, sdp, id }; lança InviteError se o código não serve.
 //   newInviteId(): um id aleatório de 32 bits.
 //   candidateKinds(sdp): quantos endereços de cada tipo o aparelho ofereceu ("name" é o `.local`), para o relatório.
+//   sameNetwork(a, b): se dois SDP têm endereço na mesma rede; null quando não dá para saber (só nomes `.local`).
 //   InviteError: o erro com a frase que a tela mostra.
 //   Por dentro: field(sdp, re, what), candidatesOf(sdp), addressBytes(address), addressText(kind, bytes),
-//     toCode(bytes), fromCode(code), sdpOf(parts), writer(), reader(bytes).
+//     toCode(bytes), fromCode(code), sdpOf(parts), writer(), reader(bytes), networksOf(sdp).
 //
 // DECISÕES E ARMADILHAS
 //   - O código leva a impressão digital do certificado: quem o leu na mesa liga com aquele aparelho e nenhum outro.
+//   - Os 41 sinais (`SIGNS`) são do modo alfanumérico do QR, que gasta 5,5 bits por sinal: o
+//     mesmo convite cabe num QR bem menos denso que em base64. Ficam de fora o espaço, que a colagem perde, e o
+//     asterisco, que um aplicativo de mensagens troca por negrito.
 //   - Só UDP e só endereços diretos (`host` e `srflx`): o TCP não ajuda na mesma rede e dobraria o QR.
 //   - O navegador esconde o IP local atrás de um nome `<uuid>.local`: vira os 16 bytes do uuid.
 //   - A prioridade dos endereços é refeita pela ordem em que vieram: só a ordem importa para o ICE.
@@ -24,8 +28,11 @@
 //     é conferido por caractere, para uma credencial não carregar uma linha a mais.
 // -----------------------------------------------------------------------------
 
-const VERSION = 1;
+const VERSION = 2;
 const PREFIX = 'FB';
+const SIGNS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-./:';
+const BASE = SIGNS.length;
+const OTHER_VERSION = 'The two devices have different versions of FlyBy. Update both and try again.';
 const TYPES = ['offer', 'answer'];
 const KINDS = ['name', 'ip4', 'ip6'];
 const TYPS = ['host', 'srflx'];
@@ -91,20 +98,46 @@ export function candidateKinds(sdp) {
   return out;
 }
 
-/** Bytes em base64url, com o prefixo do app. */
+/** As redes dos endereços de um SDP: as três primeiras partes do IPv4 e a metade alta do IPv6. */
+function networksOf(sdp) {
+  return candidatesOf(sdp).filter((c) => c.kind !== 'name').map((c) => `${c.kind} ${c.bytes.slice(0, c.kind === 'ip4' ? 3 : 8).join('.')}`);
+}
+
+/** Se os dois lados têm endereço na mesma rede; null se um deles só mostra nomes. */
+export function sameNetwork(a, b) {
+  const [x, y] = [networksOf(a), networksOf(b)];
+  if (!x.length || !y.length) return null;
+  return x.some((n) => y.includes(n));
+}
+
+/** Bytes em 41 sinais, com o prefixo do app: dois bytes em três sinais, e o que sobra em dois. */
 function toCode(bytes) {
-  return PREFIX + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  let out = PREFIX;
+  for (let i = 0; i < bytes.length; i += 2) {
+    const pair = i + 1 < bytes.length;
+    let n = pair ? bytes[i] * 256 + bytes[i + 1] : bytes[i];
+    for (let k = pair ? 3 : 2; k > 0; k -= 1) {
+      out += SIGNS[n % BASE];
+      n = Math.floor(n / BASE);
+    }
+  }
+  return out;
 }
 
 /** O código de volta aos bytes. */
 function fromCode(code) {
   const text = String(code ?? '').replace(/\s+/g, '');
   if (!text.startsWith(PREFIX) || text.length > 600) throw new InviteError('This is not a FlyBy session code.');
-  try {
-    return [...atob(text.slice(PREFIX.length).replaceAll('-', '+').replaceAll('_', '/'))].map((c) => c.charCodeAt(0));
-  } catch {
-    throw new InviteError('This code is damaged. Copy or scan it again.');
+  if (/[a-z_]/.test(text)) throw new InviteError(OTHER_VERSION);
+  const out = [];
+  for (let i = PREFIX.length; i < text.length; i += 3) {
+    const signs = [...text.slice(i, i + 3)].map((c) => SIGNS.indexOf(c));
+    const n = signs.reduceRight((sum, v) => sum * BASE + v, 0);
+    if (signs.includes(-1) || signs.length < 2 || n > (signs.length === 3 ? 65535 : 255)) throw new InviteError('This code is damaged. Copy or scan it again.');
+    if (signs.length === 3) out.push(n >> 8);
+    out.push(n & 255);
   }
+  return out;
 }
 
 /** Escreve bytes, números e textos curtos em sequência. */
@@ -184,7 +217,7 @@ function sdpOf({ type, mid, ufrag, pwd, print, candidates }) {
  */
 export function unpackInvite(code) {
   const r = reader(fromCode(code));
-  if (r.byte() !== VERSION) throw new InviteError('The two devices have different versions of FlyBy. Update both and try again.');
+  if (r.byte() !== VERSION) throw new InviteError(OTHER_VERSION);
   const type = TYPES[r.byte()];
   const id = r.take(4).reduce((n, b) => n * 256 + b, 0);
   const mid = r.text();

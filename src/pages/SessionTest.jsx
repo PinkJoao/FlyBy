@@ -7,7 +7,7 @@
 //   Fica em "Features in development".
 //
 // FUNÇÕES
-//   SessionTest(): a página, por passos: escolher o lado, trocar os códigos, ligado.
+//   SessionTest(): a página, por passos: escolher o lado, trocar os códigos, ligar, ligado.
 //     start(role): cria a ligação de um lado. run(fn): chama a ligação e mostra o erro dela.
 //     onCode(text): um código lido ou colado, do convite ou da resposta. copy(text): copia e avisa.
 //     report(): o texto do "Copy report" (a hora, o lado, o navegador e o registro).
@@ -16,6 +16,9 @@
 //
 // DECISÕES E ARMADILHAS
 //   - A ligação mora na página: sair dela encerra. Na fase R1 ela sobe para um store acima das rotas.
+//   - "Start again" mantém o registro: o que deu errado antes é o que o relatório precisa contar. Um erro de leitura e
+//     a saída da tela também entram nele.
+//   - Lida a resposta, a tela passa a "Connecting", nunca de volta ao passo 1: parecia que a leitura tinha falhado.
 //   - O relatório não leva endereço de rede nenhum, só quantos havia de cada tipo.
 // -----------------------------------------------------------------------------
 
@@ -28,6 +31,7 @@ import { copyText, notify } from '../components/common/notify';
 import QrCode from '../components/session/QrCode';
 import QrScanner from '../components/session/QrScanner';
 import { useLeaveTo } from '../hooks/useBack';
+import useWakeLock from '../hooks/useWakeLock';
 import { InviteError } from '../session/invite';
 import { createLink } from '../session/link';
 import useSettingsStore from '../store/settingsStore';
@@ -37,6 +41,8 @@ import styles from '../components/session/Session.module.css';
 const STATES = {
   idle: 'Not connected',
   waiting: 'Waiting for the other device',
+  linking: 'Connecting',
+  failed: 'The devices did not find each other',
   connected: 'Connected',
   lost: 'Connection lost, trying to return',
   invite: 'Connection lost: start again with a new invite',
@@ -86,6 +92,15 @@ export default function SessionTest() {
 
   useEffect(() => () => link.current?.close(), []);
 
+  useWakeLock(!!role);
+
+  useEffect(() => {
+    if (!role) return undefined;
+    const seen = () => setLog((l) => [...l, { at: Date.now(), text: document.visibilityState === 'visible' ? 'Back to this screen' : 'Left this screen' }]);
+    document.addEventListener('visibilitychange', seen);
+    return () => document.removeEventListener('visibilitychange', seen);
+  }, [role]);
+
   if (!experimental) return <Navigate to="/" replace />;
 
   const note = (text) => setLog((l) => [...l, { at: Date.now(), text }]);
@@ -96,6 +111,7 @@ export default function SessionTest() {
       return await fn();
     } catch (e) {
       setProblem(e instanceof InviteError ? e.message : 'This browser could not prepare the connection. Try again, or use another browser on this device.');
+      note(`Problem: ${e instanceof InviteError ? e.message : e?.name ?? 'unknown'}`);
       return null;
     }
   };
@@ -109,7 +125,7 @@ export default function SessionTest() {
       onLog: note,
     });
     link.current = l;
-    setLog([]);
+    if (role) note('Started again');
     setCode('');
     setView(l.view());
     setRole(next);
@@ -145,7 +161,8 @@ export default function SessionTest() {
     note(link.current.send(n) ? `Sent a roll: ${n}` : 'The roll was not sent: no connection');
   };
 
-  const linked = !['idle', 'waiting'].includes(view.state);
+  const linked = ['connected', 'lost', 'invite'].includes(view.state);
+  const answered = ['linking', 'failed'].includes(view.state);
 
   return (
     <div className={`${styles.page} motion-page`}>
@@ -164,9 +181,10 @@ export default function SessionTest() {
         </Step>
       )}
 
-      {role && !linked && code && !scanning && (
+      {role && !linked && !answered && code && !scanning && (
         <Step title={role === 'host' ? '1. Show this to the other device' : '2. Now show this to the first device'}>
           <QrCode text={code} label={role === 'host' ? 'Invite code' : 'Answer code'} />
+          <p>Keep this screen open on both devices until they connect.</p>
           <div className={styles.actions}>
             {role === 'host' && <Button variant="primary" onClick={() => setScanning(true)}>Read the answer</Button>}
             <Button onClick={() => copy(code, 'Code')}>Copy code</Button>
@@ -174,7 +192,7 @@ export default function SessionTest() {
         </Step>
       )}
 
-      {role && !linked && scanning && (
+      {role && !linked && !answered && scanning && (
         <Step title={role === 'host' ? '3. Read the answer' : '1. Read the invite'}>
           <QrScanner onRead={onCode} />
           <PasteCode onCode={onCode} />
@@ -190,11 +208,13 @@ export default function SessionTest() {
             {STATES[view.state]}
             {view.state === 'connected' && view.rtt != null ? ` (${view.rtt} ms)` : ''}
           </p>
+          {view.state === 'linking' && <p>The answer was read. Keep this screen open on both devices.</p>}
+          {view.state === 'failed' && <p>Check that both devices are on the same Wi-Fi, not a guest network, with any VPN off and this screen open. Then tap Start again on both. If the Wi-Fi blocks it, use the hotspot of one of the phones.</p>}
           {linked && <p>Lock the phone for 10 seconds, then 1 minute, then 5 minutes. After each one, unlock it and wait for Connected. Then copy the report from both devices.</p>}
           <div className={styles.actions}>
             {linked && <Button variant="primary" onClick={roll}>Send a roll</Button>}
             {log.length > 0 && <Button onClick={() => copy(report(), 'Report')}>Copy report</Button>}
-            <Button onClick={() => start(role)}>Start again</Button>
+            <Button variant={view.state === 'failed' ? 'primary' : undefined} onClick={() => start(role)}>Start again</Button>
           </div>
         </Step>
       )}

@@ -10,9 +10,11 @@
 //   createLink({ role, onChange, onMessage, onLog }): a ligação.
 //     invite(): o código do convite (host). join(code): lê o convite e devolve o código da resposta (guest).
 //     accept(code): lê a resposta (host). send(data): manda um valor; false se não há canal aberto. close(): encerra.
-//     view(): { state, rtt, path, returns }, o que a tela mostra; `state` é 'idle', 'waiting', 'connected', 'lost',
-//     'invite' (precisa de um convite novo) ou 'closed'.
+//     view(): { state, rtt, path, returns }, o que a tela mostra; `state` é 'idle', 'waiting', 'linking' (a resposta foi
+//     lida), 'failed' (não se acharam a tempo, e seguem tentando), 'connected', 'lost', 'invite' (precisa de um convite
+//     novo) ou 'closed'.
 //   Por dentro:
+//     nudge(sdp): repete os endereços do outro lado até ligar. compare(sdp): anota se a rede parece a mesma.
 //     gathered(pc): espera o aparelho listar os endereços. newPeer(label): uma conexão com os avisos dela.
 //     adopt(peer, channel): o canal passa a ser o da sessão. hear(peer, raw): uma mensagem que chegou.
 //     post(kind, data): manda uma mensagem de controle. offerSpare(), answerSpare(sdp), openSpare(): a reserva.
@@ -25,15 +27,20 @@
 //     fecha os antigos. Se cada lado escolhesse o seu, os dois poderiam fechar o do outro.
 //   - Só a última reserva de cada lado fica aberta; a anterior fecha quando chega outra, menos se virou a em uso.
 //   - O convite aceita uma resposta só, a que traz o id dele: a de outro convite daria uma ligação muda.
+//   - Um aparelho que dorme ou sai da tela entre os dois códigos deixa morrer os caminhos já testados, e o navegador
+//     não os tenta de novo: a ligação ficava em "waiting" para sempre. Por isso os endereços são repetidos (`nudge`).
+//   - No registro, "first: checking" no mestre é o primeiro pacote do jogador chegando, não a resposta lida.
 //   - O relógio é o Date.now, não o performance.now: em alguns sistemas o segundo para enquanto o aparelho dorme.
 //   - Sem STUN: serve à mesma rede. Fora dela é a fase R6.
 // -----------------------------------------------------------------------------
 
-import { InviteError, candidateKinds, newInviteId, packInvite, unpackInvite } from './invite';
+import { InviteError, candidateKinds, newInviteId, packInvite, sameNetwork, unpackInvite } from './invite';
 import { TIMES, recoveryStep, sleepGap } from './recovery';
 
 const GATHER_MS = 4000;
 const RETIRE_MS = 8000;
+const NUDGE_MS = 3000;
+const GIVE_UP_MS = 20000;
 const MAX_TEXT = 64 * 1024;
 
 /** Espera o aparelho listar os endereços dele, até um limite. */
@@ -70,6 +77,9 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
   let returns = 0;
   let tick = Date.now();
   let timer = null;
+  let nudger = null;
+  let giveUp = null;
+  let answered = null;
 
   const set = (next) => {
     if (state === next || state === 'closed') return;
@@ -89,6 +99,19 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
     pc.addEventListener('iceconnectionstatechange', () => onLog(`${label}: ${pc.iceConnectionState}`));
     pc.addEventListener('datachannel', (e) => adopt(peer, e.channel));
     return peer;
+  };
+
+  const nudge = (sdp) => {
+    const lines = [...sdp.matchAll(/^a=(candidate:.+)$/gm)].map((m) => m[1].trim());
+    clearInterval(nudger);
+    nudger = setInterval(() => {
+      for (const candidate of lines) first.pc.addIceCandidate({ candidate, sdpMLineIndex: 0 }).catch(() => {});
+    }, NUDGE_MS);
+  };
+
+  const compare = (sdp) => {
+    const same = sameNetwork(first.pc.localDescription.sdp, sdp);
+    onLog(`Same network as the other device: ${same == null ? 'unknown' : same ? 'yes' : 'it does not look like it'}`);
   };
 
   const post = (kind, data) => {
@@ -187,7 +210,12 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
       onLog(`Channel open (${peer.label})`);
       if (role === 'host' || !active) active = peer;
       lastSeen ||= Date.now();
-      timer ??= setInterval(beat, TIMES.beat);
+      clearInterval(nudger);
+      clearTimeout(giveUp);
+      if (!timer) {
+        tick = Date.now();
+        timer = setInterval(beat, TIMES.beat);
+      }
       post('ping', Date.now());
       if (role === 'host' && before && before !== peer) setTimeout(() => before !== active && retire(before), RETIRE_MS);
       offerSpare().catch(() => onLog('Could not prepare a spare connection'));
@@ -222,6 +250,8 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
       await first.pc.setLocalDescription(await first.pc.createAnswer());
       await gathered(first.pc);
       const answer = codeOf(first, 'answer');
+      compare(sdp);
+      nudge(sdp);
       set('waiting');
       return answer;
     },
@@ -229,14 +259,27 @@ export function createLink({ role, onChange = () => {}, onMessage = () => {}, on
       const { type, sdp, id } = unpackInvite(code);
       if (type !== 'answer') throw new InviteError('This is an invite code. Scan the answer on the other device.');
       if (id !== inviteId) throw new InviteError('This answer belongs to another invite. Show this invite again.');
+      if (answered === sdp) return;
       if (first.pc.signalingState !== 'have-local-offer') throw new InviteError('This invite was already answered.');
       await first.pc.setRemoteDescription({ type, sdp });
+      answered = sdp;
+      onLog('Answer read');
+      compare(sdp);
+      nudge(sdp);
+      set('linking');
+      giveUp = setTimeout(() => {
+        if (state !== 'linking') return;
+        onLog('The devices did not find each other');
+        set('failed');
+      }, GIVE_UP_MS);
     },
     send: (data) => post('data', data),
     view: () => ({ state, rtt, path, returns }),
     close() {
       set('closed');
       clearInterval(timer);
+      clearInterval(nudger);
+      clearTimeout(giveUp);
       for (const p of [...peers]) retire(p);
       active = null;
       mine = null;

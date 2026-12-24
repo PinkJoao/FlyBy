@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { InviteError, candidateKinds, packInvite, unpackInvite } from './invite';
+import { InviteError, candidateKinds, packInvite, sameNetwork, unpackInvite } from './invite';
 
 const PRINT = Array.from({ length: 32 }, (_, i) => (i * 7).toString(16).padStart(2, '0').toUpperCase()).join(':');
 const NAME = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.local';
@@ -37,6 +37,25 @@ describe('invite', () => {
 
   it('cabe num QR pequeno', () => {
     expect(packInvite({ type: 'offer', sdp: sdpWith([HOST, HOST.replace('51249', '51250')]), id: 1 }).length).toBeLessThan(180);
+  });
+
+  it('com cinco endereços ainda cabe no mesmo tamanho de QR, só com sinais do modo alfanumérico', () => {
+    const ip = (n, address) => `a=candidate:${n} 1 udp ${900 - n} ${address} 4000${n} typ host`;
+    const code = packInvite({ type: 'answer', sdp: sdpWith([ip(1, '2001:db8::1'), ip(2, '2001:db8::2'), ip(3, 'fd00::3'), ip(4, '192.168.0.12'), ip(5, '10.1.2.3')]), id: 1 });
+    expect(code).toMatch(/^[0-9A-Z+\-./:]+$/);
+    expect(code.length).toBeLessThanOrEqual(224);
+  });
+
+  it('diz quando o código é de outra versão do app', () => {
+    expect(() => unpackInvite('FBAQAAAAABATAEQWIrLw')).toThrow(/different versions/);
+  });
+
+  it('compara a rede dos dois lados', () => {
+    const at = (...list) => sdpWith(list.map((a, i) => `a=candidate:${i} 1 udp ${100 - i} ${a} 40000 typ host`));
+    expect(sameNetwork(at('192.168.0.12'), at('10.0.0.5', '192.168.0.77'))).toBe(true);
+    expect(sameNetwork(at('2001:db8:1:2::1'), at('2001:db8:1:2:9::1'))).toBe(true);
+    expect(sameNetwork(at('192.168.0.12'), at('192.168.1.12'))).toBe(false);
+    expect(sameNetwork(at('192.168.0.12'), sdpWith([HOST]))).toBe(null);
   });
 
   it('leva IPv4, IPv6 e deixa o TCP de fora, na ordem de prioridade', () => {

@@ -21,13 +21,14 @@
 //   - O QR é sempre escuro sobre claro, mas um navegador que força o tema escuro pode invertê-lo: a câmera alterna a
 //     passada normal e a invertida de um quadro para o outro, em vez de pagar as duas em cada um.
 //   - Correção de erro baixa (L) e um tamanho mínimo: numa tela limpa a correção só deixa o desenho mais denso, e o
-//     mínimo faz o convite e a resposta saírem com o mesmo desenho, mesmo com mais ou menos endereços.
+//     mínimo faz o convite e a resposta saírem com o mesmo desenho, mesmo com mais ou menos endereços. O link do
+//     convite, bem mais curto, sai no menor desenho que o leva (33 módulos com a margem deles, contra 53).
 // -----------------------------------------------------------------------------
 
 /** O QR de um texto: o lado em módulos e o caminho dos módulos escuros. */
 export async function qrPath(text) {
   const { encode } = await import('uqr');
-  const { size, data } = encode(text, { ecc: 'L', border: 4, minVersion: 7 });
+  const { size, data } = encode(text, { ecc: 'L', border: 4, minVersion: text.startsWith('FB') ? 7 : 1 });
   const path = data.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))).join('');
   return { size, path };
 }

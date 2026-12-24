@@ -11,13 +11,12 @@
 //     start(role): cria a ligação de um lado. run(fn): chama a ligação e mostra o erro dela.
 //     onCode(text, by): um código do convite ou da resposta, por 'camera', 'photo' ou 'paste'. copy(text): copia e avisa.
 //     report(): o texto do "Copy report" (a hora, o lado, o navegador, os pacotes e o registro).
-//   NearbySteps(): os passos para liberar a permissão "Dispositivos próximos". ask(): pede essa permissão ao navegador.
-//   PasteCode({ onCode }): o campo do código colado. Step({ title, children }): um card.
+//   ask(): pede a permissão "Dispositivos próximos" ao navegador. Step({ title, children }): um card.
 //   system(): o sistema e o navegador com a versão de verdade, e a permissão de rede local, para o registro.
 //   clock(at): a hora de uma linha do registro. network(): a rede que o navegador diz usar ('wifi', 'cellular'), ou '' se não diz.
 //
 // DECISÕES E ARMADILHAS
-//   - A ligação mora na página: sair dela encerra. Na fase R1 ela sobe para um store acima das rotas.
+//   - A ligação mora na página: sair dela encerra. A da sessão de verdade mora no sessionStore.
 //   - "Start again" mantém o registro: o que deu errado antes é o que o relatório precisa contar. Um erro de leitura e
 //     a saída da tela também entram nele.
 //   - Lida a resposta, a tela passa a "Connecting", nunca de volta ao passo 1: parecia que a leitura tinha falhado.
@@ -33,6 +32,8 @@ import BackButton from '../components/common/BackButton';
 import Button from '../components/common/Button';
 import { alert } from '../components/common/dialog';
 import { copyText, notify } from '../components/common/notify';
+import NearbySteps from '../components/session/NearbySteps';
+import PasteCode from '../components/session/PasteCode';
 import QrCode from '../components/session/QrCode';
 import QrScanner from '../components/session/QrScanner';
 import { useLeaveTo } from '../hooks/useBack';
@@ -79,35 +80,6 @@ function Step({ title, children }) {
       <h2 className={styles.cardTitle}>{title}</h2>
       {children}
     </section>
-  );
-}
-
-/** Os passos para liberar a permissão pelas configurações do Android. */
-function NearbySteps() {
-  return (
-    <ol className={styles.steps}>
-      <li>Open the phone settings, then Apps, then this browser, then Permissions.</li>
-      <li>Set Nearby devices to Allow.</li>
-      <li>Go back to the browser&apos;s page in the settings and tap Force stop.</li>
-      <li>Open FlyBy again and come back to this screen.</li>
-    </ol>
-  );
-}
-
-/** O campo do código colado. */
-function PasteCode({ onCode }) {
-  const [text, setText] = useState('');
-  return (
-    <form
-      className={styles.paste}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (text.trim()) onCode(text.trim(), 'paste');
-      }}
-    >
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Or paste the code" aria-label="Session code" autoComplete="off" spellCheck={false} />
-      <Button type="submit">Use code</Button>
-    </form>
   );
 }
 

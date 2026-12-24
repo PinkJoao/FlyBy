@@ -96,6 +96,7 @@ import useTutorialStore from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import { guidancePendencies, guidanceActive } from '../components/wizard/guidancePendencies';
 import Icon from '../components/common/Icon';
+import GuestStrip from '../components/session/GuestStrip';
 import CharacterIdentity from '../components/builder/CharacterIdentity';
 import CharacterMenu from '../components/builder/CharacterMenu';
 import BackButton from '../components/common/BackButton';
@@ -341,6 +342,7 @@ export default function Character() {
             <CharacterMenu character={character} db={db} derived={derived} save={save} mode={mode} />
           </div>
         </div>
+        <GuestStrip characterId={character.id} />
         <div ref={setIdentityEl}>
           <CharacterIdentity character={character} save={save} slotRef={setLevelSlot} />
         </div>

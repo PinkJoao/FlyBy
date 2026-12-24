@@ -342,6 +342,7 @@ export default function Home() {
             side === 'adventures'
               ? { label: 'Import adventure', sub: 'FlyBy adventure file', onClick: pickAdventureFile }
               : { label: 'Import character', sub: 'Foundry actor JSON', onClick: pickFile },
+            ...(experimental && side !== 'adventures' ? [{ label: 'Join a session', sub: 'Read the DM\'s code and play connected', onClick: () => navigate('/join') }] : []),
             { label: 'Settings', sub: 'Game data, theme, creation guide and tutorials', onClick: openSettings },
             { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
             { label: 'Feedback / report a bug', sub: 'Sends an e-mail', href: FEEDBACK_URL },

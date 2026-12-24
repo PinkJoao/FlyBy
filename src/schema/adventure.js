@@ -18,7 +18,8 @@
 //     saveOf(s), damageOf(d): as peças dele (`{ skill, dc }`, `{ ability, dc }`, `{ formula, type }`), ou null.
 //   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, o mundo e as imagens dele, as
 //     notas do mestre, o grupo, os monstros separados, datas).
-//   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364).
+//   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364), e o `characterId`
+//     de quem já entrou por ele numa sessão conectada, para ser reconhecido na próxima (DDL-0444).
 //   partyLevels(party): "level 5" ou "levels 4-6", a linha da identidade; vazio sem grupo.
 //   adventureFile(adventure, scenes, npcs, plays): o arquivo da aventura (A5, DDL-0366), com o histórico das cenas
 //     (DDL-0380); remapPlay(doc, sceneId, npcIds): o histórico de uma cena com os ids novos.
@@ -129,16 +130,16 @@ export function migrateAdventure(raw) {
 
 /**
  * Um jogador novo do grupo.
- * @param {{ name?: string, level?: number }} [opts]
+ * @param {{ name?: string, level?: number, characterId?: string }} [opts]
  */
-export function createPlayer({ name = '', level = 1 } = {}) {
-  return { id: makeId(), name, level: clampLevel(level) };
+export function createPlayer({ name = '', level = 1, characterId = '' } = {}) {
+  return { id: makeId(), name, level: clampLevel(level), ...(characterId ? { characterId } : {}) };
 }
 
-/** Um jogador válido (só id, nome e nível), ou null. */
+/** Um jogador válido (id, nome, nível e o personagem que entrou por ele numa sessão), ou null. */
 export function playerOf(p) {
   if (!p || typeof p !== 'object') return null;
-  return { id: str(p.id) || makeId(), name: str(p.name), level: clampLevel(p.level) };
+  return { id: str(p.id) || makeId(), name: str(p.name), level: clampLevel(p.level), ...(str(p.characterId) ? { characterId: p.characterId } : {}) };
 }
 
 /** "level 5", "levels 4-6", ou vazio sem grupo. */

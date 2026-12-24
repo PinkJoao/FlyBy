@@ -42,6 +42,7 @@
 import { useNavigate } from 'react-router-dom';
 import MenuList from './MenuList';
 import useSettingsStore from '../../store/settingsStore';
+import useSessionStore from '../../store/sessionStore';
 import useTutorialStore from '../../store/tutorialStore';
 import useCharacterStore from '../../store/characterStore';
 import { guidanceActive } from '../wizard/guidancePendencies';
@@ -99,6 +100,9 @@ export function SettingsMenu({ onReplayTutorials }) {
   const setPhysicalDice = useSettingsStore((s) => s.setPhysicalDice);
   const trackAmmo = useSettingsStore((s) => s.trackAmmo);
   const setTrackAmmo = useSettingsStore((s) => s.setTrackAmmo);
+  const keepAwake = useSettingsStore((s) => s.keepAwake);
+  const setKeepAwake = useSettingsStore((s) => s.setKeepAwake);
+  const inSession = useSessionStore((s) => !!(s.host || s.guest));
 
   return (
     <MenuList
@@ -148,6 +152,12 @@ export function SettingsMenu({ onReplayTutorials }) {
         { label: 'Track ammunition', sub: 'Each shot spends an arrow, bolt or bullet from the inventory', checked: trackAmmo !== false, toggle: true, keepOpen: true, onClick: () => setTrackAmmo(trackAmmo === false) },
         { heading: 'Sound' },
         { label: 'Dice sounds', sub: 'Rolling, landing, bonuses, natural 20 and natural 1', checked: diceSound !== false, toggle: true, keepOpen: true, onClick: () => setDiceSound(diceSound === false) },
+        ...(experimental || inSession
+          ? [
+              { heading: 'Connected session' },
+              { label: 'Keep the screen on', sub: 'While this device is in a session. Off saves battery, and the connection returns when you unlock', checked: keepAwake, toggle: true, keepOpen: true, onClick: () => setKeepAwake(!keepAwake) },
+            ]
+          : []),
         { heading: 'Play history' },
         ...HISTORY_EVENT_CHOICES.map((n) => ({
           label: `Last ${n} actions`,
@@ -165,7 +175,7 @@ export function SettingsMenu({ onReplayTutorials }) {
         { heading: 'Experimental' },
         {
           label: 'Features in development',
-          sub: 'Tools that are still being built; today, the SRD test characters, Adventures (the game master side) and the session test',
+          sub: 'Tools that are still being built; today, the SRD test characters, Adventures (the game master side) and connected sessions',
           checked: experimental,
           toggle: true,
           keepOpen: true,

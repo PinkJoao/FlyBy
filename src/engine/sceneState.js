@@ -696,7 +696,7 @@ export function currentSceneState(doc) {
  * @returns {{ id: string, kind: 'player'|'npc'|'monster', name: string, ref: object|string, members: string[] }[]}
  */
 export function sceneGroups(scene, adventure, npcs = []) {
-  const groups = (adventure?.party ?? []).map((p) => ({ id: `p:${p.id}`, kind: 'player', name: p.name || 'Unnamed player', ref: p.id, level: p.level ?? null, members: [] }));
+  const groups = (adventure?.party ?? []).map((p) => ({ id: `p:${p.id}`, kind: 'player', name: p.name || 'Unnamed player', ref: p.id, level: p.level ?? null, characterId: p.characterId ?? null, members: [] }));
   for (const p of scene?.participants ?? []) {
     if (p.kind === 'npc') {
       const npc = npcs.find((n) => n.id === p.ref);

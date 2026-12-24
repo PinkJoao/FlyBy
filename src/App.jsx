@@ -43,6 +43,8 @@ import Scene from './pages/Scene';
 import Creature from './pages/Creature';
 import Combat from './pages/Combat';
 import SessionTest from './pages/SessionTest';
+import Join from './pages/Join';
+import SessionHost from './components/session/SessionHost';
 import styles from './App.module.css';
 
 /** As rotas, com o endereço que a tela mostra agora. */
@@ -63,6 +65,7 @@ function Pages() {
       <Route path="/adventure/:id/play/creature/:kind/:ref" element={<Creature />} />
       <Route path="/adventure/:id/play/scene/:sid/c/:gid" element={<Creature />} />
       <Route path="/adventure/:id/play/scene/:sid/combat" element={<Combat />} />
+      <Route path="/join" element={<Join />} />
       <Route path="/session-test" element={<SessionTest />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -90,6 +93,7 @@ export default function App() {
       </div>
       <GlossaryOverlay />
       <DialogHost />
+      <SessionHost />
       <NoticeHost />
       <ImageViewer />
       <TutorialOverlay />

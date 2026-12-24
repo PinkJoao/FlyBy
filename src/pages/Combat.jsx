@@ -110,6 +110,8 @@ import { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import styles from './Combat.module.css';
 import PageLoading from '../components/common/PageLoading';
+import SeatLine from '../components/session/SeatLine';
+import { useSeats } from '../store/sessionStore';
 import useWaiting from '../hooks/useWaiting';
 
 /** A chave de um lugar da vez ("unidade|membro"; null sem lugar). */
@@ -118,6 +120,8 @@ const placeKey = (x) => (x ? `${x.unit.id}|${x.member ?? ''}` : null);
 /** O cartão do jogador no centro. */
 function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) {
   const conc = memberOf(state, unit.id).concentration;
+  const seat = useSeats()[unit.characterId];
+  const theirs = [...(seat?.vitals?.concentration ? [`Concentrating: ${seat.vitals.concentration}`] : []), ...(seat?.vitals?.conditions ?? [])];
   return (
     <div className={styles.player}>
       <div className={styles.playerHead}>
@@ -129,6 +133,8 @@ function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) 
         {badge}
         {menu && <span className={styles.headMenu}>{menu}</span>}
       </div>
+      {seat && <SeatLine seat={seat} />}
+      {theirs.length > 0 && <div className={styles.theirs}>{theirs.map((t) => <Tag key={t}>{t}</Tag>)}</div>}
       {conc && (
         <div>
           <Chip active onRemove={() => play.record(concentrationEvent({ state, member: unit.id, name: unit.name }))} removeLabel={`End ${unit.name}'s concentration`}>

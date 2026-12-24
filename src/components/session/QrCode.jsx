@@ -25,7 +25,7 @@ export default function QrCode({ text, label }) {
   }, [text]);
 
   return (
-    <div className={styles.qr}>
+    <div className={styles.qr} data-qr-text={text}>
       {qr && (
         <svg viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={label} shapeRendering="crispEdges">
           <path d={qr.path} fill="#000" />

@@ -56,6 +56,8 @@ import { useEffect, useRef, useState } from 'react';
 import Button from '../common/Button';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
+import SeatLine from '../session/SeatLine';
+import { useSeats } from '../../store/sessionStore';
 import { CombatReturn } from '../play/CombatControls';
 import SceneTiles, { SceneCards } from './SceneTiles';
 import SceneLog from './SceneLog';
@@ -104,6 +106,7 @@ import useWaiting from '../../hooks/useWaiting';
 export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFocus, onCombat, onAddHazard, initialTab = null }) {
   const wide = useMediaQuery(WIDE_QUERY);
   const { db } = useData();
+  const seats = useSeats();
   const [tab, setTab] = useState(initialTab);
   const [picker, setPicker] = useState(null);
   const { state } = play;
@@ -302,7 +305,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
                         {g.id === state.combat.turn && <Tag tone="accent">Turn</Tag>}
                       </span>
                       {g.kind === 'player'
-                        ? <span className={styles.muted}>Tap to log what they did{combat ? ' or set the initiative' : ''}</span>
+                        ? seats[g.characterId] ? <SeatLine seat={seats[g.characterId]} /> : <span className={styles.muted}>Tap to log what they did{combat ? ' or set the initiative' : ''}</span>
                         : <HpLine group={g} state={state} />}
                     </span>
                     {g.ac != null && <span className={styles.ac}>AC {g.ac}</span>}

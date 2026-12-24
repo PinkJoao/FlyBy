@@ -1,5 +1,5 @@
 /* =============================================================================
- * Session.module.css: as peças da sessão conectada (o QR, a câmera e a tela de teste)
+ * Session.module.css: as peças da sessão conectada (o convite, a câmera, os pedidos, os jogadores ligados)
  * =============================================================================
  * CLASSES
  *   .page, .top, .title: a coluna da tela de teste, a barra com o voltar e o título.
@@ -8,11 +8,16 @@
  *   .steps: os passos numerados do que fazer.
  *   .actions: os botões de um passo. .paste: o campo do código colado, com o botão ao lado.
  *   .status, .dot, .on, .off: o estado da ligação, com o ponto na cor dele.
+ *   .panel: o conteúdo da janela do convite. .meta: o texto pequeno e apagado.
+ *   .session: a sessão no topo do Party. .strip, .stripText: a faixa no topo da ficha do jogador.
+ *   .ask, .askText, .askName, .askActions: um pedido para entrar. .float: os pedidos por cima de qualquer página.
+ *   .picks, .picked: a escolha do personagem. .seat, .seatBar, .seatText, .away: um jogador ligado, e o que não responde.
  *   .log: o que aconteceu, uma linha por vez.
  *
  * DECISÕES E ARMADILHAS
  *   - O QR é branco em todo tema: um leitor não lê o claro sobre escuro. No celular ele passa um pouco da margem do
  *     card: cada pixel a mais ajuda a câmera do outro.
+ *   - .float fica acima das janelas (1000), dos menus (1100) e do visor (1200), e abaixo do aviso curto (1250).
  *   - A imagem da câmera é ampliada dentro do quadro (`--zoom`, do QrScanner): mostra só a parte que o leitor lê.
  * -------------------------------------------------------------------------- */
 
@@ -148,4 +153,133 @@
 
 .log li {
   padding: 4px 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  line-height: 1.5;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.panel .qr {
+  margin-bottom: 0;
+}
+
+.meta {
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.session,
+.strip,
+.ask {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+}
+
+.session .status {
+  flex: 1 1 200px;
+}
+
+.strip {
+  flex-wrap: nowrap;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.stripText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-meta);
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.ask {
+  border-color: var(--accent-border);
+  background: var(--bg);
+}
+
+.askText {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.askName {
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.askActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.float {
+  position: fixed;
+  inset: calc(12px + env(safe-area-inset-top)) 0 auto;
+  z-index: 1240;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100% - 24px, 440px);
+  max-height: 70dvh;
+  overflow-y: auto;
+  margin: 0 auto;
+}
+
+.float .ask {
+  box-shadow: var(--shadow);
+}
+
+.picks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 50dvh;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.picked {
+  border-color: var(--accent);
+}
+
+.seat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+}
+
+.seatBar {
+  flex: 1 1 80px;
+  transition: opacity var(--dur-enter) var(--ease);
+}
+
+.away .seatBar {
+  opacity: 0.45;
+}
+
+.seatText {
+  font-size: var(--fs-meta);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }

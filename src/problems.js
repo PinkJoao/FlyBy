@@ -11,7 +11,7 @@
 //   loadProblem(title, error): o texto desse caso.
 //   rollProblem(error, title?): uma rolagem ou um uso que não saiu.
 //   dieRange(error): "A d20 goes from 1 to 20..." quando o valor digitado não cabe no dado, ou null.
-//   pdfProblem(error), foundryProblem(error): os exports.
+//   pdfProblem(error), foundryProblem(error): os exports. sessionProblem(error): a sessão conectada que não abriu.
 //   fileKindOf(raw): o que um JSON escolhido é (`character`, `adventure`, `creature` ou null).
 //   importProblem(raw, wanted, error): um arquivo que não entrou.
 //   missingCreature(list): por que uma criatura não abriu.
@@ -76,6 +76,11 @@ export function foundryProblem(error) {
   const title = 'The file was not created';
   if (isLoadProblem(error)) return loadProblem(title, error);
   return { title, message: 'FlyBy could not tell why. Your character is unchanged. Report it from the menu so it can be fixed.', detail: technical(error) };
+}
+
+/** Uma sessão conectada que não abriu. */
+export function sessionProblem(error) {
+  return { title: 'The connection was not prepared', message: 'Try again. If it keeps failing, use another browser on this device.', detail: technical(error) };
 }
 
 /** O que um JSON escolhido é. */

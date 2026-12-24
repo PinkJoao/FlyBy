@@ -7,7 +7,7 @@
 //   - Scenes: as cenas em ordem (a tabela `scenes`): criar, renomear, subir, descer, marcar como jogada e
 //     apagar; a próxima a jogar em destaque.
 //   - World: o texto do cenário da campanha, as imagens (carrossel) e as DM notes.
-//   - Party: os jogadores, só nome e nível (DDL-0364).
+//   - Party: os jogadores, só nome e nível (DDL-0364), e a sessão conectada, com os PV e a CA de quem entrou (DDL-0444).
 //   - NPCs: os NPCs da aventura (a tabela `npcs`), escolhidos no bestiário; tocar abre o bloco.
 //   - Monsters: os monstros que o mestre separou antes de pôr nas cenas.
 //
@@ -51,6 +51,9 @@ import { ask, confirm } from '../common/dialog';
 import { fileToPortrait } from '../common/imageFile';
 import { showImageSource } from '../common/imageSourceDialog';
 import { portraitFromText } from '../common/portraitChoice';
+import PartySession from '../session/PartySession';
+import SeatLine from '../session/SeatLine';
+import useSessionStore from '../../store/sessionStore';
 import SelectorPanel from '../../selector/SelectorPanel';
 import creatureEntity from '../../selector/entities/creature';
 import useBestiary from '../../hooks/useBestiary';
@@ -244,6 +247,7 @@ export function WorldTab({ adventure, update, saveNow }) {
 /** O grupo: só nome e nível de cada jogador (DDL-0364). */
 export function PartyTab({ adventure, update }) {
   const party = adventure.party;
+  const seats = useSessionStore((s) => (s.host?.adventureId === adventure.id ? s.host.seats : null));
   const set = (id, patch) => update({ party: party.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const add = () => update({ party: [...party, createPlayer({ level: party[party.length - 1]?.level ?? 1 })] });
   const remove = (id) => update({ party: party.filter((p) => p.id !== id) });
@@ -252,6 +256,7 @@ export function PartyTab({ adventure, update }) {
 
   return (
     <div className={styles.stack}>
+      <PartySession adventure={adventure} />
       <p className={styles.muted}>Only names and levels: each player keeps their own sheet at the table.</p>
       <ul ref={listRef} className={styles.party}>
         {party.map((p) => (
@@ -267,6 +272,7 @@ export function PartyTab({ adventure, update }) {
             <Button icon size="sm" title="Remove player" aria-label={`Remove ${p.name || 'player'}`} onClick={() => remove(p.id)}>
               <Icon name="trash" />
             </Button>
+            {seats && <div className={styles.seat}><SeatLine seat={seats[p.characterId]} /></div>}
           </li>
         ))}
       </ul>

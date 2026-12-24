@@ -29,6 +29,7 @@
 //   diálogo pede o d20 digitado) ou 'all' (pede todos os dados).
 //   trackAmmo: o ataque do play mode gasta a munição do inventário (DDL-0161);
 //   ligado por padrão.
+//   keepAwake: a tela acesa enquanto uma sessão conectada está aberta (DDL-0444); ligada por padrão.
 //   diceSound: os sons dos dados e dos críticos (src/dice3d/sounds.js, DDL-0157);
 //   ligado por padrão.
 //   selectorView: o modo de exibição escolhido por tipo de seletor ({ class: 'cards',
@@ -45,7 +46,7 @@
 //     histórico do play mode; setExperimental(on) liga ou desliga os recursos em
 //     desenvolvimento; setDiceAnimation(value) muda a animação dos dados;
 //     setDiceSound(on) liga ou desliga os sons deles; setPhysicalDice(value) os
-//     dados da mesa; setTrackAmmo(on) a contagem de munição; setSelectorView(type,
+//     dados da mesa; setTrackAmmo(on) a contagem de munição; setKeepAwake(on) a tela acesa na sessão; setSelectorView(type,
 //     view) lembra o modo de um tipo de seletor; setHomeMode(mode) o lado da Home;
 //     setDmMode(mode) o último modo do mestre.
 // -----------------------------------------------------------------------------
@@ -57,7 +58,7 @@ import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, keepAwake: true, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
 
 function load() {
   try {
@@ -76,7 +77,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -125,6 +126,12 @@ const useSettingsStore = create((set, get) => ({
   /** Liga ou desliga a contagem de munição do play mode. */
   setTrackAmmo: (on) => {
     set({ trackAmmo: !!on });
+    persist(get());
+  },
+
+  /** Liga ou desliga a tela acesa durante uma sessão conectada. */
+  setKeepAwake: (on) => {
+    set({ keepAwake: !!on });
     persist(get());
   },
 

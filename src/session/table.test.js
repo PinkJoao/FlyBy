@@ -1,0 +1,331 @@
+// =============================================================================
+// table.test: mestre e jogador numa sessão inteira, com a ligação e o correio de mentira
+// =============================================================================
+// O QUE FAZ
+//   Os dois lados de verdade (host, guest e a cifra da sala) sobre uma ligação e um correio de mentira: entrar, ser
+//   recusado, mandar os sinais, cair e voltar sozinho, recarregar um dos lados, sair e encerrar.
+//
+// FUNÇÕES
+//   world(): o correio e as ligações de um teste: { make, wires, box, cut(), heal() }; `box.deaf()` é a
+//     página de quem escutava ter morrido.
+//   table(w, opts): um mestre aberto e o que ele anotou. player(w, opts): um jogador e o que ele anotou.
+//   seated(w): um jogador já aceito.
+//   settle(ms): deixa as promessas e o relógio andarem.
+//
+// DECISÕES E ARMADILHAS
+//   - A cifra do navegador resolve fora do relógio falso: `settle` cede a vez de verdade entre os passos.
+// -----------------------------------------------------------------------------
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createGuest } from './guest';
+import { createHost } from './host';
+import { newSecret } from './room';
+
+const HELLO = { v: 1, id: 'c1', name: 'Brunhilde', level: 5, classes: 'Paladin' };
+const VITALS = { t: 'vitals', hp: 31, max: 44, temp: 0, ac: 18, conditions: [], concentration: null };
+const realTimeout = globalThis.setTimeout;
+
+function world() {
+  const wires = [];
+  const docs = new Map();
+  const ears = new Set();
+  let n = 0;
+  const say = (path) => { for (const e of [...ears]) e(path); };
+  const put = async (path, text) => { docs.set(path, text); say(path); };
+  const box = {
+    down: false,
+    docs,
+    deaf: () => ears.clear(),
+    create: () => {
+      const guard = (fn) => async (...a) => { if (box.down) throw new Error('down'); return fn(...a); };
+      return {
+        putAsk: guard((id, t) => put(`asks/${id}`, t)),
+        putReply: guard((id, t) => put(`replies/${id}`, t)),
+        dropAsk: guard(async (id) => { docs.delete(`asks/${id}`); say(`asks/${id}`); }),
+        dropReply: guard(async (id) => { docs.delete(`replies/${id}`); }),
+        clear: guard(async () => docs.clear()),
+        readReply: guard(async (id) => docs.get(`replies/${id}`) ?? null),
+        watchAsks(fn, onNet) {
+          const ear = (p) => p.startsWith('asks/') && fn(p.slice(5), docs.get(p) ?? null);
+          ears.add(ear);
+          onNet(true);
+          for (const p of docs.keys()) ear(p);
+          return () => ears.delete(ear);
+        },
+        watchReply(id, fn) {
+          const ear = (p) => p === `replies/${id}` && docs.has(p) && fn(docs.get(p));
+          ears.add(ear);
+          return () => ears.delete(ear);
+        },
+      };
+    },
+  };
+  const createLink = ({ role, onChange, onMessage }) => {
+    const me = { role, state: 'idle', peer: null, onMessage, set(s) { if (me.state !== s && me.state !== 'closed') { me.state = s; onChange(); } } };
+    const api = {
+      invite: async () => { n += 1; me.code = `offer${n}`; wires.push(me); me.set('waiting'); return me.code; },
+      join: async (code) => {
+        const other = wires.find((w) => w.code === code);
+        me.peer = other;
+        me.wants = other;
+        me.set('waiting');
+        me.answer = `answer:${code}`;
+        wires.push(me);
+        return me.answer;
+      },
+      accept: async (answer) => {
+        me.peer = wires.find((w) => w.answer === answer);
+        me.peer.peer = me;
+        me.set('linking');
+        if (box.apart) return;
+        me.set('connected');
+        me.peer.set('connected');
+      },
+      send: (data) => {
+        if (me.state !== 'connected') return false;
+        const raw = JSON.parse(JSON.stringify(data));
+        me.peer.onMessage(raw);
+        return true;
+      },
+      view: () => ({ state: me.state, unheard: false }),
+      gateway: () => undefined,
+      close: () => { me.set('closed'); },
+    };
+    return api;
+  };
+  return {
+    box,
+    wires,
+    make: { createLink, createMailbox: box.create },
+    cut: () => wires.forEach((w) => w.state === 'connected' && w.set('lost')),
+    heal: () => wires.forEach((w) => w.state === 'lost' && w.peer.state !== 'closed' && w.set('connected')),
+  };
+}
+
+async function settle(ms = 0) {
+  for (let i = 0; i < 6; i += 1) {
+    await new Promise((r) => { realTimeout(r, 3); });
+    await vi.advanceTimersByTimeAsync(i === 0 ? ms : 0);
+  }
+}
+
+async function table(w, { secret = newSecret(), passes = {}, base = 'x' } = {}) {
+  const t = { secret, passes, seated: [] };
+  t.host = createHost({ secret, base, passes, adventure: () => 'The Drowned Mine', onSeat: (h) => t.seated.push(h.name), onPasses: (p) => { t.passes = p; }, deps: w.make });
+  await t.host.open();
+  return t;
+}
+
+function player(w, { secret, pass = null, base = 'x' }) {
+  const p = { welcome: null };
+  p.guest = createGuest({ secret, base, pass, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, deps: w.make });
+  p.status = () => p.guest.view().status;
+  return p;
+}
+
+/** Um jogador já aceito. */
+async function seated(w) {
+  const t = await table(w);
+  const p = player(w, t);
+  p.guest.ask();
+  await settle();
+  await t.host.accept(t.host.view().asks[0].id);
+  await settle();
+  p.guest.publish(VITALS);
+  return { t, p };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe('a sessão', () => {
+  it('o jogador pede, o mestre aceita, e os sinais chegam', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    expect(p.status()).toBe('on');
+    expect(p.welcome).toMatchObject({ adventure: 'The Drowned Mine', secret: t.secret });
+    expect(t.seated).toEqual(['Brunhilde']);
+    expect(t.host.view()).toMatchObject({ asks: [], seats: { c1: { state: 'connected', vitals: { hp: 31, max: 44, ac: 18 } } } });
+    expect([...w.box.docs.keys()]).toEqual([]);
+  });
+
+  it('nada do que passa pelo serviço se lê sem a chave', async () => {
+    const w = world();
+    const t = await table(w);
+    player(w, t).guest.ask();
+    await settle();
+    expect([...w.box.docs.values()].join()).not.toMatch(/Brunhilde|offer/);
+    expect(t.host.view().asks).toMatchObject([{ hello: HELLO }]);
+  });
+
+  it('a recusa chega, e o jogador pode pedir de novo', async () => {
+    const w = world();
+    const t = await table(w);
+    const p = player(w, t);
+    p.guest.ask();
+    await settle();
+    expect(p.status()).toBe('waiting');
+    await t.host.refuse(t.host.view().asks[0].id);
+    await settle();
+    expect(p.status()).toBe('refused');
+    expect(t.host.view()).toMatchObject({ asks: [], seats: {} });
+    p.guest.ask();
+    await settle();
+    await t.host.accept(t.host.view().asks[0].id);
+    await settle();
+    expect(p.status()).toBe('on');
+  });
+
+  it('dois pedidos do mesmo personagem são um só na lista', async () => {
+    const w = world();
+    const t = await table(w);
+    player(w, t).guest.ask();
+    await settle();
+    player(w, t).guest.ask();
+    await settle();
+    expect(t.host.view().asks).toHaveLength(1);
+  });
+
+  it('quem desiste some da lista', async () => {
+    const w = world();
+    const t = await table(w);
+    const p = player(w, t);
+    p.guest.ask();
+    await settle();
+    p.guest.leave();
+    await settle();
+    expect(t.host.view().asks).toEqual([]);
+  });
+
+  it('a ligação que volta sozinha não gasta um pedido, e repete os sinais', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    w.cut();
+    expect(p.status()).toBe('lost');
+    expect(t.host.view().seats.c1.state).toBe('lost');
+    p.guest.publish({ ...VITALS, hp: 12 });
+    await settle(4000);
+    w.heal();
+    await settle(4000);
+    expect(p.status()).toBe('on');
+    expect(t.host.view().seats.c1).toMatchObject({ state: 'connected', vitals: { hp: 12 } });
+    expect(w.wires).toHaveLength(2);
+  });
+
+  it('a que não volta é refeita sem o mestre tocar em nada', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    w.cut();
+    await settle(12000);
+    await settle();
+    expect(p.status()).toBe('on');
+    expect(t.host.view()).toMatchObject({ asks: [], seats: { c1: { state: 'connected', vitals: { hp: 31 } } } });
+    expect(t.seated).toHaveLength(2);
+  });
+
+  it('o jogador que recarrega entra na hora, mesmo com a ligação antiga viva do lado do mestre', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    const again = player(w, { secret: t.secret, pass: p.welcome.pass });
+    again.guest.ask();
+    await settle();
+    expect(again.status()).toBe('on');
+    expect(t.host.view().asks).toEqual([]);
+  });
+
+  it('sem o passe certo, quem usa o mesmo personagem depende do mestre', async () => {
+    const w = world();
+    const { t } = await seated(w);
+    const other = player(w, { secret: t.secret, pass: newSecret() });
+    other.guest.ask();
+    await settle();
+    expect(other.status()).toBe('lost');
+    expect(t.host.view().asks).toHaveLength(1);
+  });
+
+  it('o mestre que recarrega recebe o jogador de volta', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    w.cut();
+    w.box.deaf();
+    const back = await table(w, { secret: t.secret, passes: t.passes });
+    await settle(12000);
+    await settle();
+    expect(p.status()).toBe('on');
+    expect(back.host.view().seats.c1).toMatchObject({ state: 'connected', vitals: { hp: 31 } });
+  });
+
+  it('um pedido de novo espera enquanto a ligação está boa do lado do mestre', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    w.wires.find((x) => x.role === 'guest').set('lost');
+    await settle(12000);
+    await settle();
+    expect(p.status()).toBe('lost');
+    expect(w.wires).toHaveLength(3);
+    w.wires.find((x) => x.role === 'host').set('lost');
+    await settle();
+    expect(p.status()).toBe('on');
+    expect(t.host.view().seats.c1.state).toBe('connected');
+  });
+
+  it('o jogador que sai some do lado do mestre e precisa ser aceito de novo', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    p.guest.leave();
+    await settle();
+    expect(t.host.view().seats).toEqual({});
+    expect(t.passes).toEqual({});
+  });
+
+  it('o fim avisa quem está ligado, e quem dormia descobre ao voltar', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    await t.host.end();
+    await settle(1000);
+    expect(p.status()).toBe('ended');
+    const late = player(w, { secret: t.secret, pass: p.welcome.pass });
+    late.guest.ask();
+    await settle();
+    expect(late.status()).toBe('ended');
+  });
+
+  it('sem o serviço, o pedido diz que não deu', async () => {
+    const w = world();
+    const t = await table(w);
+    w.box.down = true;
+    const p = player(w, t);
+    p.guest.ask();
+    await settle();
+    expect(p.status()).toBe('offline');
+  });
+
+  it('o jogador aceito que não acha o mestre fica tentando', async () => {
+    const w = world();
+    const t = await table(w);
+    const p = player(w, t);
+    w.box.apart = true;
+    p.guest.ask();
+    await settle();
+    await t.host.accept(t.host.view().asks[0].id);
+    await settle();
+    expect(p.status()).toBe('linking');
+    expect(t.host.view().seats.c1.state).toBe('linking');
+  });
+
+  it('pelos dois códigos, sem serviço nenhum', async () => {
+    const w = world();
+    const t = await table(w, { base: null });
+    const p = player(w, { secret: null, base: null });
+    const answer = await p.guest.enterByCode(await t.host.showCode());
+    await t.host.readAnswer(answer);
+    await settle();
+    p.guest.publish(VITALS);
+    expect(p.status()).toBe('on');
+    expect(p.welcome).toMatchObject({ adventure: 'The Drowned Mine', secret: null });
+    expect(t.host.view().seats.c1).toMatchObject({ state: 'connected', vitals: { ac: 18 } });
+    await t.host.end();
+    await settle(1000);
+    expect(p.status()).toBe('ended');
+  });
+});

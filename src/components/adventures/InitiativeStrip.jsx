@@ -23,6 +23,8 @@
 import { useRef } from 'react';
 import { memberLabel, memberView, orderPlaces } from '../../engine/sceneState';
 import useActiveInView from '../../hooks/useActiveInView';
+import { vitalsView } from '../../engine/session';
+import { useSeats } from '../../store/sessionStore';
 import HpBar from '../common/HpBar';
 import EconomyPips from './EconomyPips';
 import { usedOf } from './economyOf';
@@ -35,13 +37,15 @@ import styles from './ScenePlay.module.css';
  */
 export default function InitiativeStrip({ order, state, turn, turnMember = null, selected = null, shown = null, onPick, tour, hp = false, economy = null }) {
   const ref = useRef(null);
+  const seats = useSeats();
   useActiveInView(ref, shown ?? `${turn}|${turnMember ?? ''}`, shown ? '[data-shown="true"]' : undefined);
   if (!order.length) return null;
   return (
     <nav ref={ref} className={styles.strip} aria-label="Initiative order" data-wheel-x data-tour={tour}>
       {orderPlaces(order).map(({ unit: g, member }) => {
         const key = `${g.id}|${member ?? ''}`;
-        const v = member ? memberView(state, member, g.max) : null;
+        const vitals = g.kind === 'player' ? seats[g.characterId]?.vitals : null;
+        const v = vitals ? { ...vitalsView(vitals), conditions: vitals.conditions } : member && g.max != null ? memberView(state, member, g.max) : null;
         const now = g.id === turn && (g.kind === 'player' || member === turnMember || g.members.length <= 1);
         const name = member && g.members.length > 1 ? memberLabel(g, member) : g.name;
         return (
@@ -61,7 +65,7 @@ export default function InitiativeStrip({ order, state, turn, turnMember = null,
               {hp && v?.conditions.length > 0 && <span className={styles.stripDot} title="Has a condition" />}
               {economy && <EconomyPips className={styles.stripEcon} used={usedOf(economy, state, g.kind === 'player' ? g.id : member)} />}
             </span>
-            {hp && v && g.max != null && <HpBar v={v} className={styles.stripBar} />}
+            {hp && v && <HpBar v={v} className={styles.stripBar} />}
           </button>
         );
       })}

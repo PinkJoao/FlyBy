@@ -308,6 +308,7 @@ import SpellsTab from '../components/play/SpellsTab';
 import InventoryTab from '../components/play/InventoryTab';
 import SummonsTab from '../components/play/SummonsTab';
 import useBestiary from '../hooks/useBestiary';
+import useSessionVitals from '../hooks/useSessionVitals';
 import { summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
 import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../engine/resolve';
 import { optionEntries } from '../engine/optionTargets';
@@ -557,6 +558,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     return () => clearTimeout(t);
   }, [formOn]);
   const hp = vitalsOf(state, catalog);
+  useSessionVitals(character.id, !!play.state, { hp, ac: effectiveAc(catalog, state), conditions: state.conditions, concentration: state.concentration });
   const hitDice = hitDiceLeft(catalog, state);
 
   /** Pergunta no diálogo (ou não, no atalho), rola, grava o evento e mostra o total. */

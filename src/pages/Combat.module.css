@@ -20,6 +20,7 @@
  *   .slide: o que desliza ao trocar de ator (o topo do centro e a ficha), em coluna como o centro (DDL-0413).
  *   .player, .playerHead, .ini, .playerName: o cartão do jogador; a cabeça quebra a linha (o marcador de gasto desce
  *     para baixo do nome no celular, em vez de espremer o nome em 35 px, DDL-0415).
+ *   .theirs: as condições e a concentração que o celular do jogador mandou (DDL-0444).
  *   .phoneHead: no celular, a linha de cima, a faixa e os lembretes presos no alto ao rolar (DDL-0408).
  *   .stripRow, .stripList, .stripBadge: no celular, a faixa de iniciativa com o botão da lista ancorado à esquerda (o ícone
  *     de expandir, o número de quem não entrou), fora da rolagem da faixa, logo abaixo do voltar (DDL-0418).
@@ -204,6 +205,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.theirs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .playerHead {

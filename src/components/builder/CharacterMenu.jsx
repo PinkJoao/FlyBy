@@ -34,6 +34,7 @@ import { SettingsMenu, SheetFilesMenu, SheetGuideMenu } from '../common/AppMenus
 import { menu } from '../common/dialog';
 import { openGlossary } from '../../store/glossaryStore';
 import { FEEDBACK_URL } from '../../feedback';
+import useSettingsStore from '../../store/settingsStore';
 import useTutorialStore, { startTutorial } from '../../store/tutorialStore';
 import { TUT } from '../../tutorial/anchors';
 import { showPdfExport } from '../common/pdfExportDialog';
@@ -47,6 +48,7 @@ import { buttonClass } from '../common/buttonClass';
 export default function CharacterMenu({ character, db, derived, save, mode, tour = true }) {
   const navigate = useNavigate();
   const { inputRef, onFileChange, pickFile } = useCharacterImport();
+  const experimental = useSettingsStore((s) => s.experimental);
   const setTutEnabled = useTutorialStore((s) => s.setEnabled);
   const resetTutorials = useTutorialStore((s) => s.resetSeen);
 
@@ -111,6 +113,7 @@ export default function CharacterMenu({ character, db, derived, save, mode, tour
           { label: 'Glossary', sub: 'Search every rule, spell, item and feature', onClick: openGlossary },
           { label: 'Export & import', sub: 'Foundry VTT, PDF, or open another character', onClick: openFiles },
           { label: 'Character guide', sub: 'Re-run the creation guide, guide on or off', onClick: openGuideMenu },
+          ...(experimental ? [{ label: 'Join a session', sub: 'Read the DM\'s code and play connected', onClick: () => navigate('/join') }] : []),
           { label: 'Settings', sub: 'Game data, theme, creation guide, tutorials and play history', onClick: openSettings },
           { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
           { label: 'Feedback / report a bug', sub: 'Sends an e-mail', href: FEEDBACK_URL },

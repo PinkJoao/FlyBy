@@ -17,6 +17,8 @@
 //   - O rascunho guarda SÓ os campos que mudaram (o patch), e a gravação junta-os à aventura
 //     mais nova do store: com a aventura inteira no rascunho, uma mudança feita por outro
 //     caminho (a capa, um monstro) enquanto a gravação esperava voltaria atrás.
+//   - Gravado, o rascunho sai: guardado até o fim, ele esconderia o que outro caminho muda depois (o jogador que entra na
+//     sessão conectada passa a ser do grupo; DDL-0444).
 //   - A gravação espera 400 ms parada (e grava ao sair): gravar a cada tecla subiria a
 //     aventura ao topo da lista e refaria o carimbo a cada letra.
 //   - Sem Build | Play aqui (DDL-0393): o Play só escondia a edição, sem mudar o que a página faz. As cenas e as
@@ -110,7 +112,7 @@ export default function Adventure() {
     timer.current = setTimeout(() => {
       pending.current = null;
       const latest = useAdventureStore.getState().getById(id);
-      if (latest) save({ ...latest, ...patch });
+      if (latest) save({ ...latest, ...patch }).then(() => setFields((f) => (f?.patch === patch ? null : f)));
     }, SAVE_DELAY);
   };
 

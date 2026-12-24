@@ -11,6 +11,7 @@
 //     `onPicture({ id, src })`, a imagem que o mestre mostra; a mesma chega de novo a cada volta.
 //     ask(): pede para entrar (ou de novo). enterByCode(code): a entrada pelos dois códigos; devolve o código da resposta.
 //     publish(vitals): os sinais de agora. say(msg): uma mensagem numerada ao mestre, que espera na caixa se a ligação caiu.
+//     setFace(src): o retrato pequeno do personagem (session/face), mandado a cada volta. `onFace(key, src)`: o de alguém da mesa.
 //     leave(): avisa o mestre e sai. stop(): sai sem avisar, para outra aba assumir.
 //     gateway(): um endereço da rede, para o pedido da permissão (session/nearby).
 //     view(): { status, unheard, fresh }: `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
@@ -44,9 +45,10 @@ const BYE_MS = 400;
  * O lado do jogador.
  * @param {{ secret: string|null, base: string|null, pass?: string|null, tray?: object|null, hello: object, onChange?: () => void,
  *   onWelcome?: (welcome: { adventure: string, pass: string|null, secret: string|null }) => void, onTable?: (table: object) => void,
- *   onSay?: (msg: object) => void, onTray?: (box: object) => void, onPicture?: (picture: { id: string, src: string }) => void, deps?: object }} opts
+ *   onSay?: (msg: object) => void, onTray?: (box: object) => void, onPicture?: (picture: { id: string, src: string }) => void,
+ *   onFace?: (key: string, src: string|null) => void, deps?: object }} opts
  */
-export function createGuest({ secret, base, pass = null, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, deps = {} }) {
+export function createGuest({ secret, base, pass = null, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, onFace = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   let room = null;
   let box = null;
@@ -56,6 +58,7 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
   let joined = !!pass;
   let vitals = null;
   let unsent = false;
+  let portrait = null;
   let beats = 0;
   let done = false;
   const tray = createTray({
@@ -115,6 +118,7 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
     }
     if (msg?.t === 'table' && (from === link || from === trying?.link)) onTable(msg);
     if (msg?.t === 'picture') gather.take(msg);
+    if (msg?.t === 'face' && msg.key) onFace(msg.key, msg.src);
     if (msg?.t === 'bye' && from === link) out('ended');
   };
 
@@ -132,6 +136,7 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
         beats = 0;
         joined = true;
         l.send({ t: 'hello', hello });
+        if (portrait) l.send({ t: 'face', src: portrait });
         unsent = !!vitals;
         tray.resend();
         set('on');
@@ -218,6 +223,10 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
       vitals = next;
       unsent = true;
       flush();
+    },
+    setFace(src) {
+      portrait = src;
+      if (status === 'on') link?.send({ t: 'face', src });
     },
     say: (msg) => tray.push(msg),
     gateway: () => (trying?.link ?? link)?.gateway(),

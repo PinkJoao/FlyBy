@@ -38,6 +38,7 @@
 //   tagValue(item, tag): o primeiro valor de uma marca (`hit`, `damage`, `dc`) nas entradas.
 //   prune(obj): tira as chaves vazias.
 //   patchFor(target, adventure, npcs): o patch de um NPC (pelo id) ou de um monstro da aventura (pelo nome e fonte).
+//   withMonsterFields(adventure, ref, fields): a mesma lista com outros campos dele (a imagem, DDL-0450).
 //   withMonsterPatch(adventure, ref, patch): a lista de monstros da aventura com o patch daquele monstro
 //     (o monstro entra na lista se ainda não estava: é o bestiário da aventura).
 //
@@ -342,10 +343,13 @@ export function patchFor(target, adventure, npcs = []) {
   return adventure?.monsters?.find((m) => m.name === ref?.name && m.source === ref?.source)?.patch ?? {};
 }
 
-/** A lista de monstros da aventura com o patch de um deles (posto na lista se ainda não estava). */
-export function withMonsterPatch(adventure, ref, patch) {
+/** A lista de monstros da aventura com outros campos num deles (posto na lista se ainda não estava); um campo vazio sai. */
+export function withMonsterFields(adventure, ref, fields) {
   const list = adventure?.monsters ?? [];
   const at = list.findIndex((m) => m.name === ref.name && m.source === ref.source);
-  const entry = { name: ref.name, source: ref.source, ...(isEmptyPatch(patch) ? {} : { patch }) };
+  const entry = Object.fromEntries(Object.entries({ ...(list[at] ?? {}), name: ref.name, source: ref.source, ...fields }).filter(([, v]) => v));
   return at === -1 ? [...list, entry] : list.map((m, i) => (i === at ? entry : m));
 }
+
+/** A lista de monstros da aventura com o patch de um deles. */
+export const withMonsterPatch = (adventure, ref, patch) => withMonsterFields(adventure, ref, { patch: isEmptyPatch(patch) ? null : patch });

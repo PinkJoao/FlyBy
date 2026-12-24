@@ -28,6 +28,7 @@ import {
   secretEvent, secretFound, secretTally, snippet,
   hazardCheckEvent, hazardTriggerEvent, hazardResetEvent, hazardState, hazardStatus,
   clockEvent, effectLeft, fmtClock, lightEvent, sceneClock, sceneLight,
+  playedOf, sideOf,
 } from './sceneState';
 import { applyEffects } from './playEffects';
 
@@ -846,5 +847,25 @@ describe('the end of combat', () => {
     const end = endCombatEvent({ state: s, summary: sum });
     expect(end.payload.lines).toEqual(['After 1 round', 'Fell: Ogre 1, Ogre 2', 'XP: 900 (450 each for 2 players)', 'Mira: 7/11 HP']);
     expect(apply(s, end).combat.on).toBe(false);
+  });
+});
+
+describe('os retratos e a última vez que a cena foi jogada (DDL-0450)', () => {
+  const ref = { name: 'Ogre', source: 'XMM' };
+  it('os grupos levam a imagem do mestre e a marca de escondido', () => {
+    const scene = { participants: [{ kind: 'monster', ref, count: 1 }, { kind: 'npc', ref: 'n1' }] };
+    const adventure = { party: [{ id: 'a', name: 'Aria', img: 'data:a' }], monsters: [{ ...ref, img: 'data:o', hideArt: true }] };
+    const [aria, npc, ogre] = ['p:a', 'n:n1', 'm:Ogre|XMM'].map((id) => sceneGroups(scene, adventure, [{ id: 'n1', name: 'Mira', img: null }]).find((g) => g.id === id));
+    expect(aria.img).toBe('data:a');
+    expect(npc).toMatchObject({ img: null, hideArt: false });
+    expect(ogre).toMatchObject({ img: 'data:o', hideArt: true });
+    expect([aria, npc, ogre].map((g) => sideOf({}, g))).toEqual(['ally', null, 'foe']);
+  });
+  it('conta o que foi registrado, não o desfeito', () => {
+    let doc = createSceneDoc('s');
+    expect(playedOf(doc)).toBeNull();
+    doc = recordEvent(doc, { ...lightEvent({ state: currentSceneState(doc), light: 'dark' }), at: '2026-12-20T20:00:00.000Z' }).doc;
+    expect(playedOf(doc)).toEqual({ at: '2026-12-20T20:00:00.000Z', round: null });
+    expect(playedOf(undoEvent(doc).doc)).toBeNull();
   });
 });

@@ -13,8 +13,8 @@
 //   A partir de 1140 px o log fica numa coluna ao lado, como o histórico da ficha.
 //
 // FUNÇÕES
-//   Creature(): a página. Por dentro: changeNpc (o nome e o retrato do NPC), pickImage, identityOf (o IdentityBlock
-//     do NPC: retrato e nome editáveis nos dois modos, DDL-0372), savePatch (o patch, gravado 400 ms depois),
+//   Creature(): a página. Por dentro: changeNpc e changeMonster (os campos do NPC e os do monstro nesta aventura), subject (quem
+//     está na página, com a imagem dele), pickImage, identity (o IdentityBlock: a imagem dos dois e o nome do NPC, DDL-0372, DDL-0450), savePatch (o patch, gravado 400 ms depois),
 //     switchMode.
 //
 // DECISÕES E ARMADILHAS
@@ -44,15 +44,15 @@ import IdentityBlock from '../components/builder/IdentityBlock';
 import { fileToPortrait } from '../components/common/imageFile';
 import { showImageSource } from '../components/common/imageSourceDialog';
 import { portraitFromText } from '../components/common/portraitChoice';
-import { showImageViewer } from '../store/imageViewerStore';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import TabBar from '../components/common/TabBar';
 import SceneLog from '../components/adventures/SceneLog';
 import { CombatReturn } from '../components/play/CombatControls';
-import { pickCreature, statBlockEntries } from '../selector/entities/creature';
+import { creatureArt, pickCreature, statBlockEntries } from '../selector/entities/creature';
 import { getScene, listNpcs, saveNpc } from '../data/adventureRepo';
-import { applyCreaturePatch, patchFor, withMonsterPatch } from '../engine/creaturePatch';
+import { applyCreaturePatch, patchFor, withMonsterFields, withMonsterPatch } from '../engine/creaturePatch';
 import useBestiary from '../hooks/useBestiary';
+import useArtViewer from '../hooks/useArtViewer';
 import useMediaQuery from '../hooks/useMediaQuery';
 import useSceneActions from '../hooks/useSceneActions';
 import SceneOverlays from '../components/adventures/SceneOverlays';
@@ -94,8 +94,8 @@ export default function Creature() {
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(BUILD_TABS, buildTab, setBuildTab);
   const timer = useRef(null);
   const fileRef = useRef(null);
-  const imageTarget = useRef(null);
   const pendingSave = useRef(null);
+  const showArt = useArtViewer();
 
   useEffect(() => () => {
     clearTimeout(timer.current);
@@ -129,7 +129,8 @@ export default function Creature() {
   const name = kind === 'npc' ? npc?.name : target?.name;
 
   const sceneCast = useSceneCast(inScene ? scene : null, inScene ? adventure : null, npcs ?? []);
-  const solo = soloCast(raw, name);
+  const img = kind === 'npc' ? npc?.img : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.img;
+  const solo = soloCast(raw, name, img);
   const cast = inScene ? sceneCast : solo;
   const doc = useScenePlay(inScene ? sid : null);
   const actions = useSceneActions({ play: doc, cast });
@@ -150,32 +151,51 @@ export default function Creature() {
     setNpcs(npcs.map((n) => (n.id === next.id ? next : n)));
     await saveNpc(next);
   };
-  const pickImage = (target) =>
+  const changeMonster = (monster, change) => {
+    const adv = useAdventureStore.getState().getById(id);
+    if (adv) return useAdventureStore.getState().save({ ...adv, monsters: withMonsterFields(adv, monster, change) });
+    return null;
+  };
+  /** Quem está na página: o NPC ou o monstro, com a imagem dele e o jeito de mudá-la. */
+  const subject = (() => {
+    const kindNow = inScene ? group?.kind : kind;
+    if (kindNow === 'npc') {
+      const who = inScene ? npcs?.find((n) => n.id === group.npcId) : npc;
+      return who && { ...who, change: (c) => changeNpc(who, c) };
+    }
+    const who = inScene ? group?.ref : target;
+    const kept = who && adventure?.monsters.find((m) => m.name === who.name && m.source === who.source);
+    return who && { id: `${who.name}|${who.source}`, name: who.name, img: kept?.img ?? null, hideArt: !!kept?.hideArt, change: (c) => changeMonster(who, c) };
+  })();
+  const block = inScene ? group?.raw : raw;
+  const art = creatureArt(block, subject?.img);
+  const pickImage = () =>
     showImageSource({
-      title: target.img ? 'Change portrait' : 'Add a portrait',
-      onUpload: () => {
-        imageTarget.current = target.id;
-        fileRef.current?.click();
-      },
-      onUseUrl: async (text) => changeNpc(target, { img: (await portraitFromText(text)).portrait ?? null }),
-      onImage: async (file) => changeNpc(target, { img: await fileToPortrait(file).catch(() => target.img) }),
-      ...(target.img ? { onRemove: () => changeNpc(target, { img: null }) } : {}),
+      title: subject.img ? 'Change picture' : 'Add a picture',
+      onUpload: () => fileRef.current?.click(),
+      onUseUrl: async (text) => subject.change({ img: (await portraitFromText(text)).portrait ?? null }),
+      onImage: async (file) => subject.change({ img: await fileToPortrait(file).catch(() => subject.img) }),
+      ...(subject.img ? { onRemove: () => subject.change({ img: null }) } : {}),
     });
-  const identityOf = (target) => (target ? {
-    name: target.name,
-    onName: (name) => changeNpc(target, { name }),
-    placeholder: 'Unnamed NPC',
-    nameLabel: 'NPC name',
-    image: target.img,
-    imageAlt: 'Portrait',
-    imageTitle: target.img ? 'View portrait' : 'Add a portrait',
-    onImage: target.img
-      ? () => showImageViewer([{ src: target.img, alt: target.name }], 0, [
-        { label: 'Change', onClick: () => pickImage(target) },
-        { label: 'Remove', tone: 'danger', onClick: () => changeNpc(target, { img: null }) },
-      ])
-      : () => pickImage(target),
-  } : {});
+  const identity = subject ? {
+    name: subject.name,
+    ...(group?.kind === 'npc' || kind === 'npc' ? { onName: (next) => subject.change({ name: next }), placeholder: 'Unnamed NPC', nameLabel: 'NPC name' } : {}),
+    image: art.src,
+    icon: art.icon,
+    imageAlt: 'Picture',
+    imageTitle: art.src ? 'View picture' : 'Add a picture',
+    onImage: art.src
+      ? () => showArt(block, {
+        img: subject.img,
+        name: subject.name,
+        actions: [
+          { label: subject.img ? 'Change' : 'Use another', onClick: pickImage },
+          ...(subject.img ? [{ label: 'Remove', tone: 'danger', onClick: () => subject.change({ img: null }) }] : []),
+          { label: subject.hideArt ? 'Stop hiding it' : 'Hide it from players', onClick: () => subject.change({ hideArt: !subject.hideArt }) },
+        ],
+      })
+      : pickImage,
+  } : {};
 
   const savePatch = (next) => {
     let write;
@@ -218,7 +238,7 @@ export default function Creature() {
       group={group}
       play={doc}
       actions={actions}
-      identity={identityOf(inScene ? (group.kind === 'npc' ? npcs?.find((n) => n.id === group.npcId) : null) : npc)}
+      identity={identity}
       history={<SceneLog play={doc} actions={actions} />}
     />
   ) : null;
@@ -256,15 +276,14 @@ export default function Creature() {
         onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
-          const target = npcs?.find((n) => n.id === imageTarget.current);
-          if (file && target) changeNpc(target, { img: await fileToPortrait(file).catch(() => null) });
+          if (file) subject?.change({ img: await fileToPortrait(file).catch(() => subject.img) });
         }}
       />
 
       {!waiting && raw && !play && (
         <>
           <IdentityBlock
-            {...(kind === 'npc' ? identityOf(npc) : { name: raw.name })}
+            {...identity}
             sub={kind === 'npc' ? (npc?.block ? 'Custom stat block' : `${raw.name} · ${raw.source}`) : raw.source}
           />
           <TabBar items={BUILD_TABS.map((t) => ({ id: t, label: t }))} active={buildTab} onChange={openTab} ariaLabel="Creature sections" stick dock className={styles.tabBar} />

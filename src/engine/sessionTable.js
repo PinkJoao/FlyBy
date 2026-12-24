@@ -8,6 +8,7 @@
 // FUNÇÕES
 //   fightOf(doc): o id do combate em curso (o do evento que o começou), ou null.
 //   tableOf({ doc, state, order, maxOf, seats }): a mesa inteira, sem dono: { fight, round, turn, rows, init }.
+//     Em cada linha, `face` é o nome do retrato (session/face), que vai uma vez só, à parte.
 //   tableFor(table, characterId, call): a mensagem para um jogador, com o lugar dele (`you`) e se a iniciativa dele é pedida.
 //   woundWord(view): "Unhurt", "Hurt", "Bloodied" ou "Down"; null sem PV conhecidos.
 //   actingRow(table), nextRow(table): quem age agora e quem vem depois; `yourTurn(table)`: é a vez deste jogador?
@@ -21,7 +22,7 @@
 //     no mesmo instante.
 // -----------------------------------------------------------------------------
 
-import { groupAttitude, memberView, orderPlaces, slotName, turnMemberOf } from './sceneState';
+import { memberView, orderPlaces, sideOf, slotName, turnMemberOf } from './sceneState';
 import { vitalsView } from './session';
 
 /** O combate em curso, pelo evento que o começou. */
@@ -54,10 +55,10 @@ export function tableOf({ doc, state, order, maxOf, seats = {} }) {
     if (unit.kind === 'player') {
       const vitals = seats[unit.characterId]?.vitals;
       const hp = vitals ? vitalsView(vitals) : null;
-      return { key, name, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? [] };
+      return { key, name, face: unit.id, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? [] };
     }
     const v = memberView(state, member, maxOf(unit));
-    return { key, name, side: groupAttitude(state, { ...unit, id: unit.groupId }) === 'friendly' ? 'ally' : 'other', hp: null, word: woundWord(v), conditions: v.conditions };
+    return { key, name, face: unit.groupId ?? unit.id, side: sideOf(state, unit) ?? 'other', hp: null, word: woundWord(v), conditions: v.conditions };
   });
   const unit = order.find((u) => u.id === state.combat.turn) ?? null;
   const init = Object.fromEntries(order.filter((u) => u.characterId).map((u) => [u.characterId, state.initiative[u.id]]));

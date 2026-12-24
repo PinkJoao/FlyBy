@@ -52,6 +52,8 @@ export default function GuestStrip({ characterId }) {
     dot: x.conditions.join(', ') || null,
     now: x.key === fight.turn,
     down: x.word === 'Down',
+    art: guest.faces?.[x.face] ? { src: guest.faces[x.face] } : null,
+    side: x.side === 'other' ? null : x.side,
   }));
 
   return (

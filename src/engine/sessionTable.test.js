@@ -47,7 +47,7 @@ describe('sessionTable', () => {
     expect(Object.keys(of).sort()).toEqual(['Aria', 'Bram', 'Ogre 1', 'Ogre 2', 'Old man']);
     expect(of.Aria).toMatchObject({ side: 'ally', hp: { current: 20, max: 44, temp: 3 }, conditions: ['Poisoned'] });
     expect(of.Bram).toMatchObject({ side: 'ally', hp: null, word: null });
-    expect(of['Ogre 1']).toMatchObject({ side: 'other', hp: null, word: 'Bloodied', conditions: ['Prone'] });
+    expect(of['Ogre 1']).toMatchObject({ side: 'foe', face: 'm:Ogre|XMM', hp: null, word: 'Bloodied', conditions: ['Prone'] });
     expect(of['Ogre 2']).toMatchObject({ word: 'Unhurt' });
     expect(of['Old man']).toMatchObject({ side: 'ally', hp: null, word: 'Unhurt' });
   });
@@ -85,7 +85,7 @@ describe('sessionTable', () => {
 
   it('uma mesa torta não derruba nada', () => {
     expect(readMessage({ t: 'table', fight: 'f', rows: [null, {}, { key: 'a', name: 7, hp: { max: 'x' }, word: 'Hacked', conditions: 'no' }], turn: 'zz', you: 'a', round: -3 }))
-      .toEqual({ t: 'table', fight: 'f', round: 1, turn: null, you: 'a', init: null, call: false, rows: [{ key: 'a', name: 'Someone', side: 'other', hp: null, word: null, conditions: [] }] });
+      .toEqual({ t: 'table', fight: 'f', round: 1, turn: null, you: 'a', init: null, call: false, rows: [{ key: 'a', name: 'Someone', side: 'other', hp: null, word: null, face: null, conditions: [] }] });
   });
 });
 

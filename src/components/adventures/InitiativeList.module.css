@@ -31,7 +31,7 @@
 .row {
   composes: press from '../common/Press.module.css';
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 28px auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   column-gap: var(--space-2);
   row-gap: 4px;
@@ -83,8 +83,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.name {
+.face {
   grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.name {
+  grid-column: 3;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -95,21 +100,21 @@
 }
 
 .ac {
-  grid-column: 5;
+  grid-column: 6;
   font-size: var(--fs-meta);
   color: var(--text);
   white-space: nowrap;
 }
 
 .marks {
-  grid-column: 3;
+  grid-column: 4;
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
 .econ {
-  grid-column: 4;
+  grid-column: 5;
 }
 
 .dot {
@@ -120,7 +125,7 @@
 }
 
 .hpLine {
-  grid-column: 2 / -1;
+  grid-column: 3 / -1;
   display: flex;
   align-items: center;
   gap: var(--space-2);

@@ -9,6 +9,7 @@
 //   SessionTable({ adventureId, scene }): `scene` é { id, at }: a cena em jogo e quando foi aberta (relida a cada abertura).
 //
 // DECISÕES E ARMADILHAS
+//   - Os retratos vão reduzidos (session/face), à parte da mesa: ela muda a cada golpe, e eles não. Um escondido vai como nada.
 //   - O que um jogador desfez sai da cena mesmo depois de aplicado, com um aviso; se só o dano saiu, o ataque volta a esperar.
 //   - A concentração que acaba na ficha acaba na cena (os efeitos ligados a ela saem), mas só quando muda lá: a que o mestre anotou
 //     por um jogador que não a lançou no app fica.
@@ -25,11 +26,12 @@ import { concentrationEvent, initiativeOrder, memberOf, nextTurnEvent, playerIni
 import { dropAct, unact } from '../../engine/sessionAct';
 import { answerNoteEvent } from '../../engine/sessionAsk';
 import { tableOf } from '../../engine/sessionTable';
+import { smallFace } from '../../session/face';
 import useSceneCast from '../../hooks/useSceneCast';
 import useScenePlay from '../../hooks/useScenePlay';
 import useAdventureStore from '../../store/adventureStore';
 import { sceneDocs } from '../../store/liveDocs';
-import useSessionStore, { hearAct, hearCheck, hearUnact, keepAct, setCall, showTable, takeBackAsks, takeInbox, useSeats } from '../../store/sessionStore';
+import useSessionStore, { hearAct, hearCheck, hearUnact, keepAct, setCall, showFaces, showTable, takeBackAsks, takeInbox, useSeats } from '../../store/sessionStore';
 import { notify } from '../common/notify';
 
 export default function SessionTable({ adventureId, scene: open }) {
@@ -56,6 +58,11 @@ export default function SessionTable({ adventureId, scene: open }) {
   useEffect(() => {
     if (text) showTable(JSON.parse(text));
   }, [text]);
+
+  const looks = ready ? JSON.stringify(cast.groups.map((g) => [g.id, g.hideArt ? null : g.art?.src ?? null])) : null;
+  useEffect(() => {
+    for (const [key, src] of JSON.parse(looks ?? '[]')) smallFace(src).then((small) => showFaces({ [key]: small }));
+  }, [looks]);
 
   const held = useRef({});
   useEffect(() => {

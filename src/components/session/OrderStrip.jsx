@@ -7,7 +7,7 @@
 //
 // FUNÇÕES
 //   OrderStrip({ items, label, tour, onPick, bars, className }): a faixa. Cada item é { key, name, init, v, word, dot, now, selected, shown,
-//     down, you, extra }: `v` é o PV da barra, `word` como ele está, `dot` o título do ponto de condição e `extra` o que vem no fim da linha.
+//     down, you, extra, art, side }: `art` e `side` são os do retrato (Token); `v` é o PV da barra, `word` como ele está, `dot` o título do ponto de condição e `extra` o que vem no fim da linha.
 //
 // DECISÕES E ARMADILHAS
 //   - Sem `onPick` os itens são só leitura (uma lista), não botões que não fazem nada.
@@ -16,6 +16,7 @@
 import { useRef } from 'react';
 import useActiveInView from '../../hooks/useActiveInView';
 import HpBar from '../common/HpBar';
+import Token from '../common/Token';
 import styles from './OrderStrip.module.css';
 
 export default function OrderStrip({ items, label, tour, onPick = null, bars = false, className = '' }) {
@@ -38,6 +39,7 @@ export default function OrderStrip({ items, label, tour, onPick = null, bars = f
           data-shown={x.shown ? 'true' : undefined}
         >
           <span className={styles.stripLine}>
+            {x.art && <Token art={x.art} size={26} side={x.side} />}
             {x.init != null && <span className={styles.stripInit}>{x.init}</span>}
             <span className={x.you ? `${styles.stripName} ${styles.stripYou}` : styles.stripName}>{x.name}</span>
             {x.dot && <span className={styles.stripDot} title={x.dot} />}

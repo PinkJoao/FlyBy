@@ -20,6 +20,8 @@
 //   traitList(list, key), statBlockEntries(m, { vitals }): o bloco de estatísticas inteiro como entradas do 5etools (atributos,
 //     salvaguardas, perícias, defesas, sentidos, idiomas, traços e ações), lido pelo DetailView (DDL-0281); `vitals` põe
 //     a CA, os PV e o deslocamento, que o cartão do seletor já mostra (a criatura em Build e o Lore, DDL-0370).
+//   creatureIcon(m): o ícone do tipo. tokenPath(m): o caminho do token (o retrato redondo) nos dados, ou null.
+//   creatureArt(m, img): { src, icon }: a imagem do mestre, senão o token, senão só o ícone (DDL-0450).
 //   pickCreature(list, name, source): a criatura de uma menção `{@creature Nome|Fonte}`, ou null.
 //   creatureCard(m, opts): o cartão (fonte abaixo do nome, linha de CA, PV e passo,
 //     etiquetas de ND, tamanho, tipo e deslocamentos extras); `beastFormEntity` é a
@@ -34,6 +36,8 @@
 //   - O bloco (DDL-0281, pedido do dono: ver o Vestige Companion da feature, o Riding Horse do Phantom Steed) é o da
 //     criatura como o livro o dá, sem o contexto de quem invoca: "13 + your Charisma modifier" fica em texto; os
 //     números do invocador são da aba Summons e do PDF (creatureModel). As versões (`_versions`) não são abertas.
+//   - O token sai do nome e da fonte, como no 5e.tools (`hasToken`, ou `token` com outro nome): nada a baixar para a lista. O pacote
+//     do SRD não traz nenhum, e fica o ícone. A arte grande é de outro arquivo (data/creatureArt.js).
 //   - O cartão segue o contrato dos outros seletores (DDL-0197): a fonte vai no
 //     `subtitle` com o nome por extenso no hover, o resto em `meta` e `badges`;
 //     nada é escrito à mão no título.
@@ -42,11 +46,33 @@
 import { latestOnly } from '../reprints';
 import { resolveCopies } from '../copy';
 import { sourceName } from '../../engine/sourceNames';
+import { imgUrl } from '../../components/common/media';
+import { ICONS } from '../../components/common/iconsData';
 
 const SIZE = { T: 'Tiny', S: 'Small', M: 'Medium', L: 'Large', H: 'Huge', G: 'Gargantuan' };
 const SIZE_RANK = { Tiny: 0, Small: 1, Medium: 2, Large: 3, Huge: 4, Gargantuan: 5 };
 const LIST_CACHE = new WeakMap();
 const cap = (s) => String(s ?? '').replace(/^./, (c) => c.toUpperCase());
+
+/** O ícone do tipo de uma criatura. */
+export function creatureIcon(m) {
+  const name = `creature${typeOf(m).split(' ')[0]}`;
+  return ICONS[name] ? name : 'creatureMonstrosity';
+}
+
+/** O caminho do token de uma criatura nos dados do 5e.tools, ou null. */
+export function tokenPath(m) {
+  if (m?.tokenHref?.path) return m.tokenHref.path;
+  const t = m?.token ?? (m?.hasToken ? m : null);
+  if (!t?.name || !t.source) return null;
+  return `bestiary/tokens/${t.source}/${t.name.normalize('NFD').replace(/[\u0300-\u036f"]/g, '').replace(/\u00e6/g, 'ae').replace(/\u00c6/g, 'AE')}.webp`;
+}
+
+/** A imagem pequena de uma criatura: a do mestre, o token dos dados, ou só o ícone do tipo. */
+export function creatureArt(m, img = null) {
+  const path = tokenPath(m);
+  return { src: img ?? (path ? imgUrl({ type: 'internal', path: encodeURI(path) }) : m?.tokenHref?.url ?? null), icon: creatureIcon(m) };
+}
 
 /** O nível de desafio como número (1/4 vira 0.25), ou null. */
 export function crValue(cr) {
@@ -108,6 +134,7 @@ export function creatureCard(m, { showType = true } = {}) {
   const ac = typeof a === 'number' ? a : a?.ac ?? null;
   return {
     title: m.name,
+    thumb: creatureArt(m),
     subtitle: m.source,
     subtitleFull: sourceName(m.source),
     meta: [ac != null && `AC ${ac}`, m?.hp?.average != null && `${m.hp.average} HP`, walk && `${walk} ft.`].filter(Boolean).join(' · '),
@@ -237,7 +264,12 @@ const creatureEntity = {
     { label: 'Speed', value: speedText(m) },
   ].filter((x) => x.value),
   entries: (m) => statBlockEntries(m),
-  cardShape: { subtitle: true, meta: 1, tags: 2 },
+  icon: creatureIcon,
+  fluff: (m) => {
+    const path = tokenPath(m);
+    return path ? { images: [{ type: 'image', href: { type: 'internal', path: encodeURI(path) } }] } : null;
+  },
+  cardShape: { subtitle: true, meta: 1, tags: 2, thumb: true },
   card: (m) => creatureCard(m),
 };
 

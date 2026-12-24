@@ -24,6 +24,7 @@
 //     (a página abre o membro da vez, ou o primeiro de pé). A linha do grupo não leva a vez nem o foco: eles são do membro.
 //   - O jogador só tem barra e CA ligado numa sessão (DDL-0444): elas vêm do celular dele, e a cena não as guarda. Sem resposta, a
 //     linha diz "Away" e fica com os últimos valores.
+//   - O retrato (Token, DDL-0450) fica na linha do lugar e ocupa as duas alturas dela; os membros de um grupo não o repetem.
 //   - Quem caiu fica riscado e apagado, sem sumir (o Next turn já pula o grupo todo caído).
 //   - O marcador fica na linha de quem age sozinho (o jogador, a criatura de um membro) e em cada membro de um grupo, não
 //     na linha do grupo: cada membro tem o próprio gasto. Com barra de PV ele vai para o fim da linha do PV (DDL-0415): na
@@ -40,7 +41,8 @@ import AnimatedNumber from '../common/AnimatedNumber';
 import HpBar from '../common/HpBar';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
-import { memberOf, memberView } from '../../engine/sceneState';
+import Token from '../common/Token';
+import { memberOf, memberView, sideOf } from '../../engine/sceneState';
 import { vitalsView } from '../../engine/session';
 import { useSeats } from '../../store/sessionStore';
 import EconomyPips from './EconomyPips';
@@ -105,6 +107,7 @@ export default function InitiativeList({ order, state, turn, turnMember = null, 
           <div key={u.id} data-motion-key={u.id} className={styles.unit}>
             <button type="button" className={cls} onClick={() => onPick(u, null)} aria-current={acting ? 'true' : undefined}>
               <span className={styles.ini}>{state.initiative[u.id] ?? '-'}</span>
+              <Token art={u.art} size={34} side={sideOf(state, u)} className={styles.face} />
               <span className={styles.name}>
                 {u.name}{group ? ` x${u.members.length}` : ''}
                 {u.kind === 'player' ? <Tag>Player</Tag> : u.kind === 'npc' ? <Tag>NPC</Tag> : null}

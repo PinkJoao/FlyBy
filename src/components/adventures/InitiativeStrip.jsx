@@ -20,7 +20,7 @@
 //     arrastar entre combatentes, um toque na lista e o Next turn levam a faixa junto. Sem `shown`, segue a vez.
 // -----------------------------------------------------------------------------
 
-import { memberLabel, memberView, orderPlaces } from '../../engine/sceneState';
+import { memberLabel, memberView, orderPlaces, sideOf } from '../../engine/sceneState';
 import { vitalsView } from '../../engine/session';
 import { useSeats } from '../../store/sessionStore';
 import OrderStrip from '../session/OrderStrip';
@@ -51,6 +51,8 @@ export default function InitiativeStrip({ order, state, turn, turnMember = null,
       selected: key === selected,
       shown: key === shown,
       down: v?.down,
+      art: g.art,
+      side: sideOf(state, g),
       extra: economy && <EconomyPips className={styles.stripEcon} used={usedOf(economy, state, g.kind === 'player' ? g.id : member)} />,
     };
   });

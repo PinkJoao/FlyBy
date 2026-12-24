@@ -24,6 +24,7 @@ import { useNavigate } from 'react-router-dom';
 import useAdventureStore from '../../store/adventureStore';
 import { orderAdventures } from '../../pages/roster';
 import { ask, confirm } from '../common/dialog';
+import ContinueCard from './ContinueCard';
 import Button from '../common/Button';
 import Icon from '../common/Icon';
 import MenuButton from '../common/MenuButton';
@@ -165,6 +166,8 @@ export default function AdventureRoster({ view, viewToggle }) {
         />
         {viewToggle}
       </div>
+
+      {!query && <ContinueCard adventures={adventures} named />}
 
       <div className={`${styles.listScroll} fade-scroll`}>
         <ul ref={listRef} className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>

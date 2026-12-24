@@ -35,9 +35,10 @@
 // CAMPOS (as regras que o tipo sozinho não diz)
 //   - Adventure.notes são as DM notes, mostradas dentro da aba World (E1, DDL-0362); Adventure.world é o
 //     texto do cenário da campanha e Adventure.images as imagens dele.
-//   - Adventure.party: do jogador só o nome e o nível (DDL-0364); a iniciativa vive no combate da cena.
+//   - Adventure.party: do jogador só o nome, o nível (DDL-0364) e a miniatura do retrato que a ficha dele manda (`img`, DDL-0450); a iniciativa vive no combate da cena.
 //   - Adventure.monsters: `{ name, source, patch? }` dos monstros que o mestre separou antes de pôr nas cenas;
-//     o `patch` (engine/creaturePatch, M5, DDL-0370) vale para esse monstro em toda cena da aventura.
+//     o `patch` (engine/creaturePatch, M5, DDL-0370) vale para esse monstro em toda cena da aventura, como o `img` (a imagem que o
+//     mestre pôs no lugar do token) e o `hideArt` (os jogadores não veem a imagem; também no Npc) (DDL-0450).
 //   - Sem personagens de jogador do aparelho (DDL-0363): o import de fichas na aventura saiu até o
 //     multiplayer (o código guardado em `parked/`); um `characterIds` antigo é descartado no migrate.
 //   - Npc.creature: `{ name, source }` de uma criatura do bestiário; Npc.patch: as
@@ -122,7 +123,7 @@ export function migrateAdventure(raw) {
     world: str(src.world),
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
     party: arr(src.party).map(playerOf).filter(Boolean),
-    monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source), ...(patchOf(m.patch) ? { patch: m.patch } : {}) })),
+    monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source), ...(patchOf(m.patch) ? { patch: m.patch } : {}), ...(str(m.img) ? { img: m.img } : {}), ...(m.hideArt === true ? { hideArt: true } : {}) })),
     createdAt: str(src.createdAt) || base.createdAt,
     updatedAt: str(src.updatedAt) || str(src.createdAt) || base.updatedAt,
   };
@@ -130,16 +131,16 @@ export function migrateAdventure(raw) {
 
 /**
  * Um jogador novo do grupo.
- * @param {{ name?: string, level?: number, characterId?: string }} [opts]
+ * @param {{ name?: string, level?: number, characterId?: string, img?: string }} [opts]
  */
-export function createPlayer({ name = '', level = 1, characterId = '' } = {}) {
-  return { id: makeId(), name, level: clampLevel(level), ...(characterId ? { characterId } : {}) };
+export function createPlayer({ name = '', level = 1, characterId = '', img = '' } = {}) {
+  return { id: makeId(), name, level: clampLevel(level), ...(characterId ? { characterId } : {}), ...(img ? { img } : {}) };
 }
 
 /** Um jogador válido (id, nome, nível e o personagem que entrou por ele numa sessão), ou null. */
 export function playerOf(p) {
   if (!p || typeof p !== 'object') return null;
-  return { id: str(p.id) || makeId(), name: str(p.name), level: clampLevel(p.level), ...(str(p.characterId) ? { characterId: p.characterId } : {}) };
+  return { id: str(p.id) || makeId(), name: str(p.name), level: clampLevel(p.level), ...(str(p.characterId) ? { characterId: p.characterId } : {}), ...(str(p.img) ? { img: p.img } : {}) };
 }
 
 /** "level 5", "levels 4-6", ou vazio sem grupo. */
@@ -208,6 +209,7 @@ export function migrateNpc(raw) {
     id: str(src.id) || base.id,
     name: str(src.name),
     img: str(src.img) || null,
+    hideArt: src.hideArt === true,
     notes: str(src.notes),
     creature,
     block,

@@ -64,7 +64,8 @@
 //     dele no card (DDL-0392).
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
 //     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
-//     groupAttitude(state, group), isFoe(state, group), peopleOf(state, groups), attitudeEvent(opts): a atitude de um grupo
+//     playedOf(doc): quando a cena foi jogada pela última vez (DDL-0450).
+//     groupAttitude(state, group), isFoe(state, group), sideOf(state, unit), peopleOf(state, groups), attitudeEvent(opts): a atitude de um grupo
 //       agora (a do jogo, ou a de entrada), se ele é inimigo, quem vai na seção People, e a troca dela (DDL-0397).
 //     INFLUENCE_CHECKS, influenceDc(raw), influenceMode(attitude), influenceEvent(opts), influenceFailures(doc, group): a ação
 //       Influence do XPHB (as abordagens, a CD padrão do bloco, a vantagem pela atitude, o card e as abordagens que falharam; DDL-0398).
@@ -482,6 +483,12 @@ export function isFoe(state, group) {
   return groupAttitude(state, group) === 'hostile';
 }
 
+/** O lado de alguém na mesa, para a borda do retrato: 'ally' (jogador ou amistoso), 'foe' (hostil), ou null. */
+export function sideOf(state, unit) {
+  if (unit?.kind === 'player') return 'ally';
+  return { friendly: 'ally', hostile: 'foe' }[groupAttitude(state, unit && { ...unit, id: unit.groupId ?? unit.id })] ?? null;
+}
+
 /** Quem vai na seção People: quem não está hostil, e quem entrou não hostil e azedou. */
 export function peopleOf(state, groups) {
   return groups.filter((g) => g.kind !== 'player' && (!isFoe(state, g) || groupAttitude(null, g) !== 'hostile'));
@@ -691,22 +698,31 @@ export function currentSceneState(doc) {
   return doc.events.slice(0, doc.cursor).reduce(applySceneEvent, doc.baseline);
 }
 
+/** Quando algo foi registrado nesta cena pela última vez, e a rodada do combate que ficou aberto; null se nada foi jogado. */
+export function playedOf(doc) {
+  const last = doc?.events?.[(doc.cursor ?? 0) - 1];
+  if (!last?.at) return null;
+  const { on, round } = currentSceneState(doc).combat;
+  return { at: last.at, round: on ? round : null };
+}
+
 /**
  * Os grupos da cena: os jogadores do grupo da aventura, os NPCs e os monstros do elenco.
  * @returns {{ id: string, kind: 'player'|'npc'|'monster', name: string, ref: object|string, members: string[] }[]}
  */
 export function sceneGroups(scene, adventure, npcs = []) {
-  const groups = (adventure?.party ?? []).map((p) => ({ id: `p:${p.id}`, kind: 'player', name: p.name || 'Unnamed player', ref: p.id, level: p.level ?? null, characterId: p.characterId ?? null, members: [] }));
+  const groups = (adventure?.party ?? []).map((p) => ({ id: `p:${p.id}`, kind: 'player', name: p.name || 'Unnamed player', ref: p.id, level: p.level ?? null, characterId: p.characterId ?? null, img: p.img ?? null, members: [] }));
   for (const p of scene?.participants ?? []) {
     if (p.kind === 'npc') {
       const npc = npcs.find((n) => n.id === p.ref);
       if (!npc) continue;
       const id = `n:${npc.id}`;
-      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, attitude: entryAttitude(p), talk: talkOf(p), members: [`${id}#1`] });
+      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, img: npc.img ?? null, hideArt: !!npc.hideArt, attitude: entryAttitude(p), talk: talkOf(p), members: [`${id}#1`] });
     } else if (p.kind === 'monster') {
       const id = `m:${p.ref.name}|${p.ref.source}`;
       const count = Math.max(1, num(p.count) || 1);
-      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, attitude: entryAttitude(p), talk: talkOf(p), members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
+      const kept = adventure?.monsters?.find((m) => m.name === p.ref.name && m.source === p.ref.source);
+      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, img: kept?.img ?? null, hideArt: !!kept?.hideArt, attitude: entryAttitude(p), talk: talkOf(p), members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
     }
   }
   return groups;

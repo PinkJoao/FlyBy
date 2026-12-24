@@ -44,12 +44,13 @@ import Chip from '../common/Chip';
 import Icon from '../common/Icon';
 import StatStrip from '../common/StatStrip';
 import Stepper from '../common/Stepper';
+import Token from '../common/Token';
 import { AutoTextarea } from '../common/RoleplayField';
 import { fileToPortrait } from '../common/imageFile';
 import { showImageSource } from '../common/imageSourceDialog';
 import { portraitFromText } from '../common/portraitChoice';
 import SelectorPanel from '../../selector/SelectorPanel';
-import creatureEntity, { pickCreature } from '../../selector/entities/creature';
+import creatureEntity, { creatureArt, pickCreature } from '../../selector/entities/creature';
 import itemEntity from '../../selector/entities/item';
 import useBestiary from '../../hooks/useBestiary';
 import { useData } from '../../data/dataContext';
@@ -215,7 +216,10 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
     const base = n.block ?? (n.creature ? pickCreature(bestiary.list, n.creature.name, n.creature.source) : null);
     return base ? creatureXp(applyCreaturePatch(base, n.patch)) : 0;
   };
+  /** O retrato de um participante. */
+  const artOf = (ref, img) => creatureArt(ref ? pickCreature(bestiary.list, ref.name, ref.source) : null, img);
   const foe = (p) => attitudeOf(p) === 'hostile';
+  const side = (p) => ({ friendly: 'ally', hostile: 'foe' })[attitudeOf(p)];
   const npcEntry = (id) => scene.participants.find((p) => p.kind === 'npc' && p.ref === id);
   const total = ready
     ? monsters.filter(foe).reduce((sum, p) => sum + (xpOf(p.ref) ?? 0) * p.count, 0)
@@ -263,6 +267,7 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
               return (
                 <li key={n.id} className={roster.card}>
                   <div className={roster.cardMain}>
+                    <Token art={n.block ? creatureArt(n.block, n.img) : artOf(n.creature, n.img)} size={44} side={side(entry)} />
                     <span className={roster.info}>
                       <span className={roster.name}>{n.name || 'Unnamed'}</span>
                       {play
@@ -299,6 +304,7 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
           return (
             <li key={keyOf(p.ref)} className={roster.card}>
               <div className={roster.cardMain}>
+                <Token art={artOf(p.ref, adventure.monsters.find((m) => keyOf(m) === keyOf(p.ref))?.img)} size={44} side={side(p)} />
                 <span className={roster.info}>
                   <span className={roster.name}>{p.ref.name}{play ? ` x${p.count}` : ''}</span>
                   <span className={`${roster.sub} ${roster.subPlain}`}>{xp == null ? p.ref.source : `${fmt(xp)} XP each · ${p.ref.source}`}{play && !foe(p) ? ` · ${attitudeOf(p)}` : ''}</span>

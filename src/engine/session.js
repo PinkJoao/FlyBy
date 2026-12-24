@@ -10,7 +10,8 @@
 //   helloOf(character): a apresentação: versão, id, nome, nível e classes.
 //   vitalsOf({ hp, ac, conditions, concentration }): os sinais: PV, máximo, temporário, CA, condições e concentração.
 //   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total } e
-//     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). Dos dois: 'roll' (engine/sessionFeed) e 'bye'.
+//     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). Dos dois: 'roll' (engine/sessionFeed),
+//     'face' { key, src }, um retrato pequeno (session/face; do jogador, sem `key`: o dele), e 'bye'.
 //   readHello(raw), readVitals(raw), readTable(raw): cada uma, conferida, ou null.
 //   vitalsView(vitals): { current, max, temp, down }, como a barra de PV e a lista de iniciativa leem.
 //   matchPlayer(party, hello): o jogador do grupo que é este personagem, ou null.
@@ -27,6 +28,7 @@
 import { readAct } from './sessionAct';
 import { readAsk } from './sessionAsk';
 import { readRoll } from './sessionFeed';
+import { isFace } from '../session/face';
 import { classNames, totalLevel } from '../schema/character';
 import { CONDITIONS, conditionName } from './playEffects';
 
@@ -94,9 +96,10 @@ function readRow(raw) {
   return {
     key,
     name: text(raw.name, 60) || 'Someone',
-    side: raw.side === 'ally' ? 'ally' : 'other',
+    side: ['ally', 'foe'].includes(raw.side) ? raw.side : 'other',
     hp: max == null || current == null ? null : { current, max, temp: int(raw.hp.temp, 0, 9999) ?? 0 },
     word: WORDS.includes(raw.word) ? raw.word : null,
+    face: text(raw.face, 160) || null,
     conditions: names(raw.conditions),
   };
 }
@@ -153,6 +156,8 @@ export function readMessage(raw) {
       const n = int(raw.n, 0, 79);
       return of && n != null && typeof raw.data === 'string' && raw.data.length <= 40_000 ? { t: 'picture', id: text(raw.id, 64), n, of, data: raw.data } : null;
     }
+    case 'face':
+      return raw.src == null || isFace(raw.src) ? { t: 'face', key: text(raw.key, 160) || null, src: raw.src ?? null } : null;
     case 'table':
       return readTable(raw);
     case 'bye':

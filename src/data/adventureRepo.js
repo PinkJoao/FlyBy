@@ -16,6 +16,7 @@
 //   importAdventure(file): grava a cópia de um arquivo de aventura (com o histórico, se veio) e devolve a aventura nova.
 //   listScenes(adventureId), saveScene(scene), removeScene(id): as cenas de uma
 //     aventura, na ordem do campo `order`; remover leva junto o estado de jogo.
+//   playedScenes(id): quando cada cena foi jogada; lastPlayed(adventures): a última cena jogada entre elas (DDL-0450).
 //   getScenePlay(sceneId), saveScenePlay(doc): o documento de jogo de uma cena (engine/sceneState),
 //     normalizado na leitura; sem nada salvo, um documento novo.
 //
@@ -25,7 +26,7 @@
 
 import db from './db';
 import { adventureFile, copyAdventureFile, migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
-import { normalizeSceneDoc } from '../engine/sceneState';
+import { normalizeSceneDoc, playedOf } from '../engine/sceneState';
 
 /** Todas as aventuras, a mexida por último primeiro. */
 export async function listAdventures() {
@@ -120,6 +121,20 @@ export async function saveScenePlay(doc) {
 async function scenePlays(id) {
   const scenes = await listScenes(id);
   return (await db.scenePlay.bulkGet(scenes.map((s) => s.id))).filter((d) => d?.events?.length);
+}
+
+/** Quando cada cena de uma aventura foi jogada pela última vez: { sceneId: { at, round } }, só as jogadas. */
+export async function playedScenes(id) {
+  return Object.fromEntries((await scenePlays(id)).map((d) => [d.sceneId, playedOf(normalizeSceneDoc(d, d.sceneId))]).filter(([, p]) => p));
+}
+
+/** A última cena jogada entre estas aventuras: { adventure, scene, index, total, at, round }, ou null. */
+export async function lastPlayed(adventures) {
+  const found = await Promise.all(adventures.map(async (adventure) => {
+    const [scenes, played] = await Promise.all([listScenes(adventure.id), playedScenes(adventure.id)]);
+    return scenes.flatMap((scene, index) => (played[scene.id] ? [{ adventure, scene, index, total: scenes.length, ...played[scene.id] }] : []));
+  }));
+  return found.flat().reduce((a, b) => (a && a.at >= b.at ? a : b), null);
 }
 
 /** A aventura tem alguma cena com histórico? */

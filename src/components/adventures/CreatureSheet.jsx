@@ -95,6 +95,8 @@ import sheet from '../builder/StatsHeader.module.css';
 import tiles from '../play/PlayTiles.module.css';
 import rows from '../builder/SpellbookTab.module.css';
 import IdentityBlock from '../builder/IdentityBlock';
+import Token from '../common/Token';
+import useArtViewer from '../../hooks/useArtViewer';
 import SourceTag from '../common/SourceTag';
 import CombatSection from './CombatSection';
 import Chip from '../common/Chip';
@@ -124,6 +126,7 @@ import { roundsOf, withRounds } from '../../engine/playCombat';
 import {
   castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective,
   memberMoveLeft, memberPlayState, memberView, rechargeEvent, spendEvent,
+  sideOf,
 } from '../../engine/sceneState';
 import { ask } from '../common/dialog';
 import { useData } from '../../data/dataContext';
@@ -299,6 +302,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const [tab, setTab] = useState('Actions');
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(turnLayout ? TURN_TABS : TABS, tab, setTab, { swipe: !turnLayout });
   const [picker, setPicker] = useState(null);
+  const showArt = useArtViewer();
   useEffect(() => {
     if (turnLayout) return undefined;
     const t = setTimeout(() => maybeStartTutorial('creature-play'), 400);
@@ -443,6 +447,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
       {top}
       {turnLayout ? (
         <div className={styles.turnHead}>
+          <Token art={group.art} size={56} side={sideOf(state, group)} onClick={group.art?.src ? () => showArt(raw, { img: group.img, name: who }) : null} label={`View ${who}`} />
           <div className={styles.turnTitle}>
             <span className={styles.turnName}>
               <span>{who}<SourceTag className={styles.turnSource} source={stats.source} /></span>

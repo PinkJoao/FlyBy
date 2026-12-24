@@ -7,11 +7,12 @@
 //
 // FUNÇÕES
 //   createHost({ secret, base, passes, trays, adventure, onChange, onSeat, onPasses, onTrays, onSay, deps }): a sessão. `onSay(id, msg)`
-//     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray).
+//     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray). `onFace(hello, src)`: o retrato de um deles.
 //     open(): começa a escutar. view(): { asks, seats, net }.
 //     accept(id), refuse(id): a resposta do mestre a um pedido.
 //     showCode(), readAnswer(code): a entrada pelos dois códigos, sem o serviço.
 //     table(fn): a mesa de cada jogador (`fn(characterId)` devolve a mensagem), mandada a quem mudou e a quem volta.
+//     faces({ chave: src }): os retratos de quem está na mesa; cada um vai uma vez a cada jogador, e de novo a quem volta (null apaga).
 //     show({ id, src }): uma imagem a todos (session/picture), e a quem voltar depois; false se ela não pode ir.
 //     say(id, msg): uma mensagem numerada a um jogador; espera na caixa se ele está fora. pending(id): quantas ele não confirmou.
 //     stop(): larga tudo sem avisar ninguém, para outra aba assumir.
@@ -19,7 +20,7 @@
 //   endedMark(id): onde fica essa marca na sala.
 //   Por dentro: linkFor(seat), moved(seat, link), heard(seat, link, raw), sit(hello, link), admit(ask), onAsk(id, text), free(seat),
 //     trayOf(id), a caixa de um jogador; tell(seat), a mesa dele, se mudou; greet(seat, link), o que se diz a cada ligação que abre;
-//     paint(seat), a imagem de agora.
+//     paint(seat), a imagem de agora; face(seat), os retratos que ele ainda não tem.
 //
 // DECISÕES E ARMADILHAS
 //   - Um pedido "de novo" (`again`) vem de quem ainda tenta a ligação antiga: ele espera enquanto ela estiver boa deste lado,
@@ -49,9 +50,9 @@ export const endedMark = (id) => id;
  * O lado do mestre.
  * @param {{ secret: string, base: string|null, passes?: Record<string, string>, trays?: Record<string, object>, adventure: () => string,
  *   onChange?: () => void, onSeat?: (hello: object) => void, onPasses?: (passes: object) => void, onTrays?: (trays: object) => void,
- *   onSay?: (characterId: string, msg: object) => void, deps?: object }} opts
+ *   onSay?: (characterId: string, msg: object) => void, onFace?: (hello: object, src: string|null) => void, deps?: object }} opts
  */
-export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, onTrays = () => {}, onSay = () => {}, deps = {} }) {
+export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, onTrays = () => {}, onSay = () => {}, onFace = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   const asks = new Map();
   const seats = new Map();
@@ -66,6 +67,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
   let done = false;
   let tableOf = null;
   let pieces = [];
+  let faces = {};
 
   const trayOf = (id) => {
     if (!trays.has(id)) {
@@ -91,12 +93,20 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     if (msg && said !== seat.told && seat.link?.send(msg)) seat.told = said;
   };
 
+  const face = (seat) => {
+    for (const [key, src] of Object.entries(faces)) {
+      if (seat.faced[key] !== src && seat.link?.send({ t: 'face', key, src })) seat.faced[key] = src;
+    }
+  };
+
   const paint = (seat) => pieces.every((m) => seat.link?.send(m));
 
   const greet = (seat, link) => {
     link.send({ t: 'welcome', adventure: adventure(), pass: kept[seat.hello.id], secret: base ? secret : null });
     seat.told = null;
+    seat.faced = {};
     tell(seat);
+    face(seat);
     trayOf(seat.hello.id).resend();
     paint(seat);
   };
@@ -126,6 +136,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     if (before && before !== seat) free(before);
     seat.hello = hello;
     seat.vitals ??= before?.vitals ?? null;
+    seat.face ??= before?.face ?? null;
     seats.set(hello.id, seat);
     if (!kept[hello.id]) {
       kept[hello.id] = newSecret();
@@ -145,6 +156,11 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     }
     if (msg?.t === 'vitals') {
       seat.vitals = msg.vitals;
+      onChange();
+    }
+    if (msg?.t === 'face' && seat.hello && seat.face !== msg.src) {
+      seat.face = msg.src;
+      onFace(seat.hello, msg.src);
       onChange();
     }
     if (msg?.t === 'bye' && seat.hello) {
@@ -170,7 +186,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
   const admit = async (ask) => {
     const before = seats.get(ask.hello.id);
     if (before) before.waiting = null;
-    const seat = { hello: null, vitals: null, state: 'linking', seen: null, joined: false, waiting: null };
+    const seat = { hello: null, vitals: null, face: null, faced: {}, state: 'linking', seen: null, joined: false, waiting: null };
     try {
       const code = await linkFor(seat).join(ask.code);
       if (done) {
@@ -253,18 +269,22 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     },
     showCode() {
       if (codeSeat) free(codeSeat);
-      codeSeat = { hello: null, vitals: null, state: 'linking', seen: null, joined: false, waiting: null };
+      codeSeat = { hello: null, vitals: null, face: null, faced: {}, state: 'linking', seen: null, joined: false, waiting: null };
       return linkFor(codeSeat).invite();
     },
     readAnswer: (code) => codeSeat.link.accept(code),
     view: () => ({
       asks: [...asks.values()].map(({ id, hello }) => ({ id, hello })),
-      seats: Object.fromEntries([...seats].map(([id, { hello, vitals, state, seen }]) => [id, { hello, vitals, state, seen }])),
+      seats: Object.fromEntries([...seats].map(([id, { hello, vitals, face: src, state, seen }]) => [id, { hello, vitals, face: src, state, seen }])),
       net,
     }),
     table(fn) {
       tableOf = fn;
       for (const seat of seats.values()) tell(seat);
+    },
+    faces(next) {
+      faces = { ...faces, ...next };
+      for (const seat of seats.values()) if (seat.state === 'connected') face(seat);
     },
     show(picture) {
       pieces = cutPicture(picture);

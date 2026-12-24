@@ -110,19 +110,20 @@ async function settle(ms = 0) {
 }
 
 async function table(w, { secret = newSecret(), passes = {}, trays = {}, base = 'x' } = {}) {
-  const t = { secret, passes, trays, seated: [], said: [] };
+  const t = { secret, passes, trays, seated: [], said: [], faces: [] };
   t.host = createHost({
     secret, base, passes, trays, adventure: () => 'The Drowned Mine', onSeat: (h) => t.seated.push(h.name), onPasses: (p) => { t.passes = p; }, deps: w.make,
     onTrays: (x) => { t.trays = JSON.parse(JSON.stringify(x)); },
     onSay: (id, m) => t.said.push([id, m]),
+    onFace: (h, src) => t.faces.push([h.name, src]),
   });
   await t.host.open();
   return t;
 }
 
 function player(w, { secret, pass = null, tray = null, base = 'x' }) {
-  const p = { welcome: null, table: null, tray };
-  p.guest = createGuest({ secret, base, pass, tray, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, onTable: (x) => { p.table = x; }, onTray: (x) => { p.tray = JSON.parse(JSON.stringify(x)); }, deps: w.make });
+  const p = { welcome: null, table: null, tray, faces: [] };
+  p.guest = createGuest({ secret, base, pass, tray, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, onTable: (x) => { p.table = x; }, onFace: (key, src) => p.faces.push([key, src]), onTray: (x) => { p.tray = JSON.parse(JSON.stringify(x)); }, deps: w.make });
   p.status = () => p.guest.view().status;
   return p;
 }
@@ -333,6 +334,23 @@ describe('a sessão', () => {
     expect(p.table).toBe(null);
     w.heal();
     expect(p.table).toMatchObject({ round: 2 });
+  });
+
+  it('cada retrato vai uma vez, volta a quem religa, e só uma imagem pequena vale', async () => {
+    const img = (x) => `data:image/webp;base64,${x}`;
+    const w = world();
+    const { t, p } = await seated(w);
+    p.guest.setFace(img('AAAA'));
+    p.guest.setFace(img('AAAA'));
+    expect(t.faces).toEqual([['Brunhilde', img('AAAA')]]);
+    t.host.faces({ 'm:Ogre|XMM': img('BBBB'), 'n:1': null });
+    t.host.faces({ 'm:Ogre|XMM': img('BBBB'), 'n:2': 'https://example.com/a.webp' });
+    expect(p.faces).toEqual([['m:Ogre|XMM', img('BBBB')], ['n:1', null]]);
+    p.faces = [];
+    w.cut();
+    w.heal();
+    expect(p.faces).toEqual([['m:Ogre|XMM', img('BBBB')], ['n:1', null]]);
+    expect(t.faces).toHaveLength(1);
   });
 
   it('o que o jogador faz com a ligação caída chega uma vez, mesmo recarregando os dois lados', async () => {

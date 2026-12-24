@@ -12,10 +12,10 @@
 //       mandaram e a cena ainda não tratou ({ id, from, msg }); `acts`, o que eles fizeram e o mestre ainda não
 //       aplicou ({ from, act, fight }, engine/sessionAct), que cai com o fim do combate; `checks`, o teste pedido a cada personagem
 //       pela janela aberta ({ ask, total }), só na memória.
-//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said, picture, feed } ou null: `table` é a mesa
+//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said, picture, feed, faces } ou null: `table` é a mesa
 //       (engine/sessionTable); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
 //       vez já mandados, até a mesa responder; `said`, o último resultado que o mestre mandou; `picture`, a
-//       imagem que ele mostra ({ id, src, seen }), só na memória.
+//       imagem que ele mostra ({ id, src, seen }), e `faces`, os retratos da mesa pelo `face` da linha, só na memória.
 //     Os dois têm `feed`, as últimas rolagens da mesa (engine/sessionFeed), só na memória.
 //   useSeats(): os jogadores ligados, por personagem.
 //   Mestre: startHost(adventureId), endHost(), acceptAsk(id), refuseAsk(id), hostCode(), readAnswer(code).
@@ -30,7 +30,7 @@
 //     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative' ou { concentration: dc }), ou null.
 //     setAsk(id, patch): um pedido do mestre à ficha (engine/sessionAsk): `go`, `back` e `done` dizem em que pé está; sem `patch`, some.
 //     sawPicture(): o jogador já viu a imagem.
-//   Do mestre também: showPicture(src): uma imagem na tela de todos (session/picture).
+//   Do mestre também: showFaces(faces): os retratos da mesa. showPicture(src): uma imagem na tela de todos (session/picture).
 //   shareRoll(event, { gone, characterId }): uma rolagem para a mesa, do mestre (sem `characterId`) ou da ficha; spreadRoll(roll, from): por dentro, a todos.
 //   Os dois: sendAsks(sent), takeBackAsks(sent): o que o histórico da cena manda à ficha dos jogadores, e o que desfaz.
 //   resumeSession({ asHost }): retoma o que estava aberto antes de a página recarregar. rejoin(secret): volta à sessão deste convite,
@@ -40,10 +40,10 @@
 //     setHost(patch), setGuest(patch): o que as telas veem. tellTable(): manda a mesa. setCalls(calls): os pedidos de iniciativa.
 //     setActs(change): o que os jogadores fizeram. setAsks(change): os pedidos do mestre. hearAsk(msg): o que ele mandou. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
 //     openHost(saved), openGuest(character, saved): abrem um lado. resumeGuest(saved): o do jogador, de novo.
-//     seatPlayer(adventureId, hello): o jogador aceito no grupo.
+//     seatPlayer(adventureId, hello): o jogador aceito no grupo. keepFace(adventureId, hello, img): o retrato dele, junto.
 //
 // DECISÕES E ARMADILHAS
-//   - Os sinais dos jogadores ficam só na memória: do jogador a aventura guarda o nome, o nível e qual personagem é (DDL-0364).
+//   - Os sinais dos jogadores ficam só na memória: do jogador a aventura guarda o nome, o nível, qual personagem é (DDL-0364) e a miniatura do retrato (DDL-0450).
 //   - A sessão guardada vale 12 h depois da última coisa gravada: depois disso o convite antigo não abre mais nada.
 //   - A cena que a mesa acompanha é a aberta em jogo; espiar outra durante um combate não a troca.
 //   - O que o jogador manda espera em `inbox`, guardado: chega com o mestre em qualquer página, e só a cena sabe tratar.
@@ -61,6 +61,7 @@ import { mergeAct, unact } from '../engine/sessionAct';
 import { tableFor, yourTurn } from '../engine/sessionTable';
 import { createPlayer } from '../schema/adventure';
 import { createGuest } from '../session/guest';
+import { smallFace } from '../session/face';
 import { createHost } from '../session/host';
 import { mailboxBase } from '../session/mailbox';
 import { joinLink, newSecret } from '../session/room';
@@ -168,6 +169,18 @@ async function seatPlayer(adventureId, hello) {
   await store.save({ ...adventure, party });
 }
 
+/** Guarda no grupo o retrato que a ficha de um jogador mandou. */
+async function keepFace(adventureId, hello, img) {
+  const store = useAdventureStore.getState();
+  if (!store.loaded) await store.load();
+  const adventure = useAdventureStore.getState().getById(adventureId);
+  const known = adventure && matchPlayer(adventure.party, hello);
+  if (known && (known.img ?? null) !== img) await store.save({ ...adventure, party: adventure.party.map((p) => (p === known ? { ...p, img } : p)) });
+}
+
+/** Os retratos de quem está na mesa, para os jogadores. */
+export const showFaces = (faces) => host?.faces(faces);
+
 /** Manda a mesa a todos os jogadores. */
 const tellTable = () => host?.table((id) => tableFor(table, id, useSessionStore.getState().host?.calls[id] === 'asked'));
 
@@ -182,6 +195,7 @@ async function openHost({ adventureId, secret, passes, trays = {}, scene = null,
     adventure: () => useAdventureStore.getState().getById(adventureId)?.name || 'Untitled adventure',
     onChange: () => host === h && useSessionStore.setState((s) => ({ host: { ...s.host, ...h.view() } })),
     onSeat: (hello) => { seatPlayer(adventureId, hello); },
+    onFace: (hello, src) => { keepFace(adventureId, hello, src); },
     onPasses: (next) => host === h && keepHost({ passes: next }),
     onTrays: (next) => host === h && keepHost({ trays: next }),
     onSay: (from, msg) => {
@@ -314,6 +328,7 @@ function openGuest(character, { secret, pass, adventure = '', tray = null, seen 
     onTable: (next) => guest === g && setGuest({ table: next, ...(next.call ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) }),
     onSay: (msg) => guest === g && hearAsk(msg),
     onTray: (box) => guest === g && keepGuest({ tray: box }),
+    onFace: (key, src) => guest === g && useSessionStore.setState((s) => (s.guest ? { guest: { ...s.guest, faces: { ...s.guest.faces, [key]: src } } } : s)),
     onPicture: (picture) => {
       if (guest !== g || useSessionStore.getState().guest?.picture?.id === picture.id) return;
       setGuest({ picture: { ...picture, seen: guestKept.saw === picture.id } });
@@ -335,8 +350,9 @@ function openGuest(character, { secret, pass, adventure = '', tray = null, seen 
     },
   });
   guest = g;
+  smallFace(character.meta?.portrait).then((src) => guest === g && src && g.setFace(src));
   guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, saw, welcomed: !!pass };
-  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, asks, feed: [], ...g.view() } });
+  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, asks, feed: [], faces: {}, ...g.view() } });
   return g;
 }
 

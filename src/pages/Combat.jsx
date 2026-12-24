@@ -84,6 +84,8 @@ import Chip from '../components/common/Chip';
 import Icon from '../components/common/Icon';
 import PreviewLayer from '../components/common/PreviewLayer';
 import Tag from '../components/common/Tag';
+import Token from '../components/common/Token';
+import { showImageViewer } from '../store/imageViewerStore';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import CombatSection from '../components/adventures/CombatSection';
@@ -131,6 +133,7 @@ function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) 
         <button type="button" className={styles.ini} onClick={() => actions.openPlayer(unit)} title="Change the initiative" aria-label={`Initiative ${state.initiative[unit.id] ?? 'not set'}: change`}>
           {state.initiative[unit.id] ?? '-'}
         </button>
+        <Token art={unit.art} size={48} side="ally" onClick={unit.art?.src ? () => showImageViewer([{ src: unit.art.src, alt: unit.name }]) : null} label={`View ${unit.name}`} />
         <h2 className={styles.playerName}>{unit.name}</h2>
         <Tag>Player</Tag>
         {badge}

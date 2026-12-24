@@ -12,7 +12,7 @@
 //   - Monsters: os monstros que o mestre separou antes de pôr nas cenas.
 //
 // FUNÇÕES
-//   ScenesTab({ adventureId }), WorldTab({ adventure, update, saveNow }),
+//   ScenesTab({ adventure }), WorldTab({ adventure, update, saveNow }),
 //   PartyTab({ adventure, update }), NpcsTab({ adventureId }),
 //   MonstersTab({ adventure, saveNow }): as abas.
 //   useModePrefix(): '/play' ou '' para os links de cena e criatura, pelo último modo do mestre.
@@ -45,21 +45,24 @@ import ImageCarousel from '../common/ImageCarousel';
 import MenuButton from '../common/MenuButton';
 import Stepper from '../common/Stepper';
 import Tag from '../common/Tag';
+import Token from '../common/Token';
 import { AutoTextarea } from '../common/RoleplayField';
 import { buttonClass } from '../common/buttonClass';
 import { ask, confirm } from '../common/dialog';
 import { fileToPortrait } from '../common/imageFile';
 import { showImageSource } from '../common/imageSourceDialog';
 import { portraitFromText } from '../common/portraitChoice';
+import ContinueCard from './ContinueCard';
+import { shortDay } from './shortDay';
 import PartySession from '../session/PartySession';
 import SeatLine from '../session/SeatLine';
 import useSessionStore from '../../store/sessionStore';
 import SelectorPanel from '../../selector/SelectorPanel';
-import creatureEntity from '../../selector/entities/creature';
+import creatureEntity, { creatureArt, pickCreature } from '../../selector/entities/creature';
 import useBestiary from '../../hooks/useBestiary';
 import useListMotion from '../../hooks/useListMotion';
 import { useData } from '../../data/dataContext';
-import { listNpcs, listScenes, removeNpc, removeScene, saveNpc, saveScene } from '../../data/adventureRepo';
+import { listNpcs, listScenes, playedScenes, removeNpc, removeScene, saveNpc, saveScene } from '../../data/adventureRepo';
 import { blankNpcBlock, createNpc, createPlayer, createScene } from '../../schema/adventure';
 import { isEmptyPatch } from '../../engine/creaturePatch';
 import useSettingsStore from '../../store/settingsStore';
@@ -89,14 +92,15 @@ function useModePrefix() {
 }
 
 /** As cenas da aventura, em ordem. */
-export function ScenesTab({ adventureId }) {
+export function ScenesTab({ adventure }) {
+  const adventureId = adventure.id;
   const prefix = useModePrefix();
   const navigate = useNavigate();
-  const [scenes, setScenes] = useState(null);
+  const [{ scenes, played }, setRead] = useState({ scenes: null, played: {} });
   const wait = useWaiting(!scenes);
   const listRef = useRef(null);
   useListMotion(listRef);
-  const reload = useCallback(() => listScenes(adventureId).then(setScenes), [adventureId]);
+  const reload = useCallback(() => Promise.all([listScenes(adventureId), playedScenes(adventureId)]).then(([list, dates]) => setRead({ scenes: list, played: dates })), [adventureId]);
   useEffect(() => {
     reload();
   }, [reload]);
@@ -140,10 +144,13 @@ export function ScenesTab({ adventureId }) {
     reload();
   };
 
-  const next = scenes.find((s) => !s.played);
+  const done = (s) => s.played || !!played[s.id];
+  const last = scenes.reduce((a, s) => (played[s.id] && !(played[a?.id]?.at > played[s.id].at) ? s : a), null);
+  const next = scenes.slice(scenes.indexOf(last) + 1).find((s) => !done(s)) ?? scenes.find((s) => !done(s));
 
   return (
     <div className={styles.stack}>
+      <ContinueCard adventures={[adventure]} />
       {scenes.length === 0 && (
         <p className={styles.muted}>No scenes yet. A scene is a place, a moment or an encounter.</p>
       )}
@@ -152,12 +159,12 @@ export function ScenesTab({ adventureId }) {
           const line = (s.setting || '').trim().split(/\r?\n/)[0];
           const isNext = s === next;
           return (
-            <li key={s.id} data-motion-key={s.id} className={`${roster.card} ${s.played ? styles.played : ''} ${isNext ? styles.next : ''}`}>
+            <li key={s.id} data-motion-key={s.id} className={`${roster.card} ${done(s) && s !== last ? styles.played : ''} ${isNext ? styles.next : ''}`}>
               <button type="button" className={roster.cardMain} data-press onClick={() => navigate(`/adventure/${adventureId}${prefix}/scene/${s.id}`)}>
                 <span className={roster.info}>
                   <span className={styles.titleRow}>
                     <span className={roster.name}>{i + 1}. {s.name || 'Untitled scene'}</span>
-                    {s.played && <Tag>Played</Tag>}
+                    {s === last ? <Tag tone="accent">Last played</Tag> : done(s) && <Tag>{played[s.id] ? `Played ${shortDay(played[s.id].at)}` : 'Played'}</Tag>}
                     {isNext && <Tag tone="accent">Next</Tag>}
                   </span>
                   <span className={`${roster.sub} ${roster.subPlain}`}>{line || 'No setting written yet'}</span>
@@ -261,6 +268,7 @@ export function PartyTab({ adventure, update }) {
       <ul ref={listRef} className={styles.party}>
         {party.map((p) => (
           <li key={p.id} data-motion-key={p.id} className={styles.player}>
+            <Token art={{ src: p.img, icon: 'portrait' }} size={36} side="ally" />
             <input
               className={styles.input}
               value={p.name}
@@ -283,21 +291,22 @@ export function PartyTab({ adventure, update }) {
   );
 }
 
-/** O bestiário sob demanda, para o seletor de criaturas. */
-function useCreatures() {
+/** O bestiário sob demanda, para o seletor de criaturas e, com alguém na lista (`needed`), os retratos dela. */
+function useCreatures(needed) {
   const { db } = useData();
   const [wanted, setWanted] = useState(false);
-  const bestiary = useBestiary(wanted);
+  const bestiary = useBestiary(wanted || needed);
   const creatureDb = useMemo(() => ({ ...db, bestiary: { monster: bestiary.list ?? [] } }), [db, bestiary.list]);
-  return { bestiary, creatureDb, want: () => setWanted(true) };
+  const artOf = (ref, img = null) => creatureArt(ref ? pickCreature(bestiary.list, ref.name, ref.source) : null, img);
+  return { bestiary, creatureDb, artOf, want: () => setWanted(true) };
 }
 
 /** O card de uma criatura (NPC ou monstro). */
-function CreatureRow({ name, sub, onOpen, menu, motionKey }) {
+function CreatureRow({ art, name, sub, onOpen, menu, motionKey }) {
   return (
     <li className={roster.card} data-motion-key={motionKey}>
       <button type="button" className={roster.cardMain} data-press onClick={onOpen}>
-        <span className={roster.avatar} aria-hidden="true">{(name || '?').charAt(0).toUpperCase()}</span>
+        <Token art={art} size={44} />
         <span className={roster.info}>
           <span className={roster.name}>{name || 'Unnamed'}</span>
           <span className={`${roster.sub} ${roster.subPlain}`}>{sub}</span>
@@ -323,7 +332,7 @@ export function NpcsTab({ adventureId }) {
   const [picking, setPicking] = useState(false);
   const listRef = useRef(null);
   useListMotion(listRef);
-  const { bestiary, creatureDb, want } = useCreatures();
+  const { bestiary, creatureDb, artOf, want } = useCreatures(npcs?.length > 0);
   const reload = useCallback(() => listNpcs(adventureId).then(setNpcs), [adventureId]);
   useEffect(() => {
     reload();
@@ -358,6 +367,7 @@ export function NpcsTab({ adventureId }) {
           <CreatureRow
             key={n.id}
             motionKey={n.id}
+            art={n.block ? creatureArt(n.block, n.img) : artOf(n.creature, n.img)}
             name={n.name}
             sub={n.creature ? `${n.creature.name} · ${n.creature.source}${isEmptyPatch(n.patch) ? '' : ' · edited'}` : n.block ? `Custom stat block${isEmptyPatch(n.patch) ? '' : ' · edited'}` : 'No stat block'}
             onOpen={() => navigate(`/adventure/${adventureId}${prefix}/creature/npc/${n.id}`)}
@@ -406,14 +416,14 @@ export function MonstersTab({ adventure, saveNow }) {
   useEffect(() => {
     listScenes(adventure.id).then(setScenes);
   }, [adventure.id]);
-  const { bestiary, creatureDb, want } = useCreatures();
+  const { bestiary, creatureDb, artOf, want } = useCreatures(adventure.monsters.length > 0 || scenes.some((sc) => sc.participants.some((p) => p.kind === 'monster')));
   const monsters = adventure.monsters;
   const openPage = (ref) => navigate(`/adventure/${adventure.id}${prefix}/creature/monster/${encodeURIComponent(`${ref.name}|${ref.source}`)}`);
   const keyOf = (m) => `${m.name}|${m.source}`;
   const chosen = new Set(monsters.map(keyOf));
   const remove = async (key) => {
     const m = monsters.find((x) => keyOf(x) === key);
-    if (m?.patch && !(await confirm({ title: 'Remove monster', message: `Remove ${m.name}? Your changes to its stat block go with it.`, confirmLabel: 'Remove', danger: true }))) return;
+    if ((m?.patch || m?.img) && !(await confirm({ title: 'Remove monster', message: `Remove ${m.name}? Your changes to it go with it.`, confirmLabel: 'Remove', danger: true }))) return;
     saveNow({ monsters: monsters.filter((x) => keyOf(x) !== key) });
   };
   const inScenes = new Map();
@@ -436,6 +446,7 @@ export function MonstersTab({ adventure, saveNow }) {
           <CreatureRow
             key={keyOf(m)}
             motionKey={keyOf(m)}
+            art={artOf(m, m.img)}
             name={m.name}
             sub={`${m.source}${m.patch ? ' · edited' : ''}${where(keyOf(m))}`}
             onOpen={() => openPage(m)}
@@ -443,7 +454,7 @@ export function MonstersTab({ adventure, saveNow }) {
           />
         ))}
         {fromScenes.map(([k, v]) => (
-          <CreatureRow key={k} motionKey={k} name={v.ref.name} sub={`${v.ref.source}${where(k)}`} onOpen={() => openPage(v.ref)} />
+          <CreatureRow key={k} motionKey={k} art={artOf(v.ref)} name={v.ref.name} sub={`${v.ref.source}${where(k)}`} onOpen={() => openPage(v.ref)} />
         ))}
       </ul>
       <Button onPage onClick={() => { want(); setPicking(true); }}>

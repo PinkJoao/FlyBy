@@ -196,7 +196,7 @@ export default function Adventure() {
 
       <div ref={tabsRef}>
         <div key={tab} className={`${styles.panel} ${tabSlide}`}>
-          {tab === 'Scenes' && <ScenesTab adventureId={id} />}
+          {tab === 'Scenes' && <ScenesTab adventure={adventure} />}
           {tab === 'World' && <WorldTab adventure={adventure} update={update} saveNow={saveNow} />}
           {tab === 'Party' && <PartyTab adventure={adventure} update={update} />}
           {tab === 'NPCs' && <NpcsTab adventureId={id} />}

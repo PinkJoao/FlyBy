@@ -11,8 +11,8 @@
 //   pelo Chrome (installHint, DDL-0095).
 //
 // FUNÇÕES
-//   Home(): a página. Por dentro: startNew, createNew, openSettings (o submenu), switchSide (o lado) e as
-//     ações por card (abrir, jogar, duplicar,
+//   Home(): a página. Por dentro: startNew, createNew, openSettings (o submenu), switchSide (o lado), open (a ficha ou o guia) e as
+//     ações por card (jogar, duplicar,
 //     exportar Foundry e PDF, apagar).
 //
 // DECISÕES E ARMADILHAS
@@ -31,6 +31,8 @@
 //     (o martelo) e Play (o play), DDL-0309; a atribuição fica presa ao pé da página.
 //   - Duplicar, apagar e ordenar movem só os cards que mudam (useListMotion, DDL-0432); buscar e trocar de vista trocam a
 //     lista de uma vez.
+//   - Abrir pelo card leva o retrato e o nome (`data-travel`) até o topo da ficha, e voltar os traz (usePageTravel, DDL-0433):
+//     por isso o `state: TRAVEL` na navegação.
 //   - Criar respeita a Character Guidance: 'ask' pergunta, com "remember my
 //     answer". O guiado vai para a rota do wizard, marca `meta.creating` e usa
 //     Standard Array; "just the sheet" grava `guided: false`.
@@ -81,6 +83,7 @@ import { useSwipeNav } from '../hooks/useSwipeNav';
 import PageLoading from '../components/common/PageLoading';
 import useWaiting from '../hooks/useWaiting';
 import useListMotion from '../hooks/useListMotion';
+import { TRAVEL } from '../hooks/usePageTravel';
 import { foundryProblem } from '../problems';
 import { withWaiting } from '../components/common/waiting';
 import { portraitIcon } from '../components/common/portraitIcon';
@@ -248,6 +251,9 @@ export default function Home() {
     />
   );
 
+  /** Abre a ficha a partir do card (ou o guia, enquanto a criação não termina). */
+  const open = (c) => (c.meta?.creating ? navigate(`/build/${c.id}/wizard`) : navigate(`/build/${c.id}`, { state: TRAVEL }));
+
   const renderCard = (c) => {
     const summary = classNames(c);
     return (
@@ -256,17 +262,17 @@ export default function Home() {
           type="button"
           className={styles.cardMain}
           data-press
-          onClick={() => navigate(c.meta?.creating ? `/build/${c.id}/wizard` : `/build/${c.id}`)}
+          onClick={() => open(c)}
         >
           {c.meta.portrait ? (
-            <img className={styles.avatarImg} src={c.meta.portrait} alt="" aria-hidden="true" />
+            <img className={styles.avatarImg} src={c.meta.portrait} alt="" aria-hidden="true" data-travel="portrait" />
           ) : (
-            <span className={styles.avatar} aria-hidden="true">
+            <span className={styles.avatar} aria-hidden="true" data-travel="portrait">
               <Icon name={portraitIcon(c)} />
             </span>
           )}
           <span className={styles.info}>
-            <span className={styles.name}>{c.meta.name || 'Unnamed'}</span>
+            <span className={styles.name} data-travel="name">{c.meta.name || 'Unnamed'}</span>
             <span className={styles.sub}>
               Level {totalLevel(c)}
               {summary ? ` · ${summary}` : ''}
@@ -274,11 +280,11 @@ export default function Home() {
           </span>
         </button>
         <div className={styles.cardActions}>
-          <Button icon size="sm" title="Build" aria-label={`Build ${c.meta.name || 'character'}`} onClick={() => navigate(c.meta?.creating ? `/build/${c.id}/wizard` : `/build/${c.id}`)}>
+          <Button icon size="sm" title="Build" aria-label={`Build ${c.meta.name || 'character'}`} onClick={() => open(c)}>
             <Icon name="build" />
           </Button>
           {!c.meta?.creating && (
-            <Button icon size="sm" title="Play" aria-label={`Play ${c.meta.name || 'character'}`} onClick={() => navigate(`/play/${c.id}`)}>
+            <Button icon size="sm" title="Play" aria-label={`Play ${c.meta.name || 'character'}`} onClick={() => navigate(`/play/${c.id}`, { state: TRAVEL })}>
               <Icon name="play" />
             </Button>
           )}

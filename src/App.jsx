@@ -18,10 +18,12 @@
 //
 // FUNÇÕES
 //   App(): o componente raiz.
+//   Pages(): as rotas, com o endereço que o usePageTravel manda mostrar (o retrato que viaja do card à ficha, DDL-0433).
 // -----------------------------------------------------------------------------
 
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import useDataEngine from './hooks/useDataEngine';
+import usePageTravel from './hooks/usePageTravel';
 import DataProvider from './data/DataProvider';
 import BootHold from './components/common/BootHold';
 import UpdatingScreen from './components/common/UpdatingScreen';
@@ -43,6 +45,30 @@ import Combat from './pages/Combat';
 import SessionTest from './pages/SessionTest';
 import styles from './App.module.css';
 
+/** As rotas, com o endereço que a tela mostra agora. */
+function Pages() {
+  const location = usePageTravel(useLocation());
+  return (
+    <Routes location={location}>
+      <Route path="/" element={<Home />} />
+      <Route path="/build/:id" element={<Character />} />
+      <Route path="/build/:id/wizard" element={<WizardPage />} />
+      <Route path="/play/:id" element={<Character />} />
+      <Route path="/about" element={<About />} />
+      <Route path="/adventure/:id" element={<Adventure />} />
+      <Route path="/adventure/:id/play" element={<Adventure />} />
+      <Route path="/adventure/:id/scene/:sid" element={<Scene />} />
+      <Route path="/adventure/:id/play/scene/:sid" element={<Scene />} />
+      <Route path="/adventure/:id/creature/:kind/:ref" element={<Creature />} />
+      <Route path="/adventure/:id/play/creature/:kind/:ref" element={<Creature />} />
+      <Route path="/adventure/:id/play/scene/:sid/c/:gid" element={<Creature />} />
+      <Route path="/adventure/:id/play/scene/:sid/combat" element={<Combat />} />
+      <Route path="/session-test" element={<SessionTest />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
 export default function App() {
   const { status, db, progress, stale, retry, forceCacheUpdate, source, missing, pending, changeSource, dismissLink } = useDataEngine();
 
@@ -59,23 +85,7 @@ export default function App() {
     <DataProvider value={{ db, stale, forceCacheUpdate, source, missing, changeSource }}>
       <div className={styles.app}>
         <main className={styles.main}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/build/:id" element={<Character />} />
-            <Route path="/build/:id/wizard" element={<WizardPage />} />
-            <Route path="/play/:id" element={<Character />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/adventure/:id" element={<Adventure />} />
-            <Route path="/adventure/:id/play" element={<Adventure />} />
-            <Route path="/adventure/:id/scene/:sid" element={<Scene />} />
-            <Route path="/adventure/:id/play/scene/:sid" element={<Scene />} />
-            <Route path="/adventure/:id/creature/:kind/:ref" element={<Creature />} />
-            <Route path="/adventure/:id/play/creature/:kind/:ref" element={<Creature />} />
-            <Route path="/adventure/:id/play/scene/:sid/c/:gid" element={<Creature />} />
-            <Route path="/adventure/:id/play/scene/:sid/combat" element={<Combat />} />
-            <Route path="/session-test" element={<SessionTest />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Pages />
         </main>
       </div>
       <GlossaryOverlay />

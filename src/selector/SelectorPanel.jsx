@@ -20,7 +20,6 @@
 //   cardOf(item, entity, db): os dados de card (com a miniatura e as linhas extras,
 //     quando a entity as tem), com cache.
 //   warnOverflow(entity, card, shape): o aviso em dev de peça sem lugar na forma.
-//   imagesReady(roots, ms): espera as imagens visíveis carregarem, até `ms`.
 //   SelectorPanel(props): o painel.
 //
 // DECISÕES E ARMADILHAS
@@ -144,6 +143,7 @@ import { PHONE_QUERY } from '../breakpoints';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { reducedMotion } from '../motion';
+import { imagesReady } from '../components/common/imagesReady';
 import { applyFilters, deriveOptions, cycleOption, facetCounts } from './filterModel';
 import DetailView from '../components/common/DetailView';
 import PreviewShell from '../components/common/PreviewShell';
@@ -182,21 +182,6 @@ function cardOf(item, entity, db) {
     cardCache.set(item, c);
   }
   return c;
-}
-
-/** Espera as imagens visíveis dentro de `roots` terminarem de carregar (ou `ms`, o que vier antes). */
-function imagesReady(roots, ms = 350) {
-  const pending = roots
-    .filter(Boolean)
-    .flatMap((r) => [...r.querySelectorAll('img')])
-    .filter((img) => !img.complete && img.getBoundingClientRect().width > 0)
-    .map((img) => new Promise((res) => {
-      img.loading = 'eager';
-      img.addEventListener('load', res, { once: true });
-      img.addEventListener('error', res, { once: true });
-    }));
-  if (!pending.length) return Promise.resolve();
-  return Promise.race([Promise.all(pending), new Promise((res) => setTimeout(res, ms))]);
 }
 
 const warned = new Set();

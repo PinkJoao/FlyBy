@@ -15,6 +15,7 @@
 // DECISÕES E ARMADILHAS
 //   - O CSS é o da ficha (Builder.module.css): .identity, .portrait, .name, .nameRule, .sub (§6.4: a tela que
 //     parece a ficha usa o CSS da ficha, uma cópia se afasta nos cortes).
+//   - `data-travel`: a imagem e o nome são o destino da viagem do card à ficha (hooks/usePageTravel.js, DDL-0433).
 //   - O nome só de leitura é o mesmo input com `readOnly`, para o tamanho, a fonte e o alinhamento serem iguais.
 // -----------------------------------------------------------------------------
 
@@ -39,6 +40,7 @@ export default function IdentityBlock({
             className={image ? `${styles.portrait} ${styles.portraitFilled}` : styles.portrait}
             title={imageTitle}
             onClick={onImage}
+            data-travel="portrait"
           >
             {image ? <img src={image} alt={imageAlt} /> : <Icon name={icon} />}
           </button>
@@ -48,6 +50,7 @@ export default function IdentityBlock({
       <div className={styles.nameWrap}>
         <input
           className={styles.name}
+          data-travel="name"
           value={name}
           readOnly={!onName}
           onChange={onName ? (e) => onName(e.target.value) : undefined}

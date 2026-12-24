@@ -6,14 +6,18 @@
 //   guarda os sinais que ele manda. Quem já foi aceito e volta com a prova do passe entra sozinho.
 //
 // FUNÇÕES
-//   createHost({ secret, base, passes, adventure, onChange, onSeat, onPasses, deps }): a sessão.
+//   createHost({ secret, base, passes, trays, adventure, onChange, onSeat, onPasses, onTrays, onSay, deps }): a sessão. `onSay(id, msg)`
+//     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray).
 //     open(): começa a escutar. view(): { asks, seats, net }.
 //     accept(id), refuse(id): a resposta do mestre a um pedido.
 //     showCode(), readAnswer(code): a entrada pelos dois códigos, sem o serviço.
+//     table(fn): a mesa de cada jogador (`fn(characterId)` devolve a mensagem), mandada a quem mudou e a quem volta.
+//     say(id, msg): uma mensagem numerada a um jogador; espera na caixa se ele está fora. pending(id): quantas ele não confirmou.
 //     stop(): larga tudo sem avisar ninguém, para outra aba assumir.
 //     end(): avisa os jogadores, fecha as ligações e deixa a sala marcada como encerrada.
 //   endedMark(id): onde fica essa marca na sala.
-//   Por dentro: linkFor(seat), moved(seat, link), heard(seat, link, raw), sit(hello, link), admit(ask), onAsk(id, text), free(seat).
+//   Por dentro: linkFor(seat), moved(seat, link), heard(seat, link, raw), sit(hello, link), admit(ask), onAsk(id, text), free(seat),
+//     trayOf(id), a caixa de um jogador; tell(seat), a mesa dele, se mudou; greet(seat, link), o que se diz a cada ligação que abre.
 //
 // DECISÕES E ARMADILHAS
 //   - Um pedido "de novo" (`again`) vem de quem ainda tenta a ligação antiga: ele espera enquanto ela estiver boa deste lado,
@@ -22,6 +26,7 @@
 //   - Um pedido novo do mesmo personagem toma o lugar do anterior na lista: quem toca "Ask again" não aparece duas vezes.
 //   - O passe e o segredo só vão pela ligação direta. O segredo vai também para quem entrou pelos dois códigos, que assim
 //     pode voltar pelo serviço.
+//   - A caixa numerada é do jogador, não do lugar: o lugar é refeito a cada volta, e a caixa atravessa todas, até ele sair.
 //   - `bye` precisa de um instante para sair antes de a ligação fechar.
 // -----------------------------------------------------------------------------
 
@@ -29,28 +34,65 @@ import { readHello, readMessage } from '../engine/session';
 import { createLink } from './link';
 import { createMailbox } from './mailbox';
 import { newSecret, openRoom, proofOf } from './room';
+import { createTray } from './tray';
 
 const BYE_MS = 400;
+const BEAT_MS = 2000;
 
 /** Onde fica a marca de sessão encerrada: na resposta com o nome da própria sala. */
 export const endedMark = (id) => id;
 
 /**
  * O lado do mestre.
- * @param {{ secret: string, base: string|null, passes?: Record<string, string>, adventure: () => string, onChange?: () => void,
- *   onSeat?: (hello: object) => void, onPasses?: (passes: object) => void, deps?: object }} opts
+ * @param {{ secret: string, base: string|null, passes?: Record<string, string>, trays?: Record<string, object>, adventure: () => string,
+ *   onChange?: () => void, onSeat?: (hello: object) => void, onPasses?: (passes: object) => void, onTrays?: (trays: object) => void,
+ *   onSay?: (characterId: string, msg: object) => void, deps?: object }} opts
  */
-export function createHost({ secret, base, passes = {}, adventure, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, deps = {} }) {
+export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, onTrays = () => {}, onSay = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   const asks = new Map();
   const seats = new Map();
   const kept = { ...passes };
+  const keptTrays = { ...savedTrays };
+  const trays = new Map();
   let room = null;
   let box = null;
   let stop = null;
   let net = null;
   let codeSeat = null;
   let done = false;
+  let tableOf = null;
+
+  const trayOf = (id) => {
+    if (!trays.has(id)) {
+      trays.set(id, createTray({
+        saved: keptTrays[id] ?? null,
+        send: (raw) => seats.get(id)?.link?.send(raw) ?? false,
+        deliver: (raw) => {
+          const msg = readMessage(raw);
+          if (msg) onSay(id, msg);
+        },
+        onSave: (box) => {
+          keptTrays[id] = box;
+          onTrays({ ...keptTrays });
+        },
+      }));
+    }
+    return trays.get(id);
+  };
+
+  const tell = (seat) => {
+    const msg = seat.hello && tableOf?.(seat.hello.id);
+    const said = JSON.stringify(msg);
+    if (msg && said !== seat.told && seat.link?.send(msg)) seat.told = said;
+  };
+
+  const greet = (seat, link) => {
+    link.send({ t: 'welcome', adventure: adventure(), pass: kept[seat.hello.id], secret: base ? secret : null });
+    seat.told = null;
+    tell(seat);
+    trayOf(seat.hello.id).resend();
+  };
 
   const free = (seat) => {
     seat.link?.close();
@@ -67,7 +109,7 @@ export function createHost({ secret, base, passes = {}, adventure, onChange = ()
     }
     if (next === seat.state) return;
     seat.state = next;
-    if (next === 'connected' && seat.hello) link.send({ t: 'welcome', adventure: adventure(), pass: kept[seat.hello.id], secret: base ? secret : null });
+    if (next === 'connected' && seat.hello) greet(seat, link);
     if (next !== 'connected' && seat.waiting) admit(seat.waiting).catch(() => {});
     onChange();
   };
@@ -87,12 +129,12 @@ export function createHost({ secret, base, passes = {}, adventure, onChange = ()
   };
 
   const heard = (seat, link, raw) => {
-    if (seat.link !== link) return;
+    if (seat.link !== link || (seat.hello && trayOf(seat.hello.id).take(raw))) return;
     const msg = readMessage(raw);
     if (msg?.t === 'hello' && !seat.hello) {
       if (codeSeat === seat) codeSeat = null;
       sit(msg.hello, seat);
-      link.send({ t: 'welcome', adventure: adventure(), pass: kept[msg.hello.id], secret: base ? secret : null });
+      greet(seat, link);
     }
     if (msg?.t === 'vitals') {
       seat.vitals = msg.vitals;
@@ -101,7 +143,10 @@ export function createHost({ secret, base, passes = {}, adventure, onChange = ()
     if (msg?.t === 'bye' && seat.hello) {
       seats.delete(seat.hello.id);
       delete kept[seat.hello.id];
+      delete keptTrays[seat.hello.id];
+      trays.delete(seat.hello.id);
       onPasses({ ...kept });
+      onTrays({ ...keptTrays });
       free(seat);
       onChange();
     }
@@ -162,6 +207,10 @@ export function createHost({ secret, base, passes = {}, adventure, onChange = ()
     onChange();
   };
 
+  const timer = setInterval(() => {
+    for (const seat of seats.values()) if (seat.state === 'connected') trayOf(seat.hello.id).beat();
+  }, BEAT_MS);
+
   return {
     async open() {
       if (!base) return;
@@ -206,14 +255,22 @@ export function createHost({ secret, base, passes = {}, adventure, onChange = ()
       seats: Object.fromEntries([...seats].map(([id, { hello, vitals, state, seen }]) => [id, { hello, vitals, state, seen }])),
       net,
     }),
+    table(fn) {
+      tableOf = fn;
+      for (const seat of seats.values()) tell(seat);
+    },
+    say: (id, msg) => trayOf(id).push(msg),
+    pending: (id) => trays.get(id)?.pending() ?? 0,
     stop() {
       done = true;
+      clearInterval(timer);
       stop?.();
       for (const seat of [...seats.values(), ...(codeSeat ? [codeSeat] : [])]) free(seat);
     },
     async end() {
       if (done) return;
       done = true;
+      clearInterval(timer);
       stop?.();
       const open = [...seats.values(), ...(codeSeat ? [codeSeat] : [])];
       for (const seat of open) seat.link?.send({ t: 'bye' });

@@ -92,6 +92,7 @@ import { ask, confirm } from '../components/common/dialog';
 import { d20Show, shouldAnimate, shouldTray, trayShow } from '../dice3d/rollShow';
 import { reducedMotion } from '../motion';
 import useSettingsStore from '../store/settingsStore';
+import { callInitiative, setCall, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
@@ -112,6 +113,7 @@ export function splitKey(attackKey) {
 export default function useSceneActions({ play, cast }) {
   const state = play.state;
   const { db } = useData();
+  const seats = useSeats();
   const [rollShow, setRollShow] = useState(null);
   const [effectPick, setEffectPick] = useState(null);
   const diceAnimation = useSettingsStore((s) => s.diceAnimation);
@@ -129,8 +131,11 @@ export default function useSceneActions({ play, cast }) {
 
   const startCombat = async () => {
     const players = cast.groups.filter((g) => g.kind === 'player');
+    const linked = players.filter((p) => seats[p.characterId]);
     const creatures = cast.groups.filter((g) => g.kind !== 'player' && g.members.length);
-    const res = await askStartCombat({ players: players.map((p) => ({ id: p.id, name: p.name })), creatures: creatures.map((g) => ({ id: g.id, name: g.name })) });
+    callInitiative(linked.map((p) => p.characterId));
+    const res = await askStartCombat({ players: players.map((p) => ({ id: p.id, name: p.name, characterId: linked.includes(p) ? p.characterId : null })), creatures: creatures.map((g) => ({ id: g.id, name: g.name })) });
+    callInitiative(res ? linked.filter((p) => res.players[p.id] == null).map((p) => p.characterId) : []);
     if (!res) return false;
     const marks = Object.fromEntries(cast.groups.filter((g) => g.members.length).map((g) => [g.id, memberView(state, g.members[0], g.max)]));
     play.record(startCombatEvent({ state, groups: cast.groups, bonus: cast.bonus, marks, players: res.players, waiting: res.waiting ?? [] }));
@@ -139,6 +144,7 @@ export default function useSceneActions({ play, cast }) {
 
   /** Um grupo que não está na ordem entra no combate: rola, diz um número ou toma a iniciativa (e o lugar) de outro. */
   const joinCombat = async (group) => {
+    const linked = !!seats[group.characterId];
     const r = await ask({
       title: `${group.name} joins the combat`,
       message: 'Ties go to the higher initiative bonus, then to the order of the cast.',
@@ -147,8 +153,8 @@ export default function useSceneActions({ play, cast }) {
           type: 'select',
           name: 'how',
           label: 'Initiative',
-          default: 'roll',
-          options: [{ label: group.kind === 'player' ? 'Roll a d20' : 'Roll', value: 'roll' }, ...order.map((u) => ({ label: `As ${u.name} (${state.initiative[u.id]})`, value: `same:${u.id}` }))],
+          default: linked ? 'ask' : 'roll',
+          options: [...(linked ? [{ label: 'Ask them to roll on their device', value: 'ask' }] : []), { label: group.kind === 'player' ? 'Roll a d20' : 'Roll', value: 'roll' }, ...order.map((u) => ({ label: `As ${u.name} (${state.initiative[u.id]})`, value: `same:${u.id}` }))],
         },
         { type: 'text', name: 'value', label: 'Or the number they rolled (optional)', placeholder: 'e.g. 14' },
         { type: 'checkbox', name: 'replaces', label: 'Takes the place of that one, which leaves the combat (a new phase)', default: false },
@@ -156,6 +162,10 @@ export default function useSceneActions({ play, cast }) {
       actions: [{ label: 'Cancel', value: false }, { label: 'Join', value: true, tone: 'primary' }],
     });
     if (!r?.action) return;
+    if (r.values.how === 'ask' && !String(r.values.value ?? '').trim()) {
+      setCall(group.characterId, 'asked');
+      return;
+    }
     const sameAs = String(r.values.how).startsWith('same:') ? order.find((u) => u.id === r.values.how.slice(5)) ?? null : null;
     const view = group.kind === 'player' || !group.members.length ? {} : memberView(state, group.members[0], group.max);
     recordRoll(joinCombatEvent({ state, group, bonus: cast.bonus[group.id] ?? 0, view, value: sameAs ? null : r.values.value, sameAs, replaces: !!(sameAs && r.values.replaces) }));
@@ -178,6 +188,7 @@ export default function useSceneActions({ play, cast }) {
   const endCombat = async () => {
     const ok = await confirm({ title: 'End combat', message: 'End the combat? The initiative of everyone is forgotten; hit points and conditions stay.', confirmLabel: 'End combat' });
     if (!ok) return null;
+    callInitiative([]);
     const summary = combatSummary({ doc: play.doc, state, groups: cast.groups });
     play.record(endCombatEvent({ state, summary }));
     return showCombatSummary(summary);

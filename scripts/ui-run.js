@@ -38,7 +38,7 @@ import process from 'node:process';
 
 const MODE = process.argv[2];
 const SETS = {
-  quick: { files: ['u0.spec.js', 'u0-adventure.spec.js', 'u0-session.spec.js', 'u0-join.spec.js', 'u0-motion.spec.js', 'u1-dm.spec.js', 'u2.spec.js', 'u2-riders.spec.js', 'u6-visual.spec.js'], build: false, fuzz: false },
+  quick: { files: ['u0.spec.js', 'u0-adventure.spec.js', 'u0-session.spec.js', 'u0-join.spec.js', 'u0-table.spec.js', 'u0-motion.spec.js', 'u1-dm.spec.js', 'u2.spec.js', 'u2-riders.spec.js', 'u6-visual.spec.js'], build: false, fuzz: false },
   night: { files: [], build: true, fuzz: true },
 };
 
@@ -64,7 +64,7 @@ function fresh() {
 
 /** A U0 e as telas do mestre em cada um dos outros motores. */
 function engines() {
-  const files = ['u0.spec.js', 'u0-adventure.spec.js', 'u0-session.spec.js', 'u0-join.spec.js', 'u0-motion.spec.js', 'u1-dm.spec.js'];
+  const files = ['u0.spec.js', 'u0-adventure.spec.js', 'u0-session.spec.js', 'u0-join.spec.js', 'u0-table.spec.js', 'u0-motion.spec.js', 'u1-dm.spec.js'];
   const codes = ['firefox', 'webkit'].map((name) => {
     const code = run('npx', ['playwright', 'test', '-c', 'testing/ui/playwright.config.js', ...files], { UI_SKIP_BUILD: '1', UI_ENGINE: name });
     console.log(`ui-run engines: ${name} ${code === 0 ? 'ok' : 'com falha'}`);

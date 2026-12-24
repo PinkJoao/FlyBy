@@ -309,6 +309,7 @@ import InventoryTab from '../components/play/InventoryTab';
 import SummonsTab from '../components/play/SummonsTab';
 import useBestiary from '../hooks/useBestiary';
 import useSessionVitals from '../hooks/useSessionVitals';
+import useTableSync from '../hooks/useTableSync';
 import { summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
 import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../engine/resolve';
 import { optionEntries } from '../engine/optionTargets';
@@ -339,6 +340,8 @@ import spellEntity from '../selector/entities/spell';
 import { showFeatureText } from '../components/play/featureText';
 import effectSourceEntity from '../selector/entities/effectSource';
 import { showDetailPopup } from '../components/common/detailPopup';
+import useNoticeStore from '../store/noticeStore';
+import useSessionStore, { sayInitiative, setTodo } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 import { formatBonus } from '../engine/math';
 import { reducedMotion } from '../motion';
@@ -509,6 +512,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   });
   const [toast, setToast] = useState(null);
   const dialogOpen = useDialogStore((s) => s.dialogs.length > 0);
+  const noticed = useNoticeStore((s) => !!s.notice);
   const [rollShow, setRollShow] = useState(null);
   const diceAnimation = useSettingsStore((s) => s.diceAnimation);
   const trackAmmo = useSettingsStore((s) => s.trackAmmo);
@@ -558,6 +562,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     return () => clearTimeout(t);
   }, [formOn]);
   const hp = vitalsOf(state, catalog);
+  const called = useSessionStore((s) => s.guest?.characterId === character.id && !!s.guest.table?.call);
+  const todo = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.todo : null));
+  const session = useTableSync({ characterId: character.id, state: play.state, catalog, record: play.record });
   useSessionVitals(character.id, !!play.state, { hp, ac: effectiveAc(catalog, state), conditions: state.conditions, concentration: state.concentration });
   const hitDice = hitDiceLeft(catalog, state);
 
@@ -1638,13 +1645,22 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
   const startCombat = (quick) =>
     roll(
-      (options) => startCombatEvent({ catalog, options }),
-      { title: 'Initiative', kind: 'd20', parts: testParts(catalog, { type: 'initiative' }), rollData: catalog.rollData, note: 'Starts combat at round 1' },
+      (options) => {
+        const event = startCombatEvent({ catalog, options });
+        sayInitiative(character.id, event.rolls.total);
+        return event;
+      },
+      { title: 'Initiative', kind: 'd20', parts: testParts(catalog, { type: 'initiative' }), rollData: catalog.rollData, note: called ? 'The total goes to the DM' : 'Starts combat at round 1' },
       quick,
       rollEffects(state, catalog, { kind: 'initiative', ability: 'dex' }),
     );
 
-  const rollInitiative = (quick) => (state.combat ? rollTest({ type: 'initiative' }, 'Initiative', quick) : startCombat(quick));
+  const rollInitiative = (quick) => (state.combat && !called ? rollTest({ type: 'initiative' }, 'Initiative', quick) : startCombat(quick));
+  useEffect(() => {
+    if (todo !== 'initiative' || !play.state) return;
+    setTodo(null);
+    startCombat(false);
+  });
 
   /** O Move e o Dash do card de movimento: quantos pés, e quanto sobra. */
   const moveFeet = async (dash, cost = 'action', extraOps = []) => {
@@ -1913,14 +1929,14 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
           </div>
           <div className={`${styles.sideScroll} fade-scroll-top`}>
             <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
-            {state.combat && <CombatDock available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />}
+            {state.combat && <CombatDock available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />}
           </div>
         </div>,
         sideSlot,
       )}
 
       {!wide && state.combat && (
-        <CombatFloat round={state.combat.round} available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />
+        <CombatFloat round={state.combat.round} available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />
       )}
 
       {picker === 'condition' && (
@@ -1976,7 +1992,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       {rollShow?.kind === 'd20' && <D20Overlay key={rollShow.event.id} show={rollShow.show} onDone={closeRoll} />}
       {rollShow?.kind === 'tray' && <DiceTrayOverlay key={rollShow.event.id} show={rollShow.show} onDone={closeRoll} />}
 
-      {toast && !dialogOpen && (
+      {toast && !dialogOpen && !noticed && (
         <button key={toast.id} type="button" className={`${styles.toast} motion-pop`} onClick={() => { setToast(null); if (!wide) openTab('History'); }}>
           <span className={styles.toastLabel}>{toast.label}</span>
           <span className={styles.toastTotal}>{toastNumber(toast)}</span>

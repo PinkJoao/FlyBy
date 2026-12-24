@@ -49,6 +49,7 @@ import IdentityBlock from '../components/builder/IdentityBlock';
 import ScenePlayView from '../components/adventures/ScenePlayView';
 import { getScene, listNpcs, removeScene, saveScene } from '../data/adventureRepo';
 import useMediaQuery from '../hooks/useMediaQuery';
+import useHostScene from '../hooks/useHostScene';
 import useSceneActions from '../hooks/useSceneActions';
 import useSceneCast from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
@@ -119,6 +120,7 @@ export default function Scene() {
   const doc = useScenePlay(sid);
   const cast = useSceneCast(scene ?? null, adventure, npcs);
   const actions = useSceneActions({ play: doc, cast });
+  useHostScene(sid, play ? doc.state : null);
   const wide = useMediaQuery(WIDE_QUERY);
 
   if (!experimental) return <Navigate to="/" replace />;

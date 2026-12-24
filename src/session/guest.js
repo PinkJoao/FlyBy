@@ -6,9 +6,11 @@
 //   sozinha, pede de novo com a prova de que já foi aceito, sem ninguém tocar em nada.
 //
 // FUNÇÕES
-//   createGuest({ secret, base, pass, hello, onChange, onWelcome, deps }): a sessão deste aparelho.
+//   createGuest({ secret, base, pass, tray, hello, onChange, onWelcome, onTable, onSay, onTray, deps }): a sessão deste aparelho.
+//     `onTable(table)` é a mesa a cada mudança; `onSay(msg)`, uma vez cada, o que o mestre manda pela caixa numerada (session/tray).
 //     ask(): pede para entrar (ou de novo). enterByCode(code): a entrada pelos dois códigos; devolve o código da resposta.
-//     publish(vitals): os sinais de agora. leave(): avisa o mestre e sai. stop(): sai sem avisar, para outra aba assumir.
+//     publish(vitals): os sinais de agora. say(msg): uma mensagem numerada ao mestre, que espera na caixa se a ligação caiu.
+//     leave(): avisa o mestre e sai. stop(): sai sem avisar, para outra aba assumir.
 //     gateway(): um endereço da rede, para o pedido da permissão (session/nearby).
 //     view(): { status, unheard, fresh }: `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
 //       (aceito, mas não se acharam), 'offline' (o serviço não respondeu), 'on', 'lost' (caiu, e tenta voltar) ou 'ended';
@@ -29,6 +31,7 @@ import { endedMark } from './host';
 import { createLink } from './link';
 import { createMailbox } from './mailbox';
 import { newSecret, openRoom, proofOf } from './room';
+import { createTray } from './tray';
 
 const BEAT_MS = 2000;
 const PATIENCE = 5;
@@ -37,10 +40,11 @@ const BYE_MS = 400;
 
 /**
  * O lado do jogador.
- * @param {{ secret: string|null, base: string|null, pass?: string|null, hello: object, onChange?: () => void,
- *   onWelcome?: (welcome: { adventure: string, pass: string|null, secret: string|null }) => void, deps?: object }} opts
+ * @param {{ secret: string|null, base: string|null, pass?: string|null, tray?: object|null, hello: object, onChange?: () => void,
+ *   onWelcome?: (welcome: { adventure: string, pass: string|null, secret: string|null }) => void, onTable?: (table: object) => void,
+ *   onSay?: (msg: object) => void, onTray?: (box: object) => void, deps?: object }} opts
  */
-export function createGuest({ secret, base, pass = null, hello, onChange = () => {}, onWelcome = () => {}, deps = {} }) {
+export function createGuest({ secret, base, pass = null, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   let room = null;
   let box = null;
@@ -52,6 +56,15 @@ export function createGuest({ secret, base, pass = null, hello, onChange = () =>
   let unsent = false;
   let beats = 0;
   let done = false;
+  const tray = createTray({
+    saved: savedTray,
+    send: (raw) => link?.send(raw) ?? false,
+    deliver: (raw) => {
+      const msg = readMessage(raw);
+      if (msg) onSay(msg);
+    },
+    onSave: (box) => onTray(box),
+  });
 
   const set = (next) => {
     const shown = joined && ['starting', 'waiting', 'linking', 'failed', 'offline'].includes(next) ? 'lost' : next;
@@ -89,12 +102,14 @@ export function createGuest({ secret, base, pass = null, hello, onChange = () =>
   };
 
   const heard = (from, raw) => {
+    if (from === link && tray.take(raw)) return;
     const msg = readMessage(raw);
     if (msg?.t === 'welcome') {
       pass = msg.pass ?? pass;
       secret = msg.secret ?? secret;
       onWelcome({ adventure: msg.adventure, pass, secret });
     }
+    if (msg?.t === 'table' && (from === link || from === trying?.link)) onTable(msg);
     if (msg?.t === 'bye' && from === link) out('ended');
   };
 
@@ -113,6 +128,7 @@ export function createGuest({ secret, base, pass = null, hello, onChange = () =>
         joined = true;
         l.send({ t: 'hello', hello });
         unsent = !!vitals;
+        tray.resend();
         set('on');
       }
       flush();
@@ -173,6 +189,7 @@ export function createGuest({ secret, base, pass = null, hello, onChange = () =>
 
   const beat = () => {
     flush();
+    if (status === 'on') tray.beat();
     if (!joined || status !== 'lost' || !secret || !base) return;
     beats += 1;
     if (!trying && (beats >= PATIENCE || link?.view().state === 'invite')) request(!!link);
@@ -197,6 +214,7 @@ export function createGuest({ secret, base, pass = null, hello, onChange = () =>
       unsent = true;
       flush();
     },
+    say: (msg) => tray.push(msg),
     gateway: () => (trying?.link ?? link)?.gateway(),
     stop() {
       done = true;

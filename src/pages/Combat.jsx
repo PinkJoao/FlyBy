@@ -99,6 +99,7 @@ import { getScene, listNpcs } from '../data/adventureRepo';
 import { concentrationEvent, eventAbout, eventActors, memberOf, memberView, orderPlaces, slotName, turnEconomy } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { useSwipeNav } from '../hooks/useSwipeNav';
+import useHostScene from '../hooks/useHostScene';
 import useSceneActions from '../hooks/useSceneActions';
 import useSceneCast from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
@@ -201,6 +202,7 @@ export default function Combat() {
   const doc = useScenePlay(sid);
   const cast = useSceneCast(scene ?? null, adventure, npcs);
   const actions = useSceneActions({ play: doc, cast });
+  useHostScene(sid, doc.state);
   const wide = useMediaQuery(WIDE_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
   const state = doc.state;

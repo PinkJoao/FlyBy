@@ -1549,11 +1549,11 @@ export function endCombatEvent({ state, summary = null, now = new Date() }) {
 }
 
 /** A iniciativa de um jogador mudada à mão, durante o combate. */
-export function playerInitiativeEvent({ group, name, value, now = new Date() }) {
+export function playerInitiativeEvent({ group, name, value, by = 'Set by hand', now = new Date() }) {
   return makeEvent('combat', {
     label: `${name}: initiative ${value}`,
     ops: [{ op: 'initiative', group, value: num(value) }],
-    payload: { lines: ['Set by hand'] },
+    payload: { lines: [by] },
   }, now);
 }
 

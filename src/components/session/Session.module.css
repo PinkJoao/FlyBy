@@ -9,7 +9,8 @@
  *   .actions: os botões de um passo. .paste: o campo do código colado, com o botão ao lado.
  *   .status, .dot, .on, .off: o estado da ligação, com o ponto na cor dele.
  *   .panel: o conteúdo da janela do convite. .meta: o texto pequeno e apagado.
- *   .session: a sessão no topo do Party. .strip, .stripText: a faixa no topo da ficha do jogador.
+ *   .session: a sessão no topo do Party. .strip, .stripRow, .stripText: a faixa no topo da ficha do jogador, com a linha
+ *     do estado e a ordem do combate (OrderStrip); .stale: a ordem de antes de a ligação cair.
  *   .ask, .askText, .askName, .askActions: um pedido para entrar. .float: os pedidos por cima de qualquer página.
  *   .picks, .picked: a escolha do personagem. .seat, .seatBar, .seatText, .away: um jogador ligado, e o que não responde.
  *   .log: o que aconteceu, uma linha por vez.
@@ -191,9 +192,21 @@
 }
 
 .strip {
+  flex-direction: column;
+  align-items: stretch;
   flex-wrap: nowrap;
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
+}
+
+.stripRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.stale {
+  opacity: 0.45;
 }
 
 .stripText {

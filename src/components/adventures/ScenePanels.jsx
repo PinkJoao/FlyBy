@@ -36,8 +36,10 @@ import { useDialogClose } from '../common/dialogContext';
 import AmountStepper from '../play/AmountStepper';
 import EconomyButtons from './EconomyButtons';
 import DamageTypePicker from '../play/DamageTypePicker';
+import useSessionStore from '../../store/sessionStore';
 import panel from '../play/PlayPanels.module.css';
 
+const NO_CALLS = {};
 const SAVES = [['none', 'No save'], ['saved', 'Saved'], ['failed', 'Failed']];
 
 /** Os alvos em chips: cada um liga e desliga. */
@@ -55,10 +57,12 @@ function TargetChips({ targets, chosen, onToggle }) {
 
 /**
  * A iniciativa dos jogadores antes do combate.
- * @param {{ players: { id: string, name: string }[] }} props
+ * @param {{ players: { id: string, name: string, characterId?: string|null }[] }} props `characterId` só de quem está ligado
  */
 export function StartCombatPanel({ players, creatures = [] }) {
   const close = useDialogClose();
+  const calls = useSessionStore((s) => s.host?.calls) ?? NO_CALLS;
+  const rolled = (p) => (Number.isFinite(calls[p.characterId]) ? String(calls[p.characterId]) : '');
   const [values, setValues] = useState(() => Object.fromEntries(players.map((p) => [p.id, ''])));
   const [waiting, setWaiting] = useState([]);
   const hold = (id) => setWaiting((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -68,14 +72,15 @@ export function StartCombatPanel({ players, creatures = [] }) {
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        close({ players: Object.fromEntries(Object.entries(values).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])), waiting });
+        close({ players: Object.fromEntries(players.map((p) => [p.id, values[p.id] || rolled(p)]).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])), waiting });
       }}
     >
       <p className={panel.note}>Monsters and NPCs roll their own, one roll per group. Leave a player empty to roll a d20 for them.</p>
       {players.map((p) => (
         <div key={p.id} className={panel.field}>
           <span className={panel.label}>{p.name}</span>
-          <AmountStepper value={values[p.id]} onChange={(v) => set(p.id, v)} label={`${p.name} initiative`} min={null} autoFocus={false} />
+          {p.characterId && <span className={panel.note} role="status">{rolled(p) ? `Rolled ${rolled(p)} on their device.` : 'Asked on their device. If you start first, a d20 stands in until they roll.'}</span>}
+          <AmountStepper value={values[p.id] || rolled(p)} onChange={(v) => set(p.id, v)} label={`${p.name} initiative`} min={null} autoFocus={false} />
         </div>
       ))}
       {!players.length && <p className={panel.note}>No players in the Party tab: only the creatures roll.</p>}

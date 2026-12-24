@@ -3,18 +3,19 @@
 // =============================================================================
 // O QUE FAZ
 //   O que um aparelho diz ao outro na sessão (docs/MULTIPLAYER-PROPOSAL.md §5) e a conferência do que chega: nomes e
-//   números curtos, nunca o texto de um livro. Nesta fase (R1), a apresentação do jogador e os sinais dele.
+//   números curtos, nunca o texto de um livro.
 //
 // FUNÇÕES
 //   PROTOCOL: a versão das mensagens.
 //   helloOf(character): a apresentação: versão, id, nome, nível e classes.
 //   vitalsOf({ hp, ac, conditions, concentration }): os sinais: PV, máximo, temporário, CA, condições e concentração.
-//   readMessage(raw): a mensagem conferida ({ t: 'hello'|'vitals'|'welcome'|'bye', ... }), ou null.
-//   readHello(raw), readVitals(raw): cada uma, conferida, ou null.
+//   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total } e
+//     'endTurn' { fight, round }. Do mestre: 'welcome' e 'table' (engine/sessionTable). Dos dois: 'bye'.
+//   readHello(raw), readVitals(raw), readTable(raw): cada uma, conferida, ou null.
 //   vitalsView(vitals): { current, max, temp, down }, como a barra de PV e a lista de iniciativa leem.
 //   matchPlayer(party, hello): o jogador do grupo que é este personagem, ou null.
 //   describeHello(hello): "Level 5 Paladin".
-//   Por dentro: text(v, max), int(v, lo, hi).
+//   Por dentro: text(v, max), int(v, lo, hi), names(v): uma lista de condições. readRow(raw): um lugar da ordem.
 //
 // DECISÕES E ARMADILHAS
 //   - O que chega vem de fora: tudo é cortado e preso a limites antes de ir para a tela, e o que não se entende é ignorado,
@@ -26,14 +27,19 @@
 import { classNames, totalLevel } from '../schema/character';
 import { CONDITIONS, conditionName } from './playEffects';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 const KEY = /^[\w-]{22}$/;
+const MAX_ROWS = 80;
+const WORDS = ['Unhurt', 'Hurt', 'Bloodied', 'Down'];
 
 /** Um texto curto, sem quebras de linha. */
 const text = (v, max = 80) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /** Um inteiro dentro dos limites, ou null. */
 const int = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : null);
+
+/** Uma lista curta de condições. */
+const names = (v) => (Array.isArray(v) ? v : []).slice(0, 20).map((c) => text(c, 40)).filter(Boolean);
 
 /** A apresentação de um personagem. */
 export function helloOf(character) {
@@ -71,9 +77,33 @@ export function readVitals(raw) {
     max,
     temp: int(raw.temp, 0, 9999) ?? 0,
     ac: int(raw.ac, 0, 99),
-    conditions: (Array.isArray(raw.conditions) ? raw.conditions : []).slice(0, 20).map((c) => text(c, 40)).filter(Boolean),
+    conditions: names(raw.conditions),
     concentration: text(raw.concentration) || null,
   };
+}
+
+/** Um lugar da ordem, conferido, ou null. */
+function readRow(raw) {
+  const key = text(raw?.key, 160);
+  if (!key) return null;
+  const max = int(raw.hp?.max, 1, 9999);
+  const current = int(raw.hp?.current, 0, max ?? 0);
+  return {
+    key,
+    name: text(raw.name, 60) || 'Someone',
+    side: raw.side === 'ally' ? 'ally' : 'other',
+    hp: max == null || current == null ? null : { current, max, temp: int(raw.hp.temp, 0, 9999) ?? 0 },
+    word: WORDS.includes(raw.word) ? raw.word : null,
+    conditions: names(raw.conditions),
+  };
+}
+
+/** A mesa conferida: a ordem, a rodada, a vez e o que se pede a este jogador. */
+export function readTable(raw) {
+  const fight = text(raw.fight, 64) || null;
+  const rows = fight && Array.isArray(raw.rows) ? raw.rows.slice(0, MAX_ROWS).map(readRow).filter(Boolean) : [];
+  const has = (key) => (rows.some((r) => r.key === key) ? key : null);
+  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), init: int(raw.init, -99, 999), call: raw.call === true, rows };
 }
 
 /** Uma mensagem que chegou, conferida, ou null. */
@@ -89,6 +119,14 @@ export function readMessage(raw) {
     }
     case 'welcome':
       return { t: 'welcome', adventure: text(raw.adventure), pass: KEY.test(raw.pass) ? raw.pass : null, secret: KEY.test(raw.secret) ? raw.secret : null };
+    case 'initiative': {
+      const total = int(raw.total, -99, 999);
+      return total == null ? null : { t: 'initiative', total };
+    }
+    case 'endTurn':
+      return { t: 'endTurn', fight: text(raw.fight, 64), round: int(raw.round, 1, 9999) };
+    case 'table':
+      return readTable(raw);
     case 'bye':
       return { t: 'bye' };
     default:

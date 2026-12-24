@@ -9,7 +9,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { describeHello, helloOf, matchPlayer, readHello, readMessage, vitalsOf, vitalsView } from './session';
+import { PROTOCOL, describeHello, helloOf, matchPlayer, readHello, readMessage, vitalsOf, vitalsView } from './session';
 
 const trip = (value) => readMessage(JSON.parse(JSON.stringify(value)));
 const hello = { v: 1, id: 'c1', name: 'Brunhilde', level: 5, classes: 'Paladin' };
@@ -18,7 +18,7 @@ describe('session', () => {
   it('apresenta o personagem com o nível somado e as classes', () => {
     const c = { id: 'c1', meta: { name: 'Brunhilde' }, classes: [{ name: 'Paladin', level: 3 }, { name: 'Bard', level: 2 }] };
     const h = helloOf(c);
-    expect(h).toMatchObject({ v: 1, id: 'c1', name: 'Brunhilde', level: 5 });
+    expect(h).toMatchObject({ v: PROTOCOL, id: 'c1', name: 'Brunhilde', level: 5 });
     expect(readHello(h)).toEqual(h);
     expect(describeHello(hello)).toBe('Level 5 Paladin');
   });

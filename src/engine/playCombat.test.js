@@ -15,7 +15,7 @@ import { describe, it, expect } from 'vitest';
 import { sequenceRng } from './dice';
 import { emptyPlayState, applyOp } from './playState';
 import {
-  roundsOf, costOfActivation, startCombatEvent, nextTurnEvent, endCombatEvent, economyOp, withRounds, movementLeft, moveEvent, dashEvent, resetMoveEvent, readyEvent, readiedReactionEvent,
+  roundsOf, costOfActivation, startCombatEvent, joinFightEvent, nextTurnEvent, endCombatEvent, economyOp, withRounds, movementLeft, moveEvent, dashEvent, resetMoveEvent, readyEvent, readiedReactionEvent,
 } from './playCombat';
 import { effectiveSpeeds } from './playEffects';
 import { castEvent } from './playCast';
@@ -170,5 +170,16 @@ describe('Nose for Trouble (DDL-0275)', () => {
     expect(s.modifiers[0].reduceNext).toBe(6);
     expect(run(s, endCombatEvent({ state: s })).modifiers).toEqual([]);
     expect(run(st(), startCombatEvent({ catalog, rng: seq(10) })).modifiers).toEqual([]);
+  });
+});
+
+describe('no passo do mestre (DDL-0445)', () => {
+  it('entra na rodada em que ele está, e a vez seguinte pula as que o celular perdeu', () => {
+    const s = run(st(), joinFightEvent({ catalog, round: 3, initiative: 14 }));
+    expect(s.combat).toEqual({ round: 3, initiative: 14, used: {} });
+    const busy = { ...s, combat: { ...s.combat, used: { action: true } }, modifiers: [{ id: 'b', label: 'Bless', rounds: 3, startRound: 3 }] };
+    const near = run(busy, nextTurnEvent({ state: busy, round: 5 }));
+    expect([near.combat.round, near.combat.used, near.modifiers.length]).toEqual([5, {}, 1]);
+    expect(run(busy, nextTurnEvent({ state: busy, round: 7 })).modifiers).toEqual([]);
   });
 });

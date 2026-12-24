@@ -109,16 +109,20 @@ async function settle(ms = 0) {
   }
 }
 
-async function table(w, { secret = newSecret(), passes = {}, base = 'x' } = {}) {
-  const t = { secret, passes, seated: [] };
-  t.host = createHost({ secret, base, passes, adventure: () => 'The Drowned Mine', onSeat: (h) => t.seated.push(h.name), onPasses: (p) => { t.passes = p; }, deps: w.make });
+async function table(w, { secret = newSecret(), passes = {}, trays = {}, base = 'x' } = {}) {
+  const t = { secret, passes, trays, seated: [], said: [] };
+  t.host = createHost({
+    secret, base, passes, trays, adventure: () => 'The Drowned Mine', onSeat: (h) => t.seated.push(h.name), onPasses: (p) => { t.passes = p; }, deps: w.make,
+    onTrays: (x) => { t.trays = JSON.parse(JSON.stringify(x)); },
+    onSay: (id, m) => t.said.push([id, m]),
+  });
   await t.host.open();
   return t;
 }
 
-function player(w, { secret, pass = null, base = 'x' }) {
-  const p = { welcome: null };
-  p.guest = createGuest({ secret, base, pass, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, deps: w.make });
+function player(w, { secret, pass = null, tray = null, base = 'x' }) {
+  const p = { welcome: null, table: null, tray };
+  p.guest = createGuest({ secret, base, pass, tray, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, onTable: (x) => { p.table = x; }, onTray: (x) => { p.tray = JSON.parse(JSON.stringify(x)); }, deps: w.make });
   p.status = () => p.guest.view().status;
   return p;
 }
@@ -311,6 +315,43 @@ describe('a sessão', () => {
     await settle();
     expect(p.status()).toBe('linking');
     expect(t.host.view().seats.c1.state).toBe('linking');
+  });
+
+  it('a mesa chega a quem está, a quem volta, e só quando muda', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    const now = { round: 1 };
+    const show = () => t.host.table((id) => ({ t: 'table', fight: 'f', rows: [{ key: 'p:1', name: id }], you: 'p:1', turn: 'p:1', round: now.round }));
+    show();
+    expect(p.table).toMatchObject({ fight: 'f', round: 1, you: 'p:1' });
+    p.table = null;
+    show();
+    expect(p.table).toBe(null);
+    w.cut();
+    now.round = 2;
+    show();
+    expect(p.table).toBe(null);
+    w.heal();
+    expect(p.table).toMatchObject({ round: 2 });
+  });
+
+  it('o que o jogador faz com a ligação caída chega uma vez, mesmo recarregando os dois lados', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    p.guest.say({ t: 'initiative', total: 17 });
+    expect(t.said).toEqual([['c1', { t: 'initiative', total: 17 }]]);
+    w.cut();
+    p.guest.say({ t: 'endTurn', fight: 'f', round: 2 });
+    expect(t.said).toHaveLength(1);
+    w.box.deaf();
+    const back = await table(w, { secret: t.secret, passes: t.passes, trays: t.trays });
+    const again = player(w, { secret: t.secret, pass: p.welcome.pass, tray: p.tray });
+    again.guest.ask();
+    await settle();
+    expect(again.status()).toBe('on');
+    expect(back.said).toEqual([['c1', { t: 'endTurn', fight: 'f', round: 2 }]]);
+    await settle(9000);
+    expect(back.said).toHaveLength(1);
   });
 
   it('pelos dois códigos, sem serviço nenhum', async () => {

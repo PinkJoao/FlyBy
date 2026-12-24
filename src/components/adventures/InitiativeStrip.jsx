@@ -20,12 +20,10 @@
 //     arrastar entre combatentes, um toque na lista e o Next turn levam a faixa junto. Sem `shown`, segue a vez.
 // -----------------------------------------------------------------------------
 
-import { useRef } from 'react';
 import { memberLabel, memberView, orderPlaces } from '../../engine/sceneState';
-import useActiveInView from '../../hooks/useActiveInView';
 import { vitalsView } from '../../engine/session';
 import { useSeats } from '../../store/sessionStore';
-import HpBar from '../common/HpBar';
+import OrderStrip from '../session/OrderStrip';
 import EconomyPips from './EconomyPips';
 import { usedOf } from './economyOf';
 import styles from './ScenePlay.module.css';
@@ -36,39 +34,25 @@ import styles from './ScenePlay.module.css';
  *   shown?: string|null, onPick: (unit: object, member: string|null) => void, tour?: string, hp?: boolean, economy?: object|null }} props
  */
 export default function InitiativeStrip({ order, state, turn, turnMember = null, selected = null, shown = null, onPick, tour, hp = false, economy = null }) {
-  const ref = useRef(null);
   const seats = useSeats();
-  useActiveInView(ref, shown ?? `${turn}|${turnMember ?? ''}`, shown ? '[data-shown="true"]' : undefined);
-  if (!order.length) return null;
-  return (
-    <nav ref={ref} className={styles.strip} aria-label="Initiative order" data-wheel-x data-tour={tour}>
-      {orderPlaces(order).map(({ unit: g, member }) => {
-        const key = `${g.id}|${member ?? ''}`;
-        const vitals = g.kind === 'player' ? seats[g.characterId]?.vitals : null;
-        const v = vitals ? { ...vitalsView(vitals), conditions: vitals.conditions } : member && g.max != null ? memberView(state, member, g.max) : null;
-        const now = g.id === turn && (g.kind === 'player' || member === turnMember || g.members.length <= 1);
-        const name = member && g.members.length > 1 ? memberLabel(g, member) : g.name;
-        return (
-          <button
-            key={key}
-            type="button"
-            className={[styles.stripItem, hp && styles.stripHp, now && styles.stripTurn, key === selected && styles.stripSelected, v?.down && styles.stripDown].filter(Boolean).join(' ')}
-            onClick={() => onPick(g, member)}
-            aria-current={now ? 'true' : undefined}
-            data-active={now ? 'true' : undefined}
-            data-selected={key === selected ? 'true' : undefined}
-            data-shown={key === shown ? 'true' : undefined}
-          >
-            <span className={styles.stripLine}>
-              <span className={styles.stripInit}>{state.initiative[g.id]}</span>
-              <span className={styles.stripName}>{name}</span>
-              {hp && v?.conditions.length > 0 && <span className={styles.stripDot} title="Has a condition" />}
-              {economy && <EconomyPips className={styles.stripEcon} used={usedOf(economy, state, g.kind === 'player' ? g.id : member)} />}
-            </span>
-            {hp && v && <HpBar v={v} className={styles.stripBar} />}
-          </button>
-        );
-      })}
-    </nav>
-  );
+  const items = orderPlaces(order).map(({ unit: g, member }) => {
+    const key = `${g.id}|${member ?? ''}`;
+    const vitals = g.kind === 'player' ? seats[g.characterId]?.vitals : null;
+    const v = vitals ? { ...vitalsView(vitals), conditions: vitals.conditions } : member && g.max != null ? memberView(state, member, g.max) : null;
+    return {
+      key,
+      unit: g,
+      member,
+      v,
+      name: member && g.members.length > 1 ? memberLabel(g, member) : g.name,
+      init: state.initiative[g.id],
+      dot: hp && v?.conditions.length > 0 ? 'Has a condition' : null,
+      now: g.id === turn && (g.kind === 'player' || member === turnMember || g.members.length <= 1),
+      selected: key === selected,
+      shown: key === shown,
+      down: v?.down,
+      extra: economy && <EconomyPips className={styles.stripEcon} used={usedOf(economy, state, g.kind === 'player' ? g.id : member)} />,
+    };
+  });
+  return <OrderStrip items={items} label="Initiative order" tour={tour} bars={hp} onPick={(x) => onPick(x.unit, x.member)} />;
 }

@@ -12,7 +12,7 @@
 //     readPhoto(file): procura o código numa foto.
 //   openCamera(deviceId): a câmera pedida, a que leu da última vez, ou a de trás. focuses(stream): se ela foca sozinha.
 //   lastCamera(), keepCamera(deviceId): a câmera que leu, guardada no aparelho.
-//   focusOn(stream): liga o foco contínuo. backCameras(): as câmeras de trás do aparelho. stop(stream): solta a câmera.
+//   modesOf(stream): os modos de foco que a câmera declara. focusOn(stream): liga o foco contínuo. backCameras(): as câmeras de trás do aparelho. stop(stream): solta a câmera.
 //   problemOf(error): a frase de um erro da câmera.
 //
 // DECISÕES E ARMADILHAS
@@ -21,6 +21,9 @@
 //   - O que a lente diz do foco não diz se ela lê: num Samsung, a de foco automático nunca leu o QR e a de foco fixo leu na
 //     hora, três vezes em três (DDL-0438). Por isso ninguém escolhe pela ficha dela: sem leitura em `SWITCH_MS`, passa
 //     para a outra, e a que leu abre primeiro na próxima. Quem troca à mão fica com a que escolheu.
+//   - A lente de foco fixo foca UMA vez, ao abrir: nas cinco leituras medidas ela leu até 1 s depois de aberta, e nunca depois (DDL-0440).
+//     Aberta antes de a pessoa apontar, fica focada longe. Por isso ela é reaberta a cada `REFOCUS_MS`, até `REFOCUS_TIMES`
+//     vezes antes de passar para a outra; onde há o modo 'single-shot', o foco é refeito sem reabrir.
 //   - O navegador só diz o nome das câmeras depois da permissão.
 //   - Sem pedir tamanho, o navegador entrega 640 x 480, pouco para um QR: o pedido é 1920 x 1080, como preferência.
 //   - Só o meio da imagem é lido e mostrado, ampliado: com o código maior no quadro, a pessoa afasta o celular, e a
@@ -38,6 +41,8 @@ const PART = 0.7;
 const SIDE = 800;
 const PHOTO_SIDES = [1600, 1000, 600];
 const SWITCH_MS = 6000;
+const REFOCUS_MS = 3000;
+const REFOCUS_TIMES = 2;
 const CAMERA_KEY = 'flyby-qr-camera';
 
 /** A frase de um erro da câmera. */
@@ -50,9 +55,12 @@ function problemOf(error) {
 /** Solta a câmera. */
 const stop = (stream) => stream?.getTracks().forEach((t) => t.stop());
 
+/** Os modos de foco que a câmera declara, ou undefined. */
+const modesOf = (stream) => stream.getVideoTracks()[0]?.getCapabilities?.().focusMode;
+
 /** Se a câmera foca sozinha; null quando o navegador não diz. */
 function focuses(stream) {
-  const modes = stream.getVideoTracks()[0]?.getCapabilities?.().focusMode;
+  const modes = modesOf(stream);
   return modes ? modes.includes('continuous') : null;
 }
 
@@ -100,7 +108,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
   const photo = useRef(null);
   const [problem, setProblem] = useState('');
   const [missed, setMissed] = useState(false);
-  const [wanted, setWanted] = useState({ id: null, byHand: false });
+  const [wanted, setWanted] = useState({ id: null, byHand: false, tries: 0 });
   const [cameras, setCameras] = useState({ list: [], used: null });
   const read = useEffectEvent((text) => onRead(text, 'camera'));
   const tell = useEffectEvent((text) => onLog(text));
@@ -110,6 +118,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
     let stream = null;
     let timer = null;
     let switcher = null;
+    let focuser = null;
     let last = null;
     let turn = 0;
     const canvas = document.createElement('canvas');
@@ -132,9 +141,13 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
       const used = media.getVideoTracks()[0].getSettings().deviceId;
       setCameras({ list: list.map((d) => d.deviceId), used });
       const focus = focuses(media);
-      tell(`Camera ${list.findIndex((d) => d.deviceId === used) + 1} of ${list.length}, ${el.videoWidth} x ${el.videoHeight}, focus: ${focus == null ? 'unknown' : focus ? 'automatic' : 'fixed'}`);
+      if (!wanted.tries) tell(`Camera ${list.findIndex((d) => d.deviceId === used) + 1} of ${list.length}, ${el.videoWidth} x ${el.videoHeight}, focus: ${focus == null ? 'unknown' : focus ? 'automatic' : 'fixed'}${modesOf(media)?.length ? ` (${modesOf(media).join(', ')})` : ''}`);
       const other = list[(list.findIndex((d) => d.deviceId === used) + 1) % list.length]?.deviceId;
-      if (!wanted.byHand && other && other !== used) switcher = setTimeout(() => setWanted({ id: other, byHand: false }), SWITCH_MS);
+      const swap = !wanted.byHand && other && other !== used;
+      const single = focus === false && modesOf(media).includes('single-shot');
+      if (single) focuser = setInterval(() => media.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'single-shot' }] }).catch(() => {}), REFOCUS_MS);
+      if (focus === false && !single && (!swap || wanted.tries < REFOCUS_TIMES)) switcher = setTimeout(() => setWanted({ ...wanted, id: used, tries: wanted.tries + 1 }), REFOCUS_MS);
+      else if (swap) switcher = setTimeout(() => setWanted({ id: other, byHand: false, tries: 0 }), SWITCH_MS);
       const look = () => {
         if (!live) return;
         if (el.videoWidth) {
@@ -148,6 +161,8 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
           if (text && text !== last) {
             last = text;
             clearTimeout(switcher);
+            clearInterval(focuser);
+            if (wanted.tries) tell(`Read after focusing again ${wanted.tries} times`);
             keepCamera(used);
             read(text);
           }
@@ -167,6 +182,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
       live = false;
       clearTimeout(timer);
       clearTimeout(switcher);
+      clearInterval(focuser);
       stop(stream);
     };
   }, [wanted]);
@@ -208,7 +224,7 @@ export default function QrScanner({ onRead, onLog = () => {} }) {
         </>
       )}
       <div className={styles.actions}>
-        {!problem && cameras.list.length > 1 && <Button onClick={() => setWanted({ id: next, byHand: true })}>Change camera</Button>}
+        {!problem && cameras.list.length > 1 && <Button onClick={() => setWanted({ id: next, byHand: true, tries: 0 })}>Change camera</Button>}
         <Button onClick={() => photo.current.click()}>Take a photo instead</Button>
         <input
           ref={photo}

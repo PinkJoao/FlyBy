@@ -91,6 +91,7 @@ export function PreviewFrame({
         className={cardCls}
         role={role}
         aria-modal="true"
+        aria-labelledby={shell.titleId}
         ref={ref}
         tabIndex={-1}
         style={{ ...style, '--preview-max': `${maxWidth}px` }}

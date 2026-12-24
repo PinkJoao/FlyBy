@@ -1697,6 +1697,11 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     setTodo(null);
     if (todo === 'initiative') startCombat(false);
     else if (todo.concentration) rollConcentration(todo.concentration);
+    else if (todo.damage) {
+      const e = play.doc.events.find((x) => x.id === todo.damage.id);
+      if (e?.kind === 'use') featureEffectFromHistory(e);
+      else if (e) damageFromHistory(e.payload?.attackKey, { critical: todo.damage.critical || !!e.payload?.critical, level: e.payload?.level ?? null, name: e.payload?.name ?? null });
+    }
   });
 
   /** O Move e o Dash do card de movimento: quantos pés, e quanto sobra. */

@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { actionDraft, logOf } from '../components/adventures/composerDraft';
-import { actOf, actText, damageLines, draftOf, dropAct, healActEvent, mergeAct, readAct, resultText, sentOf, unact } from './sessionAct';
+import { actOf, actText, damageLines, draftOf, dropAct, healActEvent, hitOfAct, mergeAct, readAct, readHit, resultText, sentOf, unact } from './sessionAct';
 import { createSceneDoc, currentSceneState } from './sceneState';
 import { recordEvent } from './playState';
 
@@ -47,6 +47,12 @@ describe('o que o jogador fez', () => {
     expect(sent(use({ attack: { total: 17, natural: 1 } }))).toMatchObject({ kind: 'attack', total: 17, fumble: true });
     expect(actOf(use({ heals: 5 }))).toBeNull();
     expect(actOf(use({}))).toBeNull();
+  });
+
+  it('o resultado do ataque vai com o que a ficha precisa para rolar o dano, e nada do alvo', () => {
+    const hit = readHit(JSON.parse(JSON.stringify(hitOfAct({ id: 'a1', key: 'item:sword', name: 'Longsword', total: 18 }, 'crit', [TARGETS[0]]))));
+    expect(hit).toEqual({ id: 'a1', key: 'item:sword', name: 'Longsword', total: 18, outcome: 'crit', targets: [{ key: 'ogre#1', name: 'Ogre 1' }] });
+    for (const bad of [null, {}, { ...hit, outcome: 'maybe' }, { ...hit, id: '' }]) expect(readHit(bad)).toBeNull();
   });
 
   it('recusa o que não conhece e corta o que passa do limite', () => {

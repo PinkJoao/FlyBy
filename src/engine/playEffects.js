@@ -17,6 +17,7 @@
 //   Registro
 //     conditionList(state): as condições ativas, com as incluídas (Paralyzed
 //       inclui Incapacitated), e o nível da exaustão.
+//     conditionLines(condition, level, levels): o que uma condição faz, uma linha por regra.
 //     conditionId(name), conditionName(id): a chave de uma condição, status ou
 //       doença no estado, e o nome dela de volta.
 //   Rolagens
@@ -466,6 +467,24 @@ export function conditionList(state) {
 /** A chave de uma condição, status ou doença no estado: o nome em minúsculas. */
 export function conditionId(name) {
   return String(name ?? '').trim().toLowerCase();
+}
+
+const COND_MODE = { adv: 'Advantage', dis: 'Disadvantage' };
+const COND_SAVE = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
+
+/** As linhas do que uma condição faz, dos campos que o engine aplica. */
+export function conditionLines(c, level, levels = true) {
+  if (!c) return [];
+  const lines = [];
+  if (c.levels && levels) lines.push(`-${2 * level} to d20 tests, -${5 * level} ft speed`);
+  if (c.attack) lines.push(`${COND_MODE[c.attack]} on attack rolls`);
+  if (c.check) lines.push(`${COND_MODE[c.check]} on ability checks`);
+  if (c.initiative) lines.push(`${COND_MODE[c.initiative]} on Initiative`);
+  if (c.speedZero) lines.push('Speed 0');
+  if (c.autoFail) lines.push(`Fails ${c.autoFail.map((a) => COND_SAVE[a]).join(' and ')} saves`);
+  if (c.resistAll) lines.push('Resistance to all damage');
+  if (c.conditional) lines.push(`(${c.conditional})`);
+  return [...lines, ...(c.notes ?? [])];
 }
 
 /** O nome de uma condição pela chave (a do registro, ou a chave com maiúsculas). */

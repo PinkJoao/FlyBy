@@ -79,7 +79,7 @@ import {
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
   turnMemberOf, turnSlotIndex, turnSlots,
   lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
-  hazardTriggerEvent,
+  hazardTriggerEvent, sideOf,
 } from '../engine/sceneState';
 import { parseAction } from '../engine/creature';
 import { cleanName } from '../engine/creaturePatch';
@@ -91,7 +91,7 @@ import { applyEffects, conditionId, makeModifier, sourceModifier, spellEffectCho
 import { roundsOf, withRounds } from '../engine/playCombat';
 import { askHeal, askHurt, askModifier } from '../components/play/playDialogs';
 import { vitalsView } from '../engine/session';
-import { healActEvent, resultText, sentOf } from '../engine/sessionAct';
+import { hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct';
 import { askNoteEvent, newAsk } from '../engine/sessionAsk';
 import { creatureSpells } from '../engine/creatureSpells';
 import { useData } from '../data/dataContext';
@@ -135,10 +135,10 @@ export default function useSceneActions({ play, cast }) {
   const turnMember = current ? turnMemberOf(state, current, cast.maxOf) : null;
 
   const targets = state ? cast.groups.flatMap((g) => {
-    if (g.kind === 'player') return [{ key: g.id, name: g.name, linked: !!seats[g.characterId], characterId: g.characterId }];
+    if (g.kind === 'player') return [{ key: g.id, name: g.name, linked: !!seats[g.characterId], characterId: g.characterId, art: g.art, side: 'ally', ac: seats[g.characterId]?.vitals?.ac ?? null }];
     return g.members.map((m) => {
       const v = memberView(state, m, g.max);
-      return v.down ? null : { ...cast.target(g, m), key: m, hp: g.max ? `${v.current}/${v.max}` : '' };
+      return v.down ? null : { ...cast.target(g, m), key: m, hp: g.max ? `${v.current}/${v.max}` : '', art: g.art, side: sideOf(state, g), ac: g.ac ?? null };
     }).filter(Boolean);
   }) : [];
 
@@ -559,7 +559,7 @@ export default function useSceneActions({ play, cast }) {
     const sent = sentOf(player, { ...log, effects });
     const { lines } = event.payload;
     play.record({ ...event, payload: { ...event.payload, ...(sent.length ? { sent, lines: [...lines, 'Sent to their sheet'] } : {}), ...(item ? { item } : {}) } });
-    if (item) sayResult(item.from, resultText(item.act.name, log));
+    if (item) sayResult(item.from, resultText(item.act.name, log), item.act.kind === 'attack' ? hitOfAct(item.act, 'miss', log.targets) : null);
   };
   /** A cura que um jogador ligado fez em outros. */
   const applyHeal = (player, chosen, item) => {

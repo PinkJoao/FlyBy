@@ -25,7 +25,7 @@
 //     casa pelo nome: dois "Aria" ficariam trocados.
 // -----------------------------------------------------------------------------
 
-import { readAct } from './sessionAct';
+import { readAct, readHit } from './sessionAct';
 import { readAsk } from './sessionAsk';
 import { readRoll } from './sessionFeed';
 import { isFace } from '../session/face';
@@ -146,7 +146,7 @@ export function readMessage(raw) {
     case 'unact':
       return { t: 'unact', id: text(raw.id, 64) };
     case 'result':
-      return text(raw.text, 300) ? { t: 'result', text: text(raw.text, 300) } : null;
+      return text(raw.text, 300) ? { t: 'result', text: text(raw.text, 300), hit: readHit(raw.hit) } : null;
     case 'roll': {
       const roll = readRoll(raw.roll);
       return roll && { t: 'roll', roll };

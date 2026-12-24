@@ -11,8 +11,9 @@
 //
 // FUNÇÕES
 //   createBackStack(win): a pilha ligada a uma janela (o app usa a real; os
-//     testes, uma falsa). Devolve push(onBack), release(id), popRoute(then),
-//     liveCount() e dispose(). Por dentro, jump(steps) recua num salto só.
+//     testes, uma falsa). Devolve push(onBack, { card }), release(id), popRoute(then),
+//     liveCount(), coverCount(), watch(fn) e dispose(). `card` marca o cartão da mesa (CardStage), que espera as
+//     outras camadas saírem: coverCount não o conta (DDL-0451). Por dentro, jump(steps) recua num salto só.
 //   backStack: a pilha do app, na `window` (null fora do navegador).
 //
 // DECISÕES E ARMADILHAS
@@ -67,6 +68,8 @@ export function createBackStack(win) {
   let seq = Date.now() * 1000;
   let current = win.history.state?.[KEY] ?? 0;
   const live = new Map();
+  const watchers = new Set();
+  const tell = () => { for (const w of [...watchers]) w(); };
   let leaving = null;
   let settled = null;
 
@@ -89,6 +92,7 @@ export function createBackStack(win) {
       live.delete(id);
       if (!leaving) onBack?.();
     }
+    if (closing.length) tell();
     if (leaving && (state?.idx ?? 0) >= leaving.from) {
       jump(depth + 1);
       return;
@@ -113,22 +117,23 @@ export function createBackStack(win) {
 
   return {
     /** Empilha uma camada; `onBack` roda quando o voltar a fecha. Devolve o id. */
-    push(onBack) {
+    push(onBack, { card = false } = {}) {
       seq = Math.max(seq + 1, Date.now() * 1000);
       const id = seq;
       const state = win.history.state ?? {};
       const reuse = !!state[KEY] && !live.has(state[KEY]);
       const depth = reuse ? (state[DEPTH] ?? 1) : (state[DEPTH] ?? 0) + 1;
-      live.set(id, { onBack, depth });
+      live.set(id, { onBack, depth, card });
       const next = { ...state, [KEY]: id, [DEPTH]: depth };
       if (reuse) win.history.replaceState(next, '');
       else win.history.pushState(next, '');
       current = id;
+      tell();
       return id;
     },
     /** A camada fechou pela interface (ou desmontou): sai das vivas, sem tocar no histórico. */
     release(id) {
-      live.delete(id);
+      if (live.delete(id)) tell();
     },
     /** Volta até a rota ANTERIOR num salto só (passa as camadas desta); `then` roda ao parar. */
     popRoute(then) {
@@ -137,6 +142,12 @@ export function createBackStack(win) {
       jump((state?.[DEPTH] ?? 0) + 1);
     },
     liveCount: () => live.size,
+    /** Quantas camadas cobrem a página, sem contar o cartão da mesa; `watch` avisa quando muda. */
+    coverCount: () => [...live.values()].filter((l) => !l.card).length,
+    watch(fn) {
+      watchers.add(fn);
+      return () => watchers.delete(fn);
+    },
     dispose: () => win.removeEventListener('popstate', onPop),
   };
 }

@@ -16,6 +16,7 @@
 //   draftOf(base, act, targets): o rascunho do turno (composerDraft) preenchido, na última etapa.
 //   dropAct(doc, from, id): a cena sem o evento já aplicado, com ele em `dropped`, ou null.
 //   resultText(name, log): o que o jogador ouve de volta ("Longsword: Ogre 1 hit"), ou null.
+//   hitOfAct(act, outcome, targets), readHit(raw): o resultado de um ataque para a ficha ('hit', 'crit' ou 'miss'), e a leitura dele.
 //   healActEvent({ player, act, state, targets }): a cura de um jogador em criaturas da cena, e o que vai aos jogadores ligados.
 //   sentOf(player, log): os pedidos que o turno de um jogador manda aos outros jogadores ligados que ele atingiu.
 //   Por dentro: int(v, min, max), word(v, max): um número e um texto dentro do limite. baseName(name): sem o "(reroll)" e parecidos.
@@ -191,6 +192,19 @@ export function resultText(name, log) {
     return `${t.name} takes it`;
   });
   return said.length ? `${name}: ${said.join(', ')}` : null;
+}
+
+/** O resultado de um ataque, para a ficha saber o que rolar: { id, key, name, total, outcome, targets }. */
+export function hitOfAct(act, outcome, targets) {
+  return { id: act.id, key: act.key, name: act.name, total: act.total, outcome, targets: targets.map(({ key, name }) => ({ key, name })) };
+}
+
+/** O resultado que chegou, conferido, ou null. */
+export function readHit(raw) {
+  const id = word(raw?.id, 64);
+  if (!id || !word(raw.name) || !['hit', 'crit', 'miss'].includes(raw.outcome)) return null;
+  const targets = (Array.isArray(raw.targets) ? raw.targets : []).slice(0, 40).map((t) => ({ key: word(t?.key, 200), name: word(t?.name) })).filter((t) => t.key && t.name);
+  return { id, key: word(raw.key, 200), name: word(raw.name), total: int(raw.total, -99, 9999), outcome: raw.outcome, targets };
 }
 
 /** O que um turno manda às fichas dos outros jogadores. */

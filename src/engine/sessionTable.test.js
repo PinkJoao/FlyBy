@@ -54,7 +54,7 @@ describe('sessionTable', () => {
 
   it('a CA, os PV dos monstros, quem o NPC é e quem ainda não entrou não saem', () => {
     const text = JSON.stringify(tableFor(fight().table(), 'c1'));
-    expect(text).not.toMatch(/Troll|Night Hag|"ac"|"max":60|"damage"|c1/);
+    expect(text).not.toMatch(/Troll|Night Hag|"ac"|"max":60|"damage"|"c1"/);
   });
 
   it('quem não está na ordem não tem lugar, e o pedido de iniciativa vai só para quem deve', () => {

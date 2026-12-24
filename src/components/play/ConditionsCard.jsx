@@ -13,7 +13,6 @@
 //
 // FUNÇÕES
 //   ConditionsCard(props): o card.
-//   effectLines(condition, level, levels): as linhas do que a condição faz.
 //
 // DECISÕES E ARMADILHAS
 //   - A criatura do mestre usa o mesmo card (DDL-0373) com `title` ("Conditions · Goblin 2"); desde o DDL-0376 a cena
@@ -35,31 +34,13 @@ import Stepper from '../common/Stepper';
 import Button from '../common/Button';
 import { useRef, useState } from 'react';
 import useListMotion from '../../hooks/useListMotion';
-import { CONDITIONS, conditionName } from '../../engine/playEffects';
+import { CONDITIONS, conditionLines, conditionName } from '../../engine/playEffects';
 import Icon from '../common/Icon';
 import Collapse from '../common/Collapse';
 import Chip from '../common/Chip';
 import Toggle from '../common/Toggle';
 import card from '../builder/ProficienciesCard.module.css';
 import styles from './PlayCards.module.css';
-
-const MODE = { adv: 'Advantage', dis: 'Disadvantage' };
-const ABILITY_SHORT = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
-
-/** As linhas do que uma condição faz, dos campos que o engine aplica. */
-function effectLines(c, level, levels = true) {
-  if (!c) return [];
-  const lines = [];
-  if (c.levels && levels) lines.push(`-${2 * level} to d20 tests, -${5 * level} ft speed`);
-  if (c.attack) lines.push(`${MODE[c.attack]} on attack rolls`);
-  if (c.check) lines.push(`${MODE[c.check]} on ability checks`);
-  if (c.initiative) lines.push(`${MODE[c.initiative]} on Initiative`);
-  if (c.speedZero) lines.push('Speed 0');
-  if (c.autoFail) lines.push(`Fails ${c.autoFail.map((a) => ABILITY_SHORT[a]).join(' and ')} saves`);
-  if (c.resistAll) lines.push('Resistance to all damage');
-  if (c.conditional) lines.push(`(${c.conditional})`);
-  return [...lines, ...(c.notes ?? [])];
-}
 
 /**
  * O card das condições.
@@ -122,7 +103,7 @@ export default function ConditionsCard({ conditions, concentration, combat, insp
                 <li key={id} data-motion-key={id} className={styles.row}>
                   <div className={styles.rowMain}>
                     <button type="button" className={styles.rowName} onClick={() => onInfo(id)}>{nameOf(id)}</button>
-                    {[...effectLines(c, level, levels), ...(noteOf?.(id) ? [noteOf(id)] : [])].map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
+                    {[...conditionLines(c, level, levels), ...(noteOf?.(id) ? [noteOf(id)] : [])].map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
                   </div>
                   <div className={styles.rowCtrl}>
                     {levels && c?.levels ? (

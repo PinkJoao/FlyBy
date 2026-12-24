@@ -8,6 +8,7 @@
 //
 // FUNÇÕES
 //   useTableAsks({ characterId, doc, state, catalog, record, rollAsked }): `rollAsked(ask)` abre a rolagem e resolve com o total, ou null.
+//     Com os PV mudados, o pedido leva `hp` ({ from, to, max }), para o cartão mostrar a barra descendo.
 //   Por dentro: hasEvasion(catalog, state): se a Evasion vale agora. fulfil(...): grava os eventos de um pedido e diz o que mudou.
 //
 // DECISÕES E ARMADILHAS
@@ -19,6 +20,7 @@
 import { useEffect } from 'react';
 import { notify } from '../components/common/notify';
 import { conditionList } from '../engine/playEffects';
+import { vitals } from '../engine/playHealth';
 import { currentPlayState } from '../engine/playState';
 import { askAnswer, askDone, askEvents, askText, dropAsk, hasAsk } from '../engine/sessionAsk';
 import { playDocs } from '../store/liveDocs';
@@ -47,6 +49,9 @@ function fulfil({ ask, characterId, catalog, record, total = null }) {
   const events = askEvents({ ask, state, catalog, evasion: hasEvasion(catalog, state), total });
   setAsk(ask.id, { done: { text: askDone(ask, events, total), dc: events.find((e) => e.payload.concentrationDc)?.payload.concentrationDc ?? null } });
   events.forEach(record);
+  const now = vitals(currentPlayState(playDocs.read(characterId)), catalog);
+  const was = vitals(state, catalog);
+  if (now.current !== was.current && now.max > 0) setAsk(ask.id, { hp: { from: was.current, to: now.current, max: now.max } });
   const answer = askAnswer(ask, events, total);
   if (answer) sayAnswer(answer);
 }

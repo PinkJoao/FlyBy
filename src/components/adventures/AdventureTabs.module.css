@@ -7,6 +7,8 @@
  *   .buttons: os botões de acrescentar lado a lado (+ NPC e + Blank NPC, DDL-0377).
  *   .titleRow: o nome da cena com as Tags (Played, Next).
  *   .played, .next: a cena jogada (apagada) e a próxima (com a borda do accent).
+ *   .aloud: o texto de ler em voz alta, maior. .thumbs, .thumb: as imagens da cena em miniatura. .groups: os grupos do Finds.
+ *   .orderBar: quantas já foram e o botão Reorder. .group: o título de um grupo do Cast.
  *   .chips: as imagens do mundo em Chips, com "+ Image".
  *   .field, .label, .text, .reading: um campo de texto, ou o texto lido (a cena em Play, SceneTabs).
  *   .party, .player, .input: a lista do grupo (nome e nível). .seat: os sinais do jogador ligado, numa linha abaixo.
@@ -48,6 +50,19 @@
   border-color: var(--accent-border);
 }
 
+.orderBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-h);
+}
+
+.group {
+  composes: label from '../builder/BiographyTab.module.css';
+  margin: var(--space-2) 0 0;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -71,6 +86,43 @@
   white-space: pre-line;
   color: var(--text-h);
   line-height: 1.6;
+}
+
+.aloud {
+  composes: reading;
+  font-size: var(--fs-lead);
+}
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.thumb {
+  composes: press from '../common/Press.module.css';
+  width: 84px;
+  height: 64px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  cursor: pointer;
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
 .party {

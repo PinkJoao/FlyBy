@@ -86,6 +86,7 @@ import Tag from '../components/common/Tag';
 import Token from '../components/common/Token';
 import { showImageViewer } from '../store/imageViewerStore';
 import AppMenu from '../components/common/AppMenu';
+import TableButton from '../components/session/TableButton';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import CombatSection from '../components/adventures/CombatSection';
 import { makeDifferent } from '../components/adventures/ownCreatures';
@@ -288,7 +289,7 @@ export default function Combat() {
       setEnding(false);
       return;
     }
-    navigate(scenePath, { replace: true, state: r === 'treasure' ? { tab: 'Treasure' } : null });
+    navigate(scenePath, { replace: true, state: r === 'treasure' ? { tab: 'Finds' } : null });
   };
 
   const group = unit && unit.kind !== 'player' ? cast.byId.get(unit.groupId ?? unit.id) ?? null : null;
@@ -305,7 +306,12 @@ export default function Combat() {
     { label: 'Full stat block', onClick: () => showStatBlock(group.raw) },
     ...(group.kind === 'monster' && group.members.length > 1 ? [{ label: `Make ${memberLabel(group, shownMember)} different`, sub: 'A sheet of its own', onClick: different }] : []),
   ] : [];
-  const appMenu = <AppMenu subject={unit ? slotName(place) : ''} items={sheetItems} />;
+  const appMenu = (
+    <>
+      <TableButton campaignId={adventure.campaignId} />
+      <AppMenu subject={unit ? slotName(place) : ''} items={sheetItems} />
+    </>
+  );
   const menu = phone ? null : appMenu;
   const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
     : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} used={used} menu={menu} />

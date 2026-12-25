@@ -23,7 +23,10 @@
 //   TurnButtons(props): Next turn e End combat, nos dois lugares. Numa sessão (`session`, useTableSync), só o "End turn", aceso na
 //     vez do jogador: quem passa a vez e encerra é o mestre (DDL-0445). (Os comandos de turno da cena do mestre, TurnFloat e
 //     TurnDock, saíram com a página de combate, DDL-0407: lá eles moram na linha de cima.)
-//   CombatBar({ onHistory, undo, turn, session, back, quiet, historyTour, turnTour }): a barra do pé (DDL-0411, DDL-0458). `undo`
+//   ScenePod({ round, creatures, onCombat, onStart, next, onNext, tour }): os comandos da cena do mestre fora da página de combate (DDL-0477):
+//     "Initiative", ou "Combat" com a rodada, e a próxima cena.
+//   CombatBar({ onHistory, undo, turn, session, aside, back, quiet, historyTour, turnTour }): a barra do pé (DDL-0411, DDL-0458). `aside`: outro
+//     pod à direita, no lugar dos de turno. `undo`
 //     ({ onUndo, onRedo, canUndo, canRedo, last, next }); `turn` são as props do TurnPod, ou null fora de combate, e aí a barra fica
 //     mais apagada (`quiet`); numa sessão (`session`), só a rodada e o "End turn"; `back`, o "Back to <quem age>" logo acima.
 //   HistoryPod({ onHistory, undo, tour }): o pod da esquerda da CombatBar.
@@ -221,12 +224,26 @@ function HistoryPod({ onHistory, undo, tour }) {
   );
 }
 
+/** Os comandos da cena: a iniciativa ou a volta ao combate, e a próxima cena. */
+export function ScenePod({ round = null, creatures, onCombat, onStart, next, onNext, tour }) {
+  return (
+    <span className={styles.pod} data-tour={tour}>
+      {round != null
+        ? <button type="button" className={`${styles.btn} ${styles.word} ${styles.next}`} onClick={onCombat} title="Back to the combat">{`Combat, round ${round}`}</button>
+        : <button type="button" className={`${styles.btn} ${styles.word} ${styles.cmd}`} onClick={onStart} disabled={!creatures} title="Roll initiative and start combat">Initiative</button>}
+      <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={onNext} disabled={!next} aria-label="Next scene" title={next ? `Next scene: ${next.name || 'Untitled scene'}` : 'This is the last scene'}>
+        <Icon name="nextScene" />
+      </button>
+    </span>
+  );
+}
+
 /**
  * No celular, a barra do pé do jogo, do jogador e do mestre.
- * @param {{ onHistory: Function, undo: object, turn?: object|null, session?: object|null, back?: { label: string, onClick: Function }|null,
+ * @param {{ onHistory: Function, undo: object, aside?: object|null, turn?: object|null, session?: object|null, back?: { label: string, onClick: Function }|null,
  *   quiet?: boolean, historyTour?: string, turnTour?: string }} props
  */
-export function CombatBar({ onHistory, undo, turn = null, session = null, back = null, quiet = false, historyTour, turnTour }) {
+export function CombatBar({ onHistory, undo, aside = null, turn = null, session = null, back = null, quiet = false, historyTour, turnTour }) {
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--foot-h', '58px');
@@ -237,6 +254,7 @@ export function CombatBar({ onHistory, undo, turn = null, session = null, back =
       {back && <BackPod back={back} />}
       <div className={styles.barRow}>
         <HistoryPod onHistory={onHistory} undo={undo} tour={historyTour} />
+        {aside}
         {turn && !session && <TurnPod {...turn} tour={turnTour} />}
         {turn && session && (
           <span className={`${styles.pod} motion-rise`} data-tour={turnTour}>

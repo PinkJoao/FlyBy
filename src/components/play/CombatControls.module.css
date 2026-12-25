@@ -13,6 +13,7 @@
  *   .quiet: a barra do pé fora de combate, mais apagada até o toque.
  *   .btn, .sm, .action, .bonus, .reaction, .cmd, .end: os botões redondos de ícone;
  *     cada gasto com a cor dele, o usado apagado.
+ *   .word: um botão com palavra (a cena do mestre). .sceneDock: os comandos da cena no alto da coluna do histórico (DDL-0477).
  *   .round, .roundCompact, .roundLabel, .roundValue: a rodada.
  *   .dock: a base da coluna do histórico no desktop, com os mesmos dois painéis
  *     (os gastos e os comandos) deitados.
@@ -130,6 +131,16 @@
   background: var(--bg);
 }
 
+.word.word.word {
+  width: auto;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .end {
   --slot: var(--danger-text);
 }
@@ -189,6 +200,12 @@
   gap: var(--space-2);
   padding: 10px 0 4px;
   pointer-events: none;
+}
+
+.sceneDock {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: var(--space-3);
 }
 
 .dock .pod {

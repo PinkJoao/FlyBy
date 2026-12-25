@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   Rota `/adventure/:id`, aberta pela página da campanha (DDL-0454): o topo com o voltar e o menu, a identidade (capa, nome e a
-//   campanha) e quatro abas, sempre editáveis: Scenes, Monsters e NPCs (AdventureTabs) e Notes (StoryTab). O grupo e o mundo são da
+//   campanha) e três abas, sempre editáveis: Scenes e Cast (AdventureTabs) e Notes (StoryTab). O grupo e o mundo são da
 //   campanha.
 //
 // FUNÇÕES
@@ -21,12 +21,13 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { adventureItems } from '../components/adventures/dmActions';
-import { MonstersTab, NpcsTab, ScenesTab } from '../components/adventures/AdventureTabs';
+import { CastTab, ScenesTab } from '../components/adventures/AdventureTabs';
 import CoverIdentity from '../components/adventures/CoverIdentity';
 import StoryTab from '../components/adventures/StoryTab';
 import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import PageLoading from '../components/common/PageLoading';
+import TableButton from '../components/session/TableButton';
 import TabBar from '../components/common/TabBar';
 import { CombatReturn } from '../components/play/CombatControls';
 import useLazySave from '../hooks/useLazySave';
@@ -39,7 +40,7 @@ import { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import styles from './Adventure.module.css';
 
-const TABS = ['Scenes', 'Monsters', 'NPCs', 'Notes'];
+const TABS = ['Scenes', 'Cast', 'Notes'];
 const { getById, save, load } = useAdventureStore.getState();
 const REPO = { latest: getById, save };
 
@@ -77,21 +78,21 @@ export default function Adventure() {
       <header className={styles.top}>
         <BackButton to={back} label="campaign" />
         <div className={styles.grow} />
+        <TableButton campaignId={adventure.campaignId} />
         <AppMenu
           subject={adventure.name || 'Untitled adventure'}
           items={adventureItems(adventure, { onRename: (name) => update({ name }), before: forget, after: () => navigate(back, { replace: true }) })}
         />
       </header>
 
-      <CoverIdentity cover={adventure.cover} setCover={(cover) => saveNow({ cover })} name={adventure.name} onName={(name) => update({ name })} noun="adventure" sub={`In ${campaign?.name || 'an untitled campaign'}`} />
+      <CoverIdentity cover={adventure.cover} setCover={(cover) => saveNow({ cover })} name={adventure.name} onName={(name) => update({ name })} noun="adventure" path={[{ label: campaign?.name || 'Untitled campaign', to: back }]} />
 
       <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Adventure sections" stick dock className={styles.tabBar} data-tour={TUT.ADV_TABS} />
 
       <div ref={tabsRef}>
         <div key={tab} className={`${styles.panel} ${tabSlide}`}>
           {tab === 'Scenes' && <ScenesTab adventure={adventure} />}
-          {tab === 'Monsters' && <MonstersTab adventure={adventure} saveNow={saveNow} />}
-          {tab === 'NPCs' && <NpcsTab campaignId={adventure.campaignId} adventureId={id} />}
+          {tab === 'Cast' && <CastTab adventure={adventure} saveNow={saveNow} />}
           {tab === 'Notes' && <StoryTab record={adventure} field="story" label="The story" placeholder="What happens, who wants what, how it can end…" update={update} saveNow={saveNow} />}
         </div>
       </div>

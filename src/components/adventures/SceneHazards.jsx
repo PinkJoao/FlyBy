@@ -3,10 +3,10 @@
 // =============================================================================
 // O QUE FAZ
 //   A seção Hazards da proposta dos tipos de cena (§6 do docs/DM-SCENE-TYPES-PROPOSAL.md):
-//   - HazardsTab, a aba Hazards da cena em Build: cada armadilha ou perigo, do `trapshazards.json` ("+ From the rules",
+//   - HazardsTab, as armadilhas da aba Finds em Build: cada armadilha ou perigo, do `trapshazards.json` ("+ From the rules",
 //     os números lidos do texto por `hazardRules`) ou escrito pelo mestre ("+ Own trap"), com a percepção (Spot), o
 //     desarme (Disarm, só armadilha), a salvaguarda e o dano, todos editáveis;
-//   - SceneHazards, a seção Hazards da aba Scene em Play: cada um com o que tem e o estado (notado, desarmado,
+//   - SceneHazards, a seção Hazards da aba Finds em Play: cada um com o que tem e o estado (notado, desarmado,
 //     disparado), e "Spot" (os totais contra a CD), "Disarm" (os totais, ou na hora quando desarmar não pede teste),
 //     "Trigger" (rola o dano pelo diálogo do mestre e diz a salvaguarda; o card tem o "Apply to") e "Reset".
 //
@@ -26,7 +26,7 @@
 //   - Desarmar sem teste é o comum nas armadilhas de 2024 (cortar o fio, calçar a placa): sem `disarm`, o botão
 //     marca na hora. Perigo (Thin Ice, Extreme Cold) não se desarma: só Spot e Trigger.
 //   - O cartão usa as classes do SceneSecrets (a mesma superfície e as mesmas linhas); os botões, o .actions do
-//     ScenePeople; a linha de regra, a do SceneHazards.module.css (o rótulo e o X em cima, os controles embaixo).
+//     SceneCast; a linha de regra, a do SceneHazards.module.css (o rótulo e o X em cima, os controles embaixo).
 //   - Os campos de texto gravam adiado (`update`); o resto na hora (`saveNow`), como os segredos.
 // -----------------------------------------------------------------------------
 
@@ -48,9 +48,8 @@ import { createHazard } from '../../schema/adventure';
 import { ABILITIES, hazardRules } from '../../engine/hazards';
 import { DAMAGE_TYPES } from '../../engine/playEffects';
 import { hazardRuleTags, hazardState } from '../../engine/sceneState';
-import { TUT } from '../../tutorial/anchors';
 import card from './SceneSecrets.module.css';
-import people from './ScenePeople.module.css';
+import people from './SceneCast.module.css';
 import tabs from './AdventureTabs.module.css';
 import styles from './SceneHazards.module.css';
 
@@ -145,7 +144,7 @@ function HazardCard({ hazard: h, index, set, remove, onRead }) {
   );
 }
 
-/** A aba Hazards da cena em Build. */
+/** As armadilhas da cena em Build. */
 export function HazardsTab({ scene, update, saveNow }) {
   const { db } = useData();
   const [picking, setPicking] = useState(false);
@@ -159,10 +158,11 @@ export function HazardsTab({ scene, update, saveNow }) {
   };
   const listed = trapHazardEntity.list(db).length > 0;
   return (
-    <div className={tabs.stack}>
+    <section className={tabs.stack} aria-label="Hazards">
+      <h3 className={people.heading}>Hazards</h3>
       {hazards.length === 0 && (
         <p className={tabs.muted}>
-          The traps and hazards of this place: a hidden pit, poisoned darts, thin ice. In play each one can be spotted, disarmed or set off.
+          A hidden pit, poisoned darts, thin ice. In play each one can be spotted, disarmed or set off.
         </p>
       )}
       <ul className={people.list}>
@@ -189,19 +189,19 @@ export function HazardsTab({ scene, update, saveNow }) {
           onClose={() => setPicking(false)}
         />
       )}
-    </div>
+    </section>
   );
 }
 
 /**
- * A seção Hazards da aba Scene em Play.
+ * A seção Hazards da aba Finds em Play.
  * @param {{ hazards: object[], state: object, onRead: (hazard: object) => (() => void)|null, onSpot: Function, onDisarm: Function,
  *   onTrigger: Function, onReset: Function }} props
  */
 export default function SceneHazards({ hazards, state, onRead, onSpot, onDisarm, onTrigger, onReset }) {
   const armed = hazards.filter((h) => !hazardState(state, h.id)?.disarmed).length;
   return (
-    <section className={people.section} aria-label="Hazards" data-tour={TUT.SCENE_HAZARDS}>
+    <section className={people.section} aria-label="Hazards">
       <h3 className={people.heading}>{`Hazards · ${armed} of ${hazards.length} still there`}</h3>
       <ul className={people.list}>
         {hazards.map((h) => {

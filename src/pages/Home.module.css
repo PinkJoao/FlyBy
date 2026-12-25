@@ -7,7 +7,7 @@
  *   .sideToggle: o alternador Characters | Adventures no lugar do título (DDL-0358).
  *   .side: o lado aberto (personagens ou aventuras), que entra deslizando do lado dele na troca (DDL-0413).
  *   .subPlain: a linha de baixo de uma aventura, em frase (o .sub capitaliza os nomes de classe).
- *   .newCard, .newIcon, .newSub: o card de "New Character", o primeiro da lista.
+ *   .newCard, .newIcon, .newSub: o card de criar (NewCard): o primeiro em List, o último em Grid e Carousel.
  *   .grid, .carousel: os outros dois jeitos de ver; o card fica em pé, com o retrato
  *     grande em cima e Play e o menu embaixo.
  *   .page: preenche a área de conteúdo e NÃO rola.
@@ -23,7 +23,7 @@
  *   .list, .card*, .avatar, .avatarImg, .info, .name, .sub: os cards; o retrato
  *     cabe em qualquer proporção, sem distorcer nem cortar.
  *   .cardActions: os atalhos do card (Build, Play e o menu), Button icon `sm` (DDL-0309).
- *   .muted, .empty: o estado vazio, centralizado.
+ *   .muted: a busca sem resultado. .emptyText: a frase acima dos cards de começar, na lista vazia (NewCard, DDL-0474).
  *   .attribution: a atribuição discreta (fonte de dados e licença SRD).
  *   .installHint, .installHintText, .installHintActions: o aviso do Samsung Internet sob o topo (DDL-0095).
  * -------------------------------------------------------------------------- */
@@ -109,15 +109,9 @@
   text-align: center;
 }
 
-.empty {
-  margin: auto 0;
-  text-align: center;
-  padding: 48px 24px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-layer);
-}
-.empty p {
+.emptyText {
   margin: 0 0 var(--space-4);
+  text-align: center;
   color: var(--text-dim);
 }
 
@@ -367,6 +361,12 @@
 .grid .name,
 .carousel .name {
   max-width: 100%;
+}
+.grid .sub,
+.carousel .sub {
+  max-width: 100%;
+  white-space: normal;
+  text-wrap: balance;
 }
 .grid .cardActions,
 .carousel .cardActions {

@@ -2,10 +2,10 @@
 // sessionActions: começar, encerrar e sair da sessão, com as perguntas de cada um
 // =============================================================================
 // O QUE FAZ
-//   O que a aba Party, a tira da ficha e a janela Session do menu fazem do mesmo jeito (DDL-0464).
+//   O que o cartão e a janela da mesa, a tira da ficha e a janela Session do menu fazem do mesmo jeito (DDL-0464).
 //
 // FUNÇÕES
-//   beginSession(campaignId): começa a sessão e mostra o QR.
+//   beginSession(campaignId, show): começa a sessão e mostra o QR (`show` falso: a janela dele já está aberta).
 //   askEndSession(): encerra para todos, perguntando antes.
 //   askLeave(guest): o jogador sai; pergunta só quando ele está dentro.
 // -----------------------------------------------------------------------------
@@ -13,12 +13,12 @@
 import { endHost, isOver, leaveSession, startHost } from '../../store/sessionStore';
 import { confirm } from '../common/dialog';
 import { earlyLine } from './guestStatus';
-import { showInvite } from './inviteDialog';
+import { openTable } from './tableDialog';
 
 /** Começa a sessão e mostra o QR. */
-export async function beginSession(campaignId) {
+export async function beginSession(campaignId, show = true) {
   await startHost(campaignId);
-  showInvite();
+  if (show) openTable(campaignId);
 }
 
 /** Encerra a sessão, perguntando antes. */

@@ -6,7 +6,7 @@
 //   é preciso para retomá-la depois de recarregar. As telas leem daqui; o protocolo está em session/host e session/guest.
 //
 // FUNÇÕES
-//   useSessionStore: { host, guest, inviting }, com `inviting` enquanto a janela do convite está aberta.
+//   useSessionStore: { host, guest, inviting }, com `inviting` contando os convites à vista (a janela da mesa e a coluna da campanha).
 //     host: { campaignId, link, asks, seats, net, scene, stage, calls, inbox, acts, saves, checks } ou null: `scene` é a cena que a mesa acompanha
 //       ({ id, at }); `stage`, o combate e a rodada dela, depois de lida; `calls`, a iniciativa de cada personagem ('asked' ou o total que ele rolou); `inbox`, o que os jogadores
 //       mandaram e a cena ainda não tratou ({ id, from, msg }); `acts`, o que eles fizeram e o mestre ainda não
@@ -98,7 +98,7 @@ const LIFE_MS = 12 * 60 * 60 * 1000;
 const LOCK_MS = 3000;
 const NO_TABLE = { fight: null, round: 1, turn: null, rows: [], init: {} };
 
-const useSessionStore = create(() => ({ host: null, guest: null, inviting: false }));
+const useSessionStore = create(() => ({ host: null, guest: null, inviting: 0 }));
 export default useSessionStore;
 
 const NO_SEATS = {};

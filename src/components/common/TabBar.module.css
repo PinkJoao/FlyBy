@@ -75,6 +75,13 @@
   gap: var(--space-1);
   border-bottom: 2px solid var(--border);
 }
+.count {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
 .main .tab {
   font-size: var(--fs-field);
   padding: 10px 16px 11px;

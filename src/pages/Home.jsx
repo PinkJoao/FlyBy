@@ -10,8 +10,8 @@
 //   pelo Chrome (installHint, DDL-0095).
 //
 // FUNÇÕES
-//   Home(): a página. Por dentro: startNew, createNew, switchSide (o lado) e open (a ficha ou o guia); as ações do ⋯ de cada
-//     card moram em characterActions.
+//   Home(): a página. Por dentro: startNew, createNew, switchSide (o lado), openSheet (a ficha ou o guia) e joinFrom (entra na
+//     sessão da campanha do personagem); as ações do ⋯ de cada card moram em characterActions.
 //
 // DECISÕES E ARMADILHAS
 //   - Characters | Campaigns (DDL-0356, DDL-0358): o mesmo SegmentedControl do Build | Play no
@@ -24,9 +24,10 @@
 //   - A lista tem três jeitos de ver (DDL-0308, fase U6 do docs/UI-STUDY.md): Lista,
 //     Grade (no desktop a página alarga até 1240 px) e Carrossel (um card grande por
 //     vez, deslizando de lado), lembrados no settingsStore como o modo dos seletores
-//     (`selectorView.roster`). O "New Character" é o PRIMEIRO card em todos, e some
+//     (`selectorView.roster`). O "New Character" é o primeiro card em Lista e o último nas outras (DDL-0474), e some
 //     durante uma busca. Cada card tem os dois caminhos lado a lado, só com ícone: Build
 //     (o martelo) e Play (o play), DDL-0309; a atribuição fica presa ao pé da página.
+//   - Com a sessão de uma campanha dele no ar, o card ganha o "Join" (useOpenOnes, DDL-0474).
 //   - Duplicar, apagar e ordenar movem só os cards que mudam (useListMotion, DDL-0432); buscar e trocar de vista trocam a
 //     lista de uma vez.
 //   - Abrir pelo card leva o retrato e o nome (`data-travel`) até o topo da ficha, e voltar os traz (usePageTravel, DDL-0433):
@@ -49,6 +50,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { slideClass } from '../motion';
 import useCampaignKeys from '../store/campaignKeys';
+import { joinSession, useInSession } from '../store/sessionStore';
+import useOpenOnes from '../hooks/useOpenOnes';
 import useCharacterStore from '../store/characterStore';
 import useSettingsStore from '../store/settingsStore';
 import { useData } from '../data/dataContext';
@@ -69,6 +72,7 @@ import { buttonClass } from '../components/common/buttonClass';
 import CampaignRoster from '../components/adventures/CampaignRoster';
 import useAdventureImport from '../hooks/useAdventureImport';
 import { useSwipeNav } from '../hooks/useSwipeNav';
+import NewCard, { EmptyRoster } from '../components/common/NewCard';
 import PageLoading from '../components/common/PageLoading';
 import useWaiting from '../hooks/useWaiting';
 import useListMotion from '../hooks/useListMotion';
@@ -189,18 +193,27 @@ export default function Home() {
   );
 
   /** Abre a ficha a partir do card (ou o guia, enquanto a criação não termina). */
-  const open = (c) => (c.meta?.creating ? navigate(`/build/${c.id}/wizard`) : navigate(`/build/${c.id}`, { state: TRAVEL }));
+  const openSheet = (c) => (c.meta?.creating ? navigate(`/build/${c.id}/wizard`) : navigate(`/build/${c.id}`, { state: TRAVEL }));
 
   const cards = useCampaignKeys((s) => s.cards);
+  const busy = useInSession();
+  const allCards = useMemo(() => Object.values(cards).flat(), [cards]);
+  const open = useOpenOnes(allCards, busy || side !== 'characters');
+  /** O "Join" do cartão: entra e abre a ficha em jogo. */
+  const joinFrom = (c, card) => {
+    navigate(`/play/${c.id}`, { state: TRAVEL });
+    joinSession(c, card.secret);
+  };
   const renderCard = (c) => {
     const summary = classNames(c);
+    const live = !c.meta?.creating && cards[c.id]?.find((x) => open.includes(x.secret));
     return (
       <li key={c.id} data-motion-key={c.id} className={styles.card}>
         <button
           type="button"
           className={styles.cardMain}
           data-press
-          onClick={() => open(c)}
+          onClick={() => openSheet(c)}
         >
           {c.meta.portrait ? (
             <img className={styles.avatarImg} src={c.meta.portrait} alt="" aria-hidden="true" data-travel="portrait" />
@@ -219,7 +232,8 @@ export default function Home() {
           </span>
         </button>
         <div className={styles.cardActions}>
-          <Button icon size="sm" title="Build" aria-label={`Build ${c.meta.name || 'character'}`} onClick={() => open(c)}>
+          {live && <Button size="sm" variant="primary" className="motion-pop" title={`The session of ${live.name} is on`} onClick={() => joinFrom(c, live)}>Join</Button>}
+          <Button icon size="sm" title="Build" aria-label={`Build ${c.meta.name || 'character'}`} onClick={() => openSheet(c)}>
             <Icon name="build" />
           </Button>
           {!c.meta?.creating && (
@@ -238,6 +252,8 @@ export default function Home() {
       </li>
     );
   };
+
+  const newCard = <NewCard key="new" title="New Character" sub="With the step-by-step guide, or straight to the sheet" onClick={createNew} />;
 
   const attribution = (
     <footer className={styles.attribution}>
@@ -304,16 +320,14 @@ export default function Home() {
 
         <div key={side} className={`${styles.side} ${slideClass(sideDir)}`}>
         {side === 'adventures' ? (
-          <CampaignRoster view={view} viewToggle={viewToggle} />
+          <CampaignRoster view={view} viewToggle={viewToggle} onImport={pickAdventureFile} />
         ) : wait.on ? (
           <PageLoading wait={wait} shape="roster" view={view} label="Loading your characters…" />
         ) : total === 0 ? (
-          <div className={styles.empty}>
-            <p>No characters yet.</p>
-            <Button variant="primary" onPage onClick={createNew}>
-              <Icon name="plus" /> New Character
-            </Button>
-          </div>
+          <EmptyRoster text="No characters yet.">
+            {newCard}
+            <NewCard icon="importFile" title="Import a character" sub="From a Foundry JSON file" onClick={pickFile} />
+          </EmptyRoster>
         ) : (
           <>
             <div className={styles.controls}>
@@ -332,20 +346,9 @@ export default function Home() {
 
             <div className={`${styles.listScroll} fade-scroll`}>
               <ul ref={listRef} className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
-                {!query && (
-                  <li className={`${styles.card} ${styles.newCard}`}>
-                    <button type="button" className={styles.cardMain} data-press onClick={createNew}>
-                      <span className={`${styles.avatar} ${styles.newIcon}`} aria-hidden="true">
-                        <Icon name="plus" />
-                      </span>
-                      <span className={styles.info}>
-                        <span className={styles.name}>New Character</span>
-                        <span className={styles.newSub}>With the step-by-step guide, or straight to the sheet</span>
-                      </span>
-                    </button>
-                  </li>
-                )}
+                {!query && view === 'list' && newCard}
                 {items.map(renderCard)}
+                {!query && view !== 'list' && newCard}
               </ul>
               {items.length === 0 && query && <p className={styles.muted}>No characters match your search.</p>}
             </div>

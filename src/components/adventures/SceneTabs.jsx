@@ -2,23 +2,23 @@
 // SceneTabs: as abas da página da cena (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   O conteúdo das três abas da cena (a M2b do docs/FUTURE-DM-AND-MULTIPLAYER.md), nos dois
-//   modos: Build edita, Play mostra para a mesa (o jogo da cena com o combate é a M4).
-//   - Setting: o texto para ler em voz alta, as imagens (o carrossel fica na identidade da
-//     página) e as DM notes da cena.
-//   - Cast: o orçamento de XP (encounterXp), os jogadores do grupo, os NPCs da aventura e os
-//     monstros com quantidade (os separados na aventura primeiro, depois o seletor), cada NPC e monstro com a atitude
-//     com que entra na cena (DDL-0397).
-//   - Treasure: os itens, pela loja (o seletor de itens), com quantidade.
+//   As três abas da cena, as mesmas em Build e em Play (DDL-0476): Story, Cast e Finds.
+//   - Story: o texto para ler em voz alta, as notas do mestre e as imagens, que abrem no visualizador; em Play, só para ler.
+//   - Cast em Build: o orçamento de XP (encounterXp), os jogadores do grupo, os NPCs e os monstros com quantidade, cada um com a atitude com
+//     que entra na cena (DDL-0397). Em Play, é o SceneCast.
+//   - Finds: o que há para achar, em três grupos: Secrets (SceneSecrets), Hazards (SceneHazards) e Treasure, pela loja (o seletor de itens).
 //
 // FUNÇÕES
-//   SettingTab({ scene, play, update, saveNow }), CastTab({ scene, adventure, npcs, play,
-//   update, saveNow }), TreasureTab({ scene, play, saveNow }): as abas.
+//   SceneStory({ scene, play, update, onImage, onAddImage }), CastTab({ scene, adventure, npcs, update, saveNow }),
+//   FindsTab({ scene, adventure, npcs, update, saveNow }): as abas; em Play, o Finds é o SceneFinds.
+//   SceneFinds({ scene, groups, state, secret, hazard }): o Finds em Play; `secret` e `hazard` são o que se faz com cada um.
+//   TreasurePart({ scene, play, saveNow }): o tesouro nos dois modos; openItem(i) abre o detalhe do item.
 //   TalkNotes({ entry, name, onChange }): o que a criatura quer, sabe e oferece nesta cena, dobrado atrás de um botão
 //     (DDL-0398).
+//   CastCard(props): um participante em Build. PutChips({ items }): os que dá para pôr na cena, os seis primeiros e "n more".
 //   monstersOf(scene): os participantes monstro; withMonsters(scene, list): a cena com outra lista.
 //   Dentro do CastTab: setAttitude(match, value), a atitude de um participante; foe(p), se ele conta no XP;
-//   setTalk(entry, key, value), um texto de conversa (gravação adiada, como o texto do Setting).
+//   setTalk(entry, key, value), um texto de conversa (gravação adiada, como o texto da Story).
 //   fmt(n): o número com separador de milhar; keyOf(r): "Nome|Fonte" de uma criatura ou item.
 //   XpStrip({ total, budget, hasTable }): a faixa do orçamento.
 //
@@ -32,7 +32,8 @@
 //     mostra a soma e diz de onde vem o resto.
 //   - Os cards usam o CSS da lista da Home e das abas da aventura (§6.4 do manual).
 //   - A atitude (DDL-0397): o XP da faixa soma só quem entra Hostile (o aliado não é encontro). O NPC escolhido vira um
-//     cartão com a atitude e o X; os outros NPCs ficam como Chips de pôr, como os monstros separados.
+//     cartão com a atitude e o X; os outros NPCs ficam como Chips de pôr, como os monstros separados. Só os seis primeiros à vista: numa
+//     campanha grande, eram 60 controles na tela.
 //   - Wants / Knows / Offers (DDL-0398) ficam dobrados no cartão (três campos abertos em cada criatura empurravam o elenco
 //     para baixo); o botão diz quantos estão escritos, e abre sozinho quando algum já está.
 // -----------------------------------------------------------------------------
@@ -46,9 +47,7 @@ import StatStrip from '../common/StatStrip';
 import Stepper from '../common/Stepper';
 import Token from '../common/Token';
 import { AutoTextarea } from '../common/RoleplayField';
-import { fileToPortrait } from '../common/imageFile';
-import { showImageSource } from '../common/imageSourceDialog';
-import { portraitFromText } from '../common/portraitChoice';
+import { showDetailPopup } from '../common/detailPopup';
 import SelectorPanel from '../../selector/SelectorPanel';
 import creatureEntity, { creatureArt, pickCreature } from '../../selector/entities/creature';
 import itemEntity from '../../selector/entities/item';
@@ -60,6 +59,10 @@ import { isOwn, sourceLabel } from '../../schema/ownCreature';
 import { TALK_FIELDS, attitudeOf, talkOf, withAttitude } from '../../schema/adventure';
 import Collapse from '../common/Collapse';
 import AttitudeSwitch from './AttitudeSwitch';
+import SceneHazards, { HazardsTab } from './SceneHazards';
+import SceneSecrets, { SecretsTab } from './SceneSecrets';
+import { findsOf } from './sceneParts';
+import people from './SceneCast.module.css';
 import tabs from './AdventureTabs.module.css';
 import roster from '../../pages/Home.module.css';
 
@@ -100,64 +103,57 @@ export function XpStrip({ total, budget, hasTable }) {
   );
 }
 
-/** O cenário: o texto para ler, as imagens e as notas do mestre. */
-export function SettingTab({ scene, play, update, saveNow }) {
-  const addImage = (src) => src && saveNow({ images: [...scene.images, src] });
-  const removeImage = (i) => saveNow({ images: scene.images.filter((_, j) => j !== i) });
-  const pick = () =>
-    showImageSource({
-      title: 'Add image',
-      onUpload: () => document.getElementById('scene-image')?.click(),
-      onUseUrl: async (text) => addImage((await portraitFromText(text)).portrait),
-      onImage: async (file) => addImage(await fileToPortrait(file).catch(() => null)),
-    });
+/** A história da cena: o texto para ler, as notas do mestre e as imagens. */
+export function SceneStory({ scene, play = false, update, onImage, onAddImage }) {
+  const pictures = (scene.images.length > 0 || !play) && (
+    <section className={tabs.field}>
+      <h3 className={tabs.label}>Pictures</h3>
+      <div className={tabs.thumbs}>
+        {scene.images.map((src, i) => (
+          <button key={`${i}-${src.slice(-12)}`} type="button" className={tabs.thumb} data-press onClick={() => onImage(i)} aria-label={`View picture ${i + 1}`}>
+            <img src={src} alt="" />
+          </button>
+        ))}
+        {!play && <Chip add onClick={onAddImage}>Picture</Chip>}
+      </div>
+    </section>
+  );
+  if (play) {
+    return (
+      <div className={tabs.stack}>
+        {scene.setting && <section className={tabs.field}><h3 className={tabs.label}>Read aloud</h3><p className={tabs.aloud}>{scene.setting}</p></section>}
+        {scene.notes && <section className={tabs.field}><h3 className={tabs.label}>DM notes (only you)</h3><p className={tabs.reading}>{scene.notes}</p></section>}
+        {!scene.setting && !scene.notes && <p className={tabs.muted}>No text yet. In Build, write what the players hear when the scene opens, and your notes.</p>}
+        {pictures}
+      </div>
+    );
+  }
   return (
     <div className={tabs.stack}>
-      {!play && (
-        <div className={tabs.chips}>
-          {scene.images.map((src, i) => (
-            <Chip key={`${i}-${src.slice(-12)}`} onRemove={() => removeImage(i)}>Image {i + 1}</Chip>
-          ))}
-          <Chip add onClick={pick}>Image</Chip>
-          <input
-            id="scene-image"
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) addImage(await fileToPortrait(file).catch(() => null));
-            }}
-          />
-        </div>
-      )}
       <label className={tabs.field}>
         <span className={tabs.label}>Read aloud</span>
-        {play ? (
-          <p className={tabs.reading}>{scene.setting || 'Nothing written yet.'}</p>
-        ) : (
-          <AutoTextarea
-            className={tabs.text}
-            value={scene.setting}
-            placeholder="What the players see, hear and feel when the scene opens…"
-            onChange={(e) => update({ setting: e.target.value })}
-          />
-        )}
+        <AutoTextarea className={tabs.text} value={scene.setting} placeholder="What the players see, hear and feel when the scene opens…" onChange={(e) => update({ setting: e.target.value })} />
       </label>
       <label className={tabs.field}>
         <span className={tabs.label}>DM notes (only you)</span>
-        {play ? (
-          <p className={tabs.reading}>{scene.notes || 'No notes.'}</p>
-        ) : (
-          <AutoTextarea
-            className={tabs.text}
-            value={scene.notes}
-            placeholder="What is hidden, how the monsters fight, when they flee…"
-            onChange={(e) => update({ notes: e.target.value })}
-          />
-        )}
+        <AutoTextarea className={tabs.text} value={scene.notes} placeholder="What is hidden, how the monsters fight, when they flee…" onChange={(e) => update({ notes: e.target.value })} />
       </label>
+      {pictures}
+    </div>
+  );
+}
+
+const FIRST = 6;
+
+/** Os que dá para pôr na cena: os primeiros, e o resto a um toque. */
+function PutChips({ items }) {
+  const [all, setAll] = useState(false);
+  if (!items.length) return null;
+  const shown = all || items.length <= FIRST + 1 ? items : items.slice(0, FIRST);
+  return (
+    <div className={tabs.chips}>
+      {shown.map((x) => <Chip key={x.key} add onClick={x.onClick}>{x.name}</Chip>)}
+      {shown.length < items.length && <Chip onClick={() => setAll(true)}>{`${items.length - shown.length} more`}</Chip>}
     </div>
   );
 }
@@ -194,8 +190,26 @@ function TalkNotes({ entry, name, onChange }) {
   );
 }
 
+/** Um participante em Build: o retrato e o nome, o que há à direita (`children`), a atitude e a conversa. */
+function CastCard({ entry, name, sub = null, token, onAttitude, onTalk, children }) {
+  return (
+    <li className={people.person}>
+      <div className={people.row}>
+        {token}
+        <span className={people.info}>
+          <span className={people.name}>{name}</span>
+          {sub && <span className={tabs.muted}>{sub}</span>}
+        </span>
+        {children}
+      </div>
+      <AttitudeSwitch value={attitudeOf(entry)} name={name} onChange={onAttitude} />
+      <div className={people.fill}><TalkNotes entry={entry} name={name} onChange={onTalk} /></div>
+    </li>
+  );
+}
+
 /** Quem está na cena, com o orçamento de XP. */
-export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
+export function CastTab({ scene, adventure, npcs, update, saveNow }) {
   const { db } = useData();
   const [picking, setPicking] = useState(false);
   const bestiary = useBestiary(true);
@@ -251,7 +265,7 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
     <div className={tabs.stack}>
       <XpStrip total={total} budget={budget} hasTable={!!table} />
 
-      <span className={tabs.label}>Players</span>
+      <h3 className={people.heading}>Players</h3>
       {adventure.party.length ? (
         <div className={tabs.chips}>
           {adventure.party.map((p) => <Chip key={p.id}>{p.name || 'Unnamed player'} · {p.level}</Chip>)}
@@ -260,79 +274,57 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
         <p className={tabs.muted}>No players in the Party of the campaign yet.</p>
       )}
 
-      <span className={tabs.label}>NPCs</span>
+      <h3 className={people.heading}>NPCs</h3>
       {npcs.length ? (
         <>
           <ul className={roster.list}>
             {npcs.filter((n) => npcIds.includes(n.id)).map((n) => {
               const entry = npcEntry(n.id);
               return (
-                <li key={n.id} className={roster.card}>
-                  <div className={roster.cardMain}>
-                    <Token art={n.block ? creatureArt(n.block, n.img) : artOf(n.creature, n.img)} size={44} side={side(entry)} />
-                    <span className={roster.info}>
-                      <span className={roster.name}>{n.name || 'Unnamed'}</span>
-                      {play
-                        ? <span className={`${roster.sub} ${roster.subPlain}`}>{attitudeOf(entry)}</span>
-                        : <AttitudeSwitch value={attitudeOf(entry)} name={n.name || 'Unnamed'} onChange={(v) => setAttitude((p) => p === entry, v)} />}
-                      {!play && <TalkNotes entry={entry} name={n.name || 'Unnamed'} onChange={(k, v) => setTalk(entry, k, v)} />}
-                    </span>
-                  </div>
-                  {!play && (
-                    <div className={roster.cardActions}>
-                      <Button size="sm" icon onClick={() => toggleNpc(n.id)} title={`Take ${n.name || 'this NPC'} out of the scene`} aria-label={`Take ${n.name || 'this NPC'} out of the scene`}>
-                        <Icon name="close" />
-                      </Button>
-                    </div>
-                  )}
-                </li>
+                <CastCard
+                  key={n.id}
+                  entry={entry}
+                  name={n.name || 'Unnamed'}
+                  token={<Token art={n.block ? creatureArt(n.block, n.img) : artOf(n.creature, n.img)} size={40} side={side(entry)} />}
+                  onAttitude={(v) => setAttitude((p) => p === entry, v)}
+                  onTalk={(k, v) => setTalk(entry, k, v)}
+                >
+                  <Button size="sm" icon onClick={() => toggleNpc(n.id)} title={`Take ${n.name || 'this NPC'} out of the scene`} aria-label={`Take ${n.name || 'this NPC'} out of the scene`}>
+                    <Icon name="close" />
+                  </Button>
+                </CastCard>
               );
             })}
           </ul>
-          {!play && npcs.some((n) => !npcIds.includes(n.id)) && (
-            <div className={tabs.chips}>
-              {npcs.filter((n) => !npcIds.includes(n.id)).map((n) => <Chip key={n.id} add onClick={() => toggleNpc(n.id)}>{n.name || 'Unnamed'}</Chip>)}
-            </div>
-          )}
+          <PutChips items={npcs.filter((n) => !npcIds.includes(n.id)).map((n) => ({ key: n.id, name: n.name || 'Unnamed', onClick: () => toggleNpc(n.id) }))} />
         </>
       ) : (
         <p className={tabs.muted}>No NPCs in this adventure yet.</p>
       )}
 
-      <span className={tabs.label}>Monsters</span>
+      <h3 className={people.heading}>Monsters</h3>
       <ul className={roster.list}>
         {monsters.map((p) => {
           const xp = xpOf(p.ref);
           return (
-            <li key={keyOf(p.ref)} className={roster.card}>
-              <div className={roster.cardMain}>
-                <Token art={artOf(p.ref, adventure.monsters.find((m) => keyOf(m) === keyOf(p.ref))?.img)} size={44} side={side(p)} />
-                <span className={roster.info}>
-                  <span className={roster.name}>{nameNow(p.ref)}{play ? ` x${p.count}` : ''}</span>
-                  <span className={`${roster.sub} ${roster.subPlain}`}>{xp == null ? sourceLabel(p.ref.source) : `${fmt(xp)} XP each · ${sourceLabel(p.ref.source)}`}{play && !foe(p) ? ` · ${attitudeOf(p)}` : ''}</span>
-                  {!play && <AttitudeSwitch value={attitudeOf(p)} name={p.ref.name} onChange={(v) => setAttitude((q) => q === p, v)} />}
-                  {!play && <TalkNotes entry={p} name={p.ref.name} onChange={(k, v) => setTalk(p, k, v)} />}
-                </span>
-              </div>
-              {!play && (
-                <div className={roster.cardActions}>
-                  <Stepper value={p.count} min={1} max={99} onChange={(c) => setCount(keyOf(p.ref), c)} onMinReached={() => removeMonster(keyOf(p.ref))} ariaLabel={`How many ${p.ref.name}`} size="sm" />
-                </div>
-              )}
-            </li>
+            <CastCard
+              key={keyOf(p.ref)}
+              entry={p}
+              name={nameNow(p.ref)}
+              sub={xp == null ? sourceLabel(p.ref.source) : `${fmt(xp)} XP each · ${sourceLabel(p.ref.source)}`}
+              token={<Token art={artOf(p.ref, adventure.monsters.find((m) => keyOf(m) === keyOf(p.ref))?.img)} size={40} side={side(p)} />}
+              onAttitude={(v) => setAttitude((q) => q === p, v)}
+              onTalk={(k, v) => setTalk(p, k, v)}
+            >
+              <Stepper value={p.count} min={1} max={99} onChange={(c) => setCount(keyOf(p.ref), c)} onMinReached={() => removeMonster(keyOf(p.ref))} ariaLabel={`How many ${p.ref.name}`} size="sm" />
+            </CastCard>
           );
         })}
       </ul>
-      {!play && shortcuts.length > 0 && (
-        <div className={tabs.chips}>
-          {shortcuts.map((m) => <Chip key={keyOf(m)} add onClick={() => addMonster(m)}>{m.name}</Chip>)}
-        </div>
-      )}
-      {!play && (
-        <Button onPage onClick={() => setPicking(true)}>
-          <Icon name="plus" /> Monster
-        </Button>
-      )}
+      <PutChips items={shortcuts.map((m) => ({ key: keyOf(m), name: nameNow(m), onClick: () => addMonster(m) }))} />
+      <Button onPage onClick={() => setPicking(true)}>
+        <Icon name="plus" /> Monster
+      </Button>
       {picking && (
         <SelectorPanel
           entity={creatureEntity}
@@ -352,7 +344,7 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
 }
 
 /** O tesouro da cena. */
-export function TreasureTab({ scene, play, saveNow }) {
+function TreasurePart({ scene, play = false, saveNow }) {
   const { db } = useData();
   const [picking, setPicking] = useState(false);
   const items = scene.items;
@@ -363,18 +355,23 @@ export function TreasureTab({ scene, play, saveNow }) {
     if (found) return set(keyOf(raw), found.quantity + 1);
     return saveNow({ items: [...items, { name: raw.name, source: raw.source, quantity: 1, givenTo: null }] });
   };
+  const openItem = (i) => {
+    const raw = itemEntity.list(db).find((x) => x.name === i.name && (!i.source || x.source === i.source));
+    if (raw) showDetailPopup({ entity: itemEntity, raw, db });
+  };
   return (
-    <div className={tabs.stack}>
-      {items.length === 0 && <p className={tabs.muted}>{play ? 'No treasure in this scene.' : 'What the players can find here.'}</p>}
+    <section className={tabs.stack} aria-label="Treasure">
+      <h3 className={people.heading}>Treasure</h3>
+      {items.length === 0 && <p className={tabs.muted}>What the players can take from here.</p>}
       <ul className={roster.list}>
         {items.map((i) => (
           <li key={keyOf(i)} className={roster.card}>
-            <div className={roster.cardMain}>
+            <button type="button" className={roster.cardMain} data-press onClick={() => openItem(i)}>
               <span className={roster.info}>
                 <span className={roster.name}>{i.name}{play && i.quantity > 1 ? ` x${i.quantity}` : ''}</span>
                 <span className={`${roster.sub} ${roster.subPlain}`}>{i.source}</span>
               </span>
-            </div>
+            </button>
             {!play && (
               <div className={roster.cardActions}>
                 <Stepper value={i.quantity} min={1} max={999} onChange={(q) => set(keyOf(i), q)} onMinReached={() => remove(keyOf(i))} ariaLabel={`How many ${i.name}`} size="sm" />
@@ -401,6 +398,29 @@ export function TreasureTab({ scene, play, saveNow }) {
           onClose={() => setPicking(false)}
         />
       )}
+    </section>
+  );
+}
+
+/** O que há para achar na cena, em Build. */
+export function FindsTab({ scene, adventure, npcs, update, saveNow }) {
+  return (
+    <div className={tabs.groups}>
+      <SecretsTab scene={scene} adventure={adventure} npcs={npcs} update={update} saveNow={saveNow} />
+      <HazardsTab scene={scene} update={update} saveNow={saveNow} />
+      <TreasurePart scene={scene} saveNow={saveNow} />
+    </div>
+  );
+}
+
+/** O que há para achar na cena, em Play: só os grupos que têm algo. */
+export function SceneFinds({ scene, groups, state, secret, hazard }) {
+  if (!findsOf(scene)) return <p className={tabs.muted}>Nothing to find here. In Build, Finds holds the secrets, the hazards and the treasure.</p>;
+  return (
+    <div className={tabs.groups}>
+      {scene.secrets.length > 0 && <SceneSecrets secrets={scene.secrets} groups={groups} state={state} onCheck={secret.check} onFound={secret.found} onReveal={secret.reveal} onHide={secret.hide} />}
+      {scene.hazards.length > 0 && <SceneHazards hazards={scene.hazards} state={state} onRead={hazard.read} onSpot={hazard.spot} onDisarm={hazard.disarm} onTrigger={hazard.trigger} onReset={hazard.reset} />}
+      {scene.items.length > 0 && <TreasurePart scene={scene} play />}
     </div>
   );
 }

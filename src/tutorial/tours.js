@@ -520,8 +520,14 @@ const campaign = {
     {
       anchor: TUT.CAMP_TABS,
       title: 'What the whole table shares',
-      body: 'The Adventures, each with its own scenes; the Party, only names and levels, and the connected session; the NPCs who keep coming back; and the World, with your DM notes.',
+      body: 'The Adventures, each with its own scenes, in the order you want; the Party, only names and levels; the NPCs who keep coming back; and the World, with your DM notes.',
       placement: 'top',
+    },
+    {
+      anchor: TUT.TABLE,
+      title: 'Your table',
+      body: 'The QR code your players scan to join, and who is in. This button is on every screen of the DM side; with a session on, it says how many are connected.',
+      placement: 'bottom',
     },
   ],
 };
@@ -532,7 +538,7 @@ const adventure = {
     {
       anchor: TUT.ADV_TABS,
       title: 'The parts of the adventure',
-      body: 'Scenes in the order you plan to play them; the Monsters and NPCs of this story, next to the NPCs of the campaign; and the Notes. A scene or a creature has Build, to prepare it, and Play, for the table; the next one you open keeps the last mode you used.',
+      body: 'Scenes in the order you plan to play them (Reorder changes it); the Cast, with the monsters and NPCs of this story and the scenes each one is in; and the Notes. A scene or a creature has Build, to prepare it, and Play, for the table; the next one you open keeps the last mode you used.',
       placement: 'top',
     },
   ],
@@ -544,7 +550,7 @@ const sceneBuild = {
     {
       anchor: TUT.SCENE_TABS,
       title: 'Preparing a scene',
-      body: 'Setting is the text to read aloud, the images to show and your notes; Cast is who is in it; Secrets are the clues and discoveries, each found by a check or told by someone; Hazards are the traps and hazards, with the checks to spot and disarm them; Treasure is what can be found.',
+      body: 'Story is the text to read aloud, your notes and the pictures; Cast is who is in it; Finds holds the secrets, each found by a check or told by someone, the traps and hazards, and the treasure. Play has the same three.',
       placement: 'top',
     },
     {
@@ -561,49 +567,27 @@ const scenePlay = {
   id: 'scene-play',
   steps: [
     {
-      anchor: TUT.SCENE_TILES,
+      anchor: TUT.SCENE_LINE,
       title: 'Running the scene',
-      body: 'The focus of the scene (Combat brings Roll initiative and the XP of the hostile creatures), the light, and the secrets, hazards and treasure beside the conditions. Open a tile and tap a line: a secret, a trap or an item opens with what you can do with it.',
+      body: 'What the scene is about, the light, and Effect: weather, terrain, a spell zone or a trap on the whole scene. What is active shows here, with an X to end it.',
       placement: 'bottom',
     },
     {
-      anchor: TUT.SCENE_MARKS,
-      title: 'The scene itself',
-      body: 'Darkness, difficult terrain, a strong wind or a spell zone on the whole scene. A timed effect ends by itself in combat.',
+      anchor: TUT.SCENE_TABS,
+      title: 'Story, Cast and Finds',
+      body: 'The text to read; everyone here, with their hit points and attitude (tap one to open the sheet, or a player to log what they did); and the secrets, hazards and treasure, with what you can do with each.',
       placement: 'top',
     },
     {
-      anchor: TUT.SCENE_PEOPLE,
-      title: 'People',
-      body: 'Everyone who is not a foe, with their attitude. Change it as the talk goes; set someone to Hostile and they count as a foe, with Roll initiative right on their card.',
+      anchor: TUT.SCENE_NEXT,
+      title: 'Initiative and the next scene',
+      body: 'Initiative rolls for everyone and opens the combat; while it lasts, the same button takes you back to it. The arrows go to the next scene of the adventure.',
       placement: 'top',
-      optional: true,
-    },
-    {
-      anchor: TUT.SCENE_SECRETS,
-      title: 'Secrets',
-      body: 'The clues of this scene. Roll for it takes the totals the players say against the DC; Revealed marks what someone told them.',
-      placement: 'top',
-      optional: true,
-    },
-    {
-      anchor: TUT.SCENE_HAZARDS,
-      title: 'Hazards',
-      body: 'The traps and hazards here. Spot and Disarm take the totals the players say; Trigger rolls the damage and tells the save, and Apply to puts it on the monsters.',
-      placement: 'top',
-      optional: true,
-    },
-    {
-      anchor: TUT.SCENE_COMBATANTS,
-      title: 'Combatants',
-      body: 'Tap a monster or NPC to open its sheet. Tap a player to log what they did, like an attack and its damage, or to set their initiative.',
-      placement: 'top',
-      optional: true,
     },
     {
       anchor: TUT.SCENE_LOG,
       title: 'The history',
-      body: { desktop: 'Every roll and change goes here, saved with the scene, and you can undo it. A damage card has Apply to.', mobile: 'Every roll and change goes to the History tab, saved with the scene, and you can undo it. A damage card has Apply to.' },
+      body: { desktop: 'Every roll and change goes here, saved with the scene, and you can undo it. A damage card has Apply to.', mobile: 'Every roll and change goes to the History, saved with the scene, and you can undo it right here. A damage card has Apply to.' },
       placement: 'left',
       optional: true,
     },

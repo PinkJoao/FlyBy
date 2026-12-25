@@ -2,56 +2,70 @@
 // CampaignTabs: as aventuras e o grupo de uma campanha (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   Duas abas da página da campanha (DDL-0454). As outras duas são a NpcsTab (AdventureTabs) e o StoryTab.
-//   - Adventures: o "Continue" da última cena jogada e um card por aventura, da mais antiga para a mais nova, com quantas cenas tem e
-//     quando foi jogada; o ⋯ do card são os adventureItems (dmActions).
-//   - Party: os jogadores, só nome e nível (DDL-0364), e a sessão conectada, com os PV e a CA de quem entrou (DDL-0444).
+//   Três abas da página da campanha (DDL-0454, DDL-0475). A quarta, World, é o StoryTab.
+//   - Adventures: a mesa (TableCard), o "Continue" da última cena jogada e um card por aventura, na ordem do mestre, com quantas cenas já
+//     foram e quando; o ⋯ do card são os adventureItems (dmActions).
+//   - Party: os jogadores, só nome e nível (DDL-0364); com a sessão ligada, os PV e a CA de quem entrou (DDL-0444).
+//   - NPCs: os que voltam, que entram nas cenas de qualquer aventura.
 //
 // FUNÇÕES
-//   AdventuresTab({ campaign }): por dentro, add. lineOf(info): "3 scenes · Played Dec 20".
-//   PartyTab({ campaign, update }): o grupo.
+//   AdventuresTab({ campaign }): por dentro, add, move. lineOf(info): "2 of 5 scenes played · Dec 20".
+//   PartyTab({ campaign, update }): o grupo. NpcsTab({ campaign }): os NPCs da campanha.
 //
 // DECISÕES E ARMADILHAS
-//   - A sessão conectada é da campanha: mudar de campanha com ela aberta deixaria a mesa apontando para outra, então o app pede para
-//     encerrar antes.
+//   - Tirar do grupo um jogador que já entrou tira também o aparelho dele da campanha, e por isso pergunta antes.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { sceneCounts } from '../../data/adventureRepo';
+import useCreatures from '../../hooks/useCreatures';
 import useListMotion from '../../hooks/useListMotion';
+import useNpcs from '../../hooks/useNpcs';
+import useWaiting from '../../hooks/useWaiting';
 import roster from '../../pages/Home.module.css';
-import { stamp } from '../../pages/roster';
-import { createPlayer } from '../../schema/adventure';
+import { createPlayer, inOrder } from '../../schema/adventure';
+import { sourceLabel } from '../../schema/ownCreature';
+import { isEmptyPatch } from '../../engine/creaturePatch';
+import SelectorPanel from '../../selector/SelectorPanel';
+import creatureEntity, { creatureArt } from '../../selector/entities/creature';
 import useAdventureStore from '../../store/adventureStore';
 import useCampaignKeys from '../../store/campaignKeys';
 import useSessionStore, { expelPlayer } from '../../store/sessionStore';
 import Button from '../common/Button';
 import Icon from '../common/Icon';
 import MenuButton from '../common/MenuButton';
+import PageLoading from '../common/PageLoading';
 import Stepper from '../common/Stepper';
 import Token from '../common/Token';
 import { buttonClass } from '../common/buttonClass';
 import { confirm } from '../common/dialog';
-import PartySession from '../session/PartySession';
+import TableCard from '../session/TableCard';
 import SeatLine from '../session/SeatLine';
 import ContinueCard from './ContinueCard';
+import CreatureRow from './CreatureRow';
+import ReorderBar, { MoveArrows } from './ReorderBar';
 import { adventureItems, nameOf } from './dmActions';
 import { shortDay } from './shortDay';
 import styles from './AdventureTabs.module.css';
 
-/** "3 scenes · Played Dec 20". */
-const lineOf = (info) => (info ? [`${info.total} scene${info.total === 1 ? '' : 's'}`, info.at && `Played ${shortDay(info.at)}`].filter(Boolean).join(' · ') : ' ');
+/** "2 of 5 scenes played · Dec 20", ou "5 scenes" sem nenhuma jogada. */
+const lineOf = (info) => {
+  if (!info) return '\u00a0';
+  const scenes = `${info.total} scene${info.total === 1 ? '' : 's'}`;
+  return [info.done ? `${info.done} of ${scenes} played` : scenes, info.at && shortDay(info.at)].filter(Boolean).join(' · ');
+};
 
 /** As aventuras da campanha. */
-export function AdventuresTab({ campaign }) {
+export function AdventuresTab({ campaign, table = true }) {
   const navigate = useNavigate();
   const all = useAdventureStore((s) => s.adventures);
-  const { create } = useAdventureStore.getState();
+  const { create, reorder } = useAdventureStore.getState();
+  const [sorting, setSorting] = useState(false);
   const [counts, setCounts] = useState({});
   const listRef = useRef(null);
   useListMotion(listRef);
-  const adventures = all.filter((a) => a.campaignId === campaign.id).sort((a, b) => stamp(a.createdAt) - stamp(b.createdAt));
+  const adventures = inOrder(all.filter((a) => a.campaignId === campaign.id));
   const ids = adventures.map((a) => a.id).join('|');
   useEffect(() => {
     let live = true;
@@ -65,12 +79,19 @@ export function AdventuresTab({ campaign }) {
     const a = await create({ campaignId: campaign.id });
     navigate(`/adventure/${a.id}`);
   };
+  const move = (index, delta) => {
+    const next = adventures.map((a) => a.id);
+    next.splice(index + delta, 0, ...next.splice(index, 1));
+    reorder(next);
+  };
   return (
     <div className={styles.stack}>
+      {table && <TableCard campaign={campaign} />}
       <ContinueCard adventures={adventures} named />
       {adventures.length === 0 && <p className={styles.muted}>No adventures yet. An adventure holds its scenes, monsters and the NPCs who only show up in it.</p>}
+      <ReorderBar text={adventures.length > 1 ? `${adventures.length} adventures` : ''} on={sorting} onToggle={() => setSorting(!sorting)} many={adventures.length > 1} />
       <ul ref={listRef} className={roster.list}>
-        {adventures.map((a) => (
+        {adventures.map((a, i) => (
           <li key={a.id} data-motion-key={a.id} className={roster.card}>
             <button type="button" className={roster.cardMain} data-press onClick={() => navigate(`/adventure/${a.id}`)}>
               {a.cover
@@ -82,20 +103,22 @@ export function AdventuresTab({ campaign }) {
               </span>
             </button>
             <div className={roster.cardActions}>
-              <MenuButton
+              {sorting ? <MoveArrows name={nameOf(a, 'adventure')} index={i} total={adventures.length} onMove={(d) => move(i, d)} /> : <MenuButton
                 buttonClassName={buttonClass({ icon: true, size: 'sm' })}
                 buttonTitle="Adventure options"
                 items={adventureItems(a, { onMove: (to, last) => last && navigate(`/campaign/${to.id}`, { replace: true }) })}
               >
                 <span aria-hidden="true"><Icon name="more" /></span>
-              </MenuButton>
+              </MenuButton>}
             </div>
           </li>
         ))}
       </ul>
-      <Button onPage onClick={add}>
-        <Icon name="plus" /> New adventure
-      </Button>
+      {!sorting && (
+        <Button onPage onClick={add}>
+          <Icon name="plus" /> New adventure
+        </Button>
+      )}
     </div>
   );
 }
@@ -120,7 +143,6 @@ export function PartyTab({ campaign, update }) {
 
   return (
     <div className={styles.stack}>
-      <PartySession campaign={campaign} />
       <p className={styles.muted}>Only names and levels: each player keeps their own sheet at the table.</p>
       <ul ref={listRef} className={styles.party}>
         {party.map((p) => (
@@ -144,6 +166,55 @@ export function PartyTab({ campaign, update }) {
       <Button onPage onClick={add}>
         <Icon name="plus" /> Player
       </Button>
+    </div>
+  );
+}
+
+/** Os NPCs da campanha, que entram nas cenas de qualquer aventura. */
+export function NpcsTab({ campaign }) {
+  const { npcs, open, addFrom, addBlank, menuOf } = useNpcs(campaign.id);
+  const wait = useWaiting(!npcs);
+  const [picking, setPicking] = useState(false);
+  const listRef = useRef(null);
+  useListMotion(listRef);
+  const { bestiary, creatureDb, artOf, nameOf: creatureName, want } = useCreatures(npcs?.length > 0);
+  if (wait.on) return <PageLoading wait={wait} label="Loading the NPCs…" />;
+  const blockOf = (n) => (n.creature ? `${creatureName(n.creature)} · ${sourceLabel(n.creature.source)}` : n.block ? 'Custom stat block' : 'No stat block');
+
+  return (
+    <div className={styles.stack}>
+      <p className={styles.muted}>The people who come back: these can enter any scene of the campaign. The ones of a single adventure stay in its Cast.</p>
+      <ul ref={listRef} className={roster.list}>
+        {npcs.map((n) => (
+          <CreatureRow
+            key={n.id}
+            motionKey={n.id}
+            art={n.block ? creatureArt(n.block, n.img) : artOf(n.creature, n.img)}
+            name={n.name}
+            sub={`${blockOf(n)}${isEmptyPatch(n.patch) ? '' : ' · edited'}`}
+            onOpen={() => open(n)}
+            menu={menuOf(n)}
+          />
+        ))}
+      </ul>
+      <div className={styles.buttons}>
+        <Button onPage onClick={() => { want(); setPicking(true); }}><Icon name="plus" /> NPC</Button>
+        <Button onPage onClick={addBlank} title="An NPC with a plain stat block you fill in"><Icon name="plus" /> Blank NPC</Button>
+      </div>
+      {picking && (
+        <SelectorPanel
+          entity={creatureEntity}
+          db={creatureDb}
+          currentId={null}
+          heading="New NPC from a stat block"
+          loading={bestiary.loading}
+          onSelect={(m) => {
+            setPicking(false);
+            addFrom(m);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </div>
   );
 }

@@ -4,21 +4,21 @@
 // O QUE FAZ
 //   As descobertas e as pistas numa lista só (a seção Secrets da proposta dos tipos de cena, §6 do
 //   docs/DM-SCENE-TYPES-PROPOSAL.md):
-//   - SecretsTab, a aba Secrets da cena em Build: cada segredo com o texto e o jeito de achar, um teste (a perícia num
+//   - SecretsTab, os segredos da aba Finds em Build: cada segredo com o texto e o jeito de achar, um teste (a perícia num
 //     menu, a CD, "Passive is enough") ou alguém do elenco que conta;
-//   - SceneSecrets, a seção Secrets da aba Scene em Play: cada segredo com o jeito, quem já achou, e "Roll for it" (o
-//     painel dos totais, askSecret), "Revealed" (dito pela pessoa) ou "Hide again".
+//   - SceneSecrets, a seção Secrets da aba Finds em Play: cada segredo com o jeito, quem já achou, e "Roll for it" (o
+//     painel dos totais, askSecret), "Found" (achado sem rolar), "Revealed" (dito pela pessoa) ou "Hide again".
 //
 // FUNÇÕES
 //   SecretsTab({ scene, adventure, npcs, update, saveNow }): a aba de Build; por dentro, set(id, patch, later), add(),
 //     remove(id), setWay(x, way) (o jeito, com a primeira pessoa do elenco quando ainda não há uma).
-//   SceneSecrets({ secrets, groups, state, onCheck, onReveal, onHide }): a seção de Play.
+//   SceneSecrets({ secrets, groups, state, onCheck, onFound, onReveal, onHide }): a seção de Play.
 //   SKILLS: as perícias pelo nome, para o menu. WAYS: as opções do jeito de achar.
 //
 // DECISÕES E ARMADILHAS
 //   - O texto grava adiado (`update`, como o Setting); o resto grava na hora (`saveNow`).
 //   - Um segredo dito por alguém que saiu do elenco continua na lista, com "someone not in the cast": o mestre decide.
-//   - A seção de Play segue o cartão do ScenePeople (o mesmo título, a mesma superfície); o achado ganha a borda do accent.
+//   - A seção de Play segue o cartão do SceneCast (o mesmo título, a mesma superfície); o achado ganha a borda do accent.
 // -----------------------------------------------------------------------------
 
 import Button from '../common/Button';
@@ -32,15 +32,14 @@ import { AutoTextarea } from '../common/RoleplayField';
 import { SKILL_LABEL } from '../builder/labels';
 import { createSecret } from '../../schema/adventure';
 import { sceneGroups, secretFound, secretTally } from '../../engine/sceneState';
-import { TUT } from '../../tutorial/anchors';
 import styles from './SceneSecrets.module.css';
-import people from './ScenePeople.module.css';
+import people from './SceneCast.module.css';
 import tabs from './AdventureTabs.module.css';
 
 const SKILLS = Object.values(SKILL_LABEL).sort().map((s) => ({ value: s, label: s }));
 const WAYS = [{ value: 'check', label: 'A check' }, { value: 'person', label: 'Someone tells' }];
 
-/** A aba Secrets da cena em Build. */
+/** Os segredos da cena em Build. */
 export function SecretsTab({ scene, adventure, npcs, update, saveNow }) {
   const cast = sceneGroups(scene, adventure, npcs).filter((g) => g.kind !== 'player');
   const set = (id, patch, later = false) => (later ? update : saveNow)({ secrets: scene.secrets.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
@@ -48,10 +47,11 @@ export function SecretsTab({ scene, adventure, npcs, update, saveNow }) {
   const remove = (id) => saveNow({ secrets: scene.secrets.filter((x) => x.id !== id) });
   const setWay = (x, way) => set(x.id, way === 'person' && !cast.some((g) => g.id === x.from) ? { way, from: cast[0]?.id ?? null } : { way });
   return (
-    <div className={tabs.stack}>
+    <section className={tabs.stack} aria-label="Secrets">
+      <h3 className={people.heading}>Secrets</h3>
       {scene.secrets.length === 0 && (
         <p className={tabs.muted}>
-          What the players can discover here: a clue, a hidden door, a name. Each one is found by a check or told by someone in the cast.
+          A clue, a hidden door, a name. Each one is found by a check or told by someone in the cast.
         </p>
       )}
       <ul className={people.list}>
@@ -106,19 +106,19 @@ export function SecretsTab({ scene, adventure, npcs, update, saveNow }) {
       <Button onPage onClick={add}>
         <Icon name="plus" /> Secret
       </Button>
-    </div>
+    </section>
   );
 }
 
 /**
- * A seção Secrets da aba Scene em Play.
+ * A seção Secrets da aba Finds em Play.
  * @param {{ secrets: object[], groups: object[], state: object, onCheck: (secret: object) => void,
- *   onReveal: (secret: object, fromName: string) => void, onHide: (secret: object) => void }} props
+ *   onFound: (secret: object) => void, onReveal: (secret: object, fromName: string) => void, onHide: (secret: object) => void }} props
  */
-export default function SceneSecrets({ secrets, groups, state, onCheck, onReveal, onHide }) {
+export default function SceneSecrets({ secrets, groups, state, onCheck, onFound, onReveal, onHide }) {
   const tally = secretTally(state, secrets);
   return (
-    <section className={people.section} aria-label="Secrets" data-tour={TUT.SCENE_SECRETS}>
+    <section className={people.section} aria-label="Secrets">
       <h3 className={people.heading}>{`Secrets · ${tally.found} of ${tally.total} found`}</h3>
       <ul className={people.list}>
         {secrets.map((x) => {
@@ -139,7 +139,10 @@ export default function SceneSecrets({ secrets, groups, state, onCheck, onReveal
                   ) : from ? (
                     <Button size="sm" variant="primary" onClick={() => onReveal(x, from)}>Revealed</Button>
                   ) : (
-                    <Button size="sm" variant="primary" onClick={() => onCheck(x)}>Roll for it</Button>
+                    <>
+                      <Button size="sm" onClick={() => onFound(x)} title="They found it without rolling">Found</Button>
+                      <Button size="sm" variant="primary" onClick={() => onCheck(x)}>Roll for it</Button>
+                    </>
                   )}
                 </span>
               </div>

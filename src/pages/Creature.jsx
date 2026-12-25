@@ -43,6 +43,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import BackButton from '../components/common/BackButton';
 import ModeSwitch from '../components/common/ModeSwitch';
 import AppMenu from '../components/common/AppMenu';
+import TableButton from '../components/session/TableButton';
 import CreatureBuild from '../components/adventures/CreatureBuild';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
@@ -322,6 +323,7 @@ export default function Creature() {
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
         </div>
+        <TableButton campaignId={inCampaign ? id : adventure?.campaignId} />
         <AppMenu subject={group?.name ?? ''} items={items} />
       </header>
 

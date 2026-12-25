@@ -17,7 +17,7 @@
 //   createHazard(opts), hazardOf(h): uma armadilha ou um perigo da cena (DDL-0400); o válido, ou null. checkOf(c),
 //     saveOf(s), damageOf(d): as peças dele (`{ skill, dc }`, `{ ability, dc }`, `{ formula, type }`), ou null.
 //   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, a história e as imagens dela, as notas do mestre, os monstros
-//     separados, datas, e a campanha dela, DDL-0454).
+//     separados, datas, e a campanha dela, DDL-0454). inOrder(list): as aventuras na ordem do mestre.
 //   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364), e o `characterId`
 //     de quem já entrou por ele numa sessão conectada, para ser reconhecido na próxima (DDL-0444).
 //   partyLevels(party): "level 5" ou "levels 4-6", a linha da identidade; vazio sem grupo.
@@ -29,6 +29,8 @@
 //   SCENE_FOCUS: os focos de uma cena, os três pilares do XPHB (combate, interação social, exploração; DDL-0405).
 //
 // CAMPOS (as regras que o tipo sozinho não diz)
+//   - Adventure.order: o lugar dela na campanha (DDL-0475), ou null enquanto o mestre não mexe na ordem: as sem lugar vêm depois, da mais
+//     antiga para a mais nova.
 //   - Adventure.story é o texto da história, Adventure.images as imagens dela e Adventure.notes as DM notes (a aba Notes). O `world` de
 //     antes das campanhas vira a história quando a aventura não se separa (schema/campaign.js).
 //   - Adventure.party é o grupo da CAMPANHA, posto na leitura (adventureRepo) e nunca gravado na aventura. Do jogador só o nome, o nível (DDL-0364) e a miniatura do retrato que a ficha dele manda (`img`, DDL-0450); a iniciativa vive no combate da cena.
@@ -97,6 +99,7 @@ export function createAdventure({ name = '', campaignId = '' } = {}) {
     images: [],
     party: [],
     monsters: [],
+    order: null,
     createdAt: at,
     updatedAt: at,
   };
@@ -122,9 +125,16 @@ export function migrateAdventure(raw) {
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
     party: arr(src.party).map(playerOf).filter(Boolean),
     monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source), ...(patchOf(m.patch) ? { patch: m.patch } : {}), ...(str(m.notes) ? { notes: m.notes } : {}), ...(str(m.img) ? { img: m.img } : {}), ...(m.hideArt === true ? { hideArt: true } : {}) })),
+    order: Number.isFinite(src.order) ? src.order : null,
     createdAt: str(src.createdAt) || base.createdAt,
     updatedAt: str(src.updatedAt) || str(src.createdAt) || base.updatedAt,
   };
+}
+
+/** As aventuras na ordem do mestre; as que ele não ordenou vêm depois, da mais antiga para a mais nova. */
+export function inOrder(list) {
+  const at = (a) => Date.parse(a.createdAt) || 0;
+  return [...list].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || at(a) - at(b));
 }
 
 /**

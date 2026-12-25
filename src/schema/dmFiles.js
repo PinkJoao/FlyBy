@@ -93,7 +93,7 @@ export function copyAdventureFile(file, { campaign = null, npcIds: shared = NONE
     if (split) base = split.adventure;
     home = { ...(split?.campaign ?? { ...createCampaign({ name: base.name }), cover: base.cover, party: base.party }), id: makeId(), createdAt: at, updatedAt: at };
   }
-  const adventure = { ...base, id: makeId(), campaignId: home.id, party: [], createdAt: at, updatedAt: at };
+  const adventure = { ...base, id: makeId(), campaignId: home.id, party: [], order: null, createdAt: at, updatedAt: at };
   const npcIds = new Map(shared);
   const npcs = arr(file.npcs).map((r) => {
     const n = migrateNpc(r);
@@ -162,7 +162,7 @@ export function movedAdventure({ adventure, from, to, last, scenes, npcs, plays 
   const all = new Map([...[...used].map((id) => [id, id]), ...npcIds]);
   return {
     campaign: { ...to, party, world, notes, ...(last ? { images: [...to.images, ...from.images], cover: to.cover ?? from.cover } : {}) },
-    adventure: { ...adventure, campaignId: to.id },
+    adventure: { ...adventure, campaignId: to.id, order: null },
     npcs: moved,
     scenes: scenes.map((sc) => remapScene(sc, all)),
     plays: plays.map((p) => remapPlay(p, p.sceneId, npcIds, playerIds)),

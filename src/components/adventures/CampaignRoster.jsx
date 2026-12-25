@@ -3,15 +3,16 @@
 // =============================================================================
 // O QUE FAZ
 //   A lista de campanhas (DDL-0454) com a mesma cara da lista de personagens: busca, ordenar, os três jeitos de ver (o alternador vem
-//   da Home), o "Continue" da última cena jogada, o card "New Campaign" primeiro e um card por campanha (capa ou inicial, nome,
+//   da Home), o card "New Campaign" e um card por campanha (capa ou inicial, nome,
 //   quantas aventuras e o grupo); o ⋯ do card são os campaignItems (dmActions).
 //
 // FUNÇÕES
 //   many(n, one): "2 adventures".
-//   CampaignRoster({ view, viewToggle }): a lista. Por dentro: createNew (cria sem perguntar e abre, como o personagem, DDL-0367) e
+//   CampaignRoster({ view, viewToggle, onImport }): a lista. Por dentro: createNew (cria sem perguntar e abre, como o personagem, DDL-0367) e
 //     renderCard.
 //
 // DECISÕES E ARMADILHAS
+//   - Sem o "Continue" da última cena (DDL-0474): quem mestra várias campanhas entra na dela, e o cartão mora lá.
 //   - Usa o CSS da Home (§6.4: o que parece a lista de personagens usa o CSS dela).
 //   - "Recent" conta também as aventuras: mexer numa delas traz a campanha para cima.
 //   - Os cards que entram, saem e mudam de lugar se movem, como na lista de personagens (useListMotion, DDL-0432).
@@ -22,11 +23,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAdventureStore from '../../store/adventureStore';
 import { orderCampaigns, stamp } from '../../pages/roster';
-import ContinueCard from './ContinueCard';
 import { campaignItems, nameOf } from './dmActions';
-import Button from '../common/Button';
 import Icon from '../common/Icon';
 import MenuButton from '../common/MenuButton';
+import NewCard, { EmptyRoster } from '../common/NewCard';
 import SearchField from '../common/SearchField';
 import SortButton from '../common/SortButton';
 import { buttonClass } from '../common/buttonClass';
@@ -44,7 +44,7 @@ const SORT_OPTIONS = [
 
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-export default function CampaignRoster({ view, viewToggle }) {
+export default function CampaignRoster({ view, viewToggle, onImport }) {
   const navigate = useNavigate();
   const adventures = useAdventureStore((s) => s.adventures);
   const loaded = useAdventureStore((s) => s.loaded);
@@ -105,16 +105,16 @@ export default function CampaignRoster({ view, viewToggle }) {
     );
   };
 
+  const newCard = <NewCard key="new" title="New Campaign" sub="A party, a world and its adventures" onClick={createNew} />;
+
   if (wait.on) return <PageLoading wait={wait} shape="roster" view={view} label="Loading your campaigns…" />;
 
   if (campaigns.length === 0) {
     return (
-      <div className={styles.empty}>
-        <p>No campaigns yet. A campaign holds your party, your world and its adventures, each with scenes, NPCs and monsters.</p>
-        <Button variant="primary" onPage onClick={createNew}>
-          <Icon name="plus" /> New Campaign
-        </Button>
-      </div>
+      <EmptyRoster text="No campaigns yet. A campaign holds your party, your world and its adventures, each with scenes, NPCs and monsters.">
+        {newCard}
+        <NewCard icon="importFile" title="Import a campaign" sub="A campaign or an adventure, from a FlyBy file" onClick={onImport} />
+      </EmptyRoster>
     );
   }
 
@@ -134,24 +134,11 @@ export default function CampaignRoster({ view, viewToggle }) {
         {viewToggle}
       </div>
 
-      {!query && <ContinueCard adventures={adventures} named />}
-
       <div className={`${styles.listScroll} fade-scroll`}>
         <ul ref={listRef} className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
-          {!query && (
-            <li className={`${styles.card} ${styles.newCard}`}>
-              <button type="button" className={styles.cardMain} data-press onClick={createNew}>
-                <span className={`${styles.avatar} ${styles.newIcon}`} aria-hidden="true">
-                  <Icon name="plus" />
-                </span>
-                <span className={styles.info}>
-                  <span className={styles.name}>New Campaign</span>
-                  <span className={styles.newSub}>A party, a world and its adventures</span>
-                </span>
-              </button>
-            </li>
-          )}
+          {!query && view === 'list' && newCard}
           {items.map(renderCard)}
+          {!query && view !== 'list' && newCard}
         </ul>
         {items.length === 0 && query && <p className={styles.muted}>No campaigns match your search.</p>}
       </div>

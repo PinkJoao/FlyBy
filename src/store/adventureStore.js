@@ -9,6 +9,7 @@
 //   useAdventureStore: o store. Ações:
 //     load(): carrega as listas (idempotente), dando uma campanha às aventuras que não têm.
 //     create(opts), save(adventure), remove(id): o CRUD da aventura. getById(id): uma aventura da lista.
+//     reorder(ids): a ordem das aventuras de uma campanha.
 //     createCampaign(opts), saveCampaign(campaign), removeCampaign(id), getCampaign(id): o mesmo, da campanha.
 //     move(id, campaignId): passa a aventura para outra campanha; a que ficou vazia some, e os jogadores dela entram pela outra.
 //   useCampaignOf(adventureId): a campanha de uma aventura, ou null.
@@ -51,6 +52,12 @@ const useAdventureStore = create((set, get) => ({
   remove: async (id) => {
     await repo.removeAdventure(id);
     set({ adventures: get().adventures.filter((a) => a.id !== id) });
+  },
+
+  /** A ordem das aventuras de uma campanha. */
+  reorder: async (ids) => {
+    set({ adventures: get().adventures.map((a) => (ids.includes(a.id) ? { ...a, order: ids.indexOf(a.id) + 1 } : a)) });
+    await repo.orderAdventures(ids);
   },
 
   /** Uma aventura pelo id. */

@@ -7,47 +7,17 @@
 //
 // FUNÇÕES
 //   CampaignStrip({ character }): a faixa de cada campanha aberta; nada sem campanha, sem sessão aberta ou já numa.
-//   useOpenOnes(cards, off): as chaves das campanhas com a sessão aberta agora.
 //
 // DECISÕES E ARMADILHAS
-//   - Olha ao abrir a ficha, a cada 30 s e quando a página volta à frente; escondida, não olha. Só para personagens com campanha.
+//   - Quem olha se a sessão está aberta é o useOpenOnes, que o cartão da lista de personagens também usa (DDL-0474).
 //   - Sem internet, nada aparece: a ficha funciona igual.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
-import { isOpen } from '../../session/guest';
-import { mailboxBase } from '../../session/mailbox';
+import useOpenOnes from '../../hooks/useOpenOnes';
 import { useCards } from '../../store/campaignKeys';
 import useSessionStore, { joinSession } from '../../store/sessionStore';
 import Button from '../common/Button';
 import styles from './Session.module.css';
-
-const LOOK_MS = 30000;
-const NONE = [];
-
-/** As campanhas com a sessão aberta agora. */
-function useOpenOnes(cards, off) {
-  const [open, setOpen] = useState(NONE);
-  useEffect(() => {
-    const base = mailboxBase();
-    if (off || !base || !cards.length) return undefined;
-    let live = true;
-    const look = async () => {
-      if (document.hidden) return;
-      const found = await Promise.all(cards.map((c) => isOpen({ base, secret: c.secret, pass: c.pass }).catch(() => false)));
-      if (live) setOpen(cards.filter((_, i) => found[i]).map((c) => c.secret));
-    };
-    look();
-    const timer = setInterval(look, LOOK_MS);
-    document.addEventListener('visibilitychange', look);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', look);
-    };
-  }, [cards, off]);
-  return off ? NONE : open;
-}
 
 export default function CampaignStrip({ character }) {
   const cards = useCards(character.id);

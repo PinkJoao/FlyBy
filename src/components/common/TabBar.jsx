@@ -158,7 +158,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
   const docked = useDocked(markRef, navRef, stick && dock);
   useStickBelow(navRef, stick);
   useActiveInView(navRef, active);
-  const box = useIndicator(navRef, active, [items.length, items.map((i) => i.label).join('|')]);
+  const box = useIndicator(navRef, active, [items.length, items.map((i) => `${i.label}${i.count ?? ''}`).join('|')]);
   const goTo = useRef(false);
   useEffect(() => {
     if (goTo.current) scrollToTabTop(navRef.current);
@@ -198,6 +198,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
           >
             {it.icon && <Icon name={it.icon} className={styles.icon} />}
             {it.label}
+            {it.count > 0 && <span className={styles.count} aria-hidden="true">{it.count}</span>}
           </button>
         ))}
         {trailing}

@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Rota `/campaign/:id`, aberta pelo lado Campaigns da Home (DDL-0454): a capa, o nome e o grupo no topo, e o que serve à mesa
-//   inteira em quatro abas (CampaignTabs): Adventures, Party, NPCs e World.
+//   inteira em quatro abas (CampaignTabs): Adventures, Party, NPCs e World. A partir de 1140 px, a mesa (o QR e quem entrou) fica numa coluna
+//   ao lado (DDL-0477), sem o botão do topo e sem o cartão da aba.
 //
 // FUNÇÕES
 //   Campaign(): a página. partyLine(party): "4 players · level 5".
@@ -16,16 +17,20 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { campaignItems } from '../components/adventures/dmActions';
-import { NpcsTab } from '../components/adventures/AdventureTabs';
-import { AdventuresTab, PartyTab } from '../components/adventures/CampaignTabs';
+import { AdventuresTab, NpcsTab, PartyTab } from '../components/adventures/CampaignTabs';
 import CoverIdentity from '../components/adventures/CoverIdentity';
+import scene from '../components/adventures/ScenePlay.module.css';
 import StoryTab from '../components/adventures/StoryTab';
 import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import PageLoading from '../components/common/PageLoading';
+import TableButton from '../components/session/TableButton';
+import TablePanel from '../components/session/TablePanel';
 import TabBar from '../components/common/TabBar';
+import { WIDE_QUERY } from '../breakpoints';
 import useAdventureImport from '../hooks/useAdventureImport';
 import useLazySave from '../hooks/useLazySave';
+import useMediaQuery from '../hooks/useMediaQuery';
 import useTabSwipe from '../hooks/useTabSwipe';
 import useWaiting from '../hooks/useWaiting';
 import { partyLevels } from '../schema/adventure';
@@ -53,6 +58,7 @@ export default function Campaign() {
   const { ref: tabsRef, open: openTab, slide } = useTabSwipe(TABS, tab, setTab);
   const { inputRef, onFileChange, pickFile } = useAdventureImport(id);
   const wait = useWaiting(!loaded);
+  const wide = useMediaQuery(WIDE_QUERY);
 
   useEffect(() => {
     if (!loaded) load();
@@ -68,10 +74,11 @@ export default function Campaign() {
   if (!campaign) return <Navigate to="/" replace />;
 
   return (
-    <div className={`${styles.page} motion-page`}>
+    <div className={`${styles.page} ${wide ? styles.pageWide : ''} motion-page`}>
       <header className={styles.top}>
         <BackButton to="/" label="campaigns" />
         <div className={styles.grow} />
+        {!wide && <TableButton campaignId={id} />}
         <AppMenu
           subject={campaign.name || 'Untitled campaign'}
           items={campaignItems(campaign, {
@@ -85,15 +92,25 @@ export default function Campaign() {
 
       <CoverIdentity cover={campaign.cover} setCover={(cover) => saveNow({ cover })} name={campaign.name} onName={(name) => update({ name })} noun="campaign" sub={partyLine(campaign.party)} />
 
-      <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Campaign sections" stick dock className={styles.tabBar} data-tour={TUT.CAMP_TABS} />
+      <div className={wide ? scene.columns : undefined}>
+        <div className={scene.main}>
+          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Campaign sections" stick dock className={styles.tabBar} data-tour={TUT.CAMP_TABS} />
 
-      <div ref={tabsRef}>
-        <div key={tab} className={`${styles.panel} ${slide}`}>
-          {tab === 'Adventures' && <AdventuresTab campaign={campaign} />}
-          {tab === 'Party' && <PartyTab campaign={campaign} update={update} />}
-          {tab === 'NPCs' && <NpcsTab campaignId={id} />}
-          {tab === 'World' && <StoryTab record={campaign} field="world" label="The world" placeholder="The tone, the places, the factions, what the players know…" update={update} saveNow={saveNow} />}
+          <div ref={tabsRef}>
+            <div key={tab} className={`${styles.panel} ${slide}`}>
+              {tab === 'Adventures' && <AdventuresTab campaign={campaign} table={!wide} />}
+              {tab === 'Party' && <PartyTab campaign={campaign} update={update} />}
+              {tab === 'NPCs' && <NpcsTab campaign={campaign} />}
+              {tab === 'World' && <StoryTab record={campaign} field="world" label="The world" placeholder="The tone, the places, the factions, what the players know…" update={update} saveNow={saveNow} />}
+            </div>
+          </div>
         </div>
+        {wide && (
+          <section className={scene.table} aria-labelledby="table-title" data-tour={TUT.TABLE}>
+            <h2 id="table-title">Join the table</h2>
+            <TablePanel key={id} campaignId={id} />
+          </section>
+        )}
       </div>
       <input ref={inputRef} type="file" accept="application/json,.json" hidden onChange={onFileChange} />
     </div>

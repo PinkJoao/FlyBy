@@ -23,7 +23,8 @@
 //   campaignScenes(adventureId): as cenas de todas as aventuras da campanha desta.
 //   listScenes(adventureId), saveScene(scene), removeScene(id): as cenas de uma
 //     aventura, na ordem do campo `order`; remover leva junto o estado de jogo.
-//   sceneCounts(ids): quantas cenas cada aventura tem e quando a última foi jogada.
+//   sceneCounts(ids): quantas cenas cada aventura tem, quantas já foram e quando a última foi jogada.
+//   orderAdventures(ids), orderScenes(ids): a ordem de cada uma, pela posição na lista. putOrder(table, ids): por dentro.
 //   playedScenes(id): quando cada cena foi jogada; lastPlayed(adventures): a última cena jogada entre elas (DDL-0450).
 //   getScenePlay(sceneId), saveScenePlay(doc): o documento de jogo de uma cena (engine/sceneState),
 //     normalizado na leitura; sem nada salvo, um documento novo.
@@ -36,7 +37,7 @@
 // -----------------------------------------------------------------------------
 
 import db from './db';
-import { migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
+import { inOrder, migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
 import { createCampaign, migrateCampaign, splitAdventure } from '../schema/campaign';
 import { adventureFile, campaignFile, copyAdventureFile, copyCampaignFile, creaturesOf, movedAdventure, npcsInScenes } from '../schema/dmFiles';
 import { ownIdsIn } from '../schema/ownCreature';
@@ -121,6 +122,17 @@ export async function saveAdventure(adventure) {
   await db.adventures.put(stored(stamped));
   return stamped;
 }
+
+/** Grava a ordem das aventuras (ou das cenas) pela posição na lista. */
+async function putOrder(table, ids) {
+  await db.transaction('rw', table, () => Promise.all(ids.map((id, i) => table.update(id, { order: i + 1 }))));
+}
+
+/** Grava a ordem das aventuras de uma campanha. */
+export const orderAdventures = (ids) => putOrder(db.adventures, ids);
+
+/** Grava a ordem das cenas de uma aventura. */
+export const orderScenes = (ids) => putOrder(db.scenes, ids);
 
 /** Apaga a aventura e o que é só dela, dentro de uma transação. */
 async function dropAdventure(id) {
@@ -220,11 +232,11 @@ export async function playedScenes(id) {
   return Object.fromEntries((await scenePlays(id)).map((d) => [d.sceneId, playedOf(normalizeSceneDoc(d, d.sceneId))]).filter(([, p]) => p));
 }
 
-/** Quantas cenas cada aventura tem e quando a última foi jogada: { id: { total, at } }. */
+/** Quantas cenas cada aventura tem, quantas já foram e quando a última foi jogada: { id: { total, done, at } }. */
 export async function sceneCounts(ids) {
   return Object.fromEntries(await Promise.all(ids.map(async (id) => {
-    const [total, played] = await Promise.all([db.scenes.where('adventureId').equals(id).count(), playedScenes(id)]);
-    return [id, { total, at: Object.values(played).map((p) => p.at).sort().pop() ?? null }];
+    const [scenes, played] = await Promise.all([listScenes(id), playedScenes(id)]);
+    return [id, { total: scenes.length, done: scenes.filter((s) => s.played || played[s.id]).length, at: Object.values(played).map((p) => p.at).sort().pop() ?? null }];
   })));
 }
 
@@ -269,7 +281,7 @@ export async function exportCampaign(id, { history = true } = {}) {
   const campaign = await getCampaign(id);
   if (!campaign) return null;
   const files = [];
-  for (const a of (await listAdventures()).filter((x) => x.campaignId === id).sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt))) {
+  for (const a of inOrder((await listAdventures()).filter((x) => x.campaignId === id))) {
     const file = await exportAdventure(a.id, { history });
     files.push({ ...file, npcs: file.npcs.filter((n) => n.adventureId === a.id) });
   }

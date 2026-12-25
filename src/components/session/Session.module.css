@@ -9,7 +9,9 @@
  *   .actions: os botões de um passo. .paste: o campo do código colado, com o botão ao lado.
  *   .status, .dot, .on, .off: o estado da ligação, com o ponto na cor dele.
  *   .panel: o conteúdo das janelas do convite e da sessão. .groupTitle: o título de um grupo de cartões. .meta: o texto pequeno e apagado.
- *   .session: a sessão no topo do Party. .strip, .stripRow, .stripText: a faixa no topo da ficha do jogador, com a linha
+ *   .session: um cartão da sessão (a mesa da campanha, a janela Session). .tableText: o estado e os rostos nele.
+ *   .faces, .face, .faceName, .dim: os rostos do grupo, e quem ainda não entrou. .full: todos entraram, com a contagem. .links: os botões de texto.
+ *   .strip, .stripRow, .stripText: a faixa no topo da ficha do jogador, com a linha
  *     do estado e a ordem do combate (OrderStrip); .stale: a ordem de antes de a ligação cair.
  *   .ask, .askText, .askName, .askActions: um pedido para entrar. .float: os pedidos por cima de qualquer página.
  *   .sends: os botões do que o mestre manda à ficha.
@@ -59,7 +61,7 @@
 }
 
 .qr {
-  --qr: min(100% + 28px, 400px);
+  --qr: min(100% + 28px, var(--qr-max, 400px));
   width: var(--qr);
   aspect-ratio: 1;
   margin: 0 calc((100% - var(--qr)) / 2) 14px;
@@ -352,4 +354,70 @@
 .feedTotal {
   font-weight: 700;
   white-space: nowrap;
+}
+
+.tableText {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tableText .status {
+  flex: none;
+}
+
+.faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel .faces {
+  justify-content: center;
+}
+
+.face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 64px;
+  line-height: 1.3;
+  text-align: center;
+  transition: opacity var(--dur-enter) var(--ease);
+}
+
+.face > :first-child {
+  margin-bottom: 4px;
+}
+
+.dim > :first-child {
+  opacity: 0.45;
+}
+
+.faceName {
+  width: 100%;
+  font-size: var(--fs-meta);
+  color: var(--text-h);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.full {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-4);
 }

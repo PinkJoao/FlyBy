@@ -18,7 +18,6 @@
 
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { mailboxBase } from '../../session/mailbox';
 import useAdventureStore from '../../store/adventureStore';
 import useCampaignKeys from '../../store/campaignKeys';
 import useCharacterStore from '../../store/characterStore';
@@ -28,8 +27,8 @@ import Button from '../common/Button';
 import { closeAll } from '../common/dialog';
 import CharacterCampaigns from './CharacterCampaigns';
 import { statusLine } from './guestStatus';
-import { showCampaignCode, showInvite } from './inviteDialog';
 import { askEndSession, askLeave, beginSession } from './sessionActions';
+import { openTable } from './tableDialog';
 import styles from './Session.module.css';
 
 /** Um cartão da janela. */
@@ -91,7 +90,7 @@ export default function SessionPanel() {
     <div className={styles.panel}>
       {host && (
         <Row name={nameOf(hosted)} on line={`Session on. ${on} of ${Math.max(hosted?.party.length ?? 0, on)} connected`}>
-          <Button size="sm" variant="primary" onClick={showInvite}>Invite</Button>
+          <Button size="sm" variant="primary" onClick={() => openTable(host.campaignId)}>Show the QR code</Button>
           {here !== host.campaignId && <Button size="sm" onClick={() => go(`/campaign/${host.campaignId}`)}>Open campaign</Button>}
           <Button size="sm" onClick={askEndSession}>End session</Button>
         </Row>
@@ -112,7 +111,7 @@ export default function SessionPanel() {
       {runs.length > 0 && <h3 className={styles.groupTitle}>Run a session</h3>}
       {runs.map((c) => (
         <Row key={c.id} name={nameOf(c)}>
-          {mailboxBase() && <Button size="sm" onClick={() => showCampaignCode(c.id)}>QR code</Button>}
+          <Button size="sm" onClick={() => openTable(c.id)}>QR code</Button>
           <Button size="sm" variant={c.id === here ? 'primary' : 'default'} busy={starting === c.id} onClick={() => begin(c.id)}>Start session</Button>
         </Row>
       ))}

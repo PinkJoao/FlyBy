@@ -7,12 +7,20 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels,
+  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, inOrder, partyLevels,
   blankNpcBlock, attitudeOf, withAttitude, talkOf, createSecret, secretOf, createHazard, hazardOf,
 } from './adventure';
 import { creatureStats } from '../engine/creature';
 
 describe('adventure schema', () => {
+  it('keeps the order of the DM, and puts the rest after it, oldest first', () => {
+    const a = (id, order, day) => ({ id, order, createdAt: `2026-12-${day}T10:00:00.000Z` });
+    const list = [a('new', null, '20'), a('second', 2, '01'), a('old', null, '05'), a('first', 1, '24')];
+    expect(inOrder(list).map((x) => x.id)).toEqual(['first', 'second', 'old', 'new']);
+    expect(migrateAdventure({ name: 'x' }).order).toBeNull();
+    expect(migrateAdventure({ name: 'x', order: 3 }).order).toBe(3);
+  });
+
   it('creates an empty adventure with ISO dates', () => {
     const a = createAdventure({ name: 'Lost Mine' });
     expect(a.name).toBe('Lost Mine');

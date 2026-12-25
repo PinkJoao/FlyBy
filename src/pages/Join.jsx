@@ -14,11 +14,13 @@
 // DECISÕES E ARMADILHAS
 //   - Sem "Features in development": quem chega aqui foi convidado, e o interruptor é de quem conduz.
 //   - A chave sai do endereço e vai para o estado da navegação: não fica no histórico nem num favorito.
+//   - Com um personagem só no aparelho, ler o código já é o pedido (DDL-0474): a tela mostra "Cancel" e o que o mestre passa a ver.
+//     Quem cancelou, ou precisa antes de uma permissão do navegador, vê a escolha.
 //   - Ler o mesmo QR de novo é o que se faz quando algo dá errado: se este aparelho já foi aceito nesta sessão, volta direto.
 //   - O link abre no navegador padrão do celular, que pode não ser o que tem os personagens: sem nenhum aqui, a tela explica.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
@@ -41,7 +43,7 @@ import { askNearby, nearbyNeed } from '../session/nearby';
 import { secretFrom } from '../session/room';
 import useCampaignKeys from '../store/campaignKeys';
 import useCharacterStore from '../store/characterStore';
-import useSessionStore, { askAgain, joinByCode, joinSession, leaveSession, linkNearby, rejoin } from '../store/sessionStore';
+import useSessionStore, { askAgain, isOver, joinByCode, joinSession, leaveSession, linkNearby, rejoin } from '../store/sessionStore';
 import styles from '../components/session/Session.module.css';
 import roster from './Home.module.css';
 
@@ -92,6 +94,7 @@ function Waiting({ status, unheard, answer, campaign, who, onAgain, onRead, onCa
         </>
       )}
       {!answer && status === 'waiting' && <p>Your request is on the DM&apos;s screen. Keep this page open until they accept.</p>}
+      {!answer && ['starting', 'waiting'].includes(status) && <p className={styles.meta}>The DM sees {who}&apos;s name, level, class, hit points, AC and conditions. Your sheet stays on this device.</p>}
       {status === 'failed' && unheard && (
         <>
           <p>The DM accepted, but nothing arrived from their device. On Android 17 and newer, the browser needs a permission to reach another device, even on your own Wi-Fi:</p>
@@ -100,7 +103,7 @@ function Waiting({ status, unheard, answer, campaign, who, onAgain, onRead, onCa
         </>
       )}
       {status === 'failed' && !unheard && <p>The DM accepted, but the two devices cannot reach each other. Check that both are on the same Wi-Fi, with any VPN off, and ask again.</p>}
-      {status === 'offline' && <p>Check your internet connection and try again. With no internet, read a code on the DM&apos;s screen instead: they open Invite.</p>}
+      {status === 'offline' && <p>Check your internet connection and try again. With no internet, read a code on the DM&apos;s screen instead: they tap the QR button and &quot;No internet? Use two codes&quot;.</p>}
       {status === 'closed' && <p>{campaign} is saved on {who}. Keep this page open to join as soon as the DM starts, or come back later: the sheet will have a Join button.</p>}
       {status === 'expired' && <p>Ask the DM for the new one.</p>}
       {status === 'refused' && <p>If it was a mistake, ask again.</p>}
@@ -132,9 +135,10 @@ export default function Join() {
   const passOf = (c) => cards[c.id]?.find((x) => x.secret === code)?.pass;
   const chosen = list.find((c) => c.id === picked) ?? list.find((c) => c.id === guest?.characterId) ?? list.find(passOf) ?? (list.length === 1 ? list[0] : null);
   const [asked, setAsked] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const [answer, setAnswer] = useState('');
   const [trouble, setTrouble] = useState('');
-  const [need, setNeed] = useState(null);
+  const [need, setNeed] = useState(undefined);
 
   const wait = useWaiting(!loaded);
   useEffect(() => {
@@ -151,7 +155,7 @@ export default function Join() {
 
   useEffect(() => {
     let live = true;
-    nearbyNeed().then((n) => live && setNeed(n), () => {});
+    nearbyNeed().then((n) => live && setNeed(n), () => live && setNeed(null));
     return () => {
       live = false;
     };
@@ -187,8 +191,17 @@ export default function Join() {
     }
   };
 
+  const alone = !!code && !fromLink && !asked && !stopped && (!guest || isOver(guest.status) || guest.fresh) && loaded && list.length === 1 && need !== undefined && need !== 'steps';
+  const askAlone = useEffectEvent(go);
+  useEffect(() => {
+    if (!alone) return undefined;
+    const t = setTimeout(() => askAlone(), 0);
+    return () => clearTimeout(t);
+  }, [alone]);
+
   const cancel = () => {
     leaveSession();
+    setStopped(true);
     setAsked(false);
     setAnswer('');
   };
@@ -209,7 +222,7 @@ export default function Join() {
         </section>
       )}
 
-      {code && !asked && (
+      {code && !asked && !alone && (
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>Who are you playing?</h2>
           {wait.on ? <PageLoading wait={wait} label="Loading the characters…" /> : (

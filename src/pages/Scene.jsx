@@ -2,23 +2,19 @@
 // Scene: a página de uma cena (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   Rotas `/adventure/:id/scene/:sid` (Build) e `/adventure/:id/play/scene/:sid` (Play), abertas
-//   pela aba Scenes da aventura. A M2b do docs/FUTURE-DM-AND-MULTIPLAYER.md: o topo com o voltar e
-//   o Build | Play, a identidade (a primeira imagem no lugar do retrato, o nome, a aventura) e as abas
-//   Setting, Cast, Secrets (SceneSecrets, DDL-0399), Hazards (SceneHazards, DDL-0400) e Treasure (SceneTabs). Em Play, a página de jogo da cena (ScenePlayView, a M4):
-//   os tiles, a iniciativa, os combatentes, o log com desfazer e o tesouro, sobre o documento de jogo
-//   da cena (useScenePlay), que fica salvo com ela.
+//   Rotas `/adventure/:id/scene/:sid` (Build) e `/adventure/:id/play/scene/:sid` (Play), abertas pela aba Scenes da aventura: o topo com o
+//   voltar, o Build | Play, a mesa e o menu; a identidade (a primeira imagem, o nome e o caminho); e as abas Story, Cast e Finds, as mesmas nos
+//   dois modos (sceneParts, DDL-0476). Em Play, a página de jogo da cena (ScenePlayView), sobre o documento de jogo dela (useScenePlay).
 //
 // FUNÇÕES
-//   Scene(): a página. Por dentro: update (texto, gravação adiada), saveNow (listas, na hora),
-//     addImage, openImage (o escolhedor), viewImages (o visualizador com todas), forget (solta o que esperava para gravar) e switchMode.
+//   Scene(): a página de uma cena, nova a cada cena. ScenePage(): por dentro, update (texto, gravação adiada), saveNow (listas, na hora),
+//     addImage, openImage (o escolhedor), viewImages(i) (o visualizador com todas), forget (solta o que esperava para gravar), switchMode e
+//     setTab (que lembra a aba).
 //   SceneMenu({ scene, ...hooks }): o menu do app com os sceneItems.
 //
 // DECISÕES E ARMADILHAS
-//   - O nome e a linha da aventura são o IdentityBlock da ficha (DDL-0372), editável nos dois modos. As imagens vão como a
-//     capa da aventura e o retrato do personagem (DDL-0395): a primeira no lugar do retrato, com o número de imagens no canto
-//     quando há mais de uma; o toque abre o visualizador com todas (Add image, Remove), ou o escolhedor sem nenhuma. O
-//     carrossel grande saiu (tomava a altura da tela no celular).
+//   - As imagens vão como a capa da aventura (DDL-0395): a primeira no topo, com o número delas no canto; o toque abre o visualizador com
+//     todas (Add image, Remove), ou o escolhedor sem nenhuma. A Story mostra todas em miniatura.
 //   - A cena só é editada aqui, então o estado local é a verdade e o banco recebe a cena inteira:
 //     o texto espera 400 ms parado (como a aventura), o resto grava na hora, e sair grava o que esperava.
 //   - O modo vem do endereço e fica lembrado como o último do mestre (`setDmMode`): a aventura não tem Build | Play
@@ -26,8 +22,9 @@
 //   - Sem o recurso em desenvolvimento ligado, a rota volta para a Home (DDL-0359).
 //   - O tour `scene-build` começa aqui; o `scene-play` no ScenePlayView, só com o log e o elenco carregados (antes,
 //     o tour media os tiles ainda sem a página de jogo e acendia o lugar errado, DDL-0371).
-//   - O combate tem a página dele (`.../combat`, pages/Combat.jsx, DDL-0407): o ScenePlayView a abre (`onCombat`) e a volta
-//     do resumo do fim traz `state.tab` (a aba Treasure), que vira a aba inicial (`initialTab`).
+//   - A aba fica ao trocar de modo, e ao ir à ficha de uma criatura e voltar (`last`, em memória). Sem escolha, uma cena com foco em combate
+//     abre no Cast em Play, e as outras na Story; a volta do resumo do combate traz `state.tab` (Finds, com o tesouro).
+//   - A próxima cena é a seguinte na ordem da aventura, no mesmo modo. Não marca nada como jogado: a que teve histórico já conta.
 //   - Renomear e apagar são os sceneItems (dmActions), os mesmos do ⋯ da aba Scenes.
 //   - Os hooks do jogo (useScenePlay, useSceneCast, useSceneActions) rodam também em Build, antes dos
 //     retornos antecipados: a ordem dos hooks não pode mudar com o modo.
@@ -43,19 +40,19 @@ import ModeSwitch from '../components/common/ModeSwitch';
 import TabBar from '../components/common/TabBar';
 import AppMenu from '../components/common/AppMenu';
 import { sceneItems } from '../components/adventures/dmActions';
-import { CastTab, SettingTab, TreasureTab } from '../components/adventures/SceneTabs';
-import { SecretsTab } from '../components/adventures/SceneSecrets';
-import { HazardsTab } from '../components/adventures/SceneHazards';
-import IdentityBlock from '../components/builder/IdentityBlock';
+import { CastTab, FindsTab, SceneStory } from '../components/adventures/SceneTabs';
+import { SCENE_TABS, sceneTabItems } from '../components/adventures/sceneParts';
+import TopIdentity from '../components/adventures/TopIdentity';
+import TableButton from '../components/session/TableButton';
 import ScenePlayView from '../components/adventures/ScenePlayView';
-import { getScene, listNpcs, saveScene } from '../data/adventureRepo';
+import { getScene, listNpcs, listScenes, saveScene } from '../data/adventureRepo';
 import useMediaQuery from '../hooks/useMediaQuery';
 import useHostScene from '../hooks/useHostScene';
 import useSceneActions from '../hooks/useSceneActions';
 import useSceneCast from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
 import { WIDE_QUERY } from '../breakpoints';
-import useAdventureStore from '../store/adventureStore';
+import useAdventureStore, { useCampaignOf } from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
 import { TUT } from '../tutorial/anchors';
 import { maybeStartTutorial } from '../store/tutorialStore';
@@ -67,14 +64,22 @@ import PageLoading from '../components/common/PageLoading';
 import useWaiting from '../hooks/useWaiting';
 
 const SAVE_DELAY = 400;
-const TABS = ['Setting', 'Cast', 'Secrets', 'Hazards', 'Treasure'];
+/** A aba em que cada cena ficou, enquanto o app está aberto. */
+const last = new Map();
 
 /** O menu do app com o que é desta cena. */
 function SceneMenu({ scene, ...hooks }) {
   return <AppMenu subject={scene.name || 'Untitled scene'} items={sceneItems(scene, hooks)} />;
 }
 
+/** Uma página nova a cada cena: nada da anterior passa para a próxima. */
 export default function Scene() {
+  const { sid } = useParams();
+  return <ScenePage key={sid} />;
+}
+
+/** A página de uma cena. */
+function ScenePage() {
   const { id, sid } = useParams();
   const { pathname, state: navState } = useLocation();
   const navigate = useNavigate();
@@ -83,12 +88,19 @@ export default function Scene() {
   const loaded = useAdventureStore((s) => s.loaded);
   const load = useAdventureStore((s) => s.load);
   const adventure = useAdventureStore((s) => s.adventures.find((a) => a.id === id) ?? null);
+  const campaign = useCampaignOf(id);
   const setDmMode = useSettingsStore((s) => s.setDmMode);
 
   const [scene, setScene] = useState(undefined);
   const [npcs, setNpcs] = useState([]);
-  const [tab, setTab] = useState('Setting');
-  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(TABS, tab, setTab);
+  const [next, setNext] = useState(null);
+  const [chosen, setChosen] = useState(() => navState?.tab ?? last.get(sid) ?? null);
+  const tab = chosen ?? (play && scene?.focus === 'combat' ? 'Cast' : 'Story');
+  const setTab = (t) => {
+    last.set(sid, t);
+    setChosen(t);
+  };
+  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(SCENE_TABS, tab, setTab);
   const timer = useRef(null);
   const pending = useRef(null);
   const imageInput = useRef(null);
@@ -105,6 +117,7 @@ export default function Scene() {
     let live = true;
     getScene(sid).then((s) => live && setScene(s));
     listNpcs(id).then((list) => live && setNpcs(list));
+    listScenes(id).then((list) => live && setNext(list[list.findIndex((s) => s.id === sid) + 1] ?? null));
     return () => {
       live = false;
     };
@@ -160,8 +173,8 @@ export default function Scene() {
       onUseUrl: async (text) => addImage((await portraitFromText(text)).portrait),
       onImage: async (file) => addImage(await fileToPortrait(file).catch(() => null)),
     });
-  const viewImages = () =>
-    showImageViewer(scene.images.map((src, i) => ({ src, alt: `Scene image ${i + 1}` })), 0, [
+  const viewImages = (at = 0) =>
+    showImageViewer(scene.images.map((src, i) => ({ src, alt: `Scene image ${i + 1}` })), at, [
       { label: 'Add image', onClick: openImage },
       { label: 'Remove', tone: 'danger', onClick: (_, i) => saveNow({ images: scene.images.filter((__, j) => j !== i) }) },
     ]);
@@ -171,8 +184,10 @@ export default function Scene() {
     pending.current = null;
   };
 
-  const switchMode = (next) =>
-    navigate(`/adventure/${id}${next === 'play' ? '/play' : ''}/scene/${sid}`, { replace: true });
+  const switchMode = (mode) => {
+    setTab(tab);
+    navigate(`/adventure/${id}${mode === 'play' ? '/play' : ''}/scene/${sid}`, { replace: true });
+  };
 
   return (
     <div className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`}>
@@ -181,36 +196,34 @@ export default function Scene() {
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} dataTour={TUT.MODE_SWITCH} />
         </div>
+        <TableButton campaignId={adventure.campaignId} />
         <SceneMenu scene={scene} onRename={(name) => update({ name })} before={forget} after={() => navigate(`/adventure/${id}`, { replace: true })} />
       </header>
 
-      <IdentityBlock
+      <TopIdentity
         image={scene.images[0] ?? null}
-        imageAlt="Scene image"
+        count={scene.images.length}
         imageTitle={scene.images.length ? `View ${scene.images.length === 1 ? 'the image' : `the ${scene.images.length} images`}` : 'Add an image'}
-        icon="addImage"
-        onImage={scene.images.length ? viewImages : openImage}
-        imageExtra={(
-          <>
-            {scene.images.length > 1 && <span className={styles.imageCount} aria-hidden="true">{scene.images.length}</span>}
-            <input
-              ref={imageInput}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (file) addImage(await fileToPortrait(file).catch(() => null));
-              }}
-            />
-          </>
-        )}
+        onImage={scene.images.length ? () => viewImages() : openImage}
         name={scene.name}
         onName={(name) => update({ name })}
         placeholder="Untitled scene"
         nameLabel="Scene name"
-        sub={adventure.name || 'Untitled adventure'}
+        path={[
+          { label: campaign?.name || 'Untitled campaign', to: `/campaign/${adventure.campaignId}` },
+          { label: adventure.name || 'Untitled adventure', to: `/adventure/${id}` },
+        ]}
+      />
+      <input
+        ref={imageInput}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) addImage(await fileToPortrait(file).catch(() => null));
+        }}
       />
 
       {play ? (
@@ -223,18 +236,20 @@ export default function Scene() {
           onFocus={(focus) => saveNow({ focus })}
           onAddHazard={(h) => saveNow({ hazards: [...(scene.hazards ?? []), h] })}
           onCombat={() => navigate(`/adventure/${id}/play/scene/${sid}/combat`)}
-          initialTab={navState?.tab ?? null}
+          onImage={viewImages}
+          tab={tab}
+          onTab={setTab}
+          nextScene={next}
+          onNextScene={() => navigate(`/adventure/${id}/play/scene/${next.id}`, { replace: true })}
         />
       ) : (
         <>
-          <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock className={styles.tabBar} data-tour={TUT.SCENE_TABS} />
+          <TabBar items={sceneTabItems(scene, adventure.party.length + scene.participants.length)} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock className={styles.tabBar} data-tour={TUT.SCENE_TABS} />
           <div ref={tabsRef}>
             <div key={tab} className={`${styles.panel} ${tabSlide}`}>
-              {tab === 'Setting' && <SettingTab scene={scene} play={play} update={update} saveNow={saveNow} />}
-              {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} play={play} update={update} saveNow={saveNow} />}
-              {tab === 'Secrets' && <SecretsTab scene={scene} adventure={adventure} npcs={npcs} update={update} saveNow={saveNow} />}
-              {tab === 'Hazards' && <HazardsTab scene={scene} update={update} saveNow={saveNow} />}
-              {tab === 'Treasure' && <TreasureTab scene={scene} play={play} saveNow={saveNow} />}
+              {tab === 'Story' && <SceneStory scene={scene} update={update} onImage={viewImages} onAddImage={openImage} />}
+              {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} update={update} saveNow={saveNow} />}
+              {tab === 'Finds' && <FindsTab scene={scene} adventure={adventure} npcs={npcs} update={update} saveNow={saveNow} />}
             </div>
           </div>
         </>

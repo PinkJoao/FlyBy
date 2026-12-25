@@ -19,6 +19,7 @@
 //   - Hit num ataque só avisa o jogador e o cartão se cala até o dano chegar; Miss já grava o turno.
 //   - As salvaguardas roladas moram aqui, não no cartão: guardar com "Later" e voltar não as rola de novo.
 //   - O pedido para entrar na sessão vem antes, no alto da tela.
+//   - O cartão do golpe mostra o prazo de reação do alvo (`about`), e o jogador que agiu sabe que o mestre está com o cartão (`waits`).
 //   - Só na cena da sessão: ao espiar outra, o cartão espera.
 // -----------------------------------------------------------------------------
 
@@ -53,6 +54,7 @@ function strikeCard({ item, unit, actions, marks }) {
   const harms = !!action?.damage?.length;
   const land = () => actions.applyPlayer(unit, logOf({ ...draftOf(actionDraft(null), act, actions.targets), effects: marks.effects }, actions.targets), item);
   const card = {
+    about: act.id,
     title: `${unit.name} ${{ miss: 'misses', hit: 'hits', crit: 'hits' }[outcome] ?? 'attacks'} ${on?.name ?? 'someone'}`,
     faces: [unit, on].filter(Boolean),
     word: { miss: 'Miss', hit: 'Hit', crit: 'Critical hit' }[outcome] ?? `${act.total} to hit`,
@@ -151,6 +153,7 @@ export default function PlayerActs({ actions, sceneId }) {
   const [marked, setMarked] = useState({});
   const [busy, setBusy] = useState(false);
   if (!db || actions.effectPick || host?.asks.length) return null;
+  const watches = host?.watches;
   const acts = host && host.scene?.id === sceneId ? host.acts : [];
   const run = async (fn) => {
     setBusy(true);
@@ -175,7 +178,7 @@ export default function PlayerActs({ actions, sceneId }) {
     const id = `${act.id}|${act.hit?.id ?? act.ruled ?? ''}`;
     if (!unit) return [];
     const more = { outcomes: saves[id] ?? null, setOutcomes: (o) => setSaves((all) => ({ ...all, [id]: o })) };
-    return [{ id, title: `${unit.name}: ${act.name}`, build: () => actCard({ item, unit, actions, db, busy, run, ...more, marks: member ? marksOf(id, act) : null }) }];
+    return [{ id, title: `${unit.name}: ${act.name}`, waits: member ? null : { id: act.id, to: item.from }, build: () => actCard({ item, unit, actions, db, busy, run, ...more, marks: member ? marksOf(id, act) : null }) }];
   });
-  return <CardStage cards={cards} />;
+  return <CardStage cards={cards} watches={watches} />;
 }

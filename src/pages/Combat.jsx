@@ -390,7 +390,7 @@ export default function Combat() {
         </PreviewLayer>
       )}
       {!wide && drawer === 'history' && (
-        <PreviewLayer drawer side fill maxWidth={380} title="History" onClose={() => setDrawer(null)}>
+        <PreviewLayer quiet drawer side fill maxWidth={380} title="History" onClose={() => setDrawer(null)}>
           <SceneLog play={doc} actions={actions} title={null} focus={logFilter} boxed />
         </PreviewLayer>
       )}

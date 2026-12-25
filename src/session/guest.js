@@ -6,12 +6,13 @@
 //   sozinha, pede de novo com a prova de que já foi aceito, sem ninguém tocar em nada.
 //
 // FUNÇÕES
-//   createGuest({ secret, base, pass, knock, tray, hello, onChange, onWelcome, onTable, onSay, onTray, onPicture, deps }): a sessão deste aparelho.
+//   createGuest({ secret, base, pass, knock, tray, hello, onChange, onWelcome, onTable, onSay, onTray, onPicture, onWatch, deps }): a sessão deste aparelho.
 //     `knock`: chega agora, mesmo com o passe; sem ele, o passe é de quem já está na mesa e só recarregou.
 //     `onTable(table)` é a mesa a cada mudança; `onSay(msg)`, uma vez cada, o que o mestre manda pela caixa numerada (session/tray).
 //     `onPicture({ id, src })`, a imagem que o mestre mostra; a mesma chega de novo a cada volta.
 //     ask(): pede para entrar (ou de novo). enterByCode(code): a entrada pelos dois códigos; devolve o código da resposta.
-//     publish(vitals): os sinais de agora. say(msg): uma mensagem numerada ao mestre, que espera na caixa se a ligação caiu.
+//     publish(vitals): os sinais de agora. say(msg): uma mensagem numerada ao mestre, que espera na caixa se a ligação caiu. nudge(msg): só agora,
+//       ou nunca. `onWatch(msg)`: um aviso que espera alguém, na tela do outro.
 //     setFace(src): o retrato pequeno do personagem (session/face), mandado a cada volta. `onFace(key, src)`: o de alguém da mesa.
 //     leave(): avisa o mestre e sai. stop(): sai sem avisar, para outra aba assumir.
 //     gateway(): um endereço da rede, para o pedido da permissão (session/nearby).
@@ -54,9 +55,9 @@ export const isOpen = async (at) => !(await lookAt(at)).mark;
  * @param {{ secret: string|null, base: string|null, pass?: string|null, knock?: boolean, tray?: object|null, hello: object, onChange?: () => void,
  *   onWelcome?: (welcome: { adventure: string, campaign: string|null, pass: string|null, secret: string|null }) => void, onTable?: (table: object) => void,
  *   onSay?: (msg: object) => void, onTray?: (box: object) => void, onPicture?: (picture: { id: string, src: string }) => void,
- *   onFace?: (key: string, src: string|null) => void, deps?: object }} opts
+ *   onFace?: (key: string, src: string|null) => void, onWatch?: (msg: object) => void, deps?: object }} opts
  */
-export function createGuest({ secret, base, pass = null, knock = false, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, onFace = () => {}, deps = {} }) {
+export function createGuest({ secret, base, pass = null, knock = false, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, onFace = () => {}, onWatch = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   let room = null;
   let box = null;
@@ -133,6 +134,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
     }
     if (msg?.t === 'table' && (from === link || from === trying?.link)) onTable(msg);
     if (msg?.t === 'picture') gather.take(msg);
+    if (msg?.t === 'watch' && from === link) onWatch(msg);
     if (msg?.t === 'face' && msg.key) onFace(msg.key, msg.src);
     if (msg?.t === 'bye' && from === link) out(msg.out ? 'removed' : 'ended');
   };
@@ -260,6 +262,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
       if (status === 'on') link?.send({ t: 'face', src });
     },
     say: (msg) => tray.push(msg),
+    nudge: (msg) => link?.send(msg) ?? false,
     gateway: () => (trying?.link ?? link)?.gateway(),
     stop() {
       done = true;

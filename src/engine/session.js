@@ -11,7 +11,7 @@
 //   vitalsOf({ hp, ac, conditions, concentration }): os sinais: PV, máximo, temporário, CA, condições e concentração.
 //   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total } e
 //     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). Dos dois: 'roll' (engine/sessionFeed),
-//     'face' { key, src }, um retrato pequeno (session/face; do jogador, sem `key`: o dele), e 'bye' (do mestre, com `out`: este personagem saiu da campanha).
+//     'face' { key, src }, um retrato pequeno (session/face; do jogador, sem `key`: o dele), 'watch' { id, by, who, ms, end }, um aviso aberto na tela de alguém (session/beats), e 'bye' (do mestre, com `out`: este personagem saiu da campanha).
 //   readHello(raw), readVitals(raw), readTable(raw): cada uma, conferida, ou null.
 //   vitalsView(vitals): { current, max, temp, down }, como a barra de PV e a lista de iniciativa leem.
 //   matchPlayer(party, hello): o jogador do grupo que é este personagem, ou null.
@@ -36,6 +36,7 @@ import { CONDITIONS, conditionName } from './playEffects';
 export const PROTOCOL = 2;
 const KEY = /^[\w-]{22}$/;
 const MAX_ROWS = 80;
+const ENDS = ['passed', 'reacted', 'undone'];
 const WORDS = ['Unhurt', 'Hurt', 'Bloodied', 'Down'];
 
 /** Um texto curto, sem quebras de linha. */
@@ -163,6 +164,8 @@ export function readMessage(raw) {
     }
     case 'face':
       return raw.src == null || isFace(raw.src) ? { t: 'face', key: text(raw.key, 160) || null, src: raw.src ?? null } : null;
+    case 'watch':
+      return text(raw.id, 64) ? { t: 'watch', id: text(raw.id, 64), by: text(raw.by, 60) || null, who: text(raw.who, 60) || null, ms: int(raw.ms, 0, 60_000), end: ENDS.includes(raw.end) ? raw.end : null } : null;
     case 'table':
       return readTable(raw);
     case 'bye':

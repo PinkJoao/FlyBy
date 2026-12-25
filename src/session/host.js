@@ -6,8 +6,8 @@
 //   guarda os sinais que ele manda. Quem já foi aceito e volta com a prova do passe entra sozinho.
 //
 // FUNÇÕES
-//   createHost({ secret, base, passes, trays, campaign, came, adventure, onChange, onSeat, onCome, onPasses, onTrays, onSay, deps }): a sessão. `onSay(id, msg)`
-//     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray). `onFace(hello, src)`: o retrato de um deles.
+//   createHost({ secret, base, passes, trays, campaign, came, adventure, onChange, onSeat, onCome, onPasses, onTrays, onSay, onWatch, deps }): a sessão. `onSay(id, msg)`
+//     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray). `onFace(hello, src)`: o retrato de um deles. `onWatch(id, msg)`: um aviso na tela dele.
 //     open(): começa a escutar. view(): { asks, seats, net }.
 //     accept(id), refuse(id): a resposta do mestre a um pedido.
 //     showCode(), readAnswer(code): a entrada pelos dois códigos, sem o serviço.
@@ -15,6 +15,7 @@
 //     faces({ chave: src }): os retratos de quem está na mesa; cada um vai uma vez a cada jogador, e de novo a quem volta (null apaga).
 //     show({ id, src }): uma imagem a todos (session/picture), e a quem voltar depois; false se ela não pode ir.
 //     say(id, msg): uma mensagem numerada a um jogador; espera na caixa se ele está fora. pending(id): quantas ele não confirmou.
+//     nudge(id, msg): só agora: se ele está fora, perde-se.
 //     expel(id): tira um personagem da campanha, ligado ou não. rekey(secret): troca a chave com a mesa ligada.
 //     away(), here(): a página do mestre está fechando, ou voltou.
 //     stop(): larga tudo sem avisar ninguém, para outra aba assumir.
@@ -99,9 +100,9 @@ export async function lookAt({ base, secret, pass = null, createMailbox: make = 
  * O lado do mestre.
  * @param {{ secret: string, base: string|null, passes?: Record<string, string>, trays?: Record<string, object>, adventure: () => string, campaign?: string|null, came?: string[], onCome?: (hello: object, byPass: boolean) => void,
  *   onChange?: () => void, onSeat?: (hello: object) => void, onPasses?: (passes: object) => void, onTrays?: (trays: object) => void,
- *   onSay?: (characterId: string, msg: object) => void, onFace?: (hello: object, src: string|null) => void, deps?: object }} opts
+ *   onSay?: (characterId: string, msg: object) => void, onFace?: (hello: object, src: string|null) => void, onWatch?: (characterId: string, msg: object) => void, deps?: object }} opts
  */
-export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, campaign = null, came = [], onCome = () => {}, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, onTrays = () => {}, onSay = () => {}, onFace = () => {}, deps = {} }) {
+export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, campaign = null, came = [], onCome = () => {}, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, onTrays = () => {}, onSay = () => {}, onFace = () => {}, onWatch = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   const asks = new Map();
   const seats = new Map();
@@ -214,6 +215,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       seat.vitals = msg.vitals;
       onChange();
     }
+    if (msg?.t === 'watch' && seat.hello) onWatch(seat.hello.id, msg);
     if (msg?.t === 'face' && seat.hello && seat.face !== msg.src) {
       seat.face = msg.src;
       onFace(seat.hello, msg.src);
@@ -393,6 +395,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       return pieces.length > 0;
     },
     say: (id, msg) => trayOf(id).push(msg),
+    nudge: (id, msg) => seats.get(id)?.link?.send(msg) ?? false,
     pending: (id) => trays.get(id)?.pending() ?? 0,
     stop() {
       done = true;

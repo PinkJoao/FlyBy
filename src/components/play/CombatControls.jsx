@@ -8,13 +8,15 @@
 //     o toque abre o que aquele gasto paga (SlotPanel), e sem nada disponível o
 //     botão fica desligado.
 //   - CombatFloat: no celular, fixos na tela: os três gastos empilhados à esquerda;
-//     Next turn, End combat e a rodada à direita.
+//     Next turn, End combat e a rodada à direita, acima do histórico.
+//   - HistoryFloat: o histórico do jogador, no mesmo lugar dentro e fora do combate.
 //   - CombatDock: no desktop, os MESMOS dois painéis, deitados na base da coluna do
 //     histórico (os três gastos; Next turn e End combat); a rodada vai no título do
 //     histórico (RoundBadge).
 //
 // FUNÇÕES
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
+//   HistoryFloat({ onClick, quiet, dataTour }): o botão do histórico do jogador fora do desktop (DDL-0456); `quiet`, fora de combate, mais apagado.
 //   TurnHud({ slots, onPick, float }): os mesmos botões na ficha do monstro do mestre, e um quarto, Legendary, com o número que resta
 //     (DDL-0453): `float` no celular, fixos à esquerda; senão na cabeça da ficha. O gasto usado apaga, mas ainda abre: só avisa.
 //   CombatReturn(props): fora da página de combate (a cena, a aventura, a ficha da criatura), o pod com a rodada e "Back to
@@ -158,12 +160,24 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
           <SlotButton key={s.slot} {...s} available={!!available[s.slot]} onPick={onPick} />
         ))}
       </div>
-      <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
+      <div className={`${styles.pod} ${styles.float} ${styles.right} ${styles.above} motion-page`}>
         <RoundBadge round={round} compact />
         <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} session={session} />
       </div>
       {summons.length > 0 && <SummonsLine summons={summons} className={`${styles.float} ${styles.summonsFloat} motion-page`} />}
     </>,
+    document.body,
+  );
+}
+
+/** O histórico do jogador, sempre à mão. */
+export function HistoryFloat({ onClick, quiet = false, dataTour }) {
+  return createPortal(
+    <div className={[styles.pod, styles.float, styles.right, quiet ? styles.quiet : null].filter(Boolean).join(' ')}>
+      <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={onClick} aria-label="History" title="History" data-tour={dataTour}>
+        <Icon name="history" />
+      </button>
+    </div>,
     document.body,
   );
 }

@@ -5,10 +5,12 @@
  *   .body: a coluna do cartão. .faces, .arrow, .more: os retratos, a seta e quantos mais. .word: o resultado grande; .good, .bad: a cor dele.
  *   .line: a conta e o que está em jogo. .hp, .hpText: a barra de PV e o texto dela.
  *   .chips: as condições que se podem ligar.
- *   .pill, .count: a pílula no pé da tela e o número dela.
+ *   .time, .track, .sand, .left: o tempo que resta: o trilho, o que escoa e os segundos. .small: os botões pequenos do corpo.
+ *   .corner: o canto da mesa no pé da tela, com .watch, o aviso aberto noutro aparelho, e .pill, .count, o que ficou para depois e o número.
  *
  * DECISÕES E ARMADILHAS
- *   - A pílula fica acima do pé e do "Back to", e no celular entre as duas colunas de botões do turno, que ela cobria (--dock-h e a barra do combate): a rodada e os três gastos ficam à direita.
+ *   - O canto não recebe toque, só a pílula: o que se espera dos outros é para ler.
+ *   - O canto fica acima do pé e do "Back to", e no celular entre as duas colunas de botões do turno, que ela cobria (--dock-h e a barra do combate): a rodada e os três gastos ficam à direita.
  * -------------------------------------------------------------------------- */
 
 .body {
@@ -82,12 +84,90 @@
   margin-top: var(--space-1);
 }
 
-.pill {
-  composes: press from '../common/Press.module.css';
+.time {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-1);
+}
+
+.track {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.sand {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: card-time linear forwards;
+}
+
+@keyframes card-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.left {
+  min-width: 2ch;
+  font-size: var(--fs-meta);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.small {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-4);
+}
+
+.corner {
   position: fixed;
   left: var(--space-3);
   bottom: calc(136px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
   z-index: 95;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.watch {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  color: var(--text-h);
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+}
+
+.corner .watch {
+  min-width: 150px;
+  max-width: min(60vw, 280px);
+  padding: 8px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.body .watch {
+  width: 100%;
+}
+
+.pill {
+  composes: press from '../common/Press.module.css';
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -119,8 +199,18 @@
 }
 
 @media (max-width: 760px) {
-  .pill {
+  .corner {
     left: 72px;
+  }
+
+  .pill,
+  .corner .watch {
     max-width: calc(100vw - 144px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    visibility: hidden;
   }
 }

@@ -14,6 +14,7 @@
 // DECISÕES E ARMADILHAS
 //   - Vive na ficha aberta em jogo: só ela tem as defesas e os recursos do personagem. Com ela fechada o pedido espera, no cartão.
 //   - O estado é lido do documento na hora de gravar: entre abrir a rolagem e o total, outro pedido pode ter mudado a ficha.
+//   - Com o dado na tela, o que a salvaguarda decide (os PV que caem) espera ele parar (session/curtain).
 //   - A página pode fechar entre gravar e marcar como feito: um pedido que já está no histórico não vale de novo.
 // -----------------------------------------------------------------------------
 
@@ -23,6 +24,7 @@ import { conditionList } from '../engine/playEffects';
 import { vitals } from '../engine/playHealth';
 import { currentPlayState } from '../engine/playState';
 import { askAnswer, askDone, askEvents, askText, dropAsk, hasAsk } from '../engine/sessionAsk';
+import { diceEnd } from '../session/curtain';
 import { playDocs } from '../store/liveDocs';
 import useSessionStore, { sayAnswer, setAsk } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
@@ -77,7 +79,8 @@ export default function useTableAsks({ characterId, doc, state, catalog, record,
       return;
     }
     setAsk(id, { go: false });
-    rollAsked(ask).then((total) => {
+    rollAsked(ask).then(async (total) => {
+      await diceEnd();
       if (total != null) fulfil({ ask, characterId, catalog, record, total });
     });
   }, [asks, askFirst, doc, state, catalog, characterId, record, rollAsked]);

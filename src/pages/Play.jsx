@@ -189,14 +189,13 @@
 //     (`storeSpellEvent`). A guardada lança no círculo dela com a CD, o ataque e o modificador de quem a
 //     guardou (a origem trocada antes do `castEvent`) e sai do item na mesma ação (`takeStoredOp`).
 //   - O histórico é uma COLUNA ao lado da página a partir de 1140px (WIDE_QUERY,
-//     o mesmo número do Play.module.css) e, mais estreito, a PRIMEIRA aba
-//     (DDL-0115); não há botão nem gaveta. Saindo do estreito para o largo com a
-//     aba History aberta, a tela mostra Actions. Depois de cada rolagem, um aviso
-//     curto embaixo mostra o total (some sozinho; tocar abre a aba History).
+//     o mesmo número do Play.module.css) e, mais estreito, uma GAVETA aberta pelo
+//     botão fixo do HUD (HistoryFloat, DDL-0456, no lugar da aba do DDL-0115), que os
+//     cartões da mesa podem cobrir. Depois de cada rolagem, um aviso
+//     curto embaixo mostra o total (some sozinho; tocar abre o histórico).
 //   - Desfazer e refazer moram no HISTÓRICO (HistoryHead, DDL-0116): no topo da
-//     coluna e da aba History, ao lado do que eles mexem. O topo da página fica com
-//     o voltar e o menu, como na ficha. Na aba History o topo fica preso logo abaixo da
-//     barra de abas ao rolar (.historySticky, DDL-0414).
+//     coluna e da gaveta, ao lado do que eles mexem. O topo da página fica com
+//     o voltar e o menu, como na ficha.
 //   - O PERFIL é o da página (CharacterIdentity, DDL-0119), o mesmo da ficha e
 //     editável aqui também; no lugar do controle de nível entram os botões Short
 //     rest e Long rest (`levelSlot`).
@@ -312,6 +311,7 @@ import InventoryTab from '../components/play/InventoryTab';
 import SummonsTab from '../components/play/SummonsTab';
 import useBestiary from '../hooks/useBestiary';
 import useSessionVitals from '../hooks/useSessionVitals';
+import useRollStage from '../hooks/useRollStage';
 import useTableAsks from '../hooks/useTableAsks';
 import useTableSync from '../hooks/useTableSync';
 import { summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
@@ -319,7 +319,8 @@ import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../
 import { optionEntries } from '../engine/optionTargets';
 import { resolveSpellObj } from '../engine/spells';
 import RollButton from '../components/play/RollButton';
-import { CombatDock, CombatFloat, RoundBadge } from '../components/play/CombatControls';
+import { CombatDock, CombatFloat, HistoryFloat, RoundBadge } from '../components/play/CombatControls';
+import PreviewLayer from '../components/common/PreviewLayer';
 import PlayHistory from '../components/play/PlayHistory';
 import SharedHistory from '../components/session/SharedHistory';
 import RevertFormButton from '../components/play/RevertFormButton';
@@ -349,8 +350,6 @@ import useNoticeStore from '../store/noticeStore';
 import useSessionStore, { sayInitiative, setTodo } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 import { formatBonus } from '../engine/math';
-import { reducedMotion } from '../motion';
-import { d20Show, shouldAnimate, shouldTray, trayShow } from '../dice3d/rollShow';
 import D20Overlay from '../dice3d/D20Overlay';
 import DiceTrayOverlay from '../dice3d/DiceTrayOverlay';
 import sheetPage from './Builder.module.css';
@@ -441,11 +440,11 @@ function chosenOptions(character, db) {
     .filter(Boolean);
 }
 
-function HistoryHead({ onUndo, onRedo, onClear, canUndo, canRedo, canClear, lastLabel, nextLabel, round = null }) {
+function HistoryHead({ onUndo, onRedo, onClear, canUndo, canRedo, canClear, lastLabel, nextLabel, round = null, title = 'History' }) {
   return (
     <div className={styles.historyHead}>
       <span className={styles.historyTitle}>
-        <h2 className={styles.heading}>History</h2>
+        {title && <h2 className={styles.heading}>{title}</h2>}
         {round != null && <RoundBadge round={round} />}
       </span>
       <span className={styles.historyActions}>
@@ -498,7 +497,8 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const beastDb = useMemo(() => ({ ...db, bestiary: { monster: bestiary.list } }), [db, bestiary.list]);
   const [formPick, setFormPick] = useState(null);
   const tabList = summonsActive ? [...TABS.slice(0, 3), 'Summons', ...TABS.slice(3)] : TABS;
-  const tabs = wide ? tabList : ['History', ...tabList];
+  const tabs = tabList;
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [tab, setTab] = useState('Actions');
   const activeTab = tabs.includes(tab) ? tab : 'Actions';
   const [tabDir, setTabDir] = useState(null);
@@ -519,8 +519,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const [toast, setToast] = useState(null);
   const dialogOpen = useDialogStore((s) => s.dialogs.length > 0);
   const noticed = useNoticeStore((s) => !!s.notice);
-  const [rollShow, setRollShow] = useState(null);
-  const diceAnimation = useSettingsStore((s) => s.diceAnimation);
+  const { rollShow, stage, closeRoll: leaveRoll } = useRollStage();
   const trackAmmo = useSettingsStore((s) => s.trackAmmo);
   const [picker, setPicker] = useState(null);
 
@@ -600,25 +599,16 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const record = (event, cost = null) => {
     const op = cost ? economyOp(state, cost) : null;
     const final = acts.mark(op ? { ...event, ops: [...event.ops, op] } : event, cost);
+    setToast(stage(final) ? null : final);
     const conflicts = play.record(final);
     acts.tell(final);
-    const motion = { setting: diceAnimation, reduced: reducedMotion() };
-    const show = d20Show(final);
-    const tray = show ? null : trayShow(final);
-    if (shouldAnimate(show, motion)) {
-      setToast(null);
-      setRollShow({ show, event: final, kind: 'd20' });
-    } else if (shouldTray(tray, motion)) {
-      setToast(null);
-      setRollShow({ show: tray, event: final, kind: 'tray' });
-    } else setToast(final);
     if (conflicts?.length) alert({ title: 'Not applied to the character', message: 'The character does not have that much, so the item or coins were left as they are.' });
   };
 
   /** Fecha o d20 em destaque e mostra o aviso da rolagem. */
   const closeRoll = () => {
     setToast(rollShow?.event ?? null);
-    setRollShow(null);
+    leaveRoll();
   };
 
   /** O Heal do card de HP: curar, temporário ou máximo. */
@@ -1679,17 +1669,20 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
 
 
-  const startCombat = (quick) =>
-    roll(
+  const startCombat = async (quick) => {
+    let total = null;
+    await roll(
       (options) => {
         const event = startCombatEvent({ catalog, options });
-        sayInitiative(character.id, event.rolls.total);
+        total = event.rolls.total;
         return event;
       },
       { title: 'Initiative', kind: 'd20', parts: testParts(catalog, { type: 'initiative' }), rollData: catalog.rollData, note: called ? 'The total goes to the DM' : 'Starts combat at round 1' },
       quick,
       rollEffects(state, catalog, { kind: 'initiative', ability: 'dex' }),
     );
+    if (total != null) sayInitiative(character.id, total);
+  };
 
   const rollInitiative = (quick) => (state.combat && !called ? rollTest({ type: 'initiative' }, 'Initiative', quick) : startCombat(quick));
 
@@ -1802,8 +1795,13 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     state.form.endsAtZeroTemp ? 'Ends when its temporary HP run out' : null,
     state.form.kind === 'wildShape' && INCAPACITATING.some((id) => state.conditions?.[id]) ? 'Incapacitated: Wild Shape ends' : null,
   ].filter(Boolean).join(' · ');
-  const historyHead = (
-    <HistoryHead onUndo={undo} onRedo={redo} onClear={clearHistory} canUndo={play.canUndo} canRedo={play.canRedo} canClear={!!play.doc?.events.length} lastLabel={lastApplied?.label} nextLabel={nextUndone?.label} />
+  const historyHead = (more) => (
+    <HistoryHead onUndo={undo} onRedo={redo} onClear={clearHistory} canUndo={play.canUndo} canRedo={play.canRedo} canClear={!!play.doc?.events.length} lastLabel={lastApplied?.label} nextLabel={nextUndone?.label} {...more} />
+  );
+  const historyList = (
+    <SharedHistory mine="You">
+      <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
+    </SharedHistory>
   );
 
   return (
@@ -1909,7 +1907,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
       <TabBar
         className={sheetPage.tabBar}
-        items={tabs.map((t) => ({ id: t, label: t, tour: t === 'History' ? TUT.PLAY_HISTORY : undefined }))}
+        items={tabs.map((t) => ({ id: t, label: t, }))}
         active={activeTab}
         onChange={openTab}
         ariaLabel="Play sections"
@@ -1922,15 +1920,6 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
       <div ref={swipeRef} data-flip="panel-play" data-flip-after="">
         <div key={activeTab} className={`${sheetPage.panel} ${slideClass(tabDir)}`}>
-          {activeTab === 'History' && (
-            <>
-              <div className={styles.historySticky}>{historyHead}</div>
-              <SharedHistory mine="You">
-                <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
-              </SharedHistory>
-            </>
-          )}
-
           {activeTab === 'Actions' && <ActionsTab list={basicActions} state={state} onAct={takeAction} dataTour={TUT.PLAY_ROLLS} />}
 
           {activeTab === 'Features' && (
@@ -1972,18 +1961,25 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       {wide && sideSlot && createPortal(
         <div className={styles.sideContent} data-tour={TUT.PLAY_HISTORY}>
           <div className={styles.sideHead}>
-            <HistoryHead onUndo={undo} onRedo={redo} onClear={clearHistory} canUndo={play.canUndo} canRedo={play.canRedo} canClear={!!play.doc?.events.length} lastLabel={lastApplied?.label} nextLabel={nextUndone?.label} round={state.combat ? state.combat.round : null} />
+            {historyHead({ round: state.combat ? state.combat.round : null })}
           </div>
           <div className={`${styles.sideScroll} fade-scroll-top`}>
-            <SharedHistory mine="You">
-              <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
-            </SharedHistory>
+            {historyList}
             {state.combat && <CombatDock available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />}
           </div>
         </div>,
         sideSlot,
       )}
 
+      {!wide && <HistoryFloat onClick={() => setHistoryOpen(true)} quiet={!state.combat} dataTour={TUT.PLAY_HISTORY} />}
+      {!wide && historyOpen && (
+        <PreviewLayer quiet drawer side fill maxWidth={380} title="History" onClose={() => setHistoryOpen(false)}>
+          <div className={styles.historyDrawer}>
+            <div className={styles.sideHead}>{historyHead({ title: null })}</div>
+            <div className={`${styles.sideScroll} fade-scroll-top`}>{historyList}</div>
+          </div>
+        </PreviewLayer>
+      )}
       {!wide && state.combat && (
         <CombatFloat round={state.combat.round} available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />
       )}
@@ -2042,7 +2038,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       {rollShow?.kind === 'tray' && <DiceTrayOverlay key={rollShow.event.id} show={rollShow.show} onDone={closeRoll} />}
 
       {toast && !dialogOpen && !noticed && (
-        <button key={toast.id} type="button" className={`${styles.toast} motion-pop`} onClick={() => { setToast(null); if (!wide) openTab('History'); }}>
+        <button key={toast.id} type="button" className={`${styles.toast} motion-pop`} onClick={() => { setToast(null); if (!wide) setHistoryOpen(true); }}>
           <span className={styles.toastLabel}>{toast.label}</span>
           <span className={styles.toastTotal}>{toastNumber(toast)}</span>
           {(toast.rolls?.isCritical || toast.payload?.critical) && (

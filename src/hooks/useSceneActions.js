@@ -31,8 +31,8 @@
 //   - As rolagens da criatura passam pelo diálogo do jogador (DDL-0375): o rollDialog com vantagem, desvantagem, o
 //     bônus livre e os dados da mesa; as condições do membro vêm como caixas (memberRollEffects), ligadas, e o mestre
 //     pode desligar uma. Shift rola direto (`quick`). O dano só oferece o crítico numa ação com ataque (canCrit, a
-//     regra do DDL-0248). Depois de gravar, `rollShow` leva o d20 em destaque ou a bandeja, pelas mesmas regras do
-//     play mode (Settings > Dice animation, movimento reduzido, dado da mesa não anima); a página desenha os overlays.
+//     regra do DDL-0248). O `rollShow` leva o d20 em destaque ou a bandeja, pelas mesmas regras do
+//     play mode (useRollStage); a página desenha os overlays, e a mesa só sabe quando o dado sai.
 //   - O teste leva o membro inteiro (`view`): as condições, a exaustão e os efeitos com mecânica viram caixas no diálogo
 //     (DDL-0376); o dano, os efeitos que somam ao dano. `current` é a UNIDADE da vez (o grupo ou um membro separado);
 //     `turnMember` o membro dela que age agora (DDL-0415: num grupo, cada membro tem a vez dele).
@@ -97,11 +97,9 @@ import { vitalsView } from '../engine/session';
 import { hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct';
 import { askNoteEvent, newAsk } from '../engine/sessionAsk';
 import { ask, confirm } from '../components/common/dialog';
-import { d20Show, shouldAnimate, shouldTray, trayShow } from '../dice3d/rollShow';
-import { reducedMotion } from '../motion';
 import { ABILITY_NAME } from '../engine/playChecks';
+import useRollStage from './useRollStage';
 import useStrikes from './useStrikes';
-import useSettingsStore from '../store/settingsStore';
 import { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 
@@ -129,9 +127,8 @@ function dcSaveOf(save, text) {
 export default function useSceneActions({ play, cast }) {
   const state = play.state;
   const seats = useSeats();
-  const [rollShow, setRollShow] = useState(null);
+  const { rollShow, stage, closeRoll } = useRollStage();
   const [effectPick, setEffectPick] = useState(null);
-  const diceAnimation = useSettingsStore((s) => s.diceAnimation);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
   const current = state?.combat.on ? order.find((u) => u.id === state.combat.turn) ?? null : null;
   const turnMember = current ? turnMemberOf(state, current, cast.maxOf) : null;
@@ -268,12 +265,8 @@ export default function useSceneActions({ play, cast }) {
 
   /** Grava uma rolagem e mostra o d20 em destaque ou a bandeja, como o play mode do jogador. */
   const recordRoll = (event) => {
+    stage(event);
     play.record(event);
-    const motion = { setting: diceAnimation, reduced: reducedMotion() };
-    const show = d20Show(event);
-    const tray = show ? null : trayShow(event);
-    if (shouldAnimate(show, motion)) setRollShow({ show, event, kind: 'd20' });
-    else if (shouldTray(tray, motion)) setRollShow({ show: tray, event, kind: 'tray' });
   };
 
   /** Grava uma rolagem com os alvos dela, que vira um cartão (useStrikes). */
@@ -496,8 +489,6 @@ export default function useSceneActions({ play, cast }) {
       onClick: () => concentrationSave(c.member, c.dc),
     })) : []),
   ];
-
-  const closeRoll = () => setRollShow(null);
 
   /** Um membro sai do grupo na iniciativa e rola a dele (M10). */
   const split = (group, member) => play.record(splitEvent({ state, group, member, bonus: cast.bonus[group.id], view: memberView(state, member, group.max) }));

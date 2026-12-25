@@ -40,7 +40,7 @@
 //   - O mestre escreve blocos em português (o NPC próprio, DDL-0377): a ação "Multiataque" e os jeitos "faz dois
 //     ataques de Golpe", "e usa Devorar Memórias", "faz dois ataques, com o Machado ou com o Pseudópode" e "faz dois
 //     ataques: um com a Mordida e um com as Garras" viram o inglês antes da leitura (fromPortuguese, só quando o texto
-//     diz "faz" ou "ataque"). Os nomes se comparam sem acentos (fold), e o card mostra o nome como está no bloco.
+//     diz "faz" ou "ataque"). O sujeito sai antes: o "A" de "A réplica faz dois ataques" era lido como o "a" (um) do inglês. Os nomes se comparam sem acentos (fold), e o card mostra o nome como está no bloco.
 //   - "two Bite or Claw attacks": o " or " sem contagem do lado direito não abre outra forma; a frase vira as duas
 //     formas puras (duas Bite, duas Claw). "one of each" e misturas não ditas ficam de fora (o mestre rola à mão).
 // -----------------------------------------------------------------------------
@@ -67,6 +67,7 @@ const PT_COUNT = '(um|uma|dois|duas|tres|quatro|cinco|seis)';
 export function fromPortuguese(t) {
   const n = (w) => PT_COUNTS[w] ?? w;
   return t
+    .replace(/(^|[.;:] )(?:os?|as?|um|uma) [a-z' -]+? (?=faz )/g, '$1')
     .replace(new RegExp(`\\bfaz ${PT_COUNT} ataques?, com (?:o|a|seu|sua) (.+?) ou com (?:o|a|seu|sua) (.+?)(?=\\.|$)`, 'g'), (m, c, a, b) => `makes ${n(c)} ${a} or ${b} attacks`)
     .replace(new RegExp(`\\bfaz ${PT_COUNT} ataques?:`, 'g'), (m, c) => `makes ${n(c)} attacks:`)
     .replace(new RegExp(`\\b${PT_COUNT} com (?:o|a|seu|sua|os|as|seus|suas) `, 'g'), (m, c) => `${n(c)} with its `)

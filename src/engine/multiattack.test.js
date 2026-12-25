@@ -72,6 +72,10 @@ describe('multiattackPlan', () => {
     expect(either.options.map((o) => o.label)).toEqual(['2 × Machado de Muco', '2 × Pseudópode']);
     const list = multiattackPlan(block([{ name: 'Multiataque', entries: ['Faz dois ataques: um com a Mordida e um com as Garras.'] }, atk('Mordida'), atk('Garras')]));
     expect(list.options[0].label).toBe('Mordida + Garras');
+    for (const who of ['A réplica', 'O grande oblex', 'Uma sombra']) {
+      const said = multiattackPlan(block([{ name: 'Multiataque', entries: [`${who} faz dois ataques de Golpe.`] }, atk('Golpe')]));
+      expect(said.options[0].label).toBe('2 × Golpe');
+    }
   });
 
   it('compares names without plural or parentheses', () => {

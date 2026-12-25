@@ -387,7 +387,7 @@ const playStart = {
     {
       anchor: TUT.PLAY_TABS,
       title: 'Tabs',
-      body: 'Actions has the basic actions and what each costs; Features, your abilities and resources; Spells, slots and casting; Summons, while something you summoned is on the field; Inventory, items to use. On a narrow screen, History is the first tab.',
+      body: 'Actions has the basic actions and what each costs; Features, your abilities and resources; Spells, slots and casting; Summons, while something you summoned is on the field; Inventory, items to use. On a narrow screen, the clock button at the side opens the history.',
       placement: 'bottom',
     },
     {

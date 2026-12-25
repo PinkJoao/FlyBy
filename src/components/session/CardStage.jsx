@@ -3,12 +3,17 @@
 // =============================================================================
 // O QUE FAZ
 //   Mostra o primeiro da fila de avisos da sessão na janela do app: quem fez e em quem, com os retratos, o resultado numa palavra
-//   grande, a conta e os botões. "Later", o X e o toque fora o guardam numa pílula no pé da tela, com o número.
+//   grande, a conta e os botões. "Later", o X e o toque fora o guardam numa pílula no pé da tela, com o número. O que só informa mostra
+//   o tempo que resta e sai sozinho. No mesmo canto, o que ainda espera a resposta de outro aparelho.
 //
 // FUNÇÕES
-//   CardStage({ cards }): `cards` é a fila: { id, build } ou o cartão pronto; só o da vez é montado. Um cartão: { id, title, faces
+//   CardStage({ cards, watches }): `watches` são os avisos abertos nos outros aparelhos (session/beats); `cards` é a fila: { id, build } ou o cartão pronto; só o da vez é montado. Um cartão: { id, title, faces
 //     ([{ art, side, name }], quem fez primeiro), word, tone ('good' ou 'bad'), lines, hp ({ from, to, max }), later (com o botão "Later"), buttons
-//     ([{ label, onClick, primary, busy }]), chips ([{ label, on, onClick }]), extra (um botão pequeno no corpo: { label, onClick }), pass (some sozinho: faz isto em PASS_MS) }.
+//     ([{ label, onClick, primary, busy }]), chips ([{ label, on, onClick }]), extra (um botão pequeno no corpo: { label, onClick }), pass (some sozinho:
+//     faz isto depois de `ms`, ou de READ_MS), watch (quem deve saber do prazo: { id, to, by }, store tellWatch), about (o id do aviso de outro aparelho que se
+//     mostra dentro dele) }. Na fila, `waits` ({ id, to, by }) é quem espera a decisão, enquanto o cartão existir.
+//   Wait({ spec, ms }): conta a quem espera que o aviso está aberto. Watch({ w }): o aviso aberto no outro aparelho, com a mesma contagem.
+//   Watches({ list }): os do canto. Countdown({ ms }): a barra e os segundos que restam. usePageSeen(): se a página está à vista (onSeen avisa).
 //   Table({ card, place, onLater }): o cartão da vez. Faces({ faces }): os retratos, com a seta entre os dois lados.
 //   Drop({ hp }): a barra de PV descendo do valor de antes para o de agora.
 //   useCalm(free): se a tela está livre há CALM_MS.
@@ -21,11 +26,15 @@
 //   - Quem está escrevendo não perde o campo: o cartão espera na pílula até ele sair dali.
 //   - Guardado não é resolvido: fica na pílula, e um cartão novo aparece mesmo assim.
 //   - O número de "Ogre 1" não cai sozinho na linha de baixo do título (NBSP).
-//   - Um cartão que some sozinho não tem o que decidir: é o que errou.
+//   - Só some sozinho o que apenas informa; o que pede uma rolagem ou uma decisão fica (DDL-0456). A reação e o Undo continuam na ficha.
+//   - O tempo só corre com a página à vista, e recomeça quando ela volta: um celular bloqueado não perde o aviso. "Keep open" o para.
+//   - Com "reduzir movimento" a barra some e ficam os segundos.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { READ_MS, RENEW_MS } from '../../session/beats';
+import { tellWatch } from '../../store/sessionStore';
 import { useBackLayer, useLayersOpen } from '../../hooks/useBack';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
@@ -36,7 +45,6 @@ import Token from '../common/Token';
 import styles from './CardStage.module.css';
 
 const NBSP = String.fromCharCode(160);
-const PASS_MS = 3000;
 const DROP_MS = 350;
 const CALM_MS = 150;
 const FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [contenteditable="true"]';
@@ -49,6 +57,55 @@ const onFocus = (tell) => {
     document.removeEventListener('focusout', tell);
   };
 };
+
+const onSeen = (tell) => {
+  document.addEventListener('visibilitychange', tell);
+  return () => document.removeEventListener('visibilitychange', tell);
+};
+
+/** Se a página está à vista. */
+const usePageSeen = () => useSyncExternalStore(onSeen, () => document.visibilityState !== 'hidden');
+
+/** Conta a quem espera que um aviso está aberto; sem prazo, repete. */
+function Wait({ spec, ms = null }) {
+  const { id, to = null, by = null } = spec;
+  useEffect(() => {
+    const tell = () => tellWatch({ id, to, by, ms });
+    tell();
+    const t = ms == null ? setInterval(tell, RENEW_MS) : null;
+    return () => {
+      clearInterval(t);
+      tellWatch({ id, to, by, end: 'passed' });
+    };
+  }, [id, to, by, ms]);
+  return null;
+}
+
+/** O tempo que resta. */
+function Countdown({ ms }) {
+  const [left, setLeft] = useState(Math.ceil(ms / 1000));
+  useEffect(() => {
+    const t = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <span className={styles.time} aria-hidden="true">
+      <span className={styles.track}><span className={styles.sand} style={{ animationDuration: `${ms}ms` }} /></span>
+      <span className={styles.left}>{left}</span>
+    </span>
+  );
+}
+
+/** Um aviso aberto no aparelho de outra pessoa. */
+function Watch({ w }) {
+  const text = w.end === 'reacted' ? `${w.who} uses a reaction` : w.end === 'undone' ? `${w.who} took it back` : w.ms == null ? `Waiting for ${w.who}` : `${w.who} can react`;
+  return (
+    <span className={styles.watch} role="status">
+      {text}
+      {!w.end && w.ms != null && <Countdown key={w.n} ms={w.ms} />}
+    </span>
+  );
+}
 
 /** Se alguém está escrevendo num campo. */
 const useTyping = () => useSyncExternalStore(onFocus, () => !!document.activeElement?.matches?.(FIELD));
@@ -97,15 +154,19 @@ function Faces({ faces }) {
 }
 
 /** O cartão da vez. */
-function Table({ card, place, onLater }) {
+function Table({ card, place, onLater, watch }) {
   const done = useEffectEvent(() => card.pass?.());
-  const passes = !!card.pass;
+  const [held, setHeld] = useState(false);
+  const seen = usePageSeen();
+  const ms = card.pass && !held && seen ? card.ms ?? READ_MS : null;
   useEffect(() => {
     navigator.vibrate?.(60);
-    if (!passes) return undefined;
-    const t = setTimeout(done, PASS_MS);
+  }, []);
+  useEffect(() => {
+    if (ms == null) return undefined;
+    const t = setTimeout(done, ms);
     return () => clearTimeout(t);
-  }, [passes]);
+  }, [ms]);
   const away = card.pass ?? onLater;
   useBackLayer(true, away, { card: true });
   const buttons = [...(card.later ? [{ label: 'Later', onClick: onLater }] : []), ...(card.buttons ?? [])];
@@ -124,32 +185,63 @@ function Table({ card, place, onLater }) {
             {card.chips.map((c) => <Chip key={c.label} active={c.on} onClick={c.onClick}>{c.label}</Chip>)}
           </div>
         )}
-        {card.extra && <Button variant="link" onClick={card.extra.onClick}>{card.extra.label}</Button>}
+        {watch && <Watch w={watch} />}
+        {ms != null && <Countdown ms={ms} />}
+        {(card.extra || ms != null) && (
+          <div className={styles.small}>
+            {card.extra && <Button variant="link" onClick={card.extra.onClick}>{card.extra.label}</Button>}
+            {ms != null && <Button variant="link" onClick={() => setHeld(true)}>Keep open</Button>}
+          </div>
+        )}
+        {card.watch && <Wait spec={card.watch} ms={ms} />}
       </div>
     </PreviewFrame>
   );
 }
 
-export default function CardStage({ cards }) {
+/** Os avisos dos outros, numa frase por quem falta e uma por quem tem prazo. */
+function Watches({ list }) {
+  const open = list.filter((w) => !w.end && w.ms == null);
+  const names = [...new Set(open.map((w) => w.who))].join(', ');
+  return (
+    <>
+      {names && <Watch w={{ who: names, ms: null }} />}
+      {list.filter((w) => !open.includes(w)).map((w) => <Watch key={w.id} w={w} />)}
+    </>
+  );
+}
+
+const NONE = [];
+
+export default function CardStage({ cards, watches = NONE }) {
   const [later, setLater] = useState([]);
   const free = [useLayersOpen() > 0, useTyping()].every((x) => !x);
   const waiting = cards.filter((c) => !later.includes(c.id));
   const [next] = waiting;
   const calm = useCalm(free && !!next);
-  const show = next && calm;
-  if (!cards.length || (next && free && !calm)) return null;
-  if (show) {
-    const card = next.build ? { ...next.build(), id: next.id } : next;
-    return createPortal(
-      <Table key={card.id} card={card} place={waiting.length > 1 ? `1 of ${waiting.length}` : undefined} onLater={() => setLater((l) => [...l, card.id])} />,
-      document.body,
-    );
-  }
+  const card = next && calm ? { ...next, ...next.build?.(), id: next.id } : null;
+  const settling = !!next && free && !calm;
+  const about = card && watches.find((w) => w.id === card.about);
+  const others = watches.filter((w) => w !== about);
+  const pill = cards.length > 0 && !card && !settling;
+  const waits = cards.filter((c) => c.waits);
+  if (!cards.length && !watches.length) return null;
   return createPortal(
-    <button type="button" className={`${styles.pill} motion-rise`} onClick={() => setLater([])}>
-      <span className={styles.count}>{cards.length}</span>
-      {cards.length === 1 ? (cards[0].title ?? 'Waiting for you') : 'Waiting for you'}
-    </button>,
+    <>
+      {waits.map((c) => <Wait key={c.waits.id} spec={c.waits} />)}
+      {card && <Table key={card.id} card={card} watch={about} place={waiting.length > 1 ? `1 of ${waiting.length}` : undefined} onLater={() => setLater((l) => [...l, card.id])} />}
+      {(others.length > 0 || pill) && (
+        <div className={styles.corner}>
+          <Watches list={others} />
+          {pill && (
+            <button type="button" className={`${styles.pill} motion-rise`} onClick={() => setLater([])}>
+              <span className={styles.count}>{cards.length}</span>
+              {cards.length === 1 ? (cards[0].title ?? 'Waiting for you') : 'Waiting for you'}
+            </button>
+          )}
+        </div>
+      )}
+    </>,
     document.body,
   );
 }

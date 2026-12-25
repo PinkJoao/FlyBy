@@ -6,6 +6,7 @@
  *     põe ao lado; só a lista (e a barra do combate) rola, em .sideScroll. A lista vai
  *     até a base da tela, e o topo dela esmaece ao rolar (DDL-0331; desde o DDL-0419 pela
  *     classe global .fade-scroll-top do index.css, posta pelo Play.jsx e pelo SceneLog).
+ *   .historyDrawer: o histórico na gaveta: o topo parado e a lista rolando.
  *   .historyHead, .historyActions: o título do histórico com desfazer, refazer e limpar (o Button de
  *     ícone, buttonClass, DDL-0313).
  *   .historySticky: o topo do histórico (e o filtro "All | <ator>" do mestre) preso ao rolar, em todo histórico que rola
@@ -40,7 +41,7 @@
  *     e o aviso. A coluna principal tem a largura da ficha em qualquer tela.
  *   - A página, o topo e a coluna do histórico (posição, largura, quando aparece)
  *     são da pages/Character (Character.module.css, DDL-0117); abaixo de 1140px o
- *     histórico é a PRIMEIRA aba (DDL-0115).
+ *     histórico é uma gaveta (.historyDrawer, DDL-0456).
  *   - O nome QUEBRA em vez de ser cortado: com overflow hidden e nowrap, a altura
  *     da linha cortava acentos e descendentes (mais ainda na Cinzel do tema papel).
  *   - O perfil é o da ficha (Builder.module.css .identity), empilhado e centrado
@@ -152,6 +153,14 @@
   flex-direction: column;
   gap: 10px;
   max-height: calc(100vh - 24px);
+}
+
+.historyDrawer {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
 }
 
 .sideScroll {

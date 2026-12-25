@@ -19,7 +19,7 @@
 //     `maxWidth` de largura; o histórico do combate no laptop, DDL-0410), `z` e `maxWidth` ajustam a pilha e a largura,
 //     `cardRef` recebe o foco, `role` e `onKeyDown` vão para a janela.
 //   PreviewLayer(props): a camada declarativa: portal, voltar do celular, saída
-//     animada (EXIT_MS) e então `onClose`.
+//     animada (EXIT_MS) e então `onClose`. `quiet`: não segura os cartões da mesa, que abrem por cima dela (a gaveta do histórico).
 //
 // DECISÕES E ARMADILHAS
 //   - z-index 110 por padrão: acima da página e do guia, abaixo do SelectorPanel
@@ -68,6 +68,8 @@ export function PreviewFrame({
   const sheet = drawer && phone;
   const aside = side && !phone;
   const ownRef = useRef(null);
+  const ownTitle = useId();
+  const titleId = shell.titleId ?? (shell.title ? ownTitle : undefined);
   const ref = cardRef ?? ownRef;
   useEffect(() => {
     if (!cardRef) ownRef.current?.focus();
@@ -91,7 +93,7 @@ export function PreviewFrame({
         className={cardCls}
         role={role}
         aria-modal="true"
-        aria-labelledby={shell.titleId}
+        aria-labelledby={titleId}
         ref={ref}
         tabIndex={-1}
         style={{ ...style, '--preview-max': `${maxWidth}px` }}
@@ -104,14 +106,14 @@ export function PreviewFrame({
           onKeyDown?.(e);
         }}
       >
-        <PreviewShell sheet={sheet} onClose={onDismiss} onBack={onBack} depth={depth} {...shell} />
+        <PreviewShell sheet={sheet} onClose={onDismiss} onBack={onBack} depth={depth} {...shell} titleId={titleId} />
       </div>
     </div>
   );
 }
 
 /** A camada declarativa de uma janela com conteúdo vivo; `onClose` roda depois da saída. */
-export default function PreviewLayer({ onClose, ...shell }) {
+export default function PreviewLayer({ onClose, quiet = false, ...shell }) {
   const [closing, setClosing] = useState(false);
   const liveId = useId();
   useEffect(() => {
@@ -135,7 +137,7 @@ export default function PreviewLayer({ onClose, ...shell }) {
     setClosing(true);
     setTimeout(onClose, EXIT_MS);
   };
-  useBackLayer(true, close);
+  useBackLayer(true, close, { card: quiet });
   return createPortal(
     <PreviewFrame closing={closing} buried={buried} depth={depth} onBack={depth > 0 ? close : undefined} onDismiss={close} {...shell} />,
     document.body,

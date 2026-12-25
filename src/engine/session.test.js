@@ -42,6 +42,13 @@ describe('session', () => {
     expect(readMessage({ t: 'welcome', adventure: 'Mine', pass: 'curto' })).toEqual({ t: 'welcome', adventure: 'Mine', campaign: null, pass: null, secret: null });
   });
 
+  it('o aviso aberto na tela de alguém, com prazo ou sem, e como acabou', () => {
+    expect(readMessage({ t: 'watch', id: 'a', by: 'Ogre 1', ms: 8000 })).toEqual({ t: 'watch', id: 'a', by: 'Ogre 1', who: null, ms: 8000, end: null });
+    expect(readMessage({ t: 'watch', id: 'a', who: 'Aria', ms: null, end: 'reacted' })).toMatchObject({ who: 'Aria', ms: null, end: 'reacted' });
+    expect(readMessage({ t: 'watch', id: 'a', end: 'danced' }).end).toBeNull();
+    expect(readMessage({ t: 'watch', ms: 8000 })).toBeNull();
+  });
+
   it('reconhece pelo id e, sem ele, pelo nome livre', () => {
     const party = [{ id: 'p1', name: 'Aria' }, { id: 'p2', name: ' brunhilde ' }, { id: 'p3', name: 'Outro', characterId: 'c9' }];
     expect(matchPlayer(party, hello)?.id).toBe('p2');

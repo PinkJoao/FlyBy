@@ -17,7 +17,9 @@
 //   - A rolagem é da ficha (os bônus, os efeitos, o dado na tela): aqui só se deixa o recado, que o Play lê.
 //   - O cartão do acerto fica até o dano ser rolado (de qualquer lugar da ficha): fechar a janela da rolagem o traz de volta.
 //   - O que espera o jogador vem antes do que já foi feito: uma salvaguarda não fica atrás de um OK.
-//   - O do que mudou na ficha fica até o OK ou até o pedido seguinte ser feito: o celular pode estar na mesa.
+//   - O golpe e o que mudou na ficha saem sozinhos (session/beats), e quem agiu vê o mesmo prazo na tela dele (`watch`); a reação e o Undo
+//     seguem na ficha. O dano que quebra a concentração espera, porque pede uma rolagem.
+//   - O pedido a rolar diz a quem espera que ele está aberto (`waits`).
 // -----------------------------------------------------------------------------
 
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -26,7 +28,8 @@ import { ABILITY_NAME } from '../../engine/playChecks';
 import { askText } from '../../engine/sessionAsk';
 import useCharacterStore from '../../store/characterStore';
 import { showImageViewer } from '../../store/imageViewerStore';
-import useSessionStore, { dropHits, dropStrucks, sawPicture, setAsk, setTodo } from '../../store/sessionStore';
+import { REACT_MS, readTime } from '../../session/beats';
+import useSessionStore, { dropHits, dropStrucks, sawPicture, setAsk, setTodo, tellWatch } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import CardStage from './CardStage';
 
@@ -63,6 +66,7 @@ function hitCard(hit, look, roll) {
 function struckCard({ id, key, name, attack, total, ac, outcome }, look, react) {
   const drop = () => dropStrucks((s) => s.id === id);
   const miss = outcome === 'miss';
+  const watch = { id, by: name };
   return {
     id: `struck|${id}|${outcome}`,
     title: `${name} ${miss ? 'misses' : 'hits'} you`,
@@ -70,7 +74,8 @@ function struckCard({ id, key, name, attack, total, ac, outcome }, look, react) 
     word: miss ? 'Miss' : outcome === 'crit' ? 'Critical hit' : 'Hit',
     tone: miss ? 'good' : 'bad',
     lines: [`${attack ? `${attack}: ` : ''}${total}${ac != null ? ` against your AC ${ac}` : ' to hit'}`],
-    ...(miss ? { pass: drop } : { buttons: [{ label: 'Use a reaction', onClick: () => { drop(); react(); } }, { label: 'OK', primary: true, onClick: drop }] }),
+    pass: drop,
+    ...(miss ? {} : { ms: REACT_MS, watch, buttons: [{ label: 'Use a reaction', onClick: () => { tellWatch({ ...watch, end: 'reacted' }); drop(); react(); } }, { label: 'OK', primary: true, onClick: drop }] }),
   };
 }
 
@@ -80,14 +85,16 @@ function doneCard({ id, ask, done, hp }, base, act) {
   const lines = ask.what === 'condition' ? (ask.level > 0 ? conditionLines(CONDITIONS[ask.condition], ask.level) : [])
     : ask.what === 'effect' ? ask.modifier.notes ?? []
       : hp && ask.what === 'heal' ? [] : done.text.split('. ');
+  const watch = { id, by: ask.from || null };
   return {
     ...base,
     word: ask.what === 'save' ? (failed ? 'Failed' : 'Saved') : capital(askText(ask)),
     tone: failed || ask.what === 'damage' ? 'bad' : ask.what === 'heal' || ask.what === 'save' ? 'good' : null,
     lines,
     hp,
+    ...(done.dc ? { later: true } : { pass: () => setAsk(id), ms: readTime(lines), watch }),
     buttons: [
-      { label: 'Undo', onClick: act({ back: 'you' }) },
+      { label: 'Undo', onClick: () => { tellWatch({ ...watch, end: 'undone' }); act({ back: 'you' })(); } },
       { label: 'OK', primary: !done.dc, onClick: () => setAsk(id) },
       ...(done.dc ? [{ label: `Concentration, DC ${done.dc}`, primary: true, onClick: () => { setTodo({ concentration: done.dc }); act()(); } }] : []),
     ],
@@ -104,6 +111,7 @@ function askCard(item, { me, look, open, here, askFirst }) {
   };
   const base = { id: `ask|${id}`, title: `From ${ask.from || 'the DM'}`, faces: [look(ask.from), me].filter(Boolean) };
   if (done) return doneCard(item, base, act);
+  base.waits = { id: `ask|${id}`, by: ask.from || null };
   if (ask.what === 'save') {
     const stake = ask.amount ? `${ask.amount} ${ask.type ? `${ask.type} ` : ''}damage on a failure, ${ask.onSave === 'none' ? 'none' : 'half'} on a success. Your sheet takes it for you.` : 'The result goes straight to the DM.';
     return { ...base, title: `${from}: roll a ${ABILITY_NAME[ask.ability]} save`, word: `DC ${ask.dc}`, lines: [stake], later: true, buttons: [{ label: 'Roll the save', primary: true, onClick: act({ go: true }) }] };
@@ -154,9 +162,11 @@ export default function PlayerCalls() {
     picture?.seen === false && {
       id: `picture|${picture.id}`,
       title: 'The DM shows you a picture',
+      pass: sawPicture,
+      ms: REACT_MS,
       lines: ['You can open it again from the session bar.'],
       buttons: [{ label: 'Not now', onClick: sawPicture }, { label: 'View', primary: true, onClick: () => { sawPicture(); showImageViewer([{ src: picture.src, alt: 'From the DM' }]); } }],
     },
   ].filter(Boolean);
-  return <CardStage cards={cards} />;
+  return <CardStage cards={cards} watches={guest.watches} />;
 }

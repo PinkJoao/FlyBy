@@ -11,7 +11,8 @@
 //
 // FUNÇÕES
 //   Scene(): a página. Por dentro: update (texto, gravação adiada), saveNow (listas, na hora),
-//     addImage, openImage (o escolhedor), viewImages (o visualizador com todas), askDelete e switchMode.
+//     addImage, openImage (o escolhedor), viewImages (o visualizador com todas), forget (solta o que esperava para gravar) e switchMode.
+//   SceneMenu({ scene, ...hooks }): o menu do app com os sceneItems.
 //
 // DECISÕES E ARMADILHAS
 //   - O nome e a linha da aventura são o IdentityBlock da ficha (DDL-0372), editável nos dois modos. As imagens vão como a
@@ -27,7 +28,7 @@
 //     o tour media os tiles ainda sem a página de jogo e acendia o lugar errado, DDL-0371).
 //   - O combate tem a página dele (`.../combat`, pages/Combat.jsx, DDL-0407): o ScenePlayView a abre (`onCombat`) e a volta
 //     do resumo do fim traz `state.tab` (a aba Treasure), que vira a aba inicial (`initialTab`).
-//   - O menu sanduíche (AdventureMenu, DDL-0367) traz o apagar da cena e os itens de sempre.
+//   - Renomear e apagar são os sceneItems (dmActions), os mesmos do ⋯ da aba Scenes.
 //   - Os hooks do jogo (useScenePlay, useSceneCast, useSceneActions) rodam também em Build, antes dos
 //     retornos antecipados: a ordem dos hooks não pode mudar com o modo.
 // -----------------------------------------------------------------------------
@@ -40,14 +41,14 @@ import { showImageSource } from '../components/common/imageSourceDialog';
 import { portraitFromText } from '../components/common/portraitChoice';
 import ModeSwitch from '../components/common/ModeSwitch';
 import TabBar from '../components/common/TabBar';
-import { confirm } from '../components/common/dialog';
-import AdventureMenu from '../components/adventures/AdventureMenu';
+import AppMenu from '../components/common/AppMenu';
+import { sceneItems } from '../components/adventures/dmActions';
 import { CastTab, SettingTab, TreasureTab } from '../components/adventures/SceneTabs';
 import { SecretsTab } from '../components/adventures/SceneSecrets';
 import { HazardsTab } from '../components/adventures/SceneHazards';
 import IdentityBlock from '../components/builder/IdentityBlock';
 import ScenePlayView from '../components/adventures/ScenePlayView';
-import { getScene, listNpcs, removeScene, saveScene } from '../data/adventureRepo';
+import { getScene, listNpcs, saveScene } from '../data/adventureRepo';
 import useMediaQuery from '../hooks/useMediaQuery';
 import useHostScene from '../hooks/useHostScene';
 import useSceneActions from '../hooks/useSceneActions';
@@ -67,6 +68,11 @@ import useWaiting from '../hooks/useWaiting';
 
 const SAVE_DELAY = 400;
 const TABS = ['Setting', 'Cast', 'Secrets', 'Hazards', 'Treasure'];
+
+/** O menu do app com o que é desta cena. */
+function SceneMenu({ scene, ...hooks }) {
+  return <AppMenu subject={scene.name || 'Untitled scene'} items={sceneItems(scene, hooks)} />;
+}
 
 export default function Scene() {
   const { id, sid } = useParams();
@@ -160,18 +166,9 @@ export default function Scene() {
       { label: 'Remove', tone: 'danger', onClick: (_, i) => saveNow({ images: scene.images.filter((__, j) => j !== i) }) },
     ]);
 
-  const askDelete = async () => {
-    const ok = await confirm({
-      title: 'Delete scene',
-      message: `Delete "${scene.name || 'Untitled scene'}"? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
-    if (!ok) return;
+  const forget = () => {
     clearTimeout(timer.current);
     pending.current = null;
-    await removeScene(sid);
-    navigate(`/adventure/${id}`, { replace: true });
   };
 
   const switchMode = (next) =>
@@ -184,7 +181,7 @@ export default function Scene() {
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} dataTour={TUT.MODE_SWITCH} />
         </div>
-        <AdventureMenu items={[{ label: 'Delete scene', danger: true, onClick: askDelete }]} />
+        <SceneMenu scene={scene} onRename={(name) => update({ name })} before={forget} after={() => navigate(`/adventure/${id}`, { replace: true })} />
       </header>
 
       <IdentityBlock

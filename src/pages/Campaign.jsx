@@ -6,38 +6,37 @@
 //   inteira em quatro abas (CampaignTabs): Adventures, Party, NPCs e World.
 //
 // FUNÇÕES
-//   Campaign(): a página. askDelete(): apaga a campanha, perguntando antes. partyLine(party): "4 players · level 5".
+//   Campaign(): a página. partyLine(party): "4 players · level 5".
 //
 // DECISÕES E ARMADILHAS
 //   - Sem Build | Play, como a aventura (DDL-0393). Sem o recurso em desenvolvimento ligado, volta para a Home (DDL-0359).
-//   - Apagar a campanha da sessão aberta encerra a sessão antes: os jogadores ficariam ligados a nada.
+//   - Renomear, exportar e apagar são os campaignItems (dmActions), os mesmos do ⋯ da lista.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import AdventureMenu from '../components/adventures/AdventureMenu';
+import { campaignItems } from '../components/adventures/dmActions';
 import { NpcsTab } from '../components/adventures/AdventureTabs';
 import { AdventuresTab, PartyTab } from '../components/adventures/CampaignTabs';
 import CoverIdentity from '../components/adventures/CoverIdentity';
 import StoryTab from '../components/adventures/StoryTab';
+import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import PageLoading from '../components/common/PageLoading';
 import TabBar from '../components/common/TabBar';
-import { confirm } from '../components/common/dialog';
-import useAdventureImport, { downloadCampaign } from '../hooks/useAdventureImport';
+import useAdventureImport from '../hooks/useAdventureImport';
 import useLazySave from '../hooks/useLazySave';
 import useTabSwipe from '../hooks/useTabSwipe';
 import useWaiting from '../hooks/useWaiting';
 import { partyLevels } from '../schema/adventure';
 import useAdventureStore from '../store/adventureStore';
-import useSessionStore, { endHost } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 import { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import styles from './Adventure.module.css';
 
 const TABS = ['Adventures', 'Party', 'NPCs', 'World'];
-const { getCampaign, saveCampaign, removeCampaign, load } = useAdventureStore.getState();
+const { getCampaign, saveCampaign, load } = useAdventureStore.getState();
 const REPO = { latest: getCampaign, save: saveCampaign };
 
 /** "4 players · level 5". */
@@ -68,31 +67,19 @@ export default function Campaign() {
   if (wait.on) return <div className={styles.page}><PageLoading wait={wait} shape="sheet" mode={false} tiles={0} label="Loading the campaign…" /></div>;
   if (!campaign) return <Navigate to="/" replace />;
 
-  const askDelete = async () => {
-    const ok = await confirm({
-      title: 'Delete campaign',
-      message: `Delete "${campaign.name || 'Untitled campaign'}" with its adventures, scenes and NPCs? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
-    if (!ok) return;
-    forget();
-    if (useSessionStore.getState().host?.campaignId === id) endHost();
-    await removeCampaign(id);
-    navigate('/', { replace: true });
-  };
-
   return (
     <div className={`${styles.page} motion-page`}>
       <header className={styles.top}>
         <BackButton to="/" label="campaigns" />
         <div className={styles.grow} />
-        <AdventureMenu
-          items={[
-            { label: 'Import an adventure here', sub: 'FlyBy adventure file', onClick: pickFile },
-            { label: 'Export campaign', sub: 'FlyBy campaign file, with every adventure', onClick: () => downloadCampaign(id) },
-            { label: 'Delete campaign', danger: true, onClick: askDelete },
-          ]}
+        <AppMenu
+          subject={campaign.name || 'Untitled campaign'}
+          items={campaignItems(campaign, {
+            own: [{ label: 'Import an adventure', sub: 'FlyBy file', onClick: pickFile }],
+            onRename: (name) => update({ name }),
+            before: forget,
+            after: () => navigate('/', { replace: true }),
+          })}
         />
       </header>
 

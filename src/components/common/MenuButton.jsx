@@ -7,7 +7,8 @@
 //   ancorada ao gatilho. Itens: [{ label, sub?, onClick?, href?, disabled?,
 //   danger?, title?, checked? }]; `href` vira link real (mais confiável para
 //   mailto:), e um http(s) abre em aba nova. `checked` (true ou false) faz do
-//   item uma opção de escolha única, com o check à esquerda (o SortButton).
+//   item uma opção de escolha única, com o check à esquerda (o SortButton); com `toggle`, um liga e desliga
+//   com o interruptor à direita, que não fecha o menu.
 //
 // FUNÇÕES
 //   MenuButton(props): o gatilho e o menu.
@@ -22,12 +23,15 @@
 //   - O menu renderiza assim que abre, escondido, para medir antes de decidir.
 //   - `buttonLabel` é o nome acessível do gatilho quando o texto dele não basta (o ChoiceMenuButton: "Damage type: Fire",
 //     não só "Fire", DDL-0395).
+//   - `top(close)` é o que vem antes dos itens, e `wide` o menu do app (AppMenu, DDL-0464): largura fixa, uma linha por
+//     item com o detalhe à direita, e uma linha separando o que apaga.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackLayer } from '../../hooks/useBack';
 import Icon from './Icon';
+import { ToggleMark } from './Toggle';
 import styles from './MenuButton.module.css';
 
 const GAP = 6;
@@ -36,15 +40,17 @@ const MARGIN = 8;
 /**
  * O gatilho e o dropdown.
  * @param {object} props
- * @param {Array<{label: string, sub?: string, onClick?: () => void, href?: string, disabled?: boolean, danger?: boolean, title?: string}>} props.items
+ * @param {Array<{label: string, sub?: string, onClick?: () => void, href?: string, disabled?: boolean, danger?: boolean, title?: string, checked?: boolean, toggle?: boolean}>} props.items
  * @param {string} [props.buttonClassName]
  * @param {string} [props.buttonTitle]
  * @param {string} [props.buttonLabel]
  * @param {'left'|'right'} [props.align]
  * @param {string} [props.dataTour]
+ * @param {(close: () => void) => import('react').ReactNode} [props.top]
+ * @param {boolean} [props.wide]
  * @param {import('react').ReactNode} props.children
  */
-export default function MenuButton({ items, buttonClassName, buttonTitle, buttonLabel, align = 'right', dataTour, children }) {
+export default function MenuButton({ items, buttonClassName, buttonTitle, buttonLabel, align = 'right', dataTour, top = null, wide = false, children }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
@@ -103,13 +109,14 @@ export default function MenuButton({ items, buttonClassName, buttonTitle, button
         createPortal(
           <div
             ref={menuRef}
-            className={pos ? `${styles.menu} motion-pop` : styles.menu}
+            className={[styles.menu, wide && styles.wide, pos && 'motion-pop'].filter(Boolean).join(' ')}
             style={pos ?? { top: 0, left: 0, visibility: 'hidden' }}
             role="menu"
           >
+            {top?.(() => setOpen(false))}
             {items.map((item) => {
-              const choice = typeof item.checked === 'boolean';
-              const className = [styles.item, item.danger && styles.itemDanger, choice && styles.itemChoice]
+              const choice = typeof item.checked === 'boolean' && !item.toggle;
+              const className = [styles.item, item.danger && styles.itemDanger, choice && styles.itemChoice, item.toggle && styles.itemToggle]
                 .filter(Boolean)
                 .join(' ');
               const text = (
@@ -122,6 +129,11 @@ export default function MenuButton({ items, buttonClassName, buttonTitle, button
                 <>
                   <span className={styles.itemCheck}>{item.checked && <Icon name="check" />}</span>
                   <span className={styles.itemText}>{text}</span>
+                </>
+              ) : item.toggle ? (
+                <>
+                  <span className={styles.itemText}>{text}</span>
+                  <ToggleMark checked={item.checked} />
                 </>
               ) : (
                 text
@@ -147,13 +159,13 @@ export default function MenuButton({ items, buttonClassName, buttonTitle, button
                 <button
                   key={item.label}
                   type="button"
-                  role={choice ? 'menuitemradio' : 'menuitem'}
-                  aria-checked={choice ? item.checked : undefined}
+                  role={choice ? 'menuitemradio' : item.toggle ? 'menuitemcheckbox' : 'menuitem'}
+                  aria-checked={choice || item.toggle ? item.checked : undefined}
                   className={className}
                   disabled={item.disabled}
                   title={item.title}
                   onClick={() => {
-                    setOpen(false);
+                    if (!item.toggle) setOpen(false);
                     item.onClick?.();
                   }}
                 >

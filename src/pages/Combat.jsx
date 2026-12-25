@@ -7,7 +7,7 @@
 //   - Fora do celular não há linha de cima (DDL-0415): o topo da coluna da ordem leva o voltar (à cena, sem acabar o
 //     combate), "Combat" e o nome da cena (e o History no laptop) e os lembretes fora da vez (Chips); a lista rola por baixo
 //     dele com o esmaecido do histórico (DDL-0416). O menu mora na cabeça da ficha do centro (`menu` da CreatureSheet e do
-//     PlayerFocus, DDL-0416); ele leva "End combat" além do pod (DDL-0418: nem todos entendem a bandeira; no celular também).
+//     PlayerFocus, DDL-0416), só com os atalhos do app: "End combat" está no pod do turno (DDL-0464).
 //   - Os comandos de turno (DDL-0414) são os botões flutuantes do celular também fora dele: End combat, voltar uma vez, a
 //     rodada e Next turn (só o ícone) num pod que FLUTUA no pé da coluna da ordem, por cima da lista (TurnDock, DDL-0415,
 //     DDL-0416); no celular, na CombatBar. Olhando outro ator, o "Back to <quem age>" flutua acima do pod, nos dois.
@@ -85,7 +85,7 @@ import PreviewLayer from '../components/common/PreviewLayer';
 import Tag from '../components/common/Tag';
 import Token from '../components/common/Token';
 import { showImageViewer } from '../store/imageViewerStore';
-import AdventureMenu from '../components/adventures/AdventureMenu';
+import AppMenu from '../components/common/AppMenu';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import CombatSection from '../components/adventures/CombatSection';
 import EconomyButtons from '../components/adventures/EconomyButtons';
@@ -289,8 +289,7 @@ export default function Combat() {
   const used = focusActor ? usedOf(economy, state, focusActor) : null;
   const turnActor = !turnUnit ? null : turnUnit.kind === 'player' ? turnUnit.id : actions.turnMember;
   const acted = !!(turnActor && usedOf(economy, state, turnActor)?.action);
-  const menuItems = [{ label: 'End combat', sub: 'A summary of the fight, then back to the scene', onClick: endCombat }];
-  const menu = phone ? null : <AdventureMenu items={menuItems} />;
+  const menu = phone ? null : <AppMenu />;
   const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
     : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} used={used} menu={menu} />
       : group?.stats ? <CreatureSheet key={showKey} layout="turn" group={group} initialMember={at} play={doc} actions={actions} used={used} menu={menu} />
@@ -341,7 +340,7 @@ export default function Combat() {
             <BackButton to={scenePath} label="scene" />
             {title}
             <span className={styles.grow} />
-            <AdventureMenu items={menuItems} />
+            <AppMenu />
           </header>
           <div className={styles.stripRow}>
             <button type="button" className={styles.stripList} onClick={() => setDrawer('list')} aria-label="Initiative list" title={waiting.length ? `Initiative list (${waiting.length} not in the fight yet)` : 'Initiative list'}>

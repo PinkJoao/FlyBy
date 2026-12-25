@@ -6,6 +6,8 @@
  *   .itemDanger: ação destrutiva (Delete), vermelha, e o hover não usa o accent.
  *   .itemChoice, .itemCheck, .itemText: item de escolha única, com o check numa
  *     coluna fixa à esquerda (o texto não pula quando a marca muda).
+ *   .itemToggle: um liga e desliga, com o interruptor à direita.
+ *   .wide: o menu do app (AppMenu), com o detalhe à direita do nome e uma linha antes do que apaga.
  *
  * DECISÕES E ARMADILHAS
  *   - O menu fica acima dos diálogos (z-index 1100 contra 1000): um ChoiceMenuButton dentro de uma janela abre por
@@ -75,6 +77,52 @@
   flex-direction: row;
   align-items: center;
   gap: var(--space-2);
+}
+
+.itemToggle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.wide {
+  width: min(320px, calc(100vw - 16px));
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.wide .item {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.wide .itemTitle {
+  flex: none;
+  max-width: 100%;
+}
+
+.wide .itemSub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wide .itemDanger {
+  position: relative;
+  margin-top: 13px;
+}
+
+.wide .itemDanger::before {
+  content: '';
+  position: absolute;
+  inset: -7px 4px auto;
+  border-top: 1px solid var(--border);
 }
 
 .itemCheck {

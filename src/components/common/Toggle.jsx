@@ -9,6 +9,7 @@
 //
 // FUNÇÕES
 //   Toggle(props): o interruptor.
+//   ToggleMark({ checked }): só a trilha, para um item de menu que já é o botão (MenuButton).
 //
 // DECISÕES E ARMADILHAS
 //   - Checkbox nativa evitada no app (DDL-0187, docs/UI-PATTERNS.md): ela muda de
@@ -22,6 +23,15 @@
 // -----------------------------------------------------------------------------
 
 import styles from './Toggle.module.css';
+
+/** Só a trilha do interruptor. */
+export function ToggleMark({ checked }) {
+  return (
+    <span className={checked ? `${styles.mark} ${styles.on}` : styles.mark} aria-hidden="true">
+      <span className={styles.track}><span className={styles.knob} /></span>
+    </span>
+  );
+}
 
 /**
  * O interruptor animado com rótulo.

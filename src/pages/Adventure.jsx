@@ -7,7 +7,7 @@
 //   campanha.
 //
 // FUNÇÕES
-//   Adventure(): a página. askDelete(): apaga a aventura, perguntando antes.
+//   Adventure(): a página. O que se faz com a aventura inteira são os adventureItems (dmActions), os mesmos do ⋯ da campanha.
 //
 // DECISÕES E ARMADILHAS
 //   - O texto grava sozinho quando a digitação para (useLazySave); a capa, as imagens e os monstros, na hora.
@@ -20,16 +20,15 @@
 
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import AdventureMenu from '../components/adventures/AdventureMenu';
+import { adventureItems } from '../components/adventures/dmActions';
 import { MonstersTab, NpcsTab, ScenesTab } from '../components/adventures/AdventureTabs';
 import CoverIdentity from '../components/adventures/CoverIdentity';
 import StoryTab from '../components/adventures/StoryTab';
+import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import PageLoading from '../components/common/PageLoading';
 import TabBar from '../components/common/TabBar';
-import { confirm } from '../components/common/dialog';
 import { CombatReturn } from '../components/play/CombatControls';
-import { downloadAdventure } from '../hooks/useAdventureImport';
 import useLazySave from '../hooks/useLazySave';
 import useSceneCombat from '../hooks/useSceneCombat';
 import useTabSwipe from '../hooks/useTabSwipe';
@@ -41,7 +40,7 @@ import { TUT } from '../tutorial/anchors';
 import styles from './Adventure.module.css';
 
 const TABS = ['Scenes', 'Monsters', 'NPCs', 'Notes'];
-const { getById, save, remove, load } = useAdventureStore.getState();
+const { getById, save, load } = useAdventureStore.getState();
 const REPO = { latest: getById, save };
 
 export default function Adventure() {
@@ -73,29 +72,14 @@ export default function Adventure() {
   if (!adventure) return <Navigate to="/" replace />;
 
   const back = `/campaign/${adventure.campaignId}`;
-  const askDelete = async () => {
-    const ok = await confirm({
-      title: 'Delete adventure',
-      message: `Delete "${adventure.name || 'Untitled adventure'}" with its scenes and NPCs? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
-    if (!ok) return;
-    forget();
-    await remove(id);
-    navigate(back, { replace: true });
-  };
-
   return (
     <div className={`${styles.page} motion-page`}>
       <header className={styles.top}>
         <BackButton to={back} label="campaign" />
         <div className={styles.grow} />
-        <AdventureMenu
-          items={[
-            { label: 'Export adventure', sub: 'FlyBy adventure file, with scenes, NPCs and images', onClick: () => downloadAdventure(id) },
-            { label: 'Delete adventure', danger: true, onClick: askDelete },
-          ]}
+        <AppMenu
+          subject={adventure.name || 'Untitled adventure'}
+          items={adventureItems(adventure, { onRename: (name) => update({ name }), before: forget, after: () => navigate(back, { replace: true }) })}
         />
       </header>
 

@@ -79,6 +79,7 @@ const STATUS_TONE = { complete: 'success', incomplete: 'warning', optional: 'neu
  * @param {string} [props.title]
  * @param {() => void} props.onFinish
  * @param {() => void} [props.onExit]
+ * @param {import('react').ReactNode} [props.menu]
  * @param {object} [props.db]
  * @param {(next) => void} [props.onChange]
  * @param {(step, ctx) => import('react').ReactNode} [props.renderStep]
@@ -92,6 +93,7 @@ export default function Wizard({
   title,
   onFinish,
   onExit,
+  menu = null,
   renderStep,
   initialIndex = 0,
   showReview = true,
@@ -218,6 +220,7 @@ export default function Wizard({
             <Icon name="close" />
           </Button>
         )}
+        {menu}
       </header>
 
       <main ref={swipeRef} className={`${styles.body} fade-scroll`}>

@@ -45,13 +45,14 @@ import { confirm } from '../common/dialog';
 import { notify } from '../common/notify';
 import { askText } from './askText';
 import ContinueCard from './ContinueCard';
+import { sceneItems } from './dmActions';
 import { shortDay } from './shortDay';
 import SelectorPanel from '../../selector/SelectorPanel';
 import creatureEntity, { creatureArt, pickCreature } from '../../selector/entities/creature';
 import useBestiary from '../../hooks/useBestiary';
 import useListMotion from '../../hooks/useListMotion';
 import { useData } from '../../data/dataContext';
-import { listCampaignNpcs, listNpcs, listScenes, playedScenes, removeNpc, removeScene, saveNpc, saveScene } from '../../data/adventureRepo';
+import { listCampaignNpcs, listNpcs, listScenes, playedScenes, removeNpc, saveNpc, saveScene } from '../../data/adventureRepo';
 import { blankNpcBlock, createNpc, createScene } from '../../schema/adventure';
 import { isEmptyPatch } from '../../engine/creaturePatch';
 import useSettingsStore from '../../store/settingsStore';
@@ -88,12 +89,6 @@ export function ScenesTab({ adventure }) {
     await saveScene(createScene(adventureId, { name, order }));
     reload();
   };
-  const rename = async (s) => {
-    const name = await askText('Rename scene', 'Scene name', s.name);
-    if (name == null || name === s.name) return;
-    await saveScene({ ...s, name });
-    reload();
-  };
   const move = async (index, delta) => {
     const other = scenes[index + delta];
     if (!other) return;
@@ -106,18 +101,6 @@ export function ScenesTab({ adventure }) {
     await saveScene({ ...s, played: !s.played });
     reload();
   };
-  const askRemove = async (s) => {
-    const ok = await confirm({
-      title: 'Delete scene',
-      message: `Delete "${s.name || 'Untitled scene'}"? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
-    if (!ok) return;
-    await removeScene(s.id);
-    reload();
-  };
-
   const done = (s) => s.played || !!played[s.id];
   const last = scenes.reduce((a, s) => (played[s.id] && !(played[a?.id]?.at > played[s.id].at) ? s : a), null);
   const next = scenes.slice(scenes.indexOf(last) + 1).find((s) => !done(s)) ?? scenes.find((s) => !done(s));
@@ -148,13 +131,14 @@ export function ScenesTab({ adventure }) {
                 <MenuButton
                   buttonClassName={buttonClass({ icon: true, size: 'sm' })}
                   buttonTitle="Scene options"
-                  items={[
-                    { label: 'Rename', onClick: () => rename(s) },
-                    ...(i > 0 ? [{ label: 'Move up', onClick: () => move(i, -1) }] : []),
-                    ...(i < scenes.length - 1 ? [{ label: 'Move down', onClick: () => move(i, 1) }] : []),
-                    { label: s.played ? 'Mark as not played' : 'Mark as played', onClick: () => togglePlayed(s) },
-                    { label: 'Delete', danger: true, onClick: () => askRemove(s) },
-                  ]}
+                  items={sceneItems(s, {
+                    own: [
+                      ...(i > 0 ? [{ label: 'Move up', onClick: () => move(i, -1) }] : []),
+                      ...(i < scenes.length - 1 ? [{ label: 'Move down', onClick: () => move(i, 1) }] : []),
+                      { label: s.played ? 'Mark as not played' : 'Mark as played', onClick: () => togglePlayed(s) },
+                    ],
+                    after: reload,
+                  })}
                 >
                   <span aria-hidden="true"><Icon name="more" /></span>
                 </MenuButton>

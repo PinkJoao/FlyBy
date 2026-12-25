@@ -1,0 +1,91 @@
+// =============================================================================
+// characterActions: o que se faz com um personagem inteiro
+// =============================================================================
+// O QUE FAZ
+//   Exportar, duplicar e apagar, num lugar só (DDL-0464): o menu da ficha e o ⋯ dos cards da lista leem daqui.
+//
+// FUNÇÕES
+//   characterItems(character, db, { own, onCopy, onDelete }): os itens de menu; `own` são os da ficha, entre exportar e duplicar;
+//     `onCopy(copia)` e `onDelete()` rodam a seguir (a ficha sai da tela antes de o personagem sumir).
+//   exportFoundry(character, db): baixa o ator do Foundry.
+//   exportPdf(character, db): a janela do PDF.
+//   openExport(character, db): a janela com os dois.
+//   askDelete(character, onDelete): apaga, perguntando antes.
+//
+// DECISÕES E ARMADILHAS
+//   - Foundry é o ÚNICO formato de troca (DDL-0005). O PDF é importado dinamicamente, fora do bundle principal.
+//   - Apagar o personagem que está numa sessão sai dela antes: senão o aparelho seguiria a responder por ele.
+// -----------------------------------------------------------------------------
+
+import { deriveFromDb } from '../../engine/resolve';
+import { assembleFoundryActor } from '../../engine/foundryActor';
+import { loadFoundryMechanics } from '../../engine/foundryMechanicsData';
+import { foundryProblem } from '../../problems';
+import useCharacterStore from '../../store/characterStore';
+import useSessionStore, { leaveSession } from '../../store/sessionStore';
+import MenuList from '../common/MenuList';
+import { confirm, menu, problem } from '../common/dialog';
+import { showPdfExport } from '../common/pdfExportDialog';
+
+/** Baixa o ator do Foundry. */
+async function exportFoundry(character, db) {
+  await loadFoundryMechanics();
+  const url = URL.createObjectURL(new Blob([JSON.stringify(assembleFoundryActor(character, db), null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${(character.meta.name || 'character').replace(/[^\w.-]+/g, '_')}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Abre a janela do PDF. */
+const exportPdf = (character, db) =>
+  showPdfExport(async (options) => {
+    const { exportCharacterPdf } = await import('../../pdf/exportPdf');
+    await exportCharacterPdf(character, deriveFromDb(character, db), db, options);
+  });
+
+/** Abre a janela com os dois formatos. */
+const openExport = (character, db) =>
+  menu({
+    title: 'Export',
+    content: (
+      <MenuList
+        items={[
+          {
+            label: 'Export to Foundry VTT',
+            sub: 'Foundry actor JSON. FlyBy imports it back too',
+            busyLabel: 'Creating the file…',
+            onClick: () => exportFoundry(character, db),
+            onProblem: (e) => {
+              console.error('Failed to export the character', e);
+              problem(foundryProblem(e));
+            },
+          },
+          { label: 'Export PDF', sub: 'Printable character sheet', onClick: () => exportPdf(character, db) },
+        ]}
+      />
+    ),
+  });
+
+/** Apaga o personagem, perguntando antes. */
+async function askDelete(character, onDelete) {
+  const ok = await confirm({
+    title: 'Delete character',
+    message: `Delete "${character.meta.name || 'Unnamed'}"? This cannot be undone.`,
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!ok) return;
+  if (useSessionStore.getState().guest?.characterId === character.id) leaveSession();
+  onDelete?.();
+  await useCharacterStore.getState().remove(character.id);
+}
+
+/** Os itens de menu de um personagem. */
+export const characterItems = (character, db, { own = [], onCopy = null, onDelete = null } = {}) => [
+  { label: 'Export', sub: 'Foundry VTT or PDF', onClick: () => openExport(character, db) },
+  ...own,
+  { label: 'Duplicate', onClick: async () => onCopy?.(await useCharacterStore.getState().duplicate(character.id)) },
+  { label: 'Delete character', danger: true, onClick: () => askDelete(character, onDelete) },
+];

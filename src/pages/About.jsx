@@ -26,6 +26,7 @@
 //   - O voltar volta para a página de onde se veio (useLeaveTo sem destino).
 // -----------------------------------------------------------------------------
 
+import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import { ICON_CREDITS } from '../components/common/iconsData';
 import { useLeaveTo } from '../hooks/useBack';
@@ -60,6 +61,7 @@ export default function About() {
     <div className={`${styles.page} motion-page`}>
       <header className={styles.top}>
         <BackButton onClick={() => leave()} label="previous page" />
+        <AppMenu />
       </header>
 
       <div className={styles.hero}>

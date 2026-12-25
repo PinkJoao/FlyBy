@@ -4,6 +4,7 @@
  * CLASSES
  *   .toggle: a linha clicável (botão sem moldura) com a trilha e o texto.
  *   .sm: a escala menor, para listas.
+ *   .mark: a trilha sozinha, dentro de um item de menu.
  *   .on: ligado (trilha em accent, botão à direita).
  *   .track, .knob: a trilha e o botão que desliza.
  *   .text, .label, .hint: o rótulo e a linha esmaecida sob ele.
@@ -27,6 +28,13 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  --track-w: 36px;
+  --track-h: 20px;
+  --knob: 14px;
+}
+.mark {
+  display: inline-flex;
+  flex: none;
   --track-w: 36px;
   --track-h: 20px;
   --knob: 14px;

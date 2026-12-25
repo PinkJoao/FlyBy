@@ -1,0 +1,168 @@
+/* =============================================================================
+ * SettingsPanel.module.css: as configurações por assunto
+ * =============================================================================
+ * CLASSES
+ *   .panel: a janela; no computador, os assuntos à esquerda e o conteúdo à direita.
+ *   .subjects, .pick, .on, .state: a lista dos assuntos, cada um com o ícone, o nome e como está agora.
+ *   .body, .subject: o conteúdo do assunto aberto.
+ *   .row: uma linha com o interruptor ou a seta à direita.
+ *   .choice: uma escolha, com o rótulo em cima e a dica embaixo.
+ *   .text, .label, .hint: os textos.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A altura do .body é fixa no computador: a janela não pula ao trocar de assunto.
+ *   - O interruptor vem à direita (row-reverse): o nome alinha com os outros, e o dedo acha a mesma coluna.
+ * -------------------------------------------------------------------------- */
+
+.panel {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.subjects {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pick {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.pick > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+
+.pick > svg:last-child:not(:first-child),
+.row > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.pick:hover,
+.row:not([role='switch']):hover {
+  background: var(--accent-bg);
+}
+
+.on {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.hint {
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  height: min(430px, 60dvh);
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.subject {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.row[role='switch'] {
+  flex-direction: row-reverse;
+  font-weight: 600;
+}
+
+.row[role='switch'] span span {
+  font-weight: 400;
+}
+
+.row[role='switch'] span span:first-child {
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 4px;
+}
+
+.choice > div {
+  width: 100%;
+}
+
+.subject > * + * {
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  .panel {
+    display: block;
+    width: min(400px, calc(100vw - 64px));
+  }
+
+  .subject {
+    width: min(400px, calc(100vw - 64px));
+  }
+
+  .choice button {
+    padding-inline: 4px;
+  }
+}

@@ -26,6 +26,7 @@
 //   ask(opts): opções e campos; resolve { action, values }.
 //   menu({ content, ...opts }): um submenu numa janelinha (o corpo é um
 //     MenuList), com X e sem ações; o conteúdo se fecha por useDialogClose.
+//   closeAll(): fecha todas as janelas, como se a pessoa saísse de cada uma (antes de ir para outra tela).
 //
 // DECISÕES E ARMADILHAS
 //   - O componente se chama DialogHost.jsx, não Dialog.jsx, DE PROPÓSITO: num
@@ -114,6 +115,12 @@ export function menu({ content, ...opts }) {
     message: content,
     ...opts,
   }).then(() => undefined);
+}
+
+/** Fecha todas as janelas abertas. */
+export function closeAll() {
+  const { dialogs, resolve } = useDialogStore.getState();
+  for (const d of [...dialogs].reverse()) resolve(d.id, d.dismissValue);
 }
 
 const dialog = { alert, problem, confirm, ask, menu };

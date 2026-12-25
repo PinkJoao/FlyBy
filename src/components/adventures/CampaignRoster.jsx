@@ -4,12 +4,12 @@
 // O QUE FAZ
 //   A lista de campanhas (DDL-0454) com a mesma cara da lista de personagens: busca, ordenar, os três jeitos de ver (o alternador vem
 //   da Home), o "Continue" da última cena jogada, o card "New Campaign" primeiro e um card por campanha (capa ou inicial, nome,
-//   quantas aventuras e o grupo); o menu do card renomeia, exporta e apaga.
+//   quantas aventuras e o grupo); o ⋯ do card são os campaignItems (dmActions).
 //
 // FUNÇÕES
-//   nameOf(c): o nome, ou "Untitled campaign". many(n, one): "2 adventures".
-//   CampaignRoster({ view, viewToggle }): a lista. Por dentro: createNew (cria sem perguntar e abre, como o personagem, DDL-0367),
-//     rename, askDelete e renderCard.
+//   many(n, one): "2 adventures".
+//   CampaignRoster({ view, viewToggle }): a lista. Por dentro: createNew (cria sem perguntar e abre, como o personagem, DDL-0367) e
+//     renderCard.
 //
 // DECISÕES E ARMADILHAS
 //   - Usa o CSS da Home (§6.4: o que parece a lista de personagens usa o CSS dela).
@@ -22,9 +22,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAdventureStore from '../../store/adventureStore';
 import { orderCampaigns, stamp } from '../../pages/roster';
-import { confirm } from '../common/dialog';
 import ContinueCard from './ContinueCard';
-import { askText } from './askText';
+import { campaignItems, nameOf } from './dmActions';
 import Button from '../common/Button';
 import Icon from '../common/Icon';
 import MenuButton from '../common/MenuButton';
@@ -32,9 +31,7 @@ import SearchField from '../common/SearchField';
 import SortButton from '../common/SortButton';
 import { buttonClass } from '../common/buttonClass';
 import { NAME_SORT } from '../../sorting';
-import { downloadCampaign } from '../../hooks/useAdventureImport';
 import { partyLevels } from '../../schema/adventure';
-import useSessionStore, { endHost } from '../../store/sessionStore';
 import styles from '../../pages/Home.module.css';
 import PageLoading from '../common/PageLoading';
 import useWaiting from '../../hooks/useWaiting';
@@ -45,7 +42,6 @@ const SORT_OPTIONS = [
   NAME_SORT,
 ];
 
-const nameOf = (c) => c.name || 'Untitled campaign';
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export default function CampaignRoster({ view, viewToggle }) {
@@ -53,7 +49,7 @@ export default function CampaignRoster({ view, viewToggle }) {
   const adventures = useAdventureStore((s) => s.adventures);
   const loaded = useAdventureStore((s) => s.loaded);
   const campaigns = useAdventureStore((s) => s.campaigns);
-  const { load, createCampaign, saveCampaign, removeCampaign } = useAdventureStore.getState();
+  const { load, createCampaign } = useAdventureStore.getState();
 
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('recent');
@@ -79,23 +75,6 @@ export default function CampaignRoster({ view, viewToggle }) {
 
   const createNew = async () => open(await createCampaign());
 
-  const rename = async (c) => {
-    const name = await askText('Rename campaign', 'Campaign name', c.name);
-    if (name != null && name !== c.name) saveCampaign({ ...c, name });
-  };
-
-  const askDelete = async (c) => {
-    const ok = await confirm({
-      title: 'Delete campaign',
-      message: `Delete "${nameOf(c)}" with its adventures, scenes and NPCs? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
-    if (!ok) return;
-    if (useSessionStore.getState().host?.campaignId === c.id) endHost();
-    removeCampaign(c.id);
-  };
-
   const renderCard = ({ campaign: c, count }) => {
     const sub = [many(count, 'adventure'), c.party.length ? [many(c.party.length, 'player'), partyLevels(c.party)].join(', ') : null].filter(Boolean).join(' · ');
     return (
@@ -104,10 +83,10 @@ export default function CampaignRoster({ view, viewToggle }) {
           {c.cover ? (
             <img className={styles.avatarImg} src={c.cover} alt="" aria-hidden="true" />
           ) : (
-            <span className={styles.avatar} aria-hidden="true">{nameOf(c).charAt(0).toUpperCase()}</span>
+            <span className={styles.avatar} aria-hidden="true">{nameOf(c, 'campaign').charAt(0).toUpperCase()}</span>
           )}
           <span className={styles.info}>
-            <span className={styles.name}>{nameOf(c)}</span>
+            <span className={styles.name}>{nameOf(c, 'campaign')}</span>
             <span className={`${styles.sub} ${styles.subPlain}`}>
               {sub}
             </span>
@@ -117,11 +96,7 @@ export default function CampaignRoster({ view, viewToggle }) {
           <MenuButton
             buttonClassName={buttonClass({ icon: true, size: 'sm' })}
             buttonTitle="Campaign options"
-            items={[
-              { label: 'Rename', onClick: () => rename(c) },
-              { label: 'Export', sub: 'FlyBy campaign file, with every adventure', onClick: () => downloadCampaign(c.id) },
-              { label: 'Delete', danger: true, onClick: () => askDelete(c) },
-            ]}
+            items={campaignItems(c)}
           >
             <span aria-hidden="true"><Icon name="more" /></span>
           </MenuButton>

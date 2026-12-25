@@ -15,16 +15,17 @@
 //     embutido não tem o que re-baixar nem endereço a passar).
 //   - O campo aceita o endereço, um link do GitHub ou um link de configuração colado, e o testa
 //     antes de gravar (resolveSourceInput); a falha pergunta, não bloqueia.
-//   - O link copiado avisa no pé da tela; o que ele faz está escrito no item do menu (AppMenus). Só a cópia que falha abre a
+//   - O link copiado avisa no pé da tela; o que ele faz está escrito no item do menu (SettingsPanel). Só a cópia que falha abre a
 //     janela, com o link para copiar à mão (DDL-0430).
-//   - Funciona dentro de uma janela do DialogHost (o SettingsMenu), que fica dentro do DataProvider.
+//   - Funciona dentro de uma janela do DialogHost (o SettingsPanel), que fica dentro do DataProvider. Trocar ou baixar a
+//     fonte refaz a tela inteira, e por isso fecha as janelas antes.
 // -----------------------------------------------------------------------------
 
 import { useData } from '../data/dataContext';
 import { describeSource, sameSource, SRD_SOURCE, SOURCE_PLACEHOLDER } from '../data/dataSource';
 import { buildSetupLink, resolveSourceInput } from '../data/setupLink';
 import { describeProblem } from '../data/sourceAddress';
-import { alert, ask, confirm } from '../components/common/dialog';
+import { alert, ask, closeAll, confirm } from '../components/common/dialog';
 import { copyText, notify } from '../components/common/notify';
 import { withWaiting } from '../components/common/waiting';
 
@@ -39,7 +40,9 @@ export default function useGameData() {
       message: `Re-download the game data from ${describeSource(source)} now? The app will refresh while it downloads. Your characters are not affected.`,
       confirmLabel: 'Update',
     });
-    if (ok) forceCacheUpdate();
+    if (!ok) return;
+    closeAll();
+    forceCacheUpdate();
   };
 
   /** Copia o link de configuração da fonte atual, para mandar à mesa. */
@@ -78,7 +81,9 @@ export default function useGameData() {
     });
     if (!res || res.action == null) return;
     if (res.action === 'srd') {
-      if (source?.kind !== 'srd') changeSource(SRD_SOURCE);
+      if (source?.kind === 'srd') return;
+      closeAll();
+      changeSource(SRD_SOURCE);
       return;
     }
     const result = await withWaiting('Checking the address', () => resolveSourceInput(res.values.url));
@@ -92,6 +97,7 @@ export default function useGameData() {
       if (!anyway) return;
     }
     if (sameSource(source, { kind: 'url', base: result.base })) return;
+    closeAll();
     changeSource({ kind: 'url', base: result.base });
   };
 

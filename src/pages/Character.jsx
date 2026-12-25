@@ -333,7 +333,7 @@ export default function Character() {
           end={
             <>
               <GuideButton character={character} db={db} derived={derived} onOpen={openGuide} tour={false} />
-              <CharacterMenu character={character} db={db} derived={derived} save={save} mode={mode} tour={false} />
+              <CharacterMenu character={character} db={db} save={save} tour={false} />
             </>
           }
         />
@@ -342,7 +342,7 @@ export default function Character() {
           <ModeSwitch mode={mode} onChange={switchMode} dataTour={TUT.MODE_SWITCH} />
           <div className={`${sheetPage.topActions} ${styles.right}`}>
             <GuideButton character={character} db={db} derived={derived} onOpen={openGuide} />
-            <CharacterMenu character={character} db={db} derived={derived} save={save} mode={mode} />
+            <CharacterMenu character={character} db={db} save={save} />
           </div>
         </div>
         <GuestStrip characterId={character.id} />

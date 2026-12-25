@@ -1,131 +1,62 @@
 // =============================================================================
-// CharacterMenu: o menu sanduíche da página do personagem
+// CharacterMenu: o menu da página do personagem
 // =============================================================================
 // O QUE FAZ
-//   O menu do topo da página do personagem (pages/Character), o MESMO nos modos
-//   ficha e jogo (DDL-0120): glossário, Export & import (Foundry, PDF, abrir outro
-//   personagem), Character guide, Settings, About e o feedback. Os submenus seguem
-//   o padrão de menus do app (AppMenus, DDL-0098).
+//   O menu do app (AppMenu) com o que é DESTE personagem, igual nos modos ficha e jogo (DDL-0120): exportar, o guia, as campanhas
+//   dele, duplicar e apagar.
 //
 // FUNÇÕES
-//   CharacterMenu(props): o botão do menu e o campo escondido do import; `tour={false}`
-//     na cópia do topo compacto, para o tutorial apontar só o do topo.
+//   CharacterMenu(props): o menu; `tour={false}` na cópia do topo compacto, para o tutorial apontar só o do topo.
 //     setGuided(guided): liga ou desliga o guia do personagem.
-//     replayTutorials(): liga e zera os tutoriais e abre o tour do modo aberto.
-//     safeName(), download(data, suffix): o arquivo baixado.
-//     openFiles(), openGuideMenu(), openSettings(): os submenus.
-//     exportFoundry(), exportPdf(): os dois exports.
+//     rerun(): recomeça o guia de criação.
 //
 // DECISÕES E ARMADILHAS
-//   - O que não mexe na jogatina não muda de um modo para o outro: o menu é um só,
-//     e o único detalhe do modo é QUAL tour o "replay" abre (o da tela aberta).
-//   - setGuided lê o personagem do store: o submenu fica aberto e ele muda embaixo.
-//   - "Join a session" é de todos (N13): o interruptor "Features in development" é de quem conduz a mesa, e a página de
-//     entrada manda usar este item quando o link abre no navegador errado.
-//   - Foundry é o ÚNICO formato de export e import (DDL-0005). O PDF é importado
-//     dinamicamente, fora do bundle principal.
+//   - O que se faz com o personagem inteiro mora em characterActions, lido também pelo ⋯ da lista.
+//   - Importar um personagem é da lista (Characters), onde o novo aparece: na ficha ele abria outro personagem (DDL-0464).
+//   - setGuided lê o personagem do store: o menu fica aberto e ele muda embaixo.
 // -----------------------------------------------------------------------------
 
 import { useNavigate } from 'react-router-dom';
 import { useCards } from '../../store/campaignKeys';
 import useCharacterStore from '../../store/characterStore';
-import CharacterCampaigns from '../session/CharacterCampaigns';
-import useCharacterImport from '../../hooks/useCharacterImport';
-import { assembleFoundryActor } from '../../engine/foundryActor';
-import { loadFoundryMechanics } from '../../engine/foundryMechanicsData';
-import MenuButton from '../common/MenuButton';
-import { SettingsMenu, SheetFilesMenu, SheetGuideMenu } from '../common/AppMenus';
+import AppMenu from '../common/AppMenu';
 import { menu } from '../common/dialog';
-import { openGlossary } from '../../store/glossaryStore';
-import { FEEDBACK_URL } from '../../feedback';
-import useTutorialStore, { startTutorial } from '../../store/tutorialStore';
-import { TUT } from '../../tutorial/anchors';
-import { showPdfExport } from '../common/pdfExportDialog';
-import Icon from '../common/Icon';
-import { buttonClass } from '../common/buttonClass';
+import { notify } from '../common/notify';
+import CharacterCampaigns from '../session/CharacterCampaigns';
+import { guidanceActive } from '../wizard/guidancePendencies';
+import { characterItems } from './characterActions';
 
 /**
- * O menu sanduíche da página do personagem.
- * @param {{ character: object, db: object, derived: object, save: Function, mode: 'sheet'|'play' }} props
+ * O menu da página do personagem.
+ * @param {{ character: object, db: object, save: Function, tour?: boolean }} props
  */
-export default function CharacterMenu({ character, db, derived, save, mode, tour = true }) {
+export default function CharacterMenu({ character, db, save, tour = true }) {
   const navigate = useNavigate();
   const cards = useCards(character.id);
-  const { inputRef, onFileChange, pickFile } = useCharacterImport();
-  const setTutEnabled = useTutorialStore((s) => s.setEnabled);
-  const resetTutorials = useTutorialStore((s) => s.resetSeen);
+  const guided = guidanceActive(character);
 
-  const setGuided = (guided) => {
+  const setGuided = (on) => {
     const latest = useCharacterStore.getState().getById(character.id) ?? character;
-    save({ ...latest, meta: { ...latest.meta, guided } });
+    save({ ...latest, meta: { ...latest.meta, guided: on } });
   };
-  const replayTutorials = () => {
-    setTutEnabled(true);
-    resetTutorials();
-    startTutorial(mode === 'play' ? 'play' : 'sheet');
+  const rerun = () => {
+    save({ ...character, meta: { ...character.meta, creating: true } });
+    navigate(`/build/${character.id}/wizard`);
   };
-
-  const safeName = () => (character.meta.name || 'character').replace(/[^\w.-]+/g, '_');
-  const download = (data, suffix) => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${safeName()}${suffix}`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-  const exportFoundry = async () => {
-    await loadFoundryMechanics();
-    download(assembleFoundryActor(character, db), '.json');
-  };
-  const exportPdf = () =>
-    showPdfExport(async (options) => {
-      const { exportCharacterPdf } = await import('../../pdf/exportPdf');
-      await exportCharacterPdf(character, derived, db, options);
-    });
-
-  const openFiles = () =>
-    menu({
-      title: 'Export & import',
-      content: <SheetFilesMenu onExportFoundry={exportFoundry} onExportPdf={exportPdf} onImport={pickFile} />,
-    });
-  const openGuideMenu = () =>
-    menu({
-      title: 'Character guide',
-      content: (
-        <SheetGuideMenu
-          characterId={character.id}
-          onRerun={() => {
-            save({ ...character, meta: { ...character.meta, creating: true } });
-            navigate(`/build/${character.id}/wizard`);
-          }}
-          onSetGuided={setGuided}
-        />
-      ),
-    });
-  const openSettings = () => menu({ title: 'Settings', content: <SettingsMenu onReplayTutorials={replayTutorials} /> });
 
   return (
-    <>
-      <MenuButton
-        buttonClassName={buttonClass({ icon: true })}
-        buttonTitle="Menu"
-        dataTour={tour ? TUT.SHEET_MENU : undefined}
-        items={[
-          { label: 'Glossary', sub: 'Search every rule, spell, item and feature', onClick: openGlossary },
-          { label: 'Export & import', sub: 'Foundry VTT, PDF, or open another character', onClick: openFiles },
-          { label: 'Character guide', sub: 'Re-run the creation guide, guide on or off', onClick: openGuideMenu },
+    <AppMenu
+      tour={tour}
+      subject={character.meta.name || 'Unnamed'}
+      items={characterItems(character, db, {
+        own: [
+          { label: 'Guide for this character', checked: guided, toggle: true, onClick: () => setGuided(!guided) },
+          { label: 'Re-run the creation guide', onClick: rerun },
           ...(cards.length ? [{ label: 'Campaigns', sub: cards.map((c) => c.name).join(', '), onClick: () => menu({ title: 'Campaigns', content: <CharacterCampaigns character={character} /> }) }] : []),
-          { label: 'Join a session', sub: 'Read the DM\'s code and play connected', onClick: () => navigate('/join') },
-          { label: 'Settings', sub: 'Game data, theme, creation guide, tutorials and play history', onClick: openSettings },
-          { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
-          { label: 'Feedback / report a bug', sub: 'Sends an e-mail', href: FEEDBACK_URL },
-        ]}
-      >
-        <span aria-hidden="true"><Icon name="menu" /></span>
-      </MenuButton>
-      <input ref={inputRef} type="file" accept="application/json,.json" hidden onChange={onFileChange} />
-    </>
+        ],
+        onCopy: (copy) => copy && notify(`"${copy.meta.name}" is in your characters`),
+        onDelete: () => navigate('/', { replace: true }),
+      })}
+    />
   );
 }

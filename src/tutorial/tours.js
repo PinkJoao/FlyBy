@@ -172,7 +172,7 @@ const sheet = {
     {
       anchor: TUT.SHEET_MENU,
       title: 'Menu',
-      body: "The rules glossary, export to Foundry VTT or PDF, this character's guide, and settings like the theme and these tutorials.",
+      body: "The first row is the same on every screen: the rules glossary, the connected session, the settings and the help. Below it is what you can do with this character: export, guide, duplicate or delete.",
       placement: 'bottom',
     },
   ],

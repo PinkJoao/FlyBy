@@ -2,7 +2,7 @@
 // Join: a entrada do jogador numa sessão
 // =============================================================================
 // O QUE FAZ
-//   Rota `/join`, aberta pelo QR ou pelo link do mestre (a chave vem depois do `#`), ou por "Join a session" no menu, que lê o
+//   Rota `/join`, aberta pelo QR ou pelo link do mestre (a chave vem depois do `#`), ou pelo atalho Session do menu, que lê o
 //   código com a câmera. O jogador escolhe o personagem, pede para entrar e espera; aceito, vai para o modo de jogo.
 //
 // FUNÇÕES
@@ -20,6 +20,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
@@ -99,7 +100,7 @@ function Waiting({ status, unheard, answer, campaign, who, onAgain, onCancel, on
         </>
       )}
       {status === 'failed' && !unheard && <p>The DM accepted, but the two devices cannot reach each other. Check that both are on the same Wi-Fi, with any VPN off, and ask again.</p>}
-      {status === 'offline' && <p>Check your internet connection and try again. With no internet, ask the DM for the two codes and choose Join a session in the menu.</p>}
+      {status === 'offline' && <p>Check your internet connection and try again. With no internet, ask the DM for the two codes and open Session in the menu.</p>}
       {status === 'closed' && <p>{campaign} is saved on {who}. Keep this page open to join as soon as the DM starts, or come back later: the sheet will have a Join button.</p>}
       {status === 'expired' && <p>Ask the DM for the new one.</p>}
       {status === 'refused' && <p>If it was a mistake, ask again.</p>}
@@ -196,6 +197,7 @@ export default function Join() {
       <header className={styles.top}>
         <BackButton onClick={() => leave('/')} label="characters" />
         <h1 className={styles.title}>Join the session</h1>
+        <AppMenu />
       </header>
 
       {!code && (
@@ -212,7 +214,7 @@ export default function Join() {
           {wait.on ? <PageLoading wait={wait} label="Loading the characters…" /> : (
             <>
               {list.length > 0 && <PickCharacter list={list} value={chosen?.id} onChange={setPicked} />}
-              {!list.length && <p>No characters here? This link may have opened in another browser. Open FlyBy where you keep your characters and choose Join a session in the menu.</p>}
+              {!list.length && <p>No characters here? This link may have opened in another browser. Open FlyBy where you keep your characters and open Session in the menu.</p>}
               {need === 'ask' && <p>This phone may ask to find and connect to nearby devices. Allow it, or you cannot connect.</p>}
               {need === 'steps' && (
                 <>

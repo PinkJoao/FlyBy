@@ -13,7 +13,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import useTutorialStore, { maybeStartTutorial, startTutorial, seedTutorials } from './tutorialStore';
+import useTutorialStore, { maybeStartTutorial, replayAll, seedTutorials, startHere, startTutorial, toursHere } from './tutorialStore';
 
 function makeLocalStorage() {
   const m = new Map();
@@ -155,5 +155,55 @@ describe('seedTutorials (1a execucao)', () => {
     useTutorialStore.setState({ seen: { selector: true } });
     seedTutorials(5);
     expect(useTutorialStore.getState().seen).toEqual({ selector: true });
+  });
+});
+
+describe('os tours da tela aberta (o Help do menu)', () => {
+  /** Finge a tela: o endereço e as âncoras que ela tem. */
+  const screen = (pathname, has = () => true) => {
+    globalThis.location = { pathname };
+    globalThis.document = { querySelector: (q) => (has(q) ? {} : null) };
+  };
+  afterEach(() => {
+    delete globalThis.location;
+    delete globalThis.document;
+  });
+
+  it('são os que a tela pediu, mesmo já vistos, e somem ao trocar de endereço', () => {
+    useTutorialStore.setState({ seen: { sheet: true, 'tab-class': true } });
+    screen('/build/a');
+    maybeStartTutorial('tab-class');
+    maybeStartTutorial('sheet');
+    expect(toursHere()).toEqual(['sheet', 'tab-class']);
+    screen('/');
+    expect(toursHere()).toEqual([]);
+  });
+
+  it('um tour cuja âncora saiu da tela não conta', () => {
+    useTutorialStore.setState({ seen: { sheet: true, 'tab-class': true } });
+    screen('/build/a', (q) => !q.includes('class'));
+    maybeStartTutorial('sheet');
+    maybeStartTutorial('tab-class');
+    expect(toursHere()).toEqual(['sheet']);
+  });
+
+  it('passam um depois do outro, e pular encerra', () => {
+    useTutorialStore.setState({ seen: { sheet: true, 'tab-class': true } });
+    screen('/build/a');
+    maybeStartTutorial('sheet');
+    maybeStartTutorial('tab-class');
+    expect(startHere()).toBe(true);
+    const { next } = useTutorialStore.getState();
+    while (useTutorialStore.getState().tourId === 'sheet') next();
+    expect(useTutorialStore.getState().tourId).toBe('tab-class');
+    useTutorialStore.getState().finish();
+    expect(useTutorialStore.getState().tourId).toBe(null);
+  });
+
+  it('replayAll liga e zera tudo, e diz se havia algum aqui', () => {
+    useTutorialStore.setState({ enabled: false, seen: { sheet: true, selector: true } });
+    screen('/');
+    expect(replayAll()).toBe(false);
+    expect(useTutorialStore.getState()).toMatchObject({ enabled: true, seen: {} });
   });
 });

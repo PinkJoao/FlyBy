@@ -22,10 +22,15 @@
 //     next(), back(), finish(): navegação; finish marca o tour como visto.
 //   maybeStartTutorial(id): disparo automático e contextual.
 //   startTutorial(id): replay pelo menu.
+//   pathNow(): o endereço da tela aberta.
+//   toursHere(): os tours da tela aberta (os que ela pediu e cuja âncora ainda está nela). startHere(): passa todos, um depois do outro.
+//   replayAll(): liga o tutorial, esquece o que já foi visto e passa os desta tela; devolve se havia algum.
 //   seedTutorials(rosterCount): semeadura da 1a execução.
 //
 // DECISÕES E ARMADILHAS
 //   - Um tour por vez, sempre: nem o replay fura um tour aberto.
+//   - Pedir um tour, mesmo já visto, conta que a tela dele está aberta: é o que o Help do menu usa para saber o que mostrar
+//     (DDL-0464). Pular um deles encerra a fila.
 //   - maybeStartTutorial só dispara se `enabled`, o tour não foi visto e nada
 //     está ativo. startTutorial ignora o `seen`.
 //   - seedTutorials roda UMA vez, com o roster carregado: quem já tem personagens
@@ -82,6 +87,7 @@ const useTutorialStore = create((set, get) => ({
   tourId: null,
   steps: [],
   index: 0,
+  queue: [],
 
   /** Há estado persistido? (a semeadura usa para saber se é a 1a execução). */
   hasPersisted: () => loadPersisted() != null,
@@ -89,7 +95,7 @@ const useTutorialStore = create((set, get) => ({
   setEnabled: (enabled) => {
     set({ enabled });
     persist(get());
-    if (!enabled) set({ tourId: null, steps: [], index: 0 });
+    if (!enabled) set({ tourId: null, steps: [], index: 0, queue: [] });
   },
 
   /** Marca os tours como vistos e persiste; lista vazia só persiste. */
@@ -124,9 +130,12 @@ const useTutorialStore = create((set, get) => ({
   },
 
   next: () => {
-    const { index, steps } = get();
-    if (index + 1 >= steps.length) return get().finish();
-    return set({ index: index + 1 });
+    const { index, steps, queue } = get();
+    if (index + 1 < steps.length) return set({ index: index + 1 });
+    get().finish();
+    if (!queue.length) return undefined;
+    set({ queue: queue.slice(1) });
+    return get().startTour(queue[0], { force: true });
   },
 
   back: () => set((s) => ({ index: Math.max(0, s.index - 1) })),
@@ -135,18 +144,46 @@ const useTutorialStore = create((set, get) => ({
   finish: () => {
     const { tourId } = get();
     if (tourId) get().markSeen([tourId]);
-    set({ tourId: null, steps: [], index: 0 });
+    set({ tourId: null, steps: [], index: 0, queue: [] });
   },
 }));
 
+let asked = { path: '', ids: [] };
+
+/** O endereço da tela aberta. */
+const pathNow = () => globalThis.location?.pathname ?? '';
+
 /** Disparo automático: só se ligado, não visto e nada ativo. */
 export function maybeStartTutorial(id) {
+  const path = pathNow();
+  asked = { path, ids: asked.path === path ? [...asked.ids.filter((x) => x !== id), id] : [id] };
   return useTutorialStore.getState().startTour(id);
 }
 
 /** Replay pelo menu: ignora o `seen`. */
 export function startTutorial(id) {
   return useTutorialStore.getState().startTour(id, { force: true });
+}
+
+/** Os tours da tela aberta. */
+export function toursHere() {
+  if (asked.path !== pathNow()) return [];
+  return ALL_TOUR_IDS.filter((id) => asked.ids.includes(id) && getTour(id).steps.some((s) => s.anchor && onScreen(s.anchor)));
+}
+
+/** Passa os tours da tela aberta, um depois do outro; devolve se havia algum. */
+export function startHere() {
+  const [first, ...rest] = toursHere();
+  if (!first || !startTutorial(first)) return false;
+  useTutorialStore.setState({ queue: rest });
+  return true;
+}
+
+/** Liga e zera os tutoriais, e passa os desta tela. */
+export function replayAll() {
+  useTutorialStore.getState().setEnabled(true);
+  useTutorialStore.getState().resetSeen();
+  return startHere();
 }
 
 /** Semeadura da 1a execução (chamar com o roster já carregado). */

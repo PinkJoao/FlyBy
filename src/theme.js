@@ -26,7 +26,7 @@
 // -----------------------------------------------------------------------------
 
 export const THEME_CHOICES = [
-  { value: 'system', label: 'Match the device' },
+  { value: 'system', label: 'Match the device', short: 'Device', hint: 'Follows the light or dark mode of this device' },
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
   { value: 'paper', label: 'Parchment' },

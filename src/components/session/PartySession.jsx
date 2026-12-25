@@ -6,7 +6,7 @@
 //
 // FUNÇÕES
 //   PartySession({ campaign }): o card ou a faixa.
-//     start(): abre a sessão e a janela do convite. end(): encerra, perguntando antes.
+//     start(): abre a sessão e a janela do convite.
 //
 // DECISÕES E ARMADILHAS
 //   - Uma sessão por aparelho: aberta em outra campanha, esta diz qual e só deixa encerrar.
@@ -15,10 +15,10 @@
 import { useState } from 'react';
 import { mailboxBase } from '../../session/mailbox';
 import useAdventureStore from '../../store/adventureStore';
-import useSessionStore, { endHost, startHost } from '../../store/sessionStore';
+import useSessionStore from '../../store/sessionStore';
 import Button from '../common/Button';
-import { confirm } from '../common/dialog';
 import { showCampaignCode, showInvite } from './inviteDialog';
+import { askEndSession, beginSession } from './sessionActions';
 import styles from './Session.module.css';
 
 export default function PartySession({ campaign }) {
@@ -28,13 +28,8 @@ export default function PartySession({ campaign }) {
 
   const start = async () => {
     setStarting(true);
-    await startHost(campaign.id);
+    await beginSession(campaign.id);
     setStarting(false);
-    showInvite();
-  };
-
-  const end = async () => {
-    if (await confirm({ title: 'End the session?', message: 'Every player is disconnected. The same QR code works next time.', confirmLabel: 'End session' })) endHost();
   };
 
   if (!host) {
@@ -60,7 +55,7 @@ export default function PartySession({ campaign }) {
       </span>
       <div className={styles.askActions}>
         {!other && <Button size="sm" variant="primary" onClick={showInvite}>Invite</Button>}
-        <Button size="sm" onClick={end}>End session</Button>
+        <Button size="sm" onClick={askEndSession}>End session</Button>
       </div>
     </section>
   );

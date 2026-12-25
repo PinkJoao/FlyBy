@@ -5,7 +5,7 @@
 //   A janela "Campaigns" do menu da ficha: cada campanha em que ele está, com entrar e sair dela (DDL-0455).
 //
 // FUNÇÕES
-//   CharacterCampaigns({ character }): a lista. Por dentro: join(card), leave(card).
+//   CharacterCampaigns({ character, named = false }): a lista. Por dentro: join(card), leave(card).
 //
 // DECISÕES E ARMADILHAS
 //   - Entrar com o mestre fora fica esperando: a faixa da ficha diz isso, e ele entra sozinho quando a sessão abre.
@@ -14,20 +14,18 @@
 
 import { useNavigate } from 'react-router-dom';
 import { dropCard, useCards } from '../../store/campaignKeys';
-import useDialogStore from '../../store/dialogStore';
 import useSessionStore, { joinSession, leaveSession } from '../../store/sessionStore';
 import Button from '../common/Button';
-import { confirm } from '../common/dialog';
+import { closeAll, confirm } from '../common/dialog';
 import styles from './Session.module.css';
 
-export default function CharacterCampaigns({ character }) {
+export default function CharacterCampaigns({ character, named = false }) {
   const navigate = useNavigate();
   const cards = useCards(character.id);
   const inside = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.adventure : null));
 
   const join = (card) => {
-    const { dialogs, resolve } = useDialogStore.getState();
-    resolve(dialogs.at(-1).id);
+    closeAll();
     navigate(`/play/${character.id}`);
     joinSession(character, card.secret);
   };
@@ -45,7 +43,7 @@ export default function CharacterCampaigns({ character }) {
         <section key={c.secret} className={styles.session}>
           <div className={styles.askText}>
             <strong className={styles.askName}>{c.name}</strong>
-            {inside === c.name && <span className={styles.meta}>In session</span>}
+            {(named || inside === c.name) && <span className={styles.meta}>{[named && (character.meta.name || 'Unnamed'), inside === c.name && 'In session'].filter(Boolean).join(' · ')}</span>}
           </div>
           <div className={styles.askActions}>
             {inside !== c.name && <Button size="sm" variant="primary" onClick={() => join(c)}>Join</Button>}

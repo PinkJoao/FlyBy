@@ -6,14 +6,12 @@
 //   recursos em desenvolvimento ligados, o alternador Characters | Campaigns), a barra
 //   de busca, agrupamento e ordenação (como no Inventário e nas Magias) com o botão
 //   "Add", e a lista (só ela rola; a página cabe na tela). O menu tem o
-//   glossário, importar, o submenu Settings em janelinha (AppMenus: a fonte de dados,
-//   o tema, o guia, os tutoriais) e o feedback. No Samsung Internet, um aviso dispensável sob o topo manda instalar
+//   menu do app (AppMenu) e importar. No Samsung Internet, um aviso dispensável sob o topo manda instalar
 //   pelo Chrome (installHint, DDL-0095).
 //
 // FUNÇÕES
-//   Home(): a página. Por dentro: startNew, createNew, openSettings (o submenu), switchSide (o lado), open (a ficha ou o guia) e as
-//     ações por card (jogar, duplicar,
-//     exportar Foundry e PDF, apagar).
+//   Home(): a página. Por dentro: startNew, createNew, switchSide (o lado) e open (a ficha ou o guia); as ações do ⋯ de cada
+//     card moram em characterActions.
 //
 // DECISÕES E ARMADILHAS
 //   - Characters | Campaigns (DDL-0356, DDL-0358): o mesmo SegmentedControl do Build | Play no
@@ -38,15 +36,10 @@
 //     Standard Array; "just the sheet" grava `guided: false`.
 //   - Semeadura do tutorial na 1a carga do roster: quem já tem personagens nasce
 //     com os tours vistos; instalação nova os mantém para disparar.
-//   - O PDF usa o mesmo pipeline do Builder, importado dinamicamente.
 //   - O botão de play do card abre o play mode (DDL-0004; lançado no DDL-0283, antes só com os recursos experimentais,
 //     DDL-0111), e some enquanto a criação guiada não termina, porque não há ficha para jogar ainda.
 //   - O aviso do Samsung Internet lembra que os personagens ficam neste navegador:
 //     o Chrome tem armazenamento próprio, então exportar antes evita a surpresa.
-//   - O menu agrupa em submenus porque passava de dez itens, três deles títulos
-//     desabilitados; as escolhas de Settings aplicam na hora (MenuList, keepOpen).
-//   - A fonte de dados (trocar, atualizar, o link da mesa) mora em Settings desde o DDL-0367
-//     (useGameData), igual em todas as telas.
 // -----------------------------------------------------------------------------
 
 import Button from '../components/common/Button';
@@ -60,21 +53,16 @@ import useCharacterStore from '../store/characterStore';
 import useSettingsStore from '../store/settingsStore';
 import { useData } from '../data/dataContext';
 import useCharacterImport from '../hooks/useCharacterImport';
-import { assembleFoundryActor } from '../engine/foundryActor';
-import { loadFoundryMechanics } from '../engine/foundryMechanicsData';
-import { deriveFromDb } from '../engine/resolve';
 import { totalLevel, classNames } from '../schema/character';
 import { orderRoster } from './roster';
+import AppMenu from '../components/common/AppMenu';
 import MenuButton from '../components/common/MenuButton';
-import { openGlossary } from '../store/glossaryStore';
-import { FEEDBACK_URL } from '../feedback';
-import useTutorialStore, { seedTutorials } from '../store/tutorialStore';
-import { confirm, ask, menu, problem } from '../components/common/dialog';
+import { characterItems } from '../components/builder/characterActions';
+import { seedTutorials } from '../store/tutorialStore';
+import { ask } from '../components/common/dialog';
 import { isSamsungInternet, isStandalone, chromeIntentUrl } from '../installHint';
-import { SettingsMenu } from '../components/common/AppMenus';
 import styles from './Home.module.css';
 import Icon from '../components/common/Icon';
-import { showPdfExport } from '../components/common/pdfExportDialog';
 import SortButton from '../components/common/SortButton';
 import { NAME_SORT } from '../sorting';
 import { buttonClass } from '../components/common/buttonClass';
@@ -85,8 +73,6 @@ import PageLoading from '../components/common/PageLoading';
 import useWaiting from '../hooks/useWaiting';
 import useListMotion from '../hooks/useListMotion';
 import { TRAVEL } from '../hooks/usePageTravel';
-import { foundryProblem } from '../problems';
-import { withWaiting } from '../components/common/waiting';
 import { portraitIcon } from '../components/common/portraitIcon';
 
 const VIEWS = [
@@ -111,19 +97,11 @@ export default function Home() {
   const loaded = useCharacterStore((s) => s.loaded);
   const load = useCharacterStore((s) => s.load);
   const create = useCharacterStore((s) => s.create);
-  const duplicate = useCharacterStore((s) => s.duplicate);
-  const remove = useCharacterStore((s) => s.remove);
   const guidance = useSettingsStore((s) => s.guidance);
   const setGuidance = useSettingsStore((s) => s.setGuidance);
   const samsungHintDismissed = useSettingsStore((s) => s.samsungHintDismissed);
   const dismissSamsungHint = useSettingsStore((s) => s.dismissSamsungHint);
   const showSamsungHint = !samsungHintDismissed && isSamsungInternet(navigator.userAgent) && !isStandalone();
-  const setTutEnabled = useTutorialStore((s) => s.setEnabled);
-  const resetTutorials = useTutorialStore((s) => s.resetSeen);
-  const replayTutorials = () => {
-    setTutEnabled(true);
-    resetTutorials();
-  };
   const { db, source } = useData();
 
   const [query, setQuery] = useState('');
@@ -164,48 +142,6 @@ export default function Home() {
     const guided = res.action === 'guided';
     if (res.values.remember) setGuidance(guided ? 'on' : 'off');
     startNew(guided);
-  };
-
-  /** O submenu Settings: tema, guia e tutoriais (AppMenus). */
-  const openSettings = () => menu({ title: 'Settings', content: <SettingsMenu onReplayTutorials={replayTutorials} /> });
-
-
-  const handleExport = async (character) => {
-    let actor;
-    try {
-      actor = await withWaiting('Exporting character', async () => {
-        await loadFoundryMechanics();
-        return assembleFoundryActor(character, db);
-      });
-    } catch (e) {
-      console.error('Failed to export the character', e);
-      await problem(foundryProblem(e));
-      return;
-    }
-    const blob = new Blob([JSON.stringify(actor, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const safe = (character.meta.name || 'character').replace(/[^\w.-]+/g, '_');
-    a.href = url;
-    a.download = `${safe}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExportPdf = (character) =>
-    showPdfExport(async (options) => {
-      const { exportCharacterPdf } = await import('../pdf/exportPdf');
-      await exportCharacterPdf(character, deriveFromDb(character, db), db, options);
-    });
-
-  const askDelete = async (character) => {
-    const ok = await confirm({
-      title: 'Delete character',
-      message: `Delete "${character.meta.name || 'Unnamed'}"? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
-    if (ok) remove(character.id);
   };
 
   const items = useMemo(
@@ -294,12 +230,7 @@ export default function Home() {
           <MenuButton
             buttonClassName={buttonClass({ icon: true, size: 'sm' })}
             buttonTitle="Character options"
-            items={[
-              { label: 'Duplicate', onClick: () => duplicate(c.id) },
-              { label: 'Export', sub: 'Foundry actor JSON', onClick: () => handleExport(c) },
-              { label: 'Export PDF', sub: 'Printable character sheet', onClick: () => handleExportPdf(c) },
-              { label: 'Delete', danger: true, onClick: () => askDelete(c) },
-            ]}
+            items={characterItems(c, db)}
           >
             <span aria-hidden="true"><Icon name="more" /></span>
           </MenuButton>
@@ -337,22 +268,9 @@ export default function Home() {
           <img src="/logo.svg" alt="" className={styles.brandLogo} />
           FlyBy
         </span>
-        <MenuButton
-          buttonClassName={buttonClass({ icon: true })}
-          buttonTitle="Settings"
-          items={[
-            { label: 'Glossary', sub: 'Search every rule, spell, item and feature', onClick: openGlossary },
-            side === 'adventures'
-              ? { label: 'Import campaign or adventure', sub: 'FlyBy file', onClick: pickAdventureFile }
-              : { label: 'Import character', sub: 'Foundry actor JSON', onClick: pickFile },
-            ...(side !== 'adventures' ? [{ label: 'Join a session', sub: 'Read the DM\'s code and play connected', onClick: () => navigate('/join') }] : []),
-            { label: 'Settings', sub: 'Game data, theme, creation guide and tutorials', onClick: openSettings },
-            { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
-            { label: 'Feedback / report a bug', sub: 'Sends an e-mail', href: FEEDBACK_URL },
-          ]}
-        >
-          <span aria-hidden="true"><Icon name="menu" /></span>
-        </MenuButton>
+        {side === 'adventures'
+          ? <AppMenu subject="Campaigns" items={[{ label: 'Import campaign or adventure', onClick: pickAdventureFile }]} />
+          : <AppMenu subject="Characters" items={[{ label: 'Import character', sub: 'Foundry JSON', onClick: pickFile }]} />}
       </header>
 
       {showSamsungHint && (

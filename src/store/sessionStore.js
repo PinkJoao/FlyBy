@@ -20,6 +20,7 @@
 //       imagem que ele mostra ({ id, src, seen }), e `faces`, os retratos da mesa pelo `face` da linha, só na memória.
 //     Os dois têm `feed`, as últimas rolagens da mesa (engine/sessionFeed), e `watches`, os avisos abertos na tela de quem deve responder a
 //       este aparelho (session/beats), só na memória.
+//   isOver(status): a sessão acabou para o jogador? useInSession(): este aparelho está numa, de um dos lados?
 //   useSeats(): os jogadores ligados, por personagem.
 //   linkOf(secret): o link do convite. renewKey(campaignId, name): outro QR. expelPlayer(campaignId, characterId): tira da campanha.
 //   Mestre: startHost(campaignId), endHost(), acceptAsk(id), refuseAsk(id), hostCode(), readAnswer(code).
@@ -92,6 +93,12 @@ const useSessionStore = create(() => ({ host: null, guest: null, inviting: false
 export default useSessionStore;
 
 const NO_SEATS = {};
+
+/** A sessão do jogador acabou para ele? */
+export const isOver = (status) => ['ended', 'refused', 'expired', 'removed'].includes(status);
+
+/** Este aparelho está numa sessão, como mestre ou dentro da de outro? */
+export const useInSession = () => useSessionStore((s) => !!s.host || ['on', 'lost'].includes(s.guest?.status));
 
 /** Os jogadores ligados nesta sessão, por personagem. */
 export const useSeats = () => useSessionStore((s) => s.host?.seats ?? NO_SEATS);
@@ -398,7 +405,7 @@ function openGuest(character, { secret, pass, knock = false, adventure = '', tra
     onChange: () => {
       if (guest !== g) return;
       const view = g.view();
-      const over = ['ended', 'refused', 'expired', 'removed'].includes(view.status);
+      const over = isOver(view.status);
       setGuest(over ? { ...view, table: null } : view.status === 'closed' ? { ...view, adventure: view.name } : view);
       if (view.status === 'closed') saveCard(hello.id, { secret: guestKept.secret, pass: guestKept.pass ?? null, name: view.name });
       if (view.status === 'expired' || view.status === 'removed') dropCard(hello.id, guestKept.secret);

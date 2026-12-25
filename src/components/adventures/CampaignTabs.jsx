@@ -4,11 +4,11 @@
 // O QUE FAZ
 //   Duas abas da página da campanha (DDL-0454). As outras duas são a NpcsTab (AdventureTabs) e o StoryTab.
 //   - Adventures: o "Continue" da última cena jogada e um card por aventura, da mais antiga para a mais nova, com quantas cenas tem e
-//     quando foi jogada; o menu do card renomeia, exporta, passa para outra campanha e apaga.
+//     quando foi jogada; o ⋯ do card são os adventureItems (dmActions).
 //   - Party: os jogadores, só nome e nível (DDL-0364), e a sessão conectada, com os PV e a CA de quem entrou (DDL-0444).
 //
 // FUNÇÕES
-//   AdventuresTab({ campaign }): por dentro, add, rename, askMove e askDelete. nameOf(x, noun): o nome, ou "Untitled <noun>". lineOf(info): "3 scenes · Played Dec 20".
+//   AdventuresTab({ campaign }): por dentro, add. lineOf(info): "3 scenes · Played Dec 20".
 //   PartyTab({ campaign, update }): o grupo.
 //
 // DECISÕES E ARMADILHAS
@@ -19,7 +19,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { sceneCounts } from '../../data/adventureRepo';
-import { downloadAdventure } from '../../hooks/useAdventureImport';
 import useListMotion from '../../hooks/useListMotion';
 import roster from '../../pages/Home.module.css';
 import { stamp } from '../../pages/roster';
@@ -33,16 +32,13 @@ import MenuButton from '../common/MenuButton';
 import Stepper from '../common/Stepper';
 import Token from '../common/Token';
 import { buttonClass } from '../common/buttonClass';
-import { ask, confirm, problem } from '../common/dialog';
-import { notify } from '../common/notify';
+import { confirm } from '../common/dialog';
 import PartySession from '../session/PartySession';
 import SeatLine from '../session/SeatLine';
 import ContinueCard from './ContinueCard';
-import { askText } from './askText';
+import { adventureItems, nameOf } from './dmActions';
 import { shortDay } from './shortDay';
 import styles from './AdventureTabs.module.css';
-
-const nameOf = (x, noun) => x.name || `Untitled ${noun}`;
 
 /** "3 scenes · Played Dec 20". */
 const lineOf = (info) => (info ? [`${info.total} scene${info.total === 1 ? '' : 's'}`, info.at && `Played ${shortDay(info.at)}`].filter(Boolean).join(' · ') : ' ');
@@ -51,8 +47,7 @@ const lineOf = (info) => (info ? [`${info.total} scene${info.total === 1 ? '' : 
 export function AdventuresTab({ campaign }) {
   const navigate = useNavigate();
   const all = useAdventureStore((s) => s.adventures);
-  const campaigns = useAdventureStore((s) => s.campaigns);
-  const { create, save, remove, move } = useAdventureStore.getState();
+  const { create } = useAdventureStore.getState();
   const [counts, setCounts] = useState({});
   const listRef = useRef(null);
   useListMotion(listRef);
@@ -70,37 +65,6 @@ export function AdventuresTab({ campaign }) {
     const a = await create({ campaignId: campaign.id });
     navigate(`/adventure/${a.id}`);
   };
-  const rename = async (a) => {
-    const name = await askText('Rename adventure', 'Adventure name', a.name);
-    if (name != null && name !== a.name) save({ ...a, name });
-  };
-  const askMove = async (a) => {
-    if (useSessionStore.getState().host?.campaignId === campaign.id) {
-      await problem({ title: 'A session is on', message: 'End the session of this campaign first, then move the adventure.' });
-      return;
-    }
-    const others = campaigns.filter((c) => c.id !== campaign.id);
-    const last = adventures.length === 1;
-    const res = await ask({
-      title: `Move ${nameOf(a, 'adventure')}`,
-      message: last
-        ? `It is the only adventure of ${nameOf(campaign, 'campaign')}, so the world, the pictures, the NPCs and the players go with it, and ${nameOf(campaign, 'campaign')} is removed. The same players become one.`
-        : 'Its scenes, NPCs and history go with it. The players stay here: the ones with the same name there are matched.',
-      fields: [{ type: 'select', name: 'to', label: 'Campaign', default: others[0].id, options: others.map((c) => ({ value: c.id, label: nameOf(c, 'campaign') })) }],
-      actions: [{ label: 'Cancel', value: null }, { label: 'Move', value: 'ok', tone: 'primary' }],
-      dismissValue: null,
-    });
-    if (res?.action !== 'ok') return;
-    const to = campaigns.find((c) => c.id === res.values.to);
-    await move(a.id, to.id);
-    notify(`${nameOf(a, 'adventure')} is now in ${nameOf(to, 'campaign')}`);
-    if (last) navigate(`/campaign/${to.id}`, { replace: true });
-  };
-  const askDelete = async (a) => {
-    const ok = await confirm({ title: 'Delete adventure', message: `Delete "${nameOf(a, 'adventure')}" with its scenes and NPCs? This cannot be undone.`, confirmLabel: 'Delete', danger: true });
-    if (ok) remove(a.id);
-  };
-
   return (
     <div className={styles.stack}>
       <ContinueCard adventures={adventures} named />
@@ -121,12 +85,7 @@ export function AdventuresTab({ campaign }) {
               <MenuButton
                 buttonClassName={buttonClass({ icon: true, size: 'sm' })}
                 buttonTitle="Adventure options"
-                items={[
-                  { label: 'Rename', onClick: () => rename(a) },
-                  ...(campaigns.length > 1 ? [{ label: 'Move to another campaign', onClick: () => askMove(a) }] : []),
-                  { label: 'Export', sub: 'FlyBy adventure file, with scenes, NPCs and images', onClick: () => downloadAdventure(a.id) },
-                  { label: 'Delete', danger: true, onClick: () => askDelete(a) },
-                ]}
+                items={adventureItems(a, { onMove: (to, last) => last && navigate(`/campaign/${to.id}`, { replace: true }) })}
               >
                 <span aria-hidden="true"><Icon name="more" /></span>
               </MenuButton>

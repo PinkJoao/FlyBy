@@ -45,6 +45,7 @@ import FeaturesIntroStep from '../components/wizard/steps/FeaturesIntroStep';
 import FeaturesStep from '../components/wizard/steps/FeaturesStep';
 import CantripsStep from '../components/wizard/steps/CantripsStep';
 import SpellsStep from '../components/wizard/steps/SpellsStep';
+import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import { ask } from '../components/common/dialog';
 import PageLoading from '../components/common/PageLoading';
@@ -152,6 +153,7 @@ function WizardInner({ character }) {
       title={character.meta?.name || 'New character'}
       onFinish={onFinish}
       onExit={onExit}
+      menu={<AppMenu subject={character.meta?.name || 'New character'} items={[{ label: 'Leave the guide', sub: 'Keeps your choices', onClick: onExit }]} />}
       renderStep={renderStep}
       initialIndex={initialIndex}
       blockIncomplete

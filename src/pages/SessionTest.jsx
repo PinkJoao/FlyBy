@@ -28,6 +28,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import Button from '../components/common/Button';
 import { alert } from '../components/common/dialog';
@@ -198,6 +199,7 @@ export default function SessionTest() {
       <header className={styles.top}>
         <BackButton onClick={() => leave()} label="previous page" />
         <h1 className={styles.title}>Session test</h1>
+        <AppMenu />
       </header>
 
       {!role && (

@@ -88,7 +88,7 @@ function TwoCodes({ onDone }) {
 
   return (
     <>
-      <p>{answered ? 'Connecting. Keep this window open.' : reading ? 'Now read the code on the player\'s screen.' : 'The player opens FlyBy, chooses Join a session in the menu, and reads this code. One player at a time.'}</p>
+      <p>{answered ? 'Connecting. Keep this window open.' : reading ? 'Now read the code on the player\'s screen.' : 'The player opens FlyBy, opens Session in the menu, and reads this code. One player at a time.'}</p>
       {!reading && code && <QrCode text={code} label="Invite code" />}
       {reading && !answered && (
         <>

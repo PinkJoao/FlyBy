@@ -39,7 +39,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import BackButton from '../components/common/BackButton';
 import EntryContent from '../components/common/EntryContent';
 import ModeSwitch from '../components/common/ModeSwitch';
-import AdventureMenu from '../components/adventures/AdventureMenu';
+import AppMenu from '../components/common/AppMenu';
 import CreatureEditor from '../components/adventures/CreatureEditor';
 import IdentityBlock from '../components/builder/IdentityBlock';
 import { fileToPortrait } from '../components/common/imageFile';
@@ -253,7 +253,7 @@ export default function Creature() {
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
         </div>
-        <AdventureMenu />
+        <AppMenu />
       </header>
 
       {waiting && <PageLoading wait={wait} shape="sheet" top={false} portrait={false} stats={play} cards={play ? 1 : 0} tiles={play ? 4 : 0} side={play && wide} label="Loading the creature…" />}

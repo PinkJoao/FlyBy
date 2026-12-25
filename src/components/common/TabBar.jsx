@@ -46,6 +46,8 @@
 //     e um salto direto do fim para o topo (que nunca cruza a tela) ainda troca o estado. A raiz é o
 //     ANCESTRAL QUE ROLA (scrollParent): com a janela como raiz, o recorte do .main escondia o marcador
 //     acima e abaixo igualmente, e a margem não valia.
+//   - Só a barra presa ao pé mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as
+//     origens das magias) deixava o botão do histórico e o HUD do turno em cima das abas do rodapé.
 //   - Tocar na aba JÁ ATIVA de uma barra com `stick` rola até o topo da aba (scrollToTabTop): para cima
 //     quando a página está abaixo, para baixo quando está acima, até a barra ficar no ponto em que gruda
 //     e o conteúdo começar logo abaixo dela. O lugar da barra no fluxo se mede com ela `static` por um
@@ -116,9 +118,9 @@ function useDocked(markRef, navRef, on) {
     return () => io.disconnect();
   }, [markRef, on]);
   useEffect(() => {
+    if (!docked) return undefined;
     const root = document.documentElement;
-    if (docked) root.style.setProperty('--dock-h', `${navRef.current?.offsetHeight ?? 0}px`);
-    else root.style.removeProperty('--dock-h');
+    root.style.setProperty('--dock-h', `${navRef.current?.offsetHeight ?? 0}px`);
     return () => root.style.removeProperty('--dock-h');
   }, [docked, navRef]);
   return docked;

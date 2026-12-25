@@ -11,7 +11,8 @@
  *   .legendary, .spent, .hud, .count: o quarto botão do monstro, o gasto usado que ainda abre, os botões na cabeça da ficha e o número que resta.
  *   .float, .left, .right: as colunas fixas do celular (os gastos à esquerda, os
  *     comandos e a rodada à direita).
- *   .quiet: o histórico do jogador fora de combate, mais apagado até o toque. .above: os comandos do turno, acima dele.
+ *   .quiet: o histórico do jogador fora de combate, mais apagado até o toque.
+ *   .foot: o canto dele, o mesmo do histórico na .bar do mestre.
  *   .btn, .sm, .action, .bonus, .reaction, .cmd, .end: os botões redondos de ícone;
  *     cada gasto com a cor dele, o usado apagado.
  *   .round, .roundCompact, .roundLabel, .roundValue: a rodada.
@@ -69,8 +70,9 @@
   right: max(6px, env(safe-area-inset-right));
 }
 
-.above {
-  bottom: calc(152px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+.foot {
+  left: max(8px, env(safe-area-inset-left));
+  bottom: calc(10px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
 }
 
 .quiet {

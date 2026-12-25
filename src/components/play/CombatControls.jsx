@@ -8,8 +8,8 @@
 //     o toque abre o que aquele gasto paga (SlotPanel), e sem nada disponível o
 //     botão fica desligado.
 //   - CombatFloat: no celular, fixos na tela: os três gastos empilhados à esquerda;
-//     Next turn, End combat e a rodada à direita, acima do histórico.
-//   - HistoryFloat: o histórico do jogador, no mesmo lugar dentro e fora do combate.
+//     Next turn, End combat e a rodada à direita.
+//   - HistoryFloat: o histórico do jogador, no mesmo canto do mestre (o da CombatBar), dentro e fora do combate.
 //   - CombatDock: no desktop, os MESMOS dois painéis, deitados na base da coluna do
 //     histórico (os três gastos; Next turn e End combat); a rodada vai no título do
 //     histórico (RoundBadge).
@@ -160,7 +160,7 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
           <SlotButton key={s.slot} {...s} available={!!available[s.slot]} onPick={onPick} />
         ))}
       </div>
-      <div className={`${styles.pod} ${styles.float} ${styles.right} ${styles.above} motion-page`}>
+      <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
         <RoundBadge round={round} compact />
         <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} session={session} />
       </div>
@@ -173,7 +173,7 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
 /** O histórico do jogador, sempre à mão. */
 export function HistoryFloat({ onClick, quiet = false, dataTour }) {
   return createPortal(
-    <div className={[styles.pod, styles.float, styles.right, quiet ? styles.quiet : null].filter(Boolean).join(' ')}>
+    <div className={[styles.pod, styles.float, styles.foot, quiet ? styles.quiet : null].filter(Boolean).join(' ')}>
       <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={onClick} aria-label="History" title="History" data-tour={dataTour}>
         <Icon name="history" />
       </button>

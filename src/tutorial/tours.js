@@ -665,7 +665,7 @@ const creatureEdit = {
     {
       anchor: TUT.CREATURE_EDIT,
       title: 'Editing a stat block',
-      body: 'Change the numbers, rename an attack, change its bonus or damage, edit a trait, duplicate or remove an action. Your changes stay apart from the game data, each with its own Reset; a monster\'s changes apply in every scene of the adventure.',
+      body: 'This is the sheet you play with: tap a number to change it, and Edit on an action or a trait. Changing a score or the challenge rating shows what else follows it. Your changes stay apart from the game data, and a monster\'s changes apply in every scene of the adventure.',
       placement: 'bottom',
     },
   ],

@@ -1,0 +1,144 @@
+/* =============================================================================
+ * CreatureEditPanels.module.css: as janelas que mudam a ficha de uma criatura
+ * =============================================================================
+ * CLASSES
+ *   .panel: a coluna; .row e .block: um campo com o rótulo ao lado ou em cima; .label, .note, .bad: o rótulo, o apoio e o erro.
+ *   .input, .short, .text: os campos; .chips, .pair, .buttons: os grupos de botões.
+ *   .changes, .was: o que mais muda, com o valor de antes riscado. .spells: as magias de um grupo. .copy: as linhas de outra criatura.
+ * -------------------------------------------------------------------------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.block > * {
+  max-width: 100%;
+}
+
+.block > .input,
+.block > .text,
+.block > ul {
+  width: 100%;
+}
+
+.label {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.bad {
+  font-size: var(--fs-meta);
+  color: var(--danger-text);
+}
+
+.input {
+  composes: input from '../builder/BiographyTab.module.css';
+}
+
+.short {
+  width: 150px;
+}
+
+.text {
+  composes: input textarea from '../builder/BiographyTab.module.css';
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pair,
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.changes,
+.copy,
+.spells {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changes:empty {
+  display: none;
+}
+
+.changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 6px 0;
+  font-size: var(--fs-meta);
+}
+
+.changes li + li,
+.spells li + li {
+  border-top: 1px solid var(--border);
+}
+
+.changes li > :first-child {
+  flex: 1 1 110px;
+}
+
+.was {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.changes strong {
+  color: var(--accent);
+}
+
+.spells li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 46px;
+  font-size: var(--fs-body);
+  color: var(--text-h);
+}
+
+.spells li > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--fs-meta);
+}
+
+.copy li:has(> :nth-child(2)) {
+  width: 100%;
+}

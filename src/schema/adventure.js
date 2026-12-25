@@ -44,7 +44,8 @@
 //     branco (DDL-0377), no formato do 5etools, só quando não há `creature` (não há bestiário a referenciar: o bloco
 //     É a decisão do mestre); o patch muda ele como muda o do bestiário.
 //   - Scene.participants: `{ kind: 'character'|'npc'|'monster', ref, count }`; `ref` é o
-//     id do personagem ou do NPC, ou `{ name, source }` do monstro; `count` só no monstro.
+//     id do personagem ou do NPC, ou `{ name, source }` do monstro; `count` só no monstro, com `gone`, os números
+//     dos que viraram uma criatura própria (DDL-0472).
 //     Scene.items: `{ name, source, quantity, givenTo }` (o tesouro, A3).
 //   - Participant.attitude (DDL-0397): `friendly`, `indifferent` ou `hostile`, a atitude com que a criatura ENTRA na cena,
 //     só no NPC e no monstro, e só gravada quando difere da padrão (monstro hostil, NPC indiferente): uma cena antiga sem
@@ -249,7 +250,8 @@ function participantOf(p) {
   if (p.kind === 'monster') {
     if (!p.ref || !str(p.ref.name)) return null;
     const count = Math.max(1, Math.floor(Number(p.count) || 1));
-    return withAttitude({ kind: 'monster', ref: { name: p.ref.name, source: str(p.ref.source) }, count, ...talkOf(p) }, p.attitude);
+    const gone = Array.isArray(p.gone) ? p.gone.filter((n) => Number.isInteger(n) && n > 0) : [];
+    return withAttitude({ kind: 'monster', ref: { name: p.ref.name, source: str(p.ref.source) }, count, ...(gone.length ? { gone } : {}), ...talkOf(p) }, p.attitude);
   }
   if (!str(p.ref)) return null;
   return p.kind === 'npc' ? withAttitude({ kind: 'npc', ref: p.ref, ...talkOf(p) }, p.attitude) : { kind: p.kind, ref: p.ref };

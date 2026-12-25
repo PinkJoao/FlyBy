@@ -5,23 +5,27 @@
 //   Duas portas para a mesma ficha (CreatureSheet):
 //   - FORA de uma cena: `/adventure/:id/creature/:kind/:ref` (Build) e `/adventure/:id/play/creature/:kind/:ref`
 //     (Play), abertas pelas abas NPCs e Monsters. `kind` é `npc` (o `ref` é o id do NPC) ou `monster`
-//     (o `ref` é "Nome|Fonte"). Em Build (M5), as abas Edit (CreatureEditor: o patch do bloco) e Stat block
-//     (o bloco já mudado) e, no NPC, o nome; em Play, a ficha com o log só na memória (o mestre testa).
+//     (o `ref` é "Nome|Fonte"). Em Build, a mesma ficha em que o toque muda
+//     (CreatureBuild, DDL-0470), com Undo e Redo das mudanças feitas desde que a página abriu; em Play, a ficha com o log só na memória (o mestre testa).
 //     Um NPC da campanha abre também por `/campaign/:id/creature/npc/:ref` (e `/play/`), sem aventura (DDL-0454).
 //   - DENTRO de uma cena (M4): `/adventure/:id/play/scene/:sid/c/:gid`, aberta pelos combatentes da cena.
 //     O grupo `gid` (engine/sceneState) com o estado salvo da cena; durante o combate, o pod "Back to combat" leva à
 //     página de combate (DDL-0407); o Build leva ao bloco da criatura.
-//   A partir de 1140 px o log fica numa coluna ao lado, como o histórico da ficha.
+//   A partir de 1140 px o log fica numa coluna ao lado; abaixo, no botão do pé com Undo e Redo (CombatBar), como no combate.
 //
 // FUNÇÕES
 //   Creature(): a página. Por dentro: changeNpc e changeMonster (os campos do NPC e os do monstro nesta aventura), subject (quem
-//     está na página, com a imagem dele), pickImage, identity (o IdentityBlock: a imagem dos dois e o nome do NPC, DDL-0372, DDL-0450), savePatch (o patch, gravado 400 ms depois),
+//     está na página, com a imagem dele), pickImage, identity (a imagem dos dois e o nome do NPC, DDL-0450), savePatch (o patch, gravado 400 ms depois),
+//     changeOwn (os campos de uma criatura do mestre), keepCopy, dropOwn, changeMonsterList (guardar uma cópia, apagar, a lista da
+//     aventura), different (um membro da cena vira outra criatura), changePatch, stepBack, stepOn (uma mudança, o Undo e o Redo dela),
 //     switchMode.
 //
 // DECISÕES E ARMADILHAS
 //   - O bloco vem do bestiário da fonte configurada (useBestiary): com o SRD embutido só as criaturas do
 //     SRD existem; uma criatura que a fonte não tem mostra o aviso, nunca uma ficha vazia. O NPC feito em branco
 //     traz o bloco próprio (`npc.block`, DDL-0377) e não depende do bestiário.
+//   - A criatura do mestre (`mine-<id>`, DDL-0472) grava o patch, o nome, a imagem e as notas nela mesma, e não na aventura: vale em
+//     toda campanha.
 //   - Na cena, o `gid` pode ser um membro separado (`m:Ogre|XMM#2`, DDL-0376): a página abre o grupo dele já nesse
 //     membro (`initialMember`).
 //   - O modo vem do endereço e fica lembrado como o último do mestre (`setDmMode`, DDL-0393: a aventura não tem
@@ -37,22 +41,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
-import EntryContent from '../components/common/EntryContent';
 import ModeSwitch from '../components/common/ModeSwitch';
 import AppMenu from '../components/common/AppMenu';
-import CreatureEditor from '../components/adventures/CreatureEditor';
-import IdentityBlock from '../components/builder/IdentityBlock';
+import CreatureBuild from '../components/adventures/CreatureBuild';
+import Button from '../components/common/Button';
+import Icon from '../components/common/Icon';
+import { useData } from '../data/dataContext';
 import { fileToPortrait } from '../components/common/imageFile';
 import { showImageSource } from '../components/common/imageSourceDialog';
 import { portraitFromText } from '../components/common/portraitChoice';
 import CreatureSheet from '../components/adventures/CreatureSheet';
-import TabBar from '../components/common/TabBar';
 import SceneLog from '../components/adventures/SceneLog';
 import PreviewLayer from '../components/common/PreviewLayer';
 import { showStatBlock } from '../components/adventures/sceneDialogs';
 import { CombatBar, CombatReturn } from '../components/play/CombatControls';
-import { creatureArt, pickCreature, statBlockEntries } from '../selector/entities/creature';
-import { getScene, listCampaignNpcs, listNpcs, saveNpc } from '../data/adventureRepo';
+import { creatureArt, pickCreature } from '../selector/entities/creature';
+import { getScene, listCampaignNpcs, listNpcs, patchNpc, saveNpc } from '../data/adventureRepo';
 import { applyCreaturePatch, patchFor, withMonsterFields, withMonsterPatch } from '../engine/creaturePatch';
 import useBestiary from '../hooks/useBestiary';
 import useArtViewer from '../hooks/useArtViewer';
@@ -63,20 +67,22 @@ import useSceneCast, { soloCast } from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
 import useAdventureStore from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
+import useCreatureStore from '../store/creatureStore';
+import { baseOf, ownId, sourceLabel } from '../schema/ownCreature';
+import { memberLabel } from '../engine/sceneState';
+import { askDeleteOwn, keepOwn, makeDifferent } from '../components/adventures/ownCreatures';
+import { notify } from '../components/common/notify';
 import { WIDE_QUERY } from '../breakpoints';
-import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 import scenePlay from '../components/adventures/ScenePlay.module.css';
 import PageLoading from '../components/common/PageLoading';
 import useWaiting from '../hooks/useWaiting';
 
-const BUILD_TABS = ['Edit', 'Stat block'];
-
 const EMPTY = {};
 
 export default function Creature() {
   const { id, kind, ref, sid, gid } = useParams();
-  const { pathname } = useLocation();
+  const { pathname, state: state0 } = useLocation();
   const navigate = useNavigate();
   const inScene = !!sid;
   const inCampaign = pathname.startsWith('/campaign/');
@@ -96,8 +102,9 @@ export default function Creature() {
   const [scene, setScene] = useState(inScene ? undefined : null);
   const [monsterDraft, setMonsterDraft] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [buildTab, setBuildTab] = useState('Edit');
-  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(BUILD_TABS, buildTab, setBuildTab);
+  const [memberNow, setMemberNow] = useState(null);
+  const [trail, setTrail] = useState({ past: [], next: [] });
+  const { db } = useData();
   const timer = useRef(null);
   const fileRef = useRef(null);
   const pendingSave = useRef(null);
@@ -126,17 +133,19 @@ export default function Creature() {
     const [name, source] = decodeURIComponent(ref ?? '').split('|');
     return { name, source };
   })() : null;
+  const own = useCreatureStore((s) => (kind === 'monster' && target ? s.items.find((x) => x.id === ownId(target.source)) ?? null : null));
   const base = inScene ? null
+    : own ? baseOf(own, bestiary.list)
     : npc?.block ? { ...npc.block, name: npc.name || npc.block.name }
       : target && !bestiary.loading ? pickCreature(bestiary.list, target.name, target.source) : null;
-  const stored = kind === 'npc' ? npc?.patch : patchFor({ kind: 'monster', ref: target }, adventure);
+  const stored = kind === 'npc' ? npc?.patch : own ? own.patch : patchFor({ kind: 'monster', ref: target }, adventure);
   const patch = (kind === 'monster' ? monsterDraft : null) ?? stored ?? EMPTY;
   const raw = base ? applyCreaturePatch(base, patch) : null;
-  const name = kind === 'npc' ? npc?.name : target?.name;
+  const name = kind === 'npc' ? npc?.name : own?.name ?? target?.name;
 
   const sceneCast = useSceneCast(inScene ? scene : null, inScene ? adventure : null, npcs ?? []);
-  const img = kind === 'npc' ? npc?.img : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.img;
-  const notes = kind === 'npc' ? npc?.notes : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.notes;
+  const img = kind === 'npc' ? npc?.img : own ? own.img : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.img;
+  const notes = kind === 'npc' ? npc?.notes : own ? own.notes : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.notes;
   const solo = soloCast(raw, name, img, notes);
   const cast = inScene ? sceneCast : solo;
   const doc = useScenePlay(inScene ? sid : null);
@@ -163,6 +172,11 @@ export default function Creature() {
     if (adv) return useAdventureStore.getState().save({ ...adv, monsters: withMonsterFields(adv, monster, change) });
     return null;
   };
+  const changeOwn = (ownNow, { hideArt, ...change }) => {
+    if (hideArt !== undefined) return changeMonster(inScene ? group.ref : target, { hideArt });
+    const { getById, save } = useCreatureStore.getState();
+    return save({ ...(getById(ownNow.id) ?? ownNow), ...change });
+  };
   /** Quem está na página: o NPC ou o monstro, com a imagem dele e o jeito de mudá-la. */
   const subject = (() => {
     const kindNow = inScene ? group?.kind : kind;
@@ -171,7 +185,9 @@ export default function Creature() {
       return who && { ...who, change: (c) => changeNpc(who, c) };
     }
     const who = inScene ? group?.ref : target;
+    const mine = inScene ? group?.raw?.own && { ...group.raw.own, name: group.name } : own;
     const kept = who && adventure?.monsters.find((m) => m.name === who.name && m.source === who.source);
+    if (mine) return { id: mine.id, name: mine.name, img: mine.img, hideArt: !!kept?.hideArt, own: true, change: (c) => changeOwn(mine, c) };
     return who && { id: `${who.name}|${who.source}`, name: who.name, img: kept?.img ?? null, hideArt: !!kept?.hideArt, change: (c) => changeMonster(who, c) };
   })();
   const block = inScene ? group?.raw : raw;
@@ -186,7 +202,7 @@ export default function Creature() {
     });
   const identity = subject ? {
     name: subject.name,
-    ...(group?.kind === 'npc' || kind === 'npc' ? { onName: (next) => subject.change({ name: next }), placeholder: 'Unnamed NPC', nameLabel: 'NPC name' } : {}),
+    ...(group?.kind === 'npc' || kind === 'npc' || (own && !play) ? { onName: (next) => subject.change({ name: next }), placeholder: own ? 'Unnamed creature' : 'Unnamed NPC', nameLabel: own ? 'Creature name' : 'NPC name' } : {}),
     image: art.src,
     icon: art.icon,
     imageAlt: 'Picture',
@@ -204,15 +220,28 @@ export default function Creature() {
       : pickImage,
   } : {};
 
+  /** Uma mudança em Build é um passo do Undo desta página. */
+  const changePatch = (next) => {
+    setTrail({ past: [...trail.past, patch], next: [] });
+    savePatch(next);
+  };
+  const stepBack = () => {
+    setTrail({ past: trail.past.slice(0, -1), next: [patch, ...trail.next] });
+    savePatch(trail.past.at(-1));
+  };
+  const stepOn = () => {
+    setTrail({ past: [...trail.past, patch], next: trail.next.slice(1) });
+    savePatch(trail.next[0]);
+  };
   const savePatch = (next) => {
     let write;
     if (kind === 'npc') {
       const updated = { ...npc, patch: next };
       setNpcs(npcs.map((n) => (n.id === updated.id ? updated : n)));
-      write = () => saveNpc(updated);
+      write = () => patchNpc(npc.id, next);
     } else {
       setMonsterDraft(next);
-      write = () => {
+      write = own ? () => changeOwn(own, { patch: next }) : () => {
         const adv = useAdventureStore.getState().adventures.find((a) => a.id === id);
         if (adv) useAdventureStore.getState().save({ ...adv, monsters: withMonsterPatch(adv, target, next) });
       };
@@ -230,14 +259,50 @@ export default function Creature() {
     if (group?.kind === 'npc') return `${root}/creature/npc/${group.npcId}`;
     return `${root}/creature/monster/${encodeURIComponent(`${group?.ref?.name}|${group?.ref?.source}`)}`;
   };
+  /** O que está na tela vira uma criatura do mestre: o monstro também entra na lista da aventura e abre. */
+  const keepCopy = async () => {
+    const copy = kind === 'npc'
+      ? { name: npc.name || base.name, base: npc.creature, block: npc.block ?? null, patch, img: npc.img, notes: npc.notes }
+      : { name: `${name} (copy)`, base: own ? own.base : { name: base.name, source: base.source }, block: own?.block ?? null, patch, img: subject.img, notes };
+    const ref0 = await keepOwn(copy);
+    notify(`${ref0.name} is now in your creatures`);
+    if (kind === 'npc') return;
+    const adv = useAdventureStore.getState().getById(id);
+    await useAdventureStore.getState().save({ ...adv, monsters: [...adv.monsters, ref0] });
+    setMonsterDraft(null);
+    setTrail({ past: [], next: [] });
+    navigate(`${root}/creature/monster/${encodeURIComponent(`${ref0.name}|${ref0.source}`)}`, { replace: true });
+  };
+  const dropOwn = () => askDeleteOwn(own, () => {
+    clearTimeout(timer.current);
+    pendingSave.current = null;
+    changeMonsterList((list) => list.filter((m) => m.source !== target.source));
+    navigate(back, { replace: true });
+  });
+  const changeMonsterList = (fn) => {
+    const adv = useAdventureStore.getState().getById(id);
+    if (adv) useAdventureStore.getState().save({ ...adv, monsters: fn(adv.monsters) });
+  };
+  /** Um dos membros do grupo da cena passa a ter a ficha dele. */
+  const different = async () => {
+    const ref0 = await makeDifferent({ adventure, sceneId: sid, group, member: shownMember, state });
+    navigate(`${root}/creature/monster/${encodeURIComponent(`${ref0.name}|${ref0.source}`)}`, { replace: true, state: { back } });
+  };
   const switchMode = (next) => {
     if (next === 'play' && !inScene) navigate(`${root}/play/creature/${kind}/${ref}`, { replace: true });
-    if (next !== 'play') navigate(buildPath(), { replace: !inScene });
+    if (next !== 'play') navigate(buildPath(), { replace: !inScene, ...(inScene ? { state: { back: pathname } } : {}) });
   };
-  const back = inScene ? `${root}/play/scene/${sid}` : root;
+  const back = inScene ? `${root}/play/scene/${sid}` : state0?.back ?? root;
 
   const state = doc.state;
   const combat = inScene && state?.combat.on;
+  const shownMember = group ? memberNow ?? group.members[memberAt] : null;
+  const items = [
+    ...(block ? [{ label: 'Full stat block', onClick: () => showStatBlock(block) }] : []),
+    ...(inScene && group?.kind === 'monster' && group.members.length > 1 ? [{ label: `Make ${memberLabel(group, shownMember)} different`, sub: 'A sheet of its own', onClick: different }] : []),
+    ...(!inScene && base ? [{ label: 'Save as a new creature', sub: 'For any campaign', onClick: keepCopy }] : []),
+    ...(own && !inScene ? [{ label: 'Delete this creature', danger: true, onClick: dropOwn }] : []),
+  ];
   const sheet = group?.stats && state ? (
     <CreatureSheet
       key={unitId}
@@ -246,6 +311,7 @@ export default function Creature() {
       play={doc}
       actions={actions}
       identity={identity}
+      onMember={setMemberNow}
     />
   ) : null;
 
@@ -256,7 +322,7 @@ export default function Creature() {
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
         </div>
-        <AppMenu subject={group?.name ?? ''} items={block ? [{ label: 'Full stat block', onClick: () => showStatBlock(block) }] : []} />
+        <AppMenu subject={group?.name ?? ''} items={items} />
       </header>
 
       {waiting && <PageLoading wait={wait} shape="sheet" top={false} portrait={false} stats={play} cards={play ? 1 : 0} tiles={play ? 4 : 0} side={play && wide} label="Loading the creature…" />}
@@ -299,19 +365,23 @@ export default function Creature() {
       />
 
       {!waiting && raw && !play && (
-        <>
-          <IdentityBlock
-            {...identity}
-            sub={kind === 'npc' ? (npc?.block ? 'Custom stat block' : `${raw.name} · ${raw.source}`) : raw.source}
-          />
-          <TabBar items={BUILD_TABS.map((t) => ({ id: t, label: t }))} active={buildTab} onChange={openTab} ariaLabel="Creature sections" stick dock className={styles.tabBar} />
-          <div ref={tabsRef}>
-            <div key={buildTab} className={`${styles.panel} ${tabSlide}`}>
-              {buildTab === 'Edit' && <CreatureEditor raw={base} patch={patch} onChange={savePatch} />}
-              {buildTab === 'Stat block' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
-            </div>
-          </div>
-        </>
+        <CreatureBuild
+          raw={base}
+          patch={patch}
+          onChange={changePatch}
+          identity={identity}
+          sub={kind === 'npc' ? (npc?.block ? 'A stat block of your own' : `From ${base.name} (${sourceLabel(raw.source)})`) : own ? `One of your creatures${own.base ? `, from ${own.base.name} (${own.base.source})` : ''}. Changes apply in every campaign.` : ''}
+          notes={notes ?? ''}
+          onNotes={(text) => subject.change({ notes: text })}
+          spellsDb={db}
+          bestiary={bestiary.list}
+          tools={(
+            <>
+              <Button size="sm" icon onClick={stepBack} disabled={!trail.past.length} aria-label="Undo"><Icon name="undo" /></Button>
+              <Button size="sm" icon onClick={stepOn} disabled={!trail.next.length} aria-label="Redo"><Icon name="redo" /></Button>
+            </>
+          )}
+        />
       )}
       <SceneOverlays actions={actions} sceneId={sid} />
     </div>

@@ -27,7 +27,7 @@
 //     applySceneOp(state, op), applySceneEvent(state, event): o redutor puro.
 //     createSceneDoc(sceneId), normalizeSceneDoc(raw, sceneId), currentSceneState(doc).
 //   Leitura
-//     sceneGroups(scene, adventure, npcs): os grupos do elenco, na ordem do elenco.
+//     sceneGroups(scene, adventure, npcs): os grupos do elenco, na ordem do elenco. numbersFor(count, gone): os números dos membros.
 //     memberOf(state, id), memberView(state, id, max): o membro e o PV atual.
 //     defensesOf(stats): as defesas do bloco como listas de tipos (o formato do playHealth).
 //     initiativeOrder(state, groups): as unidades com iniciativa, da maior para a menor (o grupo, ou um membro
@@ -725,10 +725,17 @@ export function sceneGroups(scene, adventure, npcs = []) {
       const id = `m:${p.ref.name}|${p.ref.source}`;
       const count = Math.max(1, num(p.count) || 1);
       const kept = adventure?.monsters?.find((m) => m.name === p.ref.name && m.source === p.ref.source);
-      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, notes: kept?.notes ?? '', img: kept?.img ?? null, hideArt: !!kept?.hideArt, attitude: entryAttitude(p), talk: talkOf(p), members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
+      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, notes: kept?.notes ?? '', img: kept?.img ?? null, hideArt: !!kept?.hideArt, attitude: entryAttitude(p), talk: talkOf(p), members: numbersFor(count, p.gone).map((n) => `${id}#${n}`) });
     }
   }
   return groups;
+}
+
+/** Os números dos membros de um grupo: os primeiros `count` que não saíram dele (`gone`, DDL-0472). */
+function numbersFor(count, gone = []) {
+  const out = [];
+  for (let n = 1; out.length < count; n += 1) if (!gone.includes(n)) out.push(n);
+  return out;
 }
 
 /** O PV de um membro: atual, máximo e temporário, e se caiu. */
@@ -786,7 +793,7 @@ function memberName(groups, member) {
 /** O nome de um membro ("Ogre 2"; o do grupo quando ele está sozinho). */
 export function memberLabel(group, member) {
   const all = group.all ?? group.members ?? [];
-  return all.length > 1 ? `${group.name} ${all.indexOf(member) + 1}` : group.name;
+  return all.length > 1 ? `${group.name} ${String(member).match(/#(\d+)$/)?.[1] ?? all.indexOf(member) + 1}` : group.name;
 }
 
 /** O membro de um grupo cuja vez é agora (null para o jogador): o gravado, senão o primeiro de pé. */

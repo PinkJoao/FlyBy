@@ -27,7 +27,7 @@ import useBestiary from './useBestiary';
 import { creatureArt, pickCreature } from '../selector/entities/creature';
 import { creatureStats } from '../engine/creature';
 import { creatureXp } from '../engine/encounterXp';
-import { defensesOf, sceneGroups } from '../engine/sceneState';
+import { defensesOf, memberLabel, sceneGroups } from '../engine/sceneState';
 import { applyCreaturePatch, patchFor } from '../engine/creaturePatch';
 
 /** Um grupo com o bloco lido. */
@@ -35,6 +35,7 @@ export function groupOf(base, raw) {
   const stats = raw ? creatureStats(raw) : null;
   return {
     ...base,
+    ...(raw?.own ? { name: raw.name, notes: base.notes || raw.own.notes } : {}),
     art: creatureArt(raw, base.img),
     raw,
     stats,
@@ -50,7 +51,7 @@ export function groupOf(base, raw) {
 export function castOf(groups, loading = false) {
   const byId = new Map(groups.map((g) => [g.id, g]));
   const bonus = Object.fromEntries(groups.filter((g) => g.stats).map((g) => [g.id, g.bonus]));
-  const memberName = (group, member) => (group.members.length > 1 ? `${group.name} ${group.members.indexOf(member) + 1}` : group.name);
+  const memberName = memberLabel;
   return {
     loading,
     groups,

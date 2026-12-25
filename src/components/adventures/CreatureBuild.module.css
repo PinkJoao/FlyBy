@@ -1,0 +1,68 @@
+/* =============================================================================
+ * CreatureBuild.module.css: a ficha de uma criatura em Build
+ * =============================================================================
+ * CLASSES
+ *   .sheet, .block, .title: a coluna, o quadro das notas e o título dele. .tools: as linhas de botões.
+ *   .kind: o tamanho e o tipo, que abrem a janela deles. .spells: as magias de um grupo em texto. .notes, .muted: as notas e o apoio.
+ * -------------------------------------------------------------------------- */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tools:empty {
+  display: none;
+}
+
+.kind {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text-muted);
+  text-align: left;
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.spells {
+  padding: 9px 12px;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-field);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.notes {
+  composes: input textarea from '../builder/BiographyTab.module.css';
+}

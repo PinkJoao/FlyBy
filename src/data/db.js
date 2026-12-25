@@ -55,4 +55,8 @@ db.version(4).stores({
   campaigns: 'id, updatedAt',
 });
 
+db.version(5).stores({
+  creatures: 'id',
+});
+
 export default db;

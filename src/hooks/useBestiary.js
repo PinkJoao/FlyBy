@@ -14,9 +14,11 @@
 //     bestiário já nasce com a lista, sem espera. Trocar a fonte descarta a anterior.
 // -----------------------------------------------------------------------------
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useData } from '../data/dataContext';
 import { creaturesFor, creaturesNow } from '../data/creatures';
+import useCreatureStore from '../store/creatureStore';
+import { withOwn } from '../schema/ownCreature';
 
 /** O bestiário da fonte ativa: { list, loading, error, load }. */
 export default function useBestiary(needed) {
@@ -45,6 +47,13 @@ export default function useBestiary(needed) {
     if (needed && got.key !== key) load();
   }, [needed, key, got.key, load]);
 
+  const own = useCreatureStore((s) => s.items);
+  const ready = useCreatureStore((s) => s.loaded);
+  useEffect(() => {
+    if (needed && !ready) useCreatureStore.getState().load();
+  }, [needed, ready]);
+
   const current = got.key === key ? got : { list: null, error: null };
-  return { list: current.list ?? [], loading: !!needed && !current.list && !current.error, error: current.error, load };
+  const list = useMemo(() => withOwn(current.list, own), [current.list, own]);
+  return { list, loading: !!needed && ((!current.list && !current.error) || !ready), error: current.error, load };
 }

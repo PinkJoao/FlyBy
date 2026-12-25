@@ -5,9 +5,9 @@
  *   .head, .title, .name, .nameField, .source, .sub, .aside: a imagem, o nome (texto ou campo), a fonte, a linha do bloco e os botões.
  *   .strip, .cell, .value, .toned, .label, .note, .bar: a faixa dos números; `.toned` é o que um efeito mudou.
  *   .abilities, .ability, .half, .save, .prof: os seis atributos, cada um com duas metades que rolam; `.prof` é a proficiência.
- *   .skills, .skill: as perícias. .facts, .factGrid, .fact: o resto do bloco, em frase ou, em Build, em botões.
- *   .edit: em Build, o tracejado do que o toque muda.
- *   .line, .lineHead, .lineName, .nameTap, .lineActs, .gone, .dim: uma ação, um traço ou uma magia; `.gone` e `.dim` a que saiu.
+ *   .skills, .skill: as perícias. .facts, .factGrid, .fact: o resto do bloco, em frase ou, em Build, em linhas que abrem a janela delas.
+ *   .touched: o atributo que o mestre mudou. .edit: em Build, o tracejado do que o toque muda.
+ *   .line, .lineHead, .lineName, .nameTap, .lineActs, .beside (em Build, ao lado do nome também no celular), .gone, .dim: uma ação, um traço ou uma magia; `.gone` e `.dim` a que saiu.
  *   .text, .clamp, .full, .more: o texto em três linhas e o "More".
  *   .sectionHead, .add: o título de um quadro, que quebra a linha e não é botão, e o "Add" dele.
  *
@@ -141,8 +141,7 @@ button.ability:hover,
 
 .note {
   font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--accent);
+  color: var(--text-muted);
 }
 
 .bar {
@@ -247,26 +246,34 @@ button.ability .half + .half {
 }
 
 .factGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 6px;
+  composes: card from '../common/Card.module.css';
+  overflow: hidden;
 }
 
 .fact {
-  composes: card from '../common/Card.module.css';
   appearance: none;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 8px;
+  width: 100%;
   min-height: 40px;
   padding: 9px 12px;
-  border-radius: var(--radius-field);
+  border: none;
+  background: none;
   font: inherit;
   font-size: var(--fs-meta);
   text-align: left;
   color: var(--text);
   cursor: pointer;
+}
+
+.fact + .fact {
+  border-top: 1px solid var(--border);
+}
+
+.touched {
+  border-color: var(--accent);
 }
 
 .edit .value,
@@ -378,11 +385,14 @@ button.ability .half + .half {
 }
 
 @media (max-width: 760px) {
-  .lineActs {
+  .lineActs:not(.beside) {
     order: 2;
     flex: 1 1 100%;
   }
   .cell:first-child .value {
     font-size: 19px;
+  }
+  .lineHead:has(+ .beside) {
+    flex-basis: 0;
   }
 }

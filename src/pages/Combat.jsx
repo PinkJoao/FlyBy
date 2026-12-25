@@ -76,7 +76,7 @@
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import Button from '../components/common/Button';
 import Chip from '../components/common/Chip';
@@ -88,6 +88,7 @@ import { showImageViewer } from '../store/imageViewerStore';
 import AppMenu from '../components/common/AppMenu';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import CombatSection from '../components/adventures/CombatSection';
+import { makeDifferent } from '../components/adventures/ownCreatures';
 import EconomyButtons from '../components/adventures/EconomyButtons';
 import { usedOf } from '../components/adventures/economyOf';
 import InitiativeList from '../components/adventures/InitiativeList';
@@ -96,7 +97,7 @@ import SceneLog from '../components/adventures/SceneLog';
 import SceneOverlays from '../components/adventures/SceneOverlays';
 import { CombatBar, TurnDock } from '../components/play/CombatControls';
 import { getScene, listNpcs } from '../data/adventureRepo';
-import { concentrationEvent, eventAbout, eventActors, memberOf, memberView, orderPlaces, slotName, turnEconomy } from '../engine/sceneState';
+import { concentrationEvent, eventAbout, eventActors, memberLabel, memberOf, memberView, orderPlaces, slotName, turnEconomy } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import useHostScene from '../hooks/useHostScene';
@@ -181,6 +182,7 @@ function SwipeCenter({ onPrev, onNext, can, children, ...props }) {
 
 export default function Combat() {
   const { id, sid } = useParams();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const experimental = useSettingsStore((s) => s.experimental);
   const setDmMode = useSettingsStore((s) => s.setDmMode);
@@ -294,7 +296,16 @@ export default function Combat() {
   const used = focusActor ? usedOf(economy, state, focusActor) : null;
   const turnActor = !turnUnit ? null : turnUnit.kind === 'player' ? turnUnit.id : actions.turnMember;
   const acted = !!(turnActor && usedOf(economy, state, turnActor)?.action);
-  const appMenu = <AppMenu subject={unit ? slotName(place) : ''} items={group?.raw ? [{ label: 'Full stat block', onClick: () => showStatBlock(group.raw) }] : []} />;
+  const shownMember = member ?? unit?.members[0];
+  const different = async () => {
+    const ref = await makeDifferent({ adventure, sceneId: sid, group, member: shownMember, state });
+    navigate(`/adventure/${id}/creature/monster/${encodeURIComponent(`${ref.name}|${ref.source}`)}`, { state: { back: pathname } });
+  };
+  const sheetItems = group?.raw ? [
+    { label: 'Full stat block', onClick: () => showStatBlock(group.raw) },
+    ...(group.kind === 'monster' && group.members.length > 1 ? [{ label: `Make ${memberLabel(group, shownMember)} different`, sub: 'A sheet of its own', onClick: different }] : []),
+  ] : [];
+  const appMenu = <AppMenu subject={unit ? slotName(place) : ''} items={sheetItems} />;
   const menu = phone ? null : appMenu;
   const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
     : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} used={used} menu={menu} />

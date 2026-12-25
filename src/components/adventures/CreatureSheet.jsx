@@ -13,7 +13,7 @@
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ group, play, actions, identity, initialMember, layout, used, menu }): a ficha; `identity.onImage` é o toque na
+//   CreatureSheet({ group, play, actions, identity, initialMember, layout, used, menu, onMember }): a ficha; `identity.onImage` é o toque na
 //     imagem; `layout` "turn" é a ficha do centro da página de combate (DDL-0388, DDL-0407). Por dentro: target, roll, changeHp,
 //     recordHurt, recordHeal, mark, setExhaustion,
 //     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf, move(dash);
@@ -115,7 +115,7 @@ import { conditionId, featureModifier, sourceModifier, spellEffectChoice } from 
 import { roundsOf, withRounds } from '../../engine/playCombat';
 import {
   castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective,
-  memberMoveLeft, memberPlayState, memberView, rechargeEvent, spendEvent,
+  memberLabel, memberMoveLeft, memberPlayState, memberView, rechargeEvent, spendEvent,
   sideOf,
 } from '../../engine/sceneState';
 import { ask } from '../common/dialog';
@@ -231,9 +231,9 @@ function TraitRow({ trait, source, used, onUse }) {
 
 /**
  * A ficha de play mode de uma criatura (ou de um grupo delas).
- * @param {{ group: object, play: object, actions: object, identity?: object, initialMember?: number, layout?: 'page'|'turn', used?: object|null, menu?: any }} props
+ * @param {{ group: object, play: object, actions: object, identity?: object, initialMember?: number, layout?: 'page'|'turn', used?: object|null, menu?: any, onMember?: (member: string) => void }} props
  */
-export default function CreatureSheet({ group, play, actions, identity = {}, initialMember = 0, layout = 'page', used = null, menu = null }) {
+export default function CreatureSheet({ group, play, actions, identity = {}, initialMember = 0, layout = 'page', used = null, menu = null, onMember = null }) {
   const turnLayout = layout === 'turn';
   const phone = useMediaQuery(PHONE_QUERY);
   const { db } = useData();
@@ -255,7 +255,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
   const state = play.state;
   const v = memberView(state, member, group.max);
   const many = group.members.length > 1;
-  const who = many ? `${group.name} ${memberIdx + 1}` : group.name;
+  const who = memberLabel(group, member);
   const plan = multiattackPlan(stats);
 
   const xp = creatureXp(raw);
@@ -436,8 +436,8 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
       {group.members.map((m, i) => {
         const mv = memberView(state, m, group.max);
         return (
-          <Chip key={m} active={i === memberIdx} struck={mv.down} onClick={() => setMemberIdx(i)}>
-            {i + 1} · {mv.down ? 'down' : `${mv.current}/${mv.max}`}
+          <Chip key={m} active={i === memberIdx} struck={mv.down} onClick={() => { setMemberIdx(i); onMember?.(m); }}>
+            {String(m).match(/#(\d+)$/)?.[1] ?? i + 1} · {mv.down ? 'down' : `${mv.current}/${mv.max}`}
           </Chip>
         );
       })}

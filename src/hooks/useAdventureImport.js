@@ -22,6 +22,7 @@ import { useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ask, problem } from '../components/common/dialog';
 import { withWaiting } from '../components/common/waiting';
+import useCreatureStore from '../store/creatureStore';
 import { adventureHasHistory, exportAdventure, exportCampaign, importAdventure, importCampaign } from '../data/adventureRepo';
 import { fileKindOf, importProblem } from '../problems';
 import useAdventureStore from '../store/adventureStore';
@@ -101,7 +102,7 @@ export default function useAdventureImport(campaignId = null) {
         if (to == null) return;
         const made = await withWaiting(`Importing ${whole ? 'campaign' : 'adventure'}`, async () => {
           const copy = whole ? await importCampaign(raw) : await importAdventure(raw, to);
-          await load();
+          await Promise.all([load(), useCreatureStore.getState().load()]);
           return copy;
         });
         navigate(`/${whole ? 'campaign' : 'adventure'}/${made.id}`);

@@ -14,7 +14,7 @@
 //   SkillRow({ skills, onSkill, onEdit }): as perícias que rolam, `{ code, label, bonus }`.
 //   FactLine({ facts, onEdit }): defesas, sentidos, idiomas e o resto do bloco numa frase, em pares [rótulo, texto, chave].
 //   LineRow({ name, tags, entries, pips, acts, onName, mark, removed, onEdit }): uma ação, um traço ou uma magia: o nome, os botões e o texto.
-//   LineSection({ title, aside, children, onAdd, addLabel }): o quadro de um custo, com as linhas dentro.
+//   LineSection({ title, aside, children, onAdd, addLabel, addText }): o quadro de um custo, com as linhas dentro.
 //   ClampText({ entries, lines }): o texto em três linhas, e "More" quando ele passa disso.
 //   Mark({ kind }): "changed" ou "new", ao lado do que o mestre mudou.
 //
@@ -30,6 +30,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ABILITY_FULL } from '../builder/labels';
 import { formatBonus } from '../../engine/math';
 import Button from '../common/Button';
+import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
 import SourceTag from '../common/SourceTag';
 import Tag from '../common/Tag';
@@ -86,10 +87,9 @@ export function AbilityRow({ abilities, onCheck, onSave, onEdit = null }) {
         const save = <span className={a.saveProf ? `${styles.save} ${styles.prof}` : styles.save}>save {formatBonus(a.save)}</span>;
         if (onEdit) {
           return (
-            <button key={a.ability} type="button" className={styles.ability} data-press onClick={() => onEdit(a.ability)} aria-label={`Change ${name}: ${a.score}`}>
+            <button key={a.ability} type="button" className={a.mark ? `${styles.ability} ${styles.touched}` : styles.ability} data-press onClick={() => onEdit(a.ability)} title={a.mark ? 'Changed from the original' : undefined} aria-label={`Change ${name}: ${a.score}${a.mark ? ', changed' : ''}`}>
               <span className={styles.half}>{label}<span className={styles.value}>{formatBonus(a.mod)}</span></span>
               <span className={styles.half}>{save}</span>
-              <Mark kind={a.mark} />
             </button>
           );
         }
@@ -119,23 +119,33 @@ export function SkillRow({ skills, onSkill, onEdit = null }) {
   );
 }
 
+const ADD_FACT = { speed: 'Fly, swim, climb', resist: 'Resistance', immune: 'Immunity', vulnerable: 'Vulnerability', senses: 'Sense', languages: 'Language' };
 /** O resto do bloco numa frase. */
 export function FactLine({ facts, onEdit = null }) {
-  const list = facts.filter(([, text]) => text || onEdit);
-  if (!list.length) return null;
+  const list = facts.filter(([, text]) => text);
   if (onEdit) {
     return (
-      <div className={`${styles.factGrid} ${styles.edit}`}>
-        {list.map(([label, text, key, mark]) => (
-          <button key={key} type="button" className={styles.fact} data-press onClick={() => onEdit(key)} aria-label={`Change ${label}`}>
-            <strong>{label}</strong>
-            <span>{text || 'None'}</span>
-            <Mark kind={mark} />
-          </button>
-        ))}
-      </div>
+      <>
+        {list.length > 0 && (
+          <div className={`${styles.factGrid} ${styles.edit}`}>
+            {list.map(([label, text, key, mark]) => (
+              <button key={key} type="button" className={styles.fact} data-press onClick={() => onEdit(key)} aria-label={`Change ${label}`}>
+                <strong>{label}</strong>
+                <span>{text}</span>
+                <Mark kind={mark} />
+              </button>
+            ))}
+          </div>
+        )}
+        {list.length < facts.length && (
+          <div className={styles.skills}>
+            {facts.filter(([, text]) => !text).map(([, , key]) => <Chip key={key} add onClick={() => onEdit(key)}>{ADD_FACT[key]}</Chip>)}
+          </div>
+        )}
+      </>
     );
   }
+  if (!list.length) return null;
   return <p className={styles.facts}>{list.map(([label, text], i) => <span key={label}>{i > 0 && ' '}<strong>{label}</strong> {text}.</span>)}</p>;
 }
 
@@ -175,7 +185,7 @@ export function LineRow({ name, tags = null, entries = null, pips = null, acts =
         <Mark kind={mark} />
       </div>
       {(pips || acts.length > 0 || onEdit) && (
-        <div className={styles.lineActs}>
+        <div className={onEdit ? `${styles.lineActs} ${styles.beside}` : styles.lineActs}>
           {pips}
           {acts.map((b) => (
             <Button key={b.key} size="sm" variant={b.danger ? 'danger' : b.primary ? 'primary' : 'default'} onClick={b.run} disabled={b.disabled} title={b.title}>{b.label}</Button>
@@ -189,13 +199,13 @@ export function LineRow({ name, tags = null, entries = null, pips = null, acts =
 }
 
 /** O quadro de um custo. */
-export function LineSection({ title, aside = null, children, onAdd = null, addLabel = 'Add' }) {
+export function LineSection({ title, aside = null, children, onAdd = null, addLabel = 'Add', addText = 'Add' }) {
   return (
     <section className={rows.panel}>
       <div className={`${rows.panelHead} ${styles.sectionHead}`}>
         <span className={rows.panelTitle}>{title}</span>
         {aside}
-        {onAdd && <Button size="xs" className={styles.add} onClick={onAdd} aria-label={addLabel}>Add</Button>}
+        {onAdd && <Button size="xs" className={styles.add} onClick={onAdd} aria-label={addLabel}>{addText}</Button>}
       </div>
       <ul className={rows.list}>{children}</ul>
     </section>

@@ -12,7 +12,7 @@
 //   crValue(cr): o nível de desafio como número (1/4 vira 0.25), ou null.
 //   crText(cr): o nível de desafio como texto ("1/4").
 //   typeOf(m): o tipo da criatura com a primeira maiúscula ("Beast").
-//   sizeOf(m): os tamanhos por extenso ("Medium").
+//   sizeOf(m), alignmentText(m): os tamanhos e a tendência por extenso ("Medium", "Neutral Evil").
 //   acText(m), hpText(m), speedText(m): os números da prévia.
 //   cap(s): a primeira letra maiúscula.
 //   feet(v): o número de um deslocamento.
@@ -47,6 +47,7 @@ import { latestOnly } from '../reprints';
 import { resolveCopies } from '../copy';
 import { sourceName } from '../../engine/sourceNames';
 import { imgUrl } from '../../components/common/media';
+import { isOwn, sourceLabel } from '../../schema/ownCreature';
 import { ICONS } from '../../components/common/iconsData';
 
 const SIZE = { T: 'Tiny', S: 'Small', M: 'Medium', L: 'Large', H: 'Huge', G: 'Gargantuan' };
@@ -71,7 +72,7 @@ export function tokenPath(m) {
 /** A imagem pequena de uma criatura: a do mestre, o token dos dados, ou só o ícone do tipo. */
 export function creatureArt(m, img = null) {
   const path = tokenPath(m);
-  return { src: img ?? (path ? imgUrl({ type: 'internal', path: encodeURI(path) }) : m?.tokenHref?.url ?? null), icon: creatureIcon(m) };
+  return { src: img ?? m?.own?.img ?? (path ? imgUrl({ type: 'internal', path: encodeURI(path) }) : m?.tokenHref?.url ?? null), icon: creatureIcon(m) };
 }
 
 /** O nível de desafio como número (1/4 vira 0.25), ou null. */
@@ -89,6 +90,14 @@ export function crValue(cr) {
 /** O nível de desafio como texto ("1/4"). */
 export function crText(cr) {
   return String(typeof cr === 'object' && cr ? cr.cr : cr ?? '');
+}
+
+const ALIGN = { L: 'Lawful', N: 'Neutral', C: 'Chaotic', G: 'Good', E: 'Evil', U: 'Unaligned', A: 'Any Alignment' };
+/** A tendência por extenso ("Neutral Evil"), ou o texto que o mestre pôs. */
+export function alignmentText(m) {
+  const a = m?.alignment;
+  if (typeof a === 'string') return a;
+  return (a ?? []).map((x) => ALIGN[x]).filter(Boolean).join(' ');
 }
 
 /** O tipo com a primeira maiúscula ("Beast"). */
@@ -171,7 +180,7 @@ export function statBlockEntries(m, { vitals = false } = {}) {
     return v == null ? '-' : `${v} (${signed(Math.floor((v - 10) / 2))})`;
   });
   const lines = [
-    [`${sizeOf(m).join(' or ')} ${typeOf(m)}`.trim(), ''],
+    [[`${sizeOf(m).join(' or ')} ${typeOf(m)}`.trim(), alignmentText(m)].filter(Boolean).join(', '), ''],
     ...(vitals ? [
       ['Armor Class', (m.ac ?? []).map(acOf).filter(Boolean).join(', ')],
       ['Hit Points', m.hp?.special ?? (m.hp?.average != null ? `${m.hp.average}${m.hp.formula ? ` (${m.hp.formula})` : ''}` : '')],
@@ -203,6 +212,7 @@ export function statBlockEntries(m, { vitals = false } = {}) {
 
 /** A criatura de uma menção (nome e fonte; sem a fonte, a mais nova de mesmo nome), ou null. */
 export function pickCreature(list, name, source) {
+  if (isOwn(source)) return (list ?? []).find((m) => m.source === source) ?? null;
   const n = String(name ?? '').trim().toLowerCase();
   const same = (list ?? []).filter((m) => String(m.name ?? '').toLowerCase() === n);
   if (!same.length) return null;
@@ -248,7 +258,7 @@ const creatureEntity = {
       cr: [crText(m.cr)].filter(Boolean),
       size: sizeOf(m),
       environment: (m.environment ?? []).map(cap),
-      source: [m.source].filter(Boolean),
+      source: [sourceLabel(m.source)].filter(Boolean),
     },
   }),
   filters: [

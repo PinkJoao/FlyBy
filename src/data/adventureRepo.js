@@ -11,13 +11,14 @@
 //   listAdventures(): todas, a mexida por último primeiro, migradas, com o grupo da campanha.
 //   getAdventure(id), saveAdventure(adventure): ler e gravar; gravar carimba updatedAt e deixa o grupo de fora.
 //   removeAdventure(id): apaga a aventura com os NPCs, as cenas e o estado de jogo delas. dropAdventure(id): por dentro, numa transação aberta. stored(adventure): a linha, sem o grupo.
-//   listNpcs(adventureId), saveNpc(npc), removeNpc(id): os NPCs que as cenas de uma aventura usam: os dela e os da campanha.
+//   listNpcs(adventureId), saveNpc(npc), patchNpc(id, patch), removeNpc(id): os NPCs que as cenas de uma aventura usam: os dela e os da campanha.
 //   listCampaignNpcs(campaignId): só os da campanha.
 //   getScene(id): uma cena, migrada, ou null.
 //   exportAdventure(id, { history }): o arquivo da aventura (com as cenas, os NPCs que elas usam e, com `history`, o histórico das
 //     cenas, DDL-0380), ou null; adventureHasHistory(id), scenePlays(id): se há e qual é o histórico guardado.
 //   importAdventure(file, campaignId): grava a cópia de um arquivo de aventura, nesta campanha ou numa nova, e devolve a aventura.
 //   exportCampaign(id, { history }), importCampaign(file): o mesmo, da campanha inteira. putParts(parts): por dentro, grava as peças.
+//   usedCreatures(parts), putCreatures(file): as criaturas do mestre que vão no arquivo, e as que chegam nele (DDL-0472).
 //   moveAdventure(id, toId): passa a aventura para outra campanha (schema/dmFiles.movedAdventure); a de onde ela saiu some se ficou vazia.
 //   campaignScenes(adventureId): as cenas de todas as aventuras da campanha desta.
 //   listScenes(adventureId), saveScene(scene), removeScene(id): as cenas de uma
@@ -29,6 +30,7 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Tudo numa transação só: uma falha no meio não deixa cena sem aventura.
+//   - A criatura do mestre chega com o id dela; a que o aparelho já tem fica como está, porque ele pode tê-la mudado depois.
 //   - A cópia das aventuras de antes das campanhas (`kv`, BEFORE) sai na primeira abertura seguinte em que toda aventura tem a campanha dela.
 //   - A última aventura que sai de uma campanha leva tudo dela (o mundo, as imagens, os NPCs, os jogadores): por isso a campanha some.
 // -----------------------------------------------------------------------------
@@ -36,11 +38,12 @@
 import db from './db';
 import { migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
 import { createCampaign, migrateCampaign, splitAdventure } from '../schema/campaign';
-import { adventureFile, campaignFile, copyAdventureFile, copyCampaignFile, movedAdventure, npcsInScenes } from '../schema/dmFiles';
+import { adventureFile, campaignFile, copyAdventureFile, copyCampaignFile, creaturesOf, movedAdventure, npcsInScenes } from '../schema/dmFiles';
+import { ownIdsIn } from '../schema/ownCreature';
 import { normalizeSceneDoc, playedOf } from '../engine/sceneState';
 
 const BEFORE = 'before-campaigns';
-const ALL = [db.campaigns, db.adventures, db.npcs, db.scenes, db.scenePlay];
+const ALL = [db.campaigns, db.adventures, db.npcs, db.scenes, db.scenePlay, db.creatures];
 
 /** Dá uma campanha a cada aventura que não tem. */
 export async function settleCampaigns() {
@@ -151,6 +154,11 @@ export async function saveNpc(npc) {
   return clean;
 }
 
+/** Grava só o patch de um NPC, sem tocar no nome, na imagem e nas notas. */
+export async function patchNpc(id, patch) {
+  await db.npcs.update(id, { patch });
+}
+
 /** Apaga um NPC. */
 export async function removeNpc(id) {
   await db.npcs.delete(id);
@@ -241,7 +249,19 @@ export async function exportAdventure(id, { history = true } = {}) {
   const scenes = await listScenes(id);
   const used = npcsInScenes(scenes);
   const npcs = (await listNpcs(id)).filter((n) => n.adventureId === id || used.has(n.id));
-  return adventureFile(adventure, scenes, npcs, history ? await scenePlays(id) : []);
+  return adventureFile(adventure, scenes, npcs, history ? await scenePlays(id) : [], await usedCreatures([adventure.monsters, scenes, npcs]));
+}
+
+/** As criaturas do mestre citadas nestas peças. */
+async function usedCreatures(parts) {
+  return (await db.creatures.bulkGet(ownIdsIn(parts))).filter(Boolean);
+}
+
+/** Grava as criaturas de um arquivo que este aparelho ainda não tem, dentro de uma transação. */
+async function putCreatures(file) {
+  const list = creaturesOf(file);
+  const have = await db.creatures.bulkGet(list.map((c) => c.id));
+  await db.creatures.bulkPut(list.filter((_, i) => !have[i]));
 }
 
 /** O arquivo de uma campanha inteira, ou null. */
@@ -253,7 +273,8 @@ export async function exportCampaign(id, { history = true } = {}) {
     const file = await exportAdventure(a.id, { history });
     files.push({ ...file, npcs: file.npcs.filter((n) => n.adventureId === a.id) });
   }
-  return campaignFile(campaign, await listCampaignNpcs(id), files);
+  const npcs = await listCampaignNpcs(id);
+  return campaignFile(campaign, npcs, files, await usedCreatures(npcs));
 }
 
 /** Grava as peças de uma aventura, dentro de uma transação. */
@@ -270,6 +291,7 @@ export async function importAdventure(file, campaignId = null) {
   await db.transaction('rw', ALL, async () => {
     await db.campaigns.put(parts.campaign);
     await putParts(parts);
+    await putCreatures(file);
   });
   return parts.adventure;
 }
@@ -281,6 +303,7 @@ export async function importCampaign(file) {
     await db.campaigns.put(campaign);
     await db.npcs.bulkPut(npcs);
     for (const part of parts) await putParts(part);
+    await putCreatures(file);
   });
   return campaign;
 }

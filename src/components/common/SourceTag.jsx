@@ -11,6 +11,7 @@
 // -----------------------------------------------------------------------------
 
 import { sourceName } from '../../engine/sourceNames';
+import { isOwn } from '../../schema/ownCreature';
 import { showSourcePopup } from './sourcePopup';
 import styles from './SourceTag.module.css';
 
@@ -22,6 +23,7 @@ import styles from './SourceTag.module.css';
  */
 export default function SourceTag({ source, className }) {
   if (!source) return null;
+  if (isOwn(source)) return <span className={className ? `${styles.tag} ${className}` : styles.tag} title="One of your own creatures">Mine</span>;
   const full = sourceName(source);
   return (
     <button

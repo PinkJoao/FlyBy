@@ -13,7 +13,7 @@
 //   - `cr` ("1/2"), `save` { dex: 4 } e `skill` { perception: 5 } (a lista inteira; null tira todas), `resist`,
 //     `immune`, `vulnerable`, `conditionImmune`, `senses`, `languages` (listas inteiras; null = nenhuma) e
 //     `passive` (DDL-0377);
-//   - `type`, `size` (a letra), `legendaryActions` (quantas por rodada) e `spellcasting` (a conjuração inteira, creatureSpellEdit);
+//   - `type`, `size` (a letra), `alignment` (texto), `legendaryActions` (quantas por rodada) e `spellcasting` (a conjuração inteira, creatureSpellEdit);
 //   - `remove` [id], `duplicate` { id: quantas }: as linhas das seções;
 //   - `added` [{ key, field, name, entries }]: as linhas criadas no editor (DDL-0378), depois das do bloco;
 //   - `items` { id: { name, text, hit, damage, dc, recharge, perDay, ability } }: uma linha mudada (o nome, o texto inteiro, o
@@ -347,6 +347,7 @@ export function applyCreaturePatch(raw, patch) {
   }
   if (patch.type) out.type = String(patch.type);
   if (patch.size) out.size = [patch.size];
+  if (patch.alignment) out.alignment = String(patch.alignment);
   if (patch.legendaryActions != null) out.legendaryActions = Math.max(0, Math.trunc(patch.legendaryActions));
   if (patch.spellcasting !== undefined) out.spellcasting = patch.spellcasting ?? [];
   if (patch.passive != null) out.passive = Math.trunc(patch.passive);

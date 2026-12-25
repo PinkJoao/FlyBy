@@ -26,6 +26,7 @@
 //     seguinte já abre em Play.
 //   - Monsters mostra também os monstros das cenas ("In: <cena>"), que só saem tirando-os da cena.
 //   - Um NPC ou monstro com o bloco mudado (M5) diz "edited"; tirar um monstro mudado pede confirmação.
+//   - "+ Blank creature" (DDL-0472) faz o mesmo na aba Monsters, com uma criatura do mestre, que vale em toda campanha.
 //   - "+ Blank NPC" (DDL-0377) cria um NPC com o bloco de partida (blankNpcBlock) e abre o editor dele em Build.
 //   - As listas (cenas, jogadores, NPCs, monstros) mexem só o que mudou (useListMotion, DDL-0413): a cena que sobe ou desce
 //     desliza ao lugar novo, o item novo sobe esmaecendo.
@@ -54,6 +55,8 @@ import useListMotion from '../../hooks/useListMotion';
 import { useData } from '../../data/dataContext';
 import { listCampaignNpcs, listNpcs, listScenes, playedScenes, removeNpc, saveNpc, saveScene } from '../../data/adventureRepo';
 import { blankNpcBlock, createNpc, createScene } from '../../schema/adventure';
+import { isOwn, sourceLabel } from '../../schema/ownCreature';
+import { keepOwn } from './ownCreatures';
 import { isEmptyPatch } from '../../engine/creaturePatch';
 import useSettingsStore from '../../store/settingsStore';
 import roster from '../../pages/Home.module.css';
@@ -160,8 +163,11 @@ function useCreatures(needed) {
   const [wanted, setWanted] = useState(false);
   const bestiary = useBestiary(wanted || needed);
   const creatureDb = useMemo(() => ({ ...db, bestiary: { monster: bestiary.list ?? [] } }), [db, bestiary.list]);
-  const artOf = (ref, img = null) => creatureArt(ref ? pickCreature(bestiary.list, ref.name, ref.source) : null, img);
-  return { bestiary, creatureDb, artOf, want: () => setWanted(true) };
+  const find = (ref) => (ref ? pickCreature(bestiary.list, ref.name, ref.source) : null);
+  const artOf = (ref, img = null) => creatureArt(find(ref), img);
+  /** O nome de agora: a criatura do mestre pode ter mudado de nome depois de entrar na cena. */
+  const nameOf = (ref) => (isOwn(ref.source) ? find(ref)?.name : null) ?? ref.name;
+  return { bestiary, creatureDb, artOf, nameOf, want: () => setWanted(true) };
 }
 
 /** O card de uma criatura (NPC ou monstro). */
@@ -198,7 +204,7 @@ export function NpcsTab({ campaignId, adventureId = null }) {
   const [picking, setPicking] = useState(false);
   const listRef = useRef(null);
   useListMotion(listRef);
-  const { bestiary, creatureDb, artOf, want } = useCreatures(npcs?.length > 0);
+  const { bestiary, creatureDb, artOf, nameOf, want } = useCreatures(npcs?.length > 0);
   const root = adventureId ? `/adventure/${adventureId}` : `/campaign/${campaignId}`;
   const reload = useCallback(() => (adventureId ? listNpcs(adventureId) : listCampaignNpcs(campaignId)).then(setNpcs), [adventureId, campaignId]);
   const make = (opts) => ({ ...createNpc(adventureId ?? '', opts), campaignId: adventureId ? null : campaignId });
@@ -233,7 +239,7 @@ export function NpcsTab({ campaignId, adventureId = null }) {
     notify(`${n.name || 'The NPC'} is now in every adventure of the campaign`);
     reload();
   };
-  const blockOf = (n) => (n.creature ? `${n.creature.name} · ${n.creature.source}` : n.block ? 'Custom stat block' : 'No stat block');
+  const blockOf = (n) => (n.creature ? `${nameOf(n.creature)} · ${sourceLabel(n.creature.source)}` : n.block ? 'Custom stat block' : 'No stat block');
 
   return (
     <div className={styles.stack}>
@@ -295,15 +301,21 @@ export function MonstersTab({ adventure, saveNow }) {
   useEffect(() => {
     listScenes(adventure.id).then(setScenes);
   }, [adventure.id]);
-  const { bestiary, creatureDb, artOf, want } = useCreatures(adventure.monsters.length > 0 || scenes.some((sc) => sc.participants.some((p) => p.kind === 'monster')));
+  const { bestiary, creatureDb, artOf, nameOf, want } = useCreatures(adventure.monsters.length > 0 || scenes.some((sc) => sc.participants.some((p) => p.kind === 'monster')));
   const monsters = adventure.monsters;
   const openPage = (ref) => navigate(`/adventure/${adventure.id}${prefix}/creature/monster/${encodeURIComponent(`${ref.name}|${ref.source}`)}`);
   const keyOf = (m) => `${m.name}|${m.source}`;
   const chosen = new Set(monsters.map(keyOf));
   const remove = async (key) => {
     const m = monsters.find((x) => keyOf(x) === key);
-    if ((m?.patch || m?.img) && !(await confirm({ title: 'Remove monster', message: `Remove ${m.name}? Your changes to it go with it.`, confirmLabel: 'Remove', danger: true }))) return;
+    if ((m?.patch || m?.img) && !isOwn(m.source) && !(await confirm({ title: 'Remove monster', message: `Remove ${nameOf(m)}? Your changes to it go with it.`, confirmLabel: 'Remove', danger: true }))) return;
     saveNow({ monsters: monsters.filter((x) => keyOf(x) !== key) });
+  };
+  /** Uma criatura do mestre em branco: fica guardada no aparelho e abre em Build. */
+  const addBlank = async () => {
+    const ref = await keepOwn({ name: 'New creature', block: blankNpcBlock('New creature') });
+    await saveNow({ monsters: [...monsters, ref] });
+    navigate(`/adventure/${adventure.id}/creature/monster/${encodeURIComponent(keyOf(ref))}`);
   };
   const inScenes = new Map();
   for (const sc of scenes) {
@@ -326,19 +338,24 @@ export function MonstersTab({ adventure, saveNow }) {
             key={keyOf(m)}
             motionKey={keyOf(m)}
             art={artOf(m, m.img)}
-            name={m.name}
-            sub={`${m.source}${m.patch ? ' · edited' : ''}${where(keyOf(m))}`}
+            name={nameOf(m)}
+            sub={`${sourceLabel(m.source)}${m.patch ? ' · edited' : ''}${where(keyOf(m))}`}
             onOpen={() => openPage(m)}
             menu={[{ label: 'Remove', danger: true, onClick: () => remove(keyOf(m)) }]}
           />
         ))}
         {fromScenes.map(([k, v]) => (
-          <CreatureRow key={k} motionKey={k} art={artOf(v.ref)} name={v.ref.name} sub={`${v.ref.source}${where(k)}`} onOpen={() => openPage(v.ref)} />
+          <CreatureRow key={k} motionKey={k} art={artOf(v.ref)} name={nameOf(v.ref)} sub={`${sourceLabel(v.ref.source)}${where(k)}`} onOpen={() => openPage(v.ref)} />
         ))}
       </ul>
-      <Button onPage onClick={() => { want(); setPicking(true); }}>
-        <Icon name="plus" /> Monster
-      </Button>
+      <div className={styles.buttons}>
+        <Button onPage onClick={() => { want(); setPicking(true); }}>
+          <Icon name="plus" /> Monster
+        </Button>
+        <Button onPage onClick={addBlank} title="A plain stat block you fill in, kept with your creatures">
+          <Icon name="plus" /> Blank creature
+        </Button>
+      </div>
       {picking && (
         <SelectorPanel
           entity={creatureEntity}

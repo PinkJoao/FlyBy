@@ -56,6 +56,7 @@ import useBestiary from '../../hooks/useBestiary';
 import { useData } from '../../data/dataContext';
 import { budgetTable, creatureXp, difficulty, partyBudget } from '../../engine/encounterXp';
 import { applyCreaturePatch, patchFor } from '../../engine/creaturePatch';
+import { isOwn, sourceLabel } from '../../schema/ownCreature';
 import { TALK_FIELDS, attitudeOf, talkOf, withAttitude } from '../../schema/adventure';
 import Collapse from '../common/Collapse';
 import AttitudeSwitch from './AttitudeSwitch';
@@ -217,6 +218,7 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
     return base ? creatureXp(applyCreaturePatch(base, n.patch)) : 0;
   };
   /** O retrato de um participante. */
+  const nameNow = (ref) => (isOwn(ref.source) ? pickCreature(bestiary.list, ref.name, ref.source)?.name : null) ?? ref.name;
   const artOf = (ref, img) => creatureArt(ref ? pickCreature(bestiary.list, ref.name, ref.source) : null, img);
   const foe = (p) => attitudeOf(p) === 'hostile';
   const side = (p) => ({ friendly: 'ally', hostile: 'foe' })[attitudeOf(p)];
@@ -306,8 +308,8 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
               <div className={roster.cardMain}>
                 <Token art={artOf(p.ref, adventure.monsters.find((m) => keyOf(m) === keyOf(p.ref))?.img)} size={44} side={side(p)} />
                 <span className={roster.info}>
-                  <span className={roster.name}>{p.ref.name}{play ? ` x${p.count}` : ''}</span>
-                  <span className={`${roster.sub} ${roster.subPlain}`}>{xp == null ? p.ref.source : `${fmt(xp)} XP each · ${p.ref.source}`}{play && !foe(p) ? ` · ${attitudeOf(p)}` : ''}</span>
+                  <span className={roster.name}>{nameNow(p.ref)}{play ? ` x${p.count}` : ''}</span>
+                  <span className={`${roster.sub} ${roster.subPlain}`}>{xp == null ? sourceLabel(p.ref.source) : `${fmt(xp)} XP each · ${sourceLabel(p.ref.source)}`}{play && !foe(p) ? ` · ${attitudeOf(p)}` : ''}</span>
                   {!play && <AttitudeSwitch value={attitudeOf(p)} name={p.ref.name} onChange={(v) => setAttitude((q) => q === p, v)} />}
                   {!play && <TalkNotes entry={p} name={p.ref.name} onChange={(k, v) => setTalk(p, k, v)} />}
                 </span>

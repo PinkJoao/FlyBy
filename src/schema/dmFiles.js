@@ -7,10 +7,11 @@
 //
 // FUNÇÕES
 //   arr(v), now(): a coerção de lista e a data em ISO.
-//   adventureFile(adventure, scenes, npcs, plays): o arquivo da aventura, com o histórico das cenas se vier (DDL-0380).
+//   adventureFile(adventure, scenes, npcs, plays, creatures): o arquivo da aventura, com o histórico das cenas (DDL-0380) e as criaturas
+//     do mestre que ela usa (DDL-0472), se vierem. creaturesOf(file): as criaturas de um arquivo de aventura ou de campanha.
 //   copyAdventureFile(file, { campaign, npcIds }): a cópia que o import grava, com ids novos: { campaign, adventure, scenes, npcs, plays }.
 //     Com `campaign`, entra nela; sem, uma campanha nova com o nome da aventura. Erro se não for um arquivo de aventura do FlyBy.
-//   campaignFile(campaign, npcs, adventures), copyCampaignFile(file): o mesmo, da campanha; `adventures` são arquivos de aventura.
+//   campaignFile(campaign, npcs, adventures, creatures), copyCampaignFile(file): o mesmo, da campanha; `adventures` são arquivos de aventura.
 //     A cópia: { campaign, npcs, parts }, `parts` uma cópia por aventura.
 //   movedAdventure(opts): a aventura noutra campanha: { campaign, adventure, scenes, npcs, plays }, o que há a gravar.
 //   npcsInScenes(scenes): os ids dos NPCs que estas cenas usam.
@@ -29,6 +30,7 @@
 import { makeId } from './character';
 import { ADVENTURE_SCHEMA_VERSION, migrateAdventure, migrateNpc, migrateScene } from './adventure';
 import { createCampaign, joinParty, migrateCampaign, splitAdventure } from './campaign';
+import { migrateOwn } from './ownCreature';
 
 export const ADVENTURE_FILE = 'flyby-adventure';
 export const CAMPAIGN_FILE = 'flyby-campaign';
@@ -38,8 +40,8 @@ const now = () => new Date().toISOString();
 const NONE = new Map();
 
 /** O arquivo de uma aventura (as imagens já vão dentro, como texto). */
-export function adventureFile(adventure, scenes, npcs, plays = []) {
-  return { kind: ADVENTURE_FILE, version: 1, adventure, scenes, npcs, ...(plays.length ? { plays } : {}) };
+export function adventureFile(adventure, scenes, npcs, plays = [], creatures = []) {
+  return { kind: ADVENTURE_FILE, version: 1, adventure, scenes, npcs, ...(plays.length ? { plays } : {}), ...(creatures.length ? { creatures } : {}) };
 }
 
 /** O histórico de uma cena com o id dela e os NPCs e jogadores trocados (as chaves "n:<id>" e "p:<id>" do documento). */
@@ -113,9 +115,12 @@ export function copyAdventureFile(file, { campaign = null, npcIds: shared = NONE
 }
 
 /** O arquivo de uma campanha: ela, os NPCs dela e o arquivo de cada aventura. */
-export function campaignFile(campaign, npcs, adventures) {
-  return { kind: CAMPAIGN_FILE, version: 1, campaign, npcs, adventures };
+export function campaignFile(campaign, npcs, adventures, creatures = []) {
+  return { kind: CAMPAIGN_FILE, version: 1, campaign, npcs, adventures, ...(creatures.length ? { creatures } : {}) };
 }
+
+/** As criaturas do mestre que vieram num arquivo, já conferidas. */
+export const creaturesOf = (file) => [file, ...arr(file?.adventures)].flatMap((f) => arr(f?.creatures)).map(migrateOwn).filter(Boolean);
 
 /** A cópia do arquivo de uma campanha, com ids novos, pronta para gravar. */
 export function copyCampaignFile(file) {

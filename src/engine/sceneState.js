@@ -86,7 +86,8 @@
 //     playerSaves(opts): as salvaguardas dos alvos do turno de um jogador, roladas antes de aplicar (a prévia mostra).
 //     playerResultEvent(opts): o turno de um jogador aplicado alvo por alvo (DDL-0389; `economy`, o gasto do turno que o rótulo
 //     diz, DDL-0394): o acerto, a salvaguarda, várias
-//       linhas de dano com tipos e os efeitos no acerto ou na falha. lastPlayerDc(doc, player): a última CD anotada dele.
+//       linhas de dano com tipos e os efeitos no acerto ou na falha; `mode` 'heal' cura. Um alvo com `linked` false é um jogador no papel
+//       (DDL-0467): a linha diz o que lhe contar (TELL), e as condições e os efeitos ficam no lugar dele. lastPlayerDc(doc, player): a última CD anotada dele.
 //     reactionOp(member): o gasto da reação. repeatSaveEvent(opts): a salvaguarda que um efeito repete no fim da vez.
 //     pendingConcentrationChecks(doc, state): os saves de concentração ainda pedidos. offTurnReminders(opts): o que lembrar
 //       fora da vez (lendárias, reações, concentração, a salvaguarda que se repete; DDL-0391).
@@ -231,6 +232,8 @@ import { ATTITUDES, attitudeOf as entryAttitude, talkOf } from '../schema/advent
 const PART_LABEL = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
 
 export const SCENE_DOC_VERSION = 1;
+/** O fim da linha de um jogador que não está ligado. */
+export const TELL = 'Not connected: tell them';
 
 const num = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -1643,7 +1646,8 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
   }
   const checks = [];
   const parts = damage.map((d) => ({ amount: Math.max(0, Math.floor(num(d.amount))), type: d.type ?? '' })).filter((d) => d.amount > 0);
-  const others = targets.filter((x) => !x.member).map((x) => x.name);
+  const others = targets.filter((x) => !x.member && x.linked !== false).map((x) => x.name);
+  const heals = mode === 'heal' ? parts.reduce((n, d) => n + d.amount, 0) : 0;
   if (text) lines.push(text);
   if (mode === 'save' && save) lines.push(`DC ${num(save.dc)} ${String(save.ability).toUpperCase()} save${parts.length ? `, ${save.onSave === 'none' ? 'no damage' : 'half damage'} on a success` : ''}`);
   for (const tg of targets.filter((x) => x.member)) {
@@ -1658,7 +1662,12 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
     const defenses = effectiveDefenses({ defenses: tg.defenses ?? {} }, memberPlayState(v));
     let taken = 0;
     const pieces = [];
-    if (affected && mode !== 'effect') {
+    if (heals) {
+      const { ops: cure, payload } = healEvent({ state, member: tg.member, name: tg.name, max: tg.max, kind: 'heal', amount: heals, now });
+      ops.push(...cure);
+      head.push(`heals ${payload.healed}, ${payload.from} to ${payload.to} HP`);
+    }
+    if (affected && mode !== 'effect' && mode !== 'heal') {
       for (const d of parts) {
         const base = saved ? (save?.onSave === 'none' ? 0 : saveDamage(d.amount, 'saved')) : d.amount;
         const trait = traitFor({ defenses }, d.type);
@@ -1682,7 +1691,7 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
           checks.push({ member: tg.member, name: tg.name, spell: v.concentration.name, dc: concentrationDc(taken) });
         }
       }
-    } else if (affected && parts.length && mode !== 'effect') {
+    } else if (affected && parts.length && mode !== 'effect' && mode !== 'heal') {
       head.push(pieces.length ? `${pieces.join(' + ')}: no damage` : 'no damage');
     }
     const lands = mode === 'attack' ? affected : mode === 'save' ? !saved : true;
@@ -1711,9 +1720,27 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
     }
     lines.push(`${tg.name}: ${head.join('; ') || 'nothing'}`);
   }
+  for (const tg of targets.filter((x) => !x.member && x.linked === false)) {
+    if (outcomes[tg.key]?.hit === 'miss') {
+      lines.push(`${tg.name}: miss`);
+      continue;
+    }
+    const total = parts.map((d) => `${d.amount}${d.type ? ` ${d.type}` : ''}`).join(' + ');
+    const marks = effects.map((e) => e.name).join(', ');
+    const low = parts.reduce((n, d) => n + saveDamage(d.amount, 'saved'), 0);
+    const said = heals ? `heals ${heals}`
+      : mode === 'save' ? [parts.length && `${total} damage on a failed save, ${save?.onSave === 'none' ? 'none' : low} on a success`, marks && `${marks} on a failure`].filter(Boolean).join('; ')
+        : [parts.length && mode !== 'effect' && `${total} damage`, marks].filter(Boolean).join('; ');
+    lines.push(`${tg.name}: ${said ? `${said}. ` : ''}${TELL}`);
+    if (mode === 'save' || !tg.key) continue;
+    for (const e of effects) {
+      ops.push({ op: e.kind === 'condition' ? 'condition' : 'effect', member: tg.key, name: e.name, on: true, ...(e.modifier ? { modifier: e.modifier } : {}) });
+      for (const c of e.modifier?.conditions ?? []) ops.push({ op: 'condition', member: tg.key, name: c, on: true });
+    }
+  }
   if (others.length) lines.push(`${others.length < targets.length ? 'Also' : 'On'}: ${others.join(', ')}`);
   return makeEvent('note', {
-    label: `${player}${ECONOMY_TAG[spent] ?? ''}: ${what || { attack: 'Attack', save: 'Saving throw', damage: 'Damage', effect: 'Effect' }[mode] || 'Turn'}`,
+    label: `${player}${ECONOMY_TAG[spent] ?? ''}: ${what || { attack: 'Attack', save: 'Saving throw', damage: 'Damage', heal: 'Healing', effect: 'Effect' }[mode] || 'Turn'}`,
     ops,
     payload: {
       lines,

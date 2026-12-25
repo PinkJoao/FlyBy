@@ -86,9 +86,9 @@ export function askHazardCheck({ hazard, what, players }) {
   ));
 }
 
-/** A salvaguarda pedida a um jogador ligado; resolve { ability, dc, onSave, amount, type } ou null. */
-export function askSave({ name }) {
-  return openPanel(`Ask ${name} for a save`, <SavePanel />);
+/** A salvaguarda de um jogador, ligado ou não; resolve { ability, dc, onSave, amount, type } ou null. */
+export function askSave({ name, linked = true }) {
+  return openPanel(`Ask ${name} for a save`, <SavePanel linked={linked} />);
 }
 
 /** O "Apply to" de um dano. */

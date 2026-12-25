@@ -21,6 +21,7 @@
 // -----------------------------------------------------------------------------
 
 import { memberLabel, memberView, orderPlaces, sideOf } from '../../engine/sceneState';
+import { paperMarks } from '../../engine/paper';
 import { vitalsView } from '../../engine/session';
 import { useSeats } from '../../store/sessionStore';
 import OrderStrip from '../session/OrderStrip';
@@ -46,7 +47,7 @@ export default function InitiativeStrip({ order, state, turn, turnMember = null,
       v,
       name: member && g.members.length > 1 ? memberLabel(g, member) : g.name,
       init: state.initiative[g.id],
-      dot: hp && v?.conditions.length > 0 ? 'Has a condition' : null,
+      dot: hp && (v?.conditions.length > 0 || (g.kind === 'player' && paperMarks(state, g).length > 0)) ? 'Has a condition' : null,
       now: g.id === turn && (g.kind === 'player' || member === turnMember || g.members.length <= 1),
       selected: key === selected,
       shown: key === shown,

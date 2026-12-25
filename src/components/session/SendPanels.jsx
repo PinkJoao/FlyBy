@@ -31,10 +31,10 @@ const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value
 const ON_SAVE = [['half', 'Half damage'], ['none', 'No damage']];
 
 /** Os botões do que mandar à ficha. */
-export function SendButtons({ onPick }) {
+export function SendButtons({ onPick, linked = true }) {
   return (
     <div className={panel.field}>
-      <span className={panel.label}>Send to their sheet</span>
+      <span className={panel.label}>{linked ? 'Send to their sheet' : 'What happens to them'}</span>
       <div className={styles.sends}>
         {SENDS.map(([what, label]) => <Button key={what} size="sm" onClick={() => onPick(what)}>{label}</Button>)}
       </div>
@@ -57,7 +57,7 @@ export function SaveFields({ value, onChange, halves = true }) {
 }
 
 /** O pedido de uma salvaguarda. */
-export function SavePanel() {
+export function SavePanel({ linked = true }) {
   const close = useDialogClose();
   const [save, setSave] = useState({ ability: 'dex', dc: '13', onSave: 'half' });
   const [amount, setAmount] = useState('');
@@ -82,7 +82,7 @@ export function SavePanel() {
         {n > 0 && <DamageTypePicker types={DAMAGE_TYPES} value={type} onChange={setType} />}
       </div>
       <PanelFoot>
-        <Button type="submit" variant="primary" disabled={dc <= 0}>Send</Button>
+        <Button type="submit" variant="primary" disabled={dc <= 0}>{linked ? 'Send' : 'Next'}</Button>
       </PanelFoot>
     </form>
   );

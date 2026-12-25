@@ -18,6 +18,7 @@
 //     repeat, levels, note }.
 //   curatedSources(): as entradas curadas que não são magia (as ações e as features), para a lista da entity.
 //   spellDamageLines(raw, level, casterLevel): as linhas de dano da magia (o dado e o tipo, com o upcast na primeira).
+//   spellHealLine(raw, level): a linha de cura (DDL-0467), ou null quando a cura não é o que a magia faz ao ser lançada.
 //   onSaveOf(raw): 'half' quando o texto diz metade no sucesso, senão 'none'.
 //   addDice(base, per, n): o dado base mais n vezes o dado do upcast.
 //   ABILITY: o nome inteiro do 5e.tools para as três letras. titleCase(s): cada palavra com a inicial maiúscula.
@@ -154,6 +155,16 @@ export function spellDamageLines(raw, level, casterLevel) {
   return [{ dice: addDice(m.damage.dice, m.upcast, extra), type: m.damage.types[0] ?? '' }];
 }
 
+/** A linha de cura de uma magia, ou null: o dado com o upcast, ou o número fixo do texto. */
+export function spellHealLine(raw, level) {
+  const m = spellMechanics(raw, 1);
+  if (!m.heal || !HEALS_NOW.test(JSON.stringify(raw.entries ?? []).replace(/[{]@\w+ ([^|}]*)[^}]*[}]/g, '$1'))) return null;
+  const extra = raw.level > 0 && m.upcast ? Math.max(0, level - raw.level) : 0;
+  return { dice: `${addDice(m.heal.dice, m.upcast, extra)}${m.heal.addMod ? ' + spellcasting modifier' : ''}`, type: '' };
+}
+
+const HEALS_NOW = /\bregains?\b|\brestor(?:e|es|ing)\b/i;
+
 /** As entradas curadas que não são magia: as ações da mesa e as features. */
 export function curatedSources() {
   return Object.entries(TARGET_EFFECTS).filter(([, e]) => e.kind).map(([key, e]) => ({ key, name: titleCase(key), kind: e.kind, source: e.source ?? '' }));
@@ -189,12 +200,13 @@ export function targetEffectsOf(source, { level = null, casterLevel = 1 } = {}) 
   const fromData = (raw.conditionInflict ?? []).map(titleCase);
   const conditions = curated.conditions ?? (fromData.length === 1 ? fromData : []);
   const choices = curated.conditionChoices ?? (fromData.length > 1 ? fromData : []);
-  const mode = curated.mode ?? (raw.spellAttack?.length ? 'attack' : saves.length ? 'save' : damage.length ? 'damage' : 'effect');
+  const heal = raw.spellAttack?.length || saves.length || damage.length ? null : spellHealLine(raw, at);
+  const mode = curated.mode ?? (raw.spellAttack?.length ? 'attack' : saves.length ? 'save' : damage.length ? 'damage' : heal ? 'heal' : 'effect');
   return {
     what: raw.name,
     mode,
     save: saves.length ? { ability: saves[0], abilities: saves, chooses: saves.length > 1 && /choice/i.test(JSON.stringify(raw.entries ?? [])), onSave: onSaveOf(raw) } : null,
-    damage,
+    damage: heal ? [heal] : damage,
     effects: [...conditions.map((name) => ({ kind: 'condition', name })), ...(curated.modifier ? [{ kind: 'effect', name: curated.modifier.label, modifier: curated.modifier }] : [])],
     conditionChoices: choices,
     concentration: !!raw.duration?.some((d) => d.concentration),

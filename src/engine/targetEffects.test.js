@@ -44,6 +44,13 @@ describe('targetEffectsOf', () => {
     expect(p.damage[0].typeOptions).toContain('thunder');
   });
 
+  it('a healing spell comes ready, with the upcast; one that only raises the dead does not', () => {
+    const cure = { name: 'Cure Wounds', source: 'XPHB', level: 1, miscTags: ['HL'], duration: [{ type: 'instant' }], entries: ['A creature you touch regains a number of {@variantrule Hit Points|XPHB} equal to {@dice 2d8} plus your spellcasting ability modifier.'], entriesHigherLevel: [{ type: 'entries', entries: ['The healing increases by {@scaledice 2d8|1-9|2d8} for each spell slot level above 1.'] }] };
+    const p = targetEffectsOf({ kind: 'spell', raw: cure }, { level: 3 });
+    expect(p).toMatchObject({ mode: 'heal', damage: [{ dice: '6d8 + spellcasting modifier', type: '' }], levels: { at: 3 } });
+    expect(targetEffectsOf({ kind: 'spell', raw: { ...cure, name: 'Revivify', entries: ['You touch a creature that has died within the last minute.'] } }).mode).toBe('effect');
+  });
+
   it('a cantrip scales with the caster level', () => {
     expect(targetEffectsOf({ kind: 'spell', raw: FIRE_BOLT }, { casterLevel: 1 }).damage[0].dice).toBe('1d10');
     expect(targetEffectsOf({ kind: 'spell', raw: FIRE_BOLT }, { casterLevel: 11 }).damage[0].dice).toBe('3d10');

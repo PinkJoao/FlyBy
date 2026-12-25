@@ -68,11 +68,12 @@ const HOW = [
   { id: 'attack', name: 'The player rolls to hit', detail: 'You check the d20 against the AC of the target' },
   { id: 'save', name: 'The targets make a saving throw', detail: 'The app rolls the save of each target' },
   { id: 'damage', name: 'Damage with no roll to hit', detail: 'Like Magic Missile' },
+  { id: 'heal', name: 'Healing', detail: 'The targets regain hit points' },
   { id: 'effect', name: 'Only an effect or a condition', detail: 'No damage' },
 ];
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: a.toUpperCase() }));
 const ON_SAVE = [['half', 'Half'], ['none', 'None']];
-const EFFECT_WHEN = { attack: 'On the hit', save: 'On a failed save', damage: 'On the targets', effect: 'On the targets' };
+const EFFECT_WHEN = { heal: 'On the targets', attack: 'On the hit', save: 'On a failed save', damage: 'On the targets', effect: 'On the targets' };
 const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
 const HEADING = { kind: 'What did they do?', how: 'How does it work?', targets: 'Who is the target?', saves: 'Who makes the save?' };
 
@@ -193,7 +194,7 @@ export default function PlayerActionPanel({ player, economy, actions, draft = nu
     const effects = log.damage.length > 0 || log.effects.length > 0;
     primary = (
       <Button variant="primary" onClick={apply} disabled={busy || (!creatures.length && !log.targets.length)}>
-        {creatures.length && effects ? `Apply to ${creatures.length}` : 'Add to history'}
+        {effects ? `Apply to ${log.targets.length}` : 'Add to history'}
       </Button>
     );
   }
@@ -241,7 +242,14 @@ export default function PlayerActionPanel({ player, economy, actions, draft = nu
             </div>
           )}
           {d.source?.note && <span className={panel.note}>{d.source.note}</span>}
-          {d.mode !== 'effect' && (
+          {d.mode === 'heal' && (
+            <div className={panel.field}>
+              <span className={panel.label}>Hit points healed</span>
+              <AmountStepper value={d.damage[0]?.amount ?? ''} onChange={(amount) => set({ damage: [{ ...d.damage[0], amount, type: '' }] }, true)} jumps={[5, 10]} label="Hit points healed" autoFocus={false} />
+              {d.damage[0]?.dice && <span className={panel.note}>{d.damage[0].dice}</span>}
+            </div>
+          )}
+          {d.mode !== 'effect' && d.mode !== 'heal' && (
             <div className={panel.field}>
               {d.damage.length > 0 && <span className={panel.label}>{d.mode === 'attack' ? 'Damage on the hit' : 'Damage'}</span>}
               {d.damage.map((line, i) => (

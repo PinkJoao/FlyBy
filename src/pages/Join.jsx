@@ -80,7 +80,7 @@ const TITLES = {
 };
 
 /** Depois do pedido. */
-function Waiting({ status, unheard, answer, campaign, who, onAgain, onCancel, onSheet }) {
+function Waiting({ status, unheard, answer, campaign, who, onAgain, onRead, onCancel, onSheet }) {
   const busy = ['starting', 'waiting', 'linking', 'lost'].includes(status);
   return (
     <section className={styles.card}>
@@ -100,13 +100,14 @@ function Waiting({ status, unheard, answer, campaign, who, onAgain, onCancel, on
         </>
       )}
       {status === 'failed' && !unheard && <p>The DM accepted, but the two devices cannot reach each other. Check that both are on the same Wi-Fi, with any VPN off, and ask again.</p>}
-      {status === 'offline' && <p>Check your internet connection and try again. With no internet, ask the DM for the two codes and open Session in the menu.</p>}
+      {status === 'offline' && <p>Check your internet connection and try again. With no internet, read a code on the DM&apos;s screen instead: they open Invite.</p>}
       {status === 'closed' && <p>{campaign} is saved on {who}. Keep this page open to join as soon as the DM starts, or come back later: the sheet will have a Join button.</p>}
       {status === 'expired' && <p>Ask the DM for the new one.</p>}
       {status === 'refused' && <p>If it was a mistake, ask again.</p>}
       {status === 'ended' && <p>Ask the DM for a new invite.</p>}
       <div className={styles.actions}>
         {['failed', 'offline', 'refused'].includes(status) && <Button variant="primary" onClick={onAgain}>{status === 'offline' ? 'Try again' : 'Ask again'}</Button>}
+        {status === 'offline' && <Button onClick={onRead}>Read a code</Button>}
         {status === 'closed' && <Button variant="primary" onClick={onSheet}>Open the sheet</Button>}
         <Button onClick={onCancel}>{['ended', 'expired'].includes(status) ? 'Close' : 'Cancel'}</Button>
       </div>
@@ -129,7 +130,7 @@ export default function Join() {
   const [picked, setPicked] = useState(null);
   const cards = useCampaignKeys((s) => s.cards);
   const passOf = (c) => cards[c.id]?.find((x) => x.secret === code)?.pass;
-  const chosen = list.find((c) => c.id === picked) ?? list.find(passOf) ?? (list.length === 1 ? list[0] : null);
+  const chosen = list.find((c) => c.id === picked) ?? list.find((c) => c.id === guest?.characterId) ?? list.find(passOf) ?? (list.length === 1 ? list[0] : null);
   const [asked, setAsked] = useState(false);
   const [answer, setAnswer] = useState('');
   const [trouble, setTrouble] = useState('');
@@ -235,7 +236,7 @@ export default function Join() {
 
       {trouble && <p className={styles.problem} role="alert">{trouble}</p>}
 
-      {asked && guest && guest.status !== 'on' && <Waiting status={guest.status} unheard={guest.unheard} answer={['starting', 'waiting'].includes(guest.status) ? answer : ''} campaign={guest.adventure || 'The campaign'} who={chosen?.meta.name || 'this character'} onAgain={askAgain} onCancel={cancel} onSheet={() => navigate(`/play/${guest.characterId}`, { replace: true })} />}
+      {asked && guest && guest.status !== 'on' && <Waiting status={guest.status} unheard={guest.unheard} answer={['starting', 'waiting'].includes(guest.status) ? answer : ''} campaign={guest.adventure || 'The campaign'} who={chosen?.meta.name || 'this character'} onAgain={askAgain} onRead={() => { cancel(); setRead(''); }} onCancel={cancel} onSheet={() => navigate(`/play/${guest.characterId}`, { replace: true })} />}
     </div>
   );
 }

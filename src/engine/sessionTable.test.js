@@ -52,6 +52,12 @@ describe('sessionTable', () => {
     expect(of['Old man']).toMatchObject({ side: 'ally', hp: null, word: 'Unhurt' });
   });
 
+  it('a condição de quem joga no papel aparece para todos', () => {
+    const { rec, now, table } = fight();
+    rec(markEvent({ state: now().state, member: 'p:2', name: 'Bram', what: 'condition', mark: 'Prone', on: true }));
+    expect(sent(table(), 'c1').rows.find((r) => r.name === 'Bram')).toMatchObject({ hp: null, conditions: ['Prone'] });
+  });
+
   it('a CA, os PV dos monstros, quem o NPC é e quem ainda não entrou não saem', () => {
     const text = JSON.stringify(tableFor(fight().table(), 'c1'));
     expect(text).not.toMatch(/Troll|Night Hag|"ac"|"max":60|"damage"|"c1"/);

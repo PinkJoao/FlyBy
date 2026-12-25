@@ -57,8 +57,6 @@ function PermissionNote() {
 
 /** Os dois códigos, sem internet. */
 function TwoCodes({ onDone }) {
-  const joined = useSessionStore((s) => Object.values(s.host?.seats ?? {}).filter((x) => x.state === 'connected').length);
-  const [first] = useState(joined);
   const [code, setCode] = useState('');
   const [reading, setReading] = useState(false);
   const [answered, setAnswered] = useState(false);
@@ -71,10 +69,6 @@ function TwoCodes({ onDone }) {
       live = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (joined > first) onDone();
-  }, [joined, first, onDone]);
 
   const onCode = async (text) => {
     setTrouble('');
@@ -111,7 +105,15 @@ export default function InvitePanel() {
   const campaignId = useSessionStore((s) => s.host?.campaignId);
   const seats = useSessionStore((s) => s.host?.seats);
   const net = useSessionStore((s) => s.host?.net);
-  const [codes, setCodes] = useState(!link);
+  const alone = !link || net === false;
+  const [picked, setCodes] = useState(null);
+  const used = useSessionStore((s) => s.host?.used);
+  const [last, setLast] = useState(used);
+  if (used !== last) {
+    setLast(used);
+    setCodes(null);
+  }
+  const codes = picked ?? alone;
   const names = Object.values(seats ?? {}).filter((s) => s.state === 'connected').map((s) => s.hello.name);
 
   useEffect(() => {
@@ -123,7 +125,7 @@ export default function InvitePanel() {
     <div className={styles.panel}>
       <AskCards />
       <PermissionNote />
-      {codes ? <TwoCodes key={names.length} onDone={() => setCodes(false)} /> : (
+      {codes ? <TwoCodes key={used} onDone={() => setCodes(false)} /> : (
         <>
           {link ? <CampaignCode campaignId={campaignId} /> : <p>Players join one at a time, with two codes.</p>}
           {link && net === false && <p className={styles.problem} role="status">No internet right now: requests cannot arrive. Players can still join with two codes.</p>}
@@ -132,7 +134,7 @@ export default function InvitePanel() {
           </div>
         </>
       )}
-      {names.length > 0 && <p className={styles.meta} role="status">Joined: {names.join(', ')}</p>}
+      {names.length > 0 && <p className={styles.meta} role="status">Joined: {names.join(', ')}{codes ? '. This code is for the next player.' : ''}</p>}
     </div>
   );
 }

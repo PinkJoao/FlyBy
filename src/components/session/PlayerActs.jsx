@@ -173,7 +173,7 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   return lately({
     ...card,
     word,
-    lines: rolling ? [save] : [...actions.previewPlayer(unit, log).filter((l) => !/^(Also|On): /.test(l)), ...chosen.filter((t) => !t.member).map((t) => `${t.name}: ${!t.linked ? 'not connected, tell them' : log.save ? 'rolls on their own device' : 'goes to their sheet'}`)],
+    lines: rolling ? [save] : [...actions.previewPlayer(unit, log).filter((l) => !/^(Also|On): /.test(l)), ...chosen.filter((t) => t.linked).map((t) => `${t.name}: ${log.save ? 'rolls on their own device' : 'goes to their sheet'}`)],
     buttons: [
       { label: 'Change', onClick: change },
       rolling

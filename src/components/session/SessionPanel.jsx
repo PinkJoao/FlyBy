@@ -91,7 +91,7 @@ export default function SessionPanel() {
     <div className={styles.panel}>
       {host && (
         <Row name={nameOf(hosted)} on line={`Session on. ${on} of ${Math.max(hosted?.party.length ?? 0, on)} connected`}>
-          <Button size="sm" variant="primary" onClick={showInvite}>QR code</Button>
+          <Button size="sm" variant="primary" onClick={showInvite}>Invite</Button>
           {here !== host.campaignId && <Button size="sm" onClick={() => go(`/campaign/${host.campaignId}`)}>Open campaign</Button>}
           <Button size="sm" onClick={askEndSession}>End session</Button>
         </Row>

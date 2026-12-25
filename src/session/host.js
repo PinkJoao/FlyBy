@@ -10,7 +10,7 @@
 //     estava na mesa antes de a página recarregar ({ id: { hello, vitals, seen } }): segue nela, como quem caiu. `onSeat(hello, before)`: quem sentou, ou
 //     mudou de nome ou de nível. `onBack(id)`: caiu com esta página aberta e voltou. `onSay(id, msg)`
 //     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray). `onFace(hello, src)`: o retrato de um deles. `onWatch(id, msg)`: um aviso na tela dele.
-//     open(): começa a escutar. view(): { asks, seats, net }; em cada lugar, `queued` é o que ainda não chegou ao jogador.
+//     open(): começa a escutar. view(): { asks, seats, net, used }: `used` conta as entradas pelos dois códigos; em cada lugar, `queued` é o que ainda não chegou ao jogador.
 //     accept(id), refuse(id): a resposta do mestre a um pedido.
 //     showCode(), readAnswer(code): a entrada pelos dois códigos, sem o serviço.
 //     table(fn): a mesa de cada jogador (`fn(characterId)` devolve a mensagem), mandada a quem mudou e a quem volta.
@@ -116,6 +116,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
   let box = null;
   let stop = null;
   let net = null;
+  let used = 0;
   let codeSeat = null;
   let done = false;
   let tableOf = null;
@@ -215,7 +216,10 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     if (seat.link !== link || (seat.hello && trayOf(seat.hello.id).take(raw))) return;
     const msg = readMessage(raw);
     if (msg?.t === 'hello' && !seat.hello) {
-      if (codeSeat === seat) codeSeat = null;
+      if (codeSeat === seat) {
+        codeSeat = null;
+        used += 1;
+      }
       sit(msg.hello, seat);
       greet(seat, link);
     } else if (msg?.t === 'hello' && msg.hello.id === seat.hello.id && JSON.stringify(msg.hello) !== JSON.stringify(seat.hello)) {
@@ -393,6 +397,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       asks: [...asks.values()].map(({ id, hello }) => ({ id, hello })),
       seats: Object.fromEntries([...seats].map(([id, { hello, vitals, face: src, state, seen }]) => [id, { hello, vitals, face: src, state, seen, queued: trays.get(id)?.pending() ?? waitingIn(keptTrays[id]) }])),
       net,
+      used,
     }),
     table(fn) {
       tableOf = fn;

@@ -64,6 +64,7 @@ const HEAL_KINDS = [
   { value: 'max', label: 'Max HP' },
 ];
 
+const NO_HP = { current: 0, max: 0, temp: 0 };
 const HP_JUMPS = [5, 10];
 const HP_QUICK = [1, 5, 10, 20];
 
@@ -122,11 +123,12 @@ export function HpPanel({ vitals, defenses = null, dice = null }) {
  * O painel de cura: HP, temporário ou máximo.
  * @param {{ vitals: { current: number, max: number, temp: number }, maxNote?: string }} props
  */
-export function HealPanel({ vitals, maxNote = 'Like Aid: lasts until your next Long Rest.' }) {
+export function HealPanel({ vitals: known, maxNote = 'Like Aid: lasts until your next Long Rest.' }) {
   const close = useDialogClose();
   const [amount, setAmount] = useState('');
   const [kind, setKind] = useState('heal');
   const [replace, setReplace] = useState(false);
+  const vitals = known ?? NO_HP;
   const n = Math.max(0, Math.floor(Number(amount) || 0));
   const missing = Math.max(0, vitals.max - vitals.current);
 
@@ -143,7 +145,7 @@ export function HealPanel({ vitals, maxNote = 'Like Aid: lasts until your next L
         if (n > 0) close({ kind, amount: n, replace });
       }}
     >
-      <p className={styles.now}>{vitals.current} / {vitals.max} HP{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</p>
+      {known && <p className={styles.now}>{vitals.current} / {vitals.max} HP{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</p>}
       <AmountStepper value={amount} onChange={setAmount} jumps={HP_JUMPS} />
       <SegmentedControl
         block
@@ -161,7 +163,7 @@ export function HealPanel({ vitals, maxNote = 'Like Aid: lasts until your next L
         <Toggle checked={replace} onChange={setReplace} label="Replace even if lower" />
       )}
       {kind === 'max' && <p className={panel.note}>{maxNote}</p>}
-      {n > 0 && <p className={styles.preview}>{preview}</p>}
+      {known && n > 0 && <p className={styles.preview}>{preview}</p>}
       <PanelFoot>
         <Button type="submit" variant="primary" disabled={n <= 0}>Apply</Button>
       </PanelFoot>
@@ -173,12 +175,13 @@ export function HealPanel({ vitals, maxNote = 'Like Aid: lasts until your next L
  * O painel de dano: o número, o tipo opcional (com `defenses`) e se corta o máximo.
  * @param {{ vitals: { current: number, max: number, temp: number }, defenses?: object }} props
  */
-export function HurtPanel({ vitals, defenses = null, evasion = false, first = null }) {
+export function HurtPanel({ vitals: known, defenses = null, evasion = false, first = null }) {
   const close = useDialogClose();
   const [amount, setAmount] = useState('');
   const [type, setType] = useState('');
   const [affectMax, setAffectMax] = useState(false);
   const [save, setSave] = useState('none');
+  const vitals = known ?? NO_HP;
   const typed = Math.max(0, Math.floor(Number(amount) || 0));
   const trait = defenses ? traitFor({ defenses }, type) : null;
   const cut = defenses ? reductionFor({ defenses }, type) : null;
@@ -198,7 +201,7 @@ export function HurtPanel({ vitals, defenses = null, evasion = false, first = nu
         if (typed > 0) close({ amount: typed, type, affectMax, save: save === 'none' ? null : save, evasion });
       }}
     >
-      <p className={styles.now}>{vitals.current} / {vitals.max} HP{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</p>
+      {known && <p className={styles.now}>{vitals.current} / {vitals.max} HP{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</p>}
       <AmountStepper value={amount} onChange={setAmount} jumps={HP_JUMPS} />
       {defenses && (
         <div className={panel.field}>
@@ -222,7 +225,7 @@ export function HurtPanel({ vitals, defenses = null, evasion = false, first = nu
       )}
       <Toggle checked={affectMax} onChange={setAffectMax} label="Also lowers the hit point maximum" />
       {(trait || cutNote || save !== 'none') && typed > 0 && <p className={panel.note}>{trait ? TRAIT_NOTE[trait] : cutNote || 'After the save'}: {typed} becomes {n}</p>}
-      {typed > 0 && (
+      {known && typed > 0 && (
         <p className={styles.preview}>
           {toTemp ? `${toTemp} from temporary, ` : ''}{vitals.current} to {current} hit points{affectMax ? `, maximum ${vitals.max} to ${max}` : ''}
         </p>

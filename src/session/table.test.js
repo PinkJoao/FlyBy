@@ -389,15 +389,32 @@ describe('a sessão', () => {
     expect(back.said).toHaveLength(1);
   });
 
+  it('sem internet, quem já era da mesa pode ler um código, e volta', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    w.box.down = true;
+    p.guest.stop();
+    const back = player(w, { ...p.welcome, tray: p.tray });
+    back.guest.ask();
+    await settle(1000);
+    expect(back.guest.view()).toMatchObject({ status: 'lost', fresh: true });
+    await t.host.readAnswer(await back.guest.enterByCode(await t.host.showCode()));
+    await settle();
+    expect(back.guest.view()).toMatchObject({ status: 'on', fresh: false });
+    expect(t.host.view().seats.c1.state).toBe('connected');
+  });
+
   it('pelos dois códigos, sem serviço nenhum', async () => {
     const w = world();
     const t = await table(w, { base: null });
     const p = player(w, { secret: null, base: null });
     const answer = await p.guest.enterByCode(await t.host.showCode());
+    expect(t.host.view().used).toBe(0);
     await t.host.readAnswer(answer);
     await settle();
     p.guest.publish(VITALS);
     expect(p.status()).toBe('on');
+    expect(t.host.view().used).toBe(1);
     expect(p.welcome).toMatchObject({ adventure: 'The Drowned Mine', secret: null });
     expect(t.host.view().seats.c1).toMatchObject({ state: 'connected', vitals: { ac: 18 } });
     await t.host.end();

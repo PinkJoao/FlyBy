@@ -55,7 +55,7 @@ export function tableOf({ doc, state, order, maxOf, seats = {} }) {
     if (unit.kind === 'player') {
       const vitals = seats[unit.characterId]?.vitals;
       const hp = vitals ? vitalsView(vitals) : null;
-      return { key, name, face: unit.id, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? [] };
+      return { key, name, face: unit.id, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? memberView(state, key, 0).conditions };
     }
     const v = memberView(state, member, maxOf(unit));
     return { key, name, face: unit.groupId ?? unit.id, side: sideOf(state, unit) ?? 'other', hp: null, word: woundWord(v), conditions: v.conditions };

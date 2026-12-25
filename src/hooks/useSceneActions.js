@@ -14,14 +14,16 @@
 //     actionsOf(event), rollShow, closeRoll, result (o que o RollResult mostra), effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
 //     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
 //     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading, currentId, scope), prepOf(entry, level, player),
-//     logPlayerAction(player, economy, start, card), applyHeal(player, chosen, card), sendTo, endCondition, triggerHazard(hazard, quick) } (o turno do
+//     logPlayerAction(player, economy, start, card), applyHeal(player, chosen, card), sendTo, endMark, endCondition, triggerHazard(hazard, quick) } (o turno do
 //     jogador, DDL-0389 e DDL-0390), rollRepeatSave(member, label, name), reminders() (fora da vez, DDL-0391). Por dentro também:
 //     effectsOf e previewEffects (os efeitos do turno, com a concentração).
 //     Por dentro: pickEffectSource(heading) abre o seletor de efeitos na página; effectModifier(source) o efeito de um causador; recordRoll(event) grava e anima; applyTo(event) é o "Apply to"; pendingChecks(event) os saves de
 //     concentração que um card de dano ainda pede.
 //   triggerHazard(hazard, quick): uma armadilha disparada (DDL-0400): o dano dela pelo diálogo de rolagem (sem crítico;
 //     Shift rola direto) e a salvaguarda dita, num card só com o "Apply to"; sem dano, só o card do disparo.
-//   sendTo(group, what), endCondition(group, name): o que o mestre manda à ficha de um jogador ligado (engine/sessionAsk, DDL-0446).
+//   sendTo(group, what): o que o mestre faz a um jogador (DDL-0467): ligado, vai à ficha dele (engine/sessionAsk); no papel, fica na cena
+//     (engine/paper). endCondition(group, name) tira uma condição da ficha; endMark(group, mark), o que a cena guarda dele.
+//     Por dentro: toldSave(group, ask), a salvaguarda dita na mesa; concentrateOn(group), a concentração que a cena guarda.
 //     dcSaveOf(save, text): a salvaguarda de um dano (`payload.dcSave`), que o "Apply to" pede aos jogadores ligados.
 //   recordStrike(at, event, more): grava a rolagem com os alvos, que vira um cartão (useStrikes, no `strikes` do objeto). callSaves(attackKey, make): uma ação que
 //     só pede salvaguarda; `make` dá o evento no lugar do gasto comum (a magia).
@@ -82,7 +84,7 @@ import {
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
   turnMemberOf, turnSlotIndex, turnSlots,
   lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
-  hazardTriggerEvent, sideOf, spendEvent,
+  concentrationEvent, hazardTriggerEvent, markEvent, sideOf, spendEvent,
 } from '../engine/sceneState';
 import { parseAction } from '../engine/creature';
 import { cleanName } from '../engine/creaturePatch';
@@ -95,7 +97,8 @@ import { roundsOf, withRounds } from '../engine/playCombat';
 import { askHeal, askHurt, askModifier } from '../components/play/playDialogs';
 import { vitalsView } from '../engine/session';
 import { hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct';
-import { askNoteEvent, newAsk } from '../engine/sessionAsk';
+import { askNoteEvent, askText, newAsk } from '../engine/sessionAsk';
+import { paperEvent } from '../engine/paper';
 import { ask, confirm } from '../components/common/dialog';
 import { ABILITY_NAME } from '../engine/playChecks';
 import useRollDesk from './useRollDesk';
@@ -232,10 +235,11 @@ export default function useSceneActions({ play, cast }) {
     if (res.send) await sendTo(group, res.send);
   };
 
-  /** Manda algo à ficha de um jogador ligado: 'damage', 'heal', 'condition', 'effect' ou 'save'. */
+  /** O que acontece a um jogador, pela ficha dele ou só na cena: 'damage', 'heal', 'condition', 'effect' ou 'save'. */
   const sendTo = async (group, what) => {
+    const linked = !!seats[group.characterId];
     const seat = seats[group.characterId]?.vitals;
-    const vitals = seat ? vitalsView(seat) : { current: 0, max: 0, temp: 0 };
+    const vitals = seat ? vitalsView(seat) : null;
     let ask;
     if (what === 'damage') {
       const r = await askHurt({ title: `Damage to ${group.name}`, vitals, defenses: {} });
@@ -244,19 +248,36 @@ export default function useSceneActions({ play, cast }) {
       const r = await askHeal({ title: `Heal ${group.name}`, vitals });
       ask = r && newAsk(r.kind, { amount: r.amount });
     } else if (what === 'save') {
-      const r = await askSave({ name: group.name });
+      const r = await askSave({ name: group.name, linked });
       ask = r && newAsk('save', r);
     } else if (what === 'condition') {
       const name = await pickCondition(`A condition for ${group.name}`);
+      if (name && conditionId(name) === 'concentration') return concentrateOn(group);
       ask = name && newAsk('condition', { condition: conditionId(name), level: 1 });
     } else {
       const source = await pickEffectSource(`An effect for ${group.name}`);
       const modifier = source ? await effectModifier(source) : null;
       ask = modifier && newAsk('effect', { modifier, ...(source.categoryLabel === 'Spell' ? { spell: source.name } : {}) });
     }
-    if (ask) play.record(askNoteEvent({ player: group, asks: [ask] }));
+    if (!ask) return null;
+    if (linked) return play.record(askNoteEvent({ player: group, asks: [ask] }));
+    const saved = ask.what === 'save' ? await toldSave(group, ask) : null;
+    return saved === undefined ? null : play.record(paperEvent({ state, player: group, ask, saved }));
   };
-  /** Tira uma condição da ficha de um jogador ligado. */
+  /** O que a mesa disse da salvaguarda de quem não está ligado; undefined se o mestre desistir. */
+  const toldSave = async (group, a) => {
+    const harm = a.amount ? `${a.amount}${a.type ? ` ${a.type}` : ''} damage on a failure, ${a.onSave === 'none' ? 'none' : 'half'} on a success. ` : '';
+    const r = await ask({ title: `${group.name}: ${askText(a)}`, message: `${harm}They roll it at the table. How did it go?`, actions: [{ label: 'Failed', value: 'failed' }, { label: 'Saved', value: 'saved', tone: 'primary' }] });
+    return ['failed', 'saved'].includes(r) ? r === 'saved' : undefined;
+  };
+  /** A concentração de um jogador, que a cena guarda. */
+  const concentrateOn = async (group) => {
+    const r = await ask({ title: `${group.name} concentrates`, fields: [{ type: 'text', name: 'spell', label: 'On what?', placeholder: 'e.g. Bless' }], actions: [{ label: 'Cancel', value: false }, { label: 'Start', value: true, tone: 'primary' }] });
+    const spell = r?.action && String(r.values.spell ?? '').trim();
+    return spell ? play.record(concentrationEvent({ state, member: group.id, name: group.name, spell })) : null;
+  };
+  /** Tira uma marca que a cena guarda de um jogador, e uma condição da ficha de quem está ligado. */
+  const endMark = (group, { what, name }) => play.record(markEvent({ state, member: group.id, name: group.name, what, mark: name, on: false }));
   const endCondition = (group, name) => play.record(askNoteEvent({ player: group, asks: [newAsk('condition', { condition: conditionId(name.replace(/ \d+$/, '')), level: 0 })] }));
 
   /** O modificador de um causador de efeito: o curado da magia, ou o efeito próprio preenchido (null se o mestre desistir). */
@@ -664,6 +685,6 @@ export default function useSceneActions({ play, cast }) {
     onClose: desk.hush,
   };
 
-  const api = { strikes, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endCondition, triggerHazard };
+  const api = { strikes, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endMark, endCondition, triggerHazard };
   return api;
 }

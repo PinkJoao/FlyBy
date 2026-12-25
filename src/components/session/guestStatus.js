@@ -39,5 +39,5 @@ export const waitingText = (n, what = 'action') => `${n} ${what}${n === 1 ? '' :
 /** A frase do estado de agora. */
 export function statusLine(guest) {
   if (guest.status === 'on') return `In session: ${guest.adventure}`;
-  return OVER[guest.status] ?? earlyLine(guest) ?? `No connection to the DM. ${guest.queued ? `${waitingText(guest.queued)}.` : 'Keep playing.'}${guest.fresh ? ' Ask for a new code.' : ''}`;
+  return OVER[guest.status] ?? earlyLine(guest) ?? `No connection to the DM.${guest.queued ? ` ${waitingText(guest.queued)}.` : guest.fresh ? '' : ' Keep playing.'}${guest.fresh ? ' No internet? Read their code.' : ''}`;
 }

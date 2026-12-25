@@ -113,7 +113,8 @@ import styles from './Combat.module.css';
 import PageLoading from '../components/common/PageLoading';
 import SeatLine from '../components/session/SeatLine';
 import { SendButtons } from '../components/session/SendPanels';
-import { useSeats } from '../store/sessionStore';
+import { paperMarks } from '../engine/paper';
+import useSessionStore, { useSeats } from '../store/sessionStore';
 import useWaiting from '../hooks/useWaiting';
 
 /** A chave de um lugar da vez ("unidade|membro"; null sem lugar). */
@@ -123,7 +124,9 @@ const placeKey = (x) => (x ? `${x.unit.id}|${x.member ?? ''}` : null);
 function PlayerFocus({ unit, state, play, actions, used = null, menu = null }) {
   const conc = memberOf(state, unit.id).concentration;
   const seat = useSeats()[unit.characterId];
+  const hosting = useSessionStore((s) => !!s.host);
   const theirs = seat?.vitals?.conditions ?? [];
+  const mine = paperMarks(state, unit).filter((m) => !theirs.includes(m.name));
   const theirConc = seat?.vitals?.concentration === conc?.name ? null : seat?.vitals?.concentration;
   return (
     <div className={styles.player}>
@@ -136,11 +139,12 @@ function PlayerFocus({ unit, state, play, actions, used = null, menu = null }) {
         <Tag>Player</Tag>
         {menu && <span className={styles.headMenu}>{menu}</span>}
       </div>
-      {seat && <SeatLine seat={seat} />}
-      {(theirConc || theirs.length > 0) && (
+      {(seat || hosting) && <SeatLine seat={seat} />}
+      {(theirConc || theirs.length + mine.length > 0) && (
         <div className={styles.theirs}>
           {theirConc && <Tag>{`Concentrating: ${theirConc}`}</Tag>}
           {theirs.map((t) => <Chip key={t} size="sm" active onRemove={() => actions.endCondition(unit, t)} removeLabel={`End ${t} on ${unit.name}`}>{t}</Chip>)}
+          {mine.map((m) => <Chip key={`${m.what}-${m.name}`} size="sm" active onRemove={() => actions.endMark(unit, m)} removeLabel={`End ${m.name} on ${unit.name}`}>{m.name}</Chip>)}
         </div>
       )}
       {conc && (
@@ -150,7 +154,7 @@ function PlayerFocus({ unit, state, play, actions, used = null, menu = null }) {
           </Chip>
         </div>
       )}
-      {seat && <SendButtons onPick={(what) => actions.sendTo(unit, what)} />}
+      <SendButtons linked={!!seat} onPick={(what) => actions.sendTo(unit, what)} />
       <EconomyButtons size="lg" used={used} onPick={(e) => actions.logPlayerAction(unit, e)} />
       <p className={styles.muted}>Each button opens the step window: what they did, the targets with their AC and hit points, the hit or the save, the damage and the effects.</p>
       <CombatSection name={unit.name} onLeave={() => actions.leaveCombat(unit)} />

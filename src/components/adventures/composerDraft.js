@@ -33,7 +33,7 @@
 export const ECONOMY_NAME = { action: 'Action', bonus: 'Bonus action', free: 'Free action', reaction: 'Reaction' };
 
 /** As etapas de cada jeito, depois do tipo e da fonte. */
-export const FLOW = { attack: ['targets', 'details'], damage: ['targets', 'details'], effect: ['targets', 'details'], save: ['details', 'saves'] };
+export const FLOW = { attack: ['targets', 'details'], damage: ['targets', 'details'], effect: ['targets', 'details'], heal: ['targets', 'details'], save: ['details', 'saves'] };
 
 /** O rascunho da janela por etapas. */
 export function actionDraft(economy, dc = 15) {
@@ -90,7 +90,7 @@ export function withSource(draft, entry, prep) {
     mode: prep.mode,
     ability: prep.save?.ability ?? draft.ability,
     onSave: prep.save?.onSave ?? draft.onSave,
-    damage: prep.damage.map((d) => ({ amount: '', type: d.type, dice: d.dice, typeOptions: d.typeOptions ?? null })),
+    damage: (prep.mode === 'heal' && !prep.damage.length ? [{ type: '' }] : prep.damage).map((d) => ({ amount: '', type: d.type, dice: d.dice, typeOptions: d.typeOptions ?? null })),
     effects: prep.effects.map((e) => ({ ...e })),
     outcomes: null,
     level: prep.levels?.at ?? null,
@@ -129,7 +129,6 @@ export function hitOf(draft, t) {
 /** O que as ações gravam. */
 export function logOf(draft, targets) {
   const picked = draft.chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean).map((t) => (t.member ? { ...t, cover: draft.cover[t.key] ?? 0 } : t));
-  const creatures = picked.filter((t) => t.member);
   const lines = draft.mode === 'effect' ? [] : draft.damage.filter((d) => Math.trunc(Number(d.amount) || 0) > 0);
   return {
     mode: draft.mode,
@@ -139,7 +138,7 @@ export function logOf(draft, targets) {
     save: draft.mode === 'save' ? { ability: draft.source?.abilities ? draft.source.abilities.join('/') : draft.ability, dc: Math.trunc(Number(draft.dc) || 0), onSave: draft.onSave } : null,
     abilities: draft.mode === 'save' && draft.source?.abilities ? draft.source.abilities : null,
     outcomes: draft.mode === 'attack'
-      ? Object.fromEntries(creatures.map((t) => [t.member, { hit: hitOf(draft, t) }]))
+      ? Object.fromEntries(picked.map((t) => [t.member ?? t.key, { hit: hitOf(draft, t) }]))
       : draft.mode === 'save' ? draft.outcomes ?? {} : {},
     effects: draft.effects,
     reaction: !!draft.reaction,

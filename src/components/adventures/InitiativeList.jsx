@@ -43,6 +43,7 @@ import Button from '../common/Button';
 import Tag from '../common/Tag';
 import Token from '../common/Token';
 import { memberOf, memberView, sideOf } from '../../engine/sceneState';
+import { paperMarks } from '../../engine/paper';
 import { vitalsView } from '../../engine/session';
 import { useSeats } from '../../store/sessionStore';
 import EconomyPips from './EconomyPips';
@@ -64,7 +65,7 @@ function scrollToRow(row) {
 /** O ponto de condição e a concentração de uma unidade. */
 function Marks({ unit, state, vitals }) {
   const ms = unit.members.map((m) => memberOf(state, m));
-  const cond = vitals?.conditions.length > 0 || unit.kind !== 'player' && unit.members.some((m) => memberView(state, m, unit.max).conditions.length);
+  const cond = vitals?.conditions.length > 0 || (unit.kind === 'player' && paperMarks(state, unit).length > 0) || unit.kind !== 'player' && unit.members.some((m) => memberView(state, m, unit.max).conditions.length);
   const conc = ms.some((m) => m.concentration) || !!vitals?.concentration || (unit.kind === 'player' && !!memberOf(state, unit.id).concentration);
   return (
     <span className={styles.marks}>

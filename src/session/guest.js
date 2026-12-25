@@ -19,7 +19,7 @@
 //     view(): { status, unheard, fresh, name, queued }: `queued` é o que o mestre ainda não recebeu; `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
 //       (aceito, mas não se acharam), 'offline' (o serviço não respondeu), 'on', 'lost' (caiu, e tenta voltar), 'closed' (o mestre ainda não abriu: `name` é a campanha),
 //       'expired' (a chave mudou), 'removed' (o mestre o tirou da campanha) ou 'ended';
-//       `fresh` é só um código novo do mestre resolver.
+//       `fresh` é só um código novo do mestre resolver, ou o serviço de entrada não responder (DDL-0467).
 //   isOpen({ base, secret, pass }): se o mestre está com a sessão aberta, sem pedir nada.
 //   Por dentro: set(status), newLink(), moved(link), heard(link, raw), flush(), drop(), out(status): fora da sessão, por recusa ou pelo fim, request(again), answer(link, id, text), look(), beat().
 //
@@ -72,6 +72,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
   let unsent = false;
   let portrait = null;
   let beats = 0;
+  let unreachable = false;
   let done = false;
   const tray = createTray({
     saved: savedTray,
@@ -155,6 +156,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
       if (back) {
         drop();
         beats = 0;
+        unreachable = false;
         joined = true;
         l.send({ t: 'hello', hello });
         if (portrait) l.send({ t: 'face', src: portrait });
@@ -191,6 +193,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
   const look = async () => {
     const at = await lookAt({ base, secret, pass, createMailbox: make.createMailbox });
     ({ secret, pass, room, box } = at);
+    unreachable = false;
     return at.mark;
   };
 
@@ -219,7 +222,10 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
     } catch {
       if (trying !== mine) return;
       drop();
+      const news = !unreachable;
+      unreachable = true;
       set('offline');
+      if (news) onChange();
     }
   };
 
@@ -286,6 +292,6 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
       drop();
       setTimeout(() => l?.close(), BYE_MS);
     },
-    view: () => ({ status, name, unheard: !!trying?.link.view().unheard, fresh: status === 'lost' && !(secret && base) && (!link || link.view().state === 'invite'), queued: tray.pending() }),
+    view: () => ({ status, name, unheard: !!trying?.link.view().unheard, fresh: (unreachable && ['lost', 'offline'].includes(status)) || (status === 'lost' && !(secret && base) && (!link || link.view().state === 'invite')), queued: tray.pending() }),
   };
 }

@@ -37,7 +37,7 @@ export default function SeatLine({ seat }) {
     return () => clearInterval(t);
   }, [lost]);
 
-  if (!seat) return <span className={styles.meta}>Not connected. Works as before.</span>;
+  if (!seat) return <span className={styles.meta}>Not connected</span>;
   const v = seat.vitals ? vitalsView(seat.vitals) : null;
   return (
     <span className={lost ? `${styles.seat} ${styles.away}` : styles.seat}>

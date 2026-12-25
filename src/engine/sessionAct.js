@@ -34,7 +34,7 @@
 //   - Num dano de tipos misturados com salvaguarda, o pedido a outro jogador leva o total sem tipo: é uma salvaguarda só.
 // -----------------------------------------------------------------------------
 
-import { healEvent } from './sceneState';
+import { healEvent, TELL } from './sceneState';
 import { newAsk } from './sessionAsk';
 import { makeEvent } from './playState';
 import { ABILITY_NAME } from './playChecks';
@@ -220,10 +220,15 @@ export function sentOf(player, log) {
   const from = player.name;
   const { save, damage, effects } = log;
   const marks = effects.map((e) => (e.kind === 'condition' ? { what: 'condition', condition: e.name, level: 1 } : e.modifier && { what: 'effect', modifier: e.modifier })).filter(Boolean);
+  if (log.mode === 'heal') {
+    const amount = damage.reduce((n, d) => n + d.amount, 0);
+    const heals = [...(amount ? [{ what: 'heal', amount }] : []), ...marks];
+    return log.targets.filter((t) => t.linked).flatMap((t) => heals.map(({ what, ...fields }) => ({ to: t.characterId, ask: newAsk(what, { ...fields, from }) })));
+  }
   const asks = save
     ? [{ what: 'save', ...save, ...(damage.length ? { amount: damage.reduce((n, d) => n + d.amount, 0), type: damage.length === 1 ? damage[0].type : '' } : {}), marks: effects.filter((e) => e.kind === 'condition').map((e) => e.name) }]
     : [...damage.map((d) => ({ what: 'damage', ...d })), ...marks];
-  return log.targets.filter((t) => t.linked).flatMap((t) => asks.map(({ what, ...fields }) => ({ to: t.characterId, ask: newAsk(what, { ...fields, from }) })));
+  return log.targets.filter((t) => t.linked && log.outcomes?.[t.key]?.hit !== 'miss').flatMap((t) => asks.map(({ what, ...fields }) => ({ to: t.characterId, ask: newAsk(what, { ...fields, from }) })));
 }
 
 /** A cura que um jogador fez nos outros. */
@@ -235,7 +240,7 @@ export function healActEvent({ player, act, state, targets, now = new Date() }) 
   const lines = [
     ...creatures.map(({ t, event }) => `${t.name} heals ${event.payload.healed}, to ${event.payload.to} HP`),
     ...linked.map((t) => `${t.name} heals ${act.total}, on their sheet`),
-    ...others.map((t) => `${t.name} heals ${act.total}: not connected, they add it themselves`),
+    ...others.map((t) => `${t.name} heals ${act.total}. ${TELL}`),
   ];
   const players = targets.filter((t) => !t.member).map((t) => t.key);
   return makeEvent('note', {

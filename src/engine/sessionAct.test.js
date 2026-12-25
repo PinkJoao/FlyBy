@@ -108,6 +108,12 @@ describe('o que o jogador fez', () => {
     expect(sentOf({ name: 'Aria' }, { ...log, save: null, effects: [{ kind: 'condition', name: 'Prone' }] }).map((s) => s.ask.what)).toEqual(['damage', 'condition']);
   });
 
+  it('a cura anotada pelo mestre e o golpe que errou', () => {
+    const base = { mode: 'heal', targets: [TARGETS[0], TARGETS[2]], damage: [{ amount: 9, type: '' }], save: null, effects: [], outcomes: {} };
+    expect(sentOf({ name: 'Aria' }, base).map((s) => s.ask)).toMatchObject([{ what: 'heal', amount: 9, from: 'Aria' }]);
+    expect(sentOf({ name: 'Ogre' }, { ...base, mode: 'attack', outcomes: { p2: { hit: 'miss' } } })).toEqual([]);
+  });
+
   it('a cura vai à criatura e à ficha, e o turno desfeito sai do meio da cena', () => {
     const doc = createSceneDoc('s');
     const act = sent({ id: 'h', kind: 'healRoll', label: 'Cure Wounds', payload: {}, rolls: { total: 9 } }, { targets: ['ogre#1', 'p2'] });

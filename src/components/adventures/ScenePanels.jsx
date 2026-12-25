@@ -112,7 +112,7 @@ export function PlayerPanel({ player, combat, initiative, linked = false }) {
         <span className={panel.label}>What did they do?</span>
         <EconomyButtons onPick={(economy) => withInit({ economy })} />
       </div>
-      {linked && <SendButtons onPick={(send) => withInit({ send })} />}
+      <SendButtons linked={linked} onPick={(send) => withInit({ send })} />
       {initChanged && (
         <PanelFoot>
           <Button variant="primary" onClick={() => withInit({})}>Save the initiative</Button>
@@ -152,7 +152,7 @@ export function ApplyPanel({ amount, types, targets, dcSave = null }) {
         <span className={panel.label}>Targets</span>
         <TargetChips targets={targets} chosen={chosen} onToggle={toggle} />
         {linked.length > 0 && <span className={panel.note}>A connected player takes it on their own sheet, with their resistances.</span>}
-        {picked.some((t) => !t.member && !t.linked) && <span className={panel.note}>A player who is not connected only goes into the log: they take the damage on their own sheet.</span>}
+        {picked.some((t) => !t.member && !t.linked) && <span className={panel.note}>A player who is not connected: tell them the damage. The history keeps it.</span>}
       </div>
       <AmountStepper value={value} onChange={setValue} jumps={[5, 10]} label="Damage" autoFocus={false} />
       {types.length > 1 && <DamageTypePicker types={types} value={type} onChange={setType} />}

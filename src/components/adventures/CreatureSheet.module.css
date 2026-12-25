@@ -2,108 +2,55 @@
  * CreatureSheet.module.css: a ficha de play mode de um monstro ou NPC
  * =============================================================================
  * CLASSES
- *   .sheet: a coluna da ficha.
- *   .identity, .chips: a coluna centrada dos membros de um grupo, em Chips (a identidade é o IdentityBlock,
- *     DDL-0372).
- *   (Os tiles, os atributos e os cards Proficiencies, Conditions e Effects são os do jogador, e as ações a
- *   linha da aba Features: DDL-0372, DDL-0373.)
- *   .turnSheet, .turnHead, .turnTitle, .turnName, .turnSub, .turnSource, .turnActs: o arranjo de turno (o centro da página
- *     de combate, DDL-0388, DDL-0407): o espaço menor entre as partes e a cabeça numa linha, com o nome do membro, a fonte
- *     do bloco bem menor logo depois dele (.turnSource); à direita (.turnActs) o marcador de gasto (`badge`, DDL-0418), o
- *     "Join combat" só para quem está fora e o menu da página fora do celular (`menu`; DDL-0415, DDL-0416: Own initiative foi
- *     para o tile de iniciativa e Leave combat para a seção In combat).
- *   .legendary, .tileLabel: as ações e as resistências lendárias em pips e o rótulo delas.
- *   .spellHead, .spellText: o cabeçalho de um grupo de conjuração (que quebra a linha e não é botão) e o texto do
- *     grupo que lista as magias só em prosa (DDL-0379).
- *   .pair: Conditions e Effects lado a lado quando cabem dois de 300 px (pela largura da coluna, não da tela: no centro
- *     da página de combate um ao lado do outro quebrava os títulos em duas linhas, DDL-0414), como o .cardPair do jogo.
+ *   .sheet: a coluna da ficha. .chips: os membros de um grupo.
+ *   .marks, .pipTap: a linha embaixo dos números: as lendárias em pips, "+ Condition" e "+ Effect".
+ *   .spellText: o texto de um grupo de conjuração que lista as magias só em prosa (DDL-0379).
+ *   .pair: Conditions e Effects lado a lado quando cabem dois de 300 px (pela largura da coluna, não da tela, DDL-0414).
  *   .panel: o conteúdo das abas, em coluna com o espaço entre as seções (coladas, a borda de uma sumia sob o cabeçalho
  *     da outra: Actions e Opportunity attack no Giant Boar, DDL-0414).
- *   .muted: as linhas de apoio.
+ *   .notes, .muted: as notas do mestre e as linhas de apoio.
  * -------------------------------------------------------------------------- */
 
 .sheet {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-}
-
-.identity {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  text-align: center;
-}
-
-.turnSheet {
   gap: var(--space-3);
-}
-.turnHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-.turnTitle {
-  flex: 1 1 160px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.turnName {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-h);
-  font-size: var(--fs-title);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.turnSource {
-  margin-left: 6px;
-  font-size: var(--fs-label);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  vertical-align: middle;
-}
-
-.turnActs {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.turnSub {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-2);
 }
 
-.tileLabel {
-  font-size: var(--fs-label);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.legendary {
+.marks {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.pipTap {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 42px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-soft);
+  font: inherit;
+  font-size: var(--fs-label);
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.pipTap:hover {
+  border-color: var(--accent-border);
 }
 
 .pair {
@@ -117,7 +64,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  min-height: 240px;
+  min-height: 160px;
 }
 
 .muted {
@@ -126,13 +73,12 @@
   color: var(--text);
 }
 
-.spellHead {
-  flex-wrap: wrap;
-  cursor: default;
-}
-
-.spellHead:hover {
-  filter: none;
+.notes {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-line;
 }
 
 .spellText {

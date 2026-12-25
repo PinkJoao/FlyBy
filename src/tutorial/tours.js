@@ -647,13 +647,13 @@ const creaturePlay = {
     {
       anchor: TUT.CREATURE_TILES,
       title: 'A monster in play',
-      body: 'Hurt and Heal, the armor class, speed and initiative. A group shows each member above; what you do goes to the one you picked. In combat each member is a place of its own in the initiative list.',
+      body: 'Tap a number to use it: the hit points take damage and healing, the initiative rolls, the armor class says where it comes from. A group shows each member above; what you do goes to the one you picked.',
       placement: 'bottom',
     },
     {
       anchor: TUT.CREATURE_ACTIONS,
       title: 'Actions',
-      body: 'Attack rolls to hit, and its card has Roll damage; the damage card has Apply to, which takes the hit points of the targets. Use spends a recharge or a use per day. Conditions on the monster change its rolls.',
+      body: 'Attack rolls to hit, and its card has Roll damage; the damage card has Apply to, which takes the hit points of the targets. Use spends a recharge or a use per day. Tap a name to read it in a window; the full stat block is in the menu.',
       placement: 'top',
     },
   ],

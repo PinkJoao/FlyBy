@@ -10,6 +10,8 @@
 //   askStartCombat(props), askPlayer(props), askApply(props): os três painéis.
 //   askTurn({ title, rows, slotLabel, used, markable }): a lista de um gasto do turno do monstro (TurnPickPanel, DDL-0453).
 //   askTargets({ title, note, aim }): em quem uma ação de monstro pega (AimPanel, DDL-0452).
+//   askNumber(title, { rows, note, acts }): um número da ficha da criatura (NumberPanel, DDL-0469).
+//   showStatBlock(raw): o bloco inteiro, como no livro, na janela de prévia.
 //   askSave({ name }): a salvaguarda pedida a um jogador ligado (session/SendPanels, DDL-0446).
 //   askPlayerAction(props): a janela por etapas de uma ação do jogador (PlayerActionPanel, DDL-0394), com o gasto no título.
 //   showCombatSummary(summary): o resumo do fim na janela de prévia; resolve 'treasure' ou 'done' (DDL-0392).
@@ -24,6 +26,9 @@
 import { SavePanel } from '../session/SendPanels';
 import useDialogStore from '../../store/dialogStore';
 import TurnPickPanel from './TurnPickPanel';
+import NumberPanel from './NumberPanel';
+import EntryContent from '../common/EntryContent';
+import { statBlockEntries } from '../../selector/entities/creature';
 import { AimPanel, ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
 import PlayerActionPanel from './PlayerActionPanel';
 import CheckTotalsPanel from './CheckTotalsPanel';
@@ -94,6 +99,25 @@ export function askSave({ name, linked = true }) {
 /** O "Apply to" de um dano. */
 export function askApply({ title = 'Apply to', ...props }) {
   return openPanel(title, <ApplyPanel {...props} />);
+}
+
+/** Um número da ficha da criatura; resolve com o `value` do botão, ou null. */
+export function askNumber(title, props) {
+  return openPanel(title, <NumberPanel {...props} />);
+}
+
+/** O bloco inteiro, como no livro. */
+export function showStatBlock(raw) {
+  return useDialogStore.getState().open({
+    variant: 'preview',
+    kicker: 'Stat block',
+    source: raw.source,
+    title: raw.name,
+    message: <EntryContent entries={statBlockEntries(raw, { vitals: true })} />,
+    dismissable: true,
+    showClose: true,
+    maxWidth: 620,
+  });
 }
 
 /** O que um gasto do turno do monstro pode fazer; resolve com a linha, 'mark' ou null. */

@@ -3,7 +3,7 @@
  * =============================================================================
  * CLASSES
  *   .stage: a tela toda, sem pegar toques; .card: o cartão, no centro; .critical: a borda do acerto crítico; .close: o X no canto.
- *   .title, .total, .dice, .tags, .note: o que foi, o número, os dados, as etiquetas e "Sent to the DM"; .more: os botões menores.
+ *   .title, .total, .dice, .tags, .note: o que foi, o número, os dados, as etiquetas e "Sent to the DM"; .more: os botões menores; .rows: os golpes de um Multiattack.
  *
  * DECISÕES E ARMADILHAS
  *   - Acima do HUD (25) e das abas, abaixo das janelas (110) e do dado (900).
@@ -88,4 +88,34 @@
   justify-content: center;
   gap: var(--space-2);
   width: 100%;
+}
+
+.rows {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  text-align: left;
+}
+
+.rows li + li {
+  border-top: 1px solid var(--border);
+}
+
+.rows strong {
+  min-width: 34px;
+  font-size: 22px;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows span {
+  flex: 1;
 }

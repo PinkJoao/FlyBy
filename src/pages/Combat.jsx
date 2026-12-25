@@ -113,6 +113,7 @@ import styles from './Combat.module.css';
 import PageLoading from '../components/common/PageLoading';
 import SeatLine from '../components/session/SeatLine';
 import { SendButtons } from '../components/session/SendPanels';
+import { showStatBlock } from '../components/adventures/sceneDialogs';
 import { paperMarks } from '../engine/paper';
 import useSessionStore, { useSeats } from '../store/sessionStore';
 import useWaiting from '../hooks/useWaiting';
@@ -293,7 +294,8 @@ export default function Combat() {
   const used = focusActor ? usedOf(economy, state, focusActor) : null;
   const turnActor = !turnUnit ? null : turnUnit.kind === 'player' ? turnUnit.id : actions.turnMember;
   const acted = !!(turnActor && usedOf(economy, state, turnActor)?.action);
-  const menu = phone ? null : <AppMenu />;
+  const appMenu = <AppMenu subject={unit ? slotName(place) : ''} items={group?.raw ? [{ label: 'Full stat block', onClick: () => showStatBlock(group.raw) }] : []} />;
+  const menu = phone ? null : appMenu;
   const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
     : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} used={used} menu={menu} />
       : group?.stats ? <CreatureSheet key={showKey} layout="turn" group={group} initialMember={at} play={doc} actions={actions} used={used} menu={menu} />
@@ -344,7 +346,7 @@ export default function Combat() {
             <BackButton to={scenePath} label="scene" />
             {title}
             <span className={styles.grow} />
-            <AppMenu />
+            {appMenu}
           </header>
           <div className={styles.stripRow}>
             <button type="button" className={styles.stripList} onClick={() => setDrawer('list')} aria-label="Initiative list" title={waiting.length ? `Initiative list (${waiting.length} not in the fight yet)` : 'Initiative list'}>

@@ -120,7 +120,7 @@ export function migrateAdventure(raw) {
     cover: str(src.cover) || null,
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
     party: arr(src.party).map(playerOf).filter(Boolean),
-    monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source), ...(patchOf(m.patch) ? { patch: m.patch } : {}), ...(str(m.img) ? { img: m.img } : {}), ...(m.hideArt === true ? { hideArt: true } : {}) })),
+    monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source), ...(patchOf(m.patch) ? { patch: m.patch } : {}), ...(str(m.notes) ? { notes: m.notes } : {}), ...(str(m.img) ? { img: m.img } : {}), ...(m.hideArt === true ? { hideArt: true } : {}) })),
     createdAt: str(src.createdAt) || base.createdAt,
     updatedAt: str(src.updatedAt) || str(src.createdAt) || base.updatedAt,
   };

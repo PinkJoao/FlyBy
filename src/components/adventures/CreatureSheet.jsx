@@ -2,38 +2,34 @@
 // CreatureSheet: a ficha de play mode de um monstro ou NPC (o FlyBy do mestre)
 // =============================================================================
 // O QUE FAZ
-//   A ficha da criatura (DM-DESIGN-PROPOSAL §4.4), o bloco lido pelo núcleo da criatura
-//   (creatureStats) e mostrado como a ficha do play mode do jogador:
-//   - a identidade (nome, tamanho e tipo, ND com o XP, fonte; o PB só no card Proficiencies, DDL-0416) e, num grupo, os membros em chips
-//     (o escolhido recebe o PV, as condições, os efeitos e os gastos);
-//   - os tiles PV (Hurt e Heal, os painéis do jogador), CA, deslocamento e iniciativa (tocar rola);
-//   - o último card do log logo abaixo, com os botões dele ("Roll damage", "Apply to");
-//   - as ações lendárias em pips; os seis atributos com Check e Save;
-//   - Proficiencies; Conditions e Effects (os seletores do play mode);
-//   - as abas Actions (por custo, com Attack, o dano e Use; recarga e usos por dia), Features (os traços, com os
-//     usos por dia), Spells (cada grupo de conjuração com as magias, DDL-0379), Lore e Log.
+//   A ficha da criatura, o bloco lido pelo núcleo (creatureStats), no arranjo do DDL-0469, com as peças do CreatureParts:
+//   - a imagem, o nome e a linha do bloco; num grupo, os membros em chips (o escolhido recebe o PV, as condições e os gastos);
+//   - a faixa PV, CA, deslocamento e iniciativa: cada célula abre a janela do número;
+//   - as lendárias em pips, "+ Condition" e "+ Effect"; os cards de condições e efeitos só quando há algum;
+//   - os seis atributos (teste em cima, salvaguarda embaixo), as perícias, e o resto do bloco numa frase;
+//   - as abas: Actions (por custo, com o texto na linha, e os traços no fim), Spells quando conjura e Notes quando há notas.
+//     Com uma aba só não há barra.
 //   Desde a M4 a ficha é CONTROLADA: o estado vem do documento de jogo (engine/sceneState) e cada
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout, used, menu }): a ficha; `identity` vai para o
-//     IdentityBlock (a imagem e o nome editável do NPC); `layout` "turn" é a ficha do centro da página de combate (DDL-0388, DDL-0407). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
-//     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf, move(dash).
+//   CreatureSheet({ group, play, actions, identity, initialMember, layout, used, menu }): a ficha; `identity.onImage` é o toque na
+//     imagem; `layout` "turn" é a ficha do centro da página de combate (DDL-0388, DDL-0407). Por dentro: target, roll, changeHp,
+//     recordHurt, recordHeal, mark, setExhaustion,
+//     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf, move(dash);
+//     as janelas dos números: showAc, showSpeed, showInitiative, legendaryLine, resistLine.
 //     Os botões do turno (DDL-0453): pickTurn(slot) abre a lista do gasto e faz a linha escolhida; castFromTurn(row), takeBasic(name).
 //   ActionRow(props): uma ação do bloco, com as rolagens.
 //   SpellRow(props), TraitRow(props), levelLabel(level): uma magia de um grupo de conjuração, um traço, o círculo.
 //   Por dentro da ficha também: spellLeft(use) (quantos usos sobram de uma magia) e spendTrait(trait, i).
-//   profsOf(stats, saveOf): o `derived` do ProficienciesCard montado do bloco.
-//   signed(n), clean(name), plain(s), numberOf(val), costOf(section): textos.
+//   signed(n), clean(name), saveLabel(save), costOf(section): textos.
 //
 // DECISÕES E ARMADILHAS
-//   - Proficiencies, Conditions e Effects são os cards do jogador (DDL-0373): o ProficienciesCard com o `derived` do
-//     bloco (a perícia com o dobro do PB vira Expertise; tocar rola), o ConditionsCard sem níveis (a cena guarda a
-//     condição pelo nome) e o EffectsCard sem o efeito próprio. Uma ação é a linha da aba Features do jogador (as
-//     classes do SpellbookTab): nome e Tags, o texto na prévia (showFeatureText), os botões e os usos por dia ao lado.
-//   - A identidade é o IdentityBlock da ficha do personagem (DDL-0372); os membros de um grupo vêm logo abaixo.
-//   - Os tiles são os do jogador (ExpandTile, RollTile, ActButton do PlayTiles, com o CSS da ficha) e os atributos o
-//     AbilityCards do jogador (o card abre Check e Save; o Check da criatura rola o teste puro, sem a escolha de perícia).
+//   - Conditions e Effects são os cards do jogador (DDL-0373): o ConditionsCard sem níveis (a cena guarda a condição pelo nome) e
+//     o EffectsCard sem o efeito próprio. Vazios, somem: 88% dos monstros cabem numa tela sem eles (DDL-0469).
+//   - O histórico não é aba nem o último evento é um card: está na barra do pé e na coluna, e o "Roll damage" e o "Apply to"
+//     vêm no cartão do resultado (RollResult). Sobra na ficha só o teste de concentração que um dano pediu fora do combate.
+//   - O texto da ação fica na linha: sem ele o mestre abria uma janela por ação. O bloco inteiro está no menu ("Full stat block").
 //   - Fora de uma cena (as abas NPCs e Monsters da aventura) o documento vive só na memória: o mestre
 //     testa o monstro; dentro da cena ele fica salvo com ela (useScenePlay).
 //   - Os efeitos têm mecânica (DDL-0376): o "Add effect" põe o efeito curado da magia (sourceModifier) ou abre o efeito
@@ -48,12 +44,9 @@
 //     no quê, o card tem o save (pergunta a CD) e o fim. Um efeito posto depois com o MESMO nome da magia em que algum
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
 //   - O arranjo de turno (`layout="turn"`, o centro da página de combate, DDL-0388 e DDL-0407) é a MESMA ficha, nunca uma
-//     cópia: a cabeça numa linha (o nome do MEMBRO com a fonte do bloco ao lado, a `SourceTag`, e a linha do bloco, sem o
-//     IdentityBlock grande; os botões do turno, TurnHud, à direita com o `menu`, ou flutuando no celular, DDL-0453; DDL-0415 a DDL-0418), sem o seletor
-//     de membro (cada membro tem a vez dele e a página escolhe pela lista ou pela faixa), e as abas sem History (que é da
-//     cena) e sem `stick dock` (a barra presa é a da página). Desde
-//     o DDL-0414 a ordem é a da ficha do jogador nos dois arranjos (o pedido do dono): os tiles, as lendárias, os atributos,
-//     as proficiências, Conditions e Effects, e só então as abas; antes, no turno, esses vinham depois das ações, dobrados.
+//     cópia: o nome do MEMBRO, os botões do turno (TurnHud) à direita com o `menu`, ou flutuando no celular (DDL-0453), sem o
+//     seletor de membro (cada membro tem a vez dele e a página escolhe pela lista ou pela faixa), e as abas sem `stick dock` (a
+//     barra presa é a da página). A ordem é a mesma nos dois arranjos (DDL-0414).
 //   - O Move do tile (DDL-0414) é o do jogador: em combate o valor é o que sobra na vez, e Move e Dash abrem o MovePanel
 //     (askMove); o card (creatureMoveEvent) guarda os pés no membro, e a vez seguinte dele os devolve.
 //   - As seções da aba Actions (Actions, Reactions, In combat) e os grupos de magia ficam com o espaço da página
@@ -86,21 +79,15 @@
 
 import { useEffect, useState } from 'react';
 import Button from '../common/Button';
-import AbilityCards from '../play/AbilityCards';
 import ConditionsCard from '../play/ConditionsCard';
 import EffectsCard from '../play/EffectsCard';
-import ProficienciesCard from '../builder/ProficienciesCard';
-import { ActButton, ExpandTile, RollTile } from '../play/PlayTiles';
 import { showFeatureText } from '../play/featureText';
 import { showDetailPopup } from '../common/detailPopup';
 import { ABILITY_FULL, SKILL_LABEL } from '../builder/labels';
-import sheet from '../builder/StatsHeader.module.css';
-import tiles from '../play/PlayTiles.module.css';
-import rows from '../builder/SpellbookTab.module.css';
-import IdentityBlock from '../builder/IdentityBlock';
-import Token from '../common/Token';
+import { AbilityRow, CreatureHead, FactLine, LineRow, LineSection, NumberStrip, SkillRow } from './CreatureParts';
+import { SPEEDS, factsOf, numberOf, skillsOf } from './creatureFacts';
+import parts from './CreatureParts.module.css';
 import useArtViewer from '../../hooks/useArtViewer';
-import SourceTag from '../common/SourceTag';
 import CombatSection from './CombatSection';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
@@ -109,23 +96,20 @@ import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
 import useTabSwipe from '../../hooks/useTabSwipe';
 import Tag from '../common/Tag';
-import PlayHistory from '../play/PlayHistory';
 import useMediaQuery from '../../hooks/useMediaQuery';
-import { PHONE_QUERY, WIDE_QUERY } from '../../breakpoints';
+import { PHONE_QUERY } from '../../breakpoints';
 import { turnChoices } from '../../engine/creatureTurn';
 import { TurnHud } from '../play/CombatControls';
-import { askTurn } from './sceneDialogs';
-import { askHeal, askHurt, askModifier, askMove } from '../play/playDialogs';
+import { askNumber, askTurn } from './sceneDialogs';
+import { askHeal, askHp, askHurt, askModifier, askMove } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
 import effectSourceEntity from '../../selector/entities/effectSource';
-import { statBlockEntries, traitList } from '../../selector/entities/creature';
 import spellEntity from '../../selector/entities/spell';
 import { creatureSpells } from '../../engine/creatureSpells';
 import { parseAction } from '../../engine/creature';
 import { multiattackPlan } from '../../engine/multiattack';
 import { creatureXp } from '../../engine/encounterXp';
-import { SKILL_NAME_TO_CODE } from '../../engine/classData';
 import { SKILL_ABILITY } from '../../engine/proficiency';
 import { conditionId, featureModifier, sourceModifier, spellEffectChoice } from '../../engine/playEffects';
 import { roundsOf, withRounds } from '../../engine/playCombat';
@@ -143,52 +127,17 @@ import styles from './CreatureSheet.module.css';
 import page from '../../pages/Adventure.module.css';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const SPEEDS = ['walk', 'fly', 'swim', 'climb', 'burrow'];
-const TABS = ['Actions', 'Features', 'Spells', 'Lore', 'History'];
 const TURN_LABEL = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction', legendary: 'Legendary Actions' };
-const TURN_TABS = ['Actions', 'Features', 'Spells', 'Lore'];
 
 /** "+3" ou "-1". */
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 /** O nome sem as marcas do 5etools ("Poison Breath {@recharge 5}" vira "Poison Breath"). */
 const clean = (name) => String(name ?? '').replace(/\s*[{]@recharge[^}]*[}]/g, '').replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1').trim();
-/** Um número do bloco ("+5") como número. */
-const numberOf = (val) => Number(String(val).replace(/[^-\d]/g, '')) || 0;
-/** Sem as marcas do 5etools num texto solto ("darkvision 60 ft." fica, "{@sense blindsight}" vira "blindsight"). */
-const plain = (s) => String(s ?? '').replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1');
+/** "DC 15 Con save". */
+const saveLabel = (save) => `DC ${save.dc ?? '?'} ${save.ability.slice(0, 1).toUpperCase()}${save.ability.slice(1, 3)} save`;
 
-/** O `derived` que o ProficienciesCard do jogador lê, montado do bloco (DDL-0373). */
-function profsOf(stats, saveOf) {
-  const skills = {};
-  for (const [name, val] of Object.entries(stats.skills ?? {})) {
-    const code = SKILL_NAME_TO_CODE[name.toLowerCase()];
-    if (!code) continue;
-    const bonus = numberOf(val);
-    const pb = stats.pb ?? 0;
-    skills[code] = { bonus, proficiency: pb > 0 && bonus - stats.mods[SKILL_ABILITY[code]] >= 2 * pb ? 2 : 1 };
-  }
-  const d = stats.defenses;
-  const each = (key) => (d[key] ?? []).map((x) => traitList([x], key)).filter(Boolean);
-  return {
-    proficiencyBonus: stats.pb ?? 0,
-    proficientSaves: Object.keys(stats.saves ?? {}).filter((a) => ABILITIES.includes(a)),
-    saves: Object.fromEntries(ABILITIES.map((a) => [a, saveOf(a)])),
-    skills,
-    languages: stats.languages.map(plain),
-    senseNotes: [
-      ...stats.senses.map((s) => plain(s).replace(/^./, (c) => c.toUpperCase())),
-      ...(stats.passive != null ? [`Passive Perception ${stats.passive}`] : []),
-    ],
-    damageTraits: { resist: each('resist'), immune: each('immune'), vulnerable: each('vulnerable') },
-    conditionImmunities: each('conditionImmune'),
-  };
-}
-/** A Tag do custo de cada seção. */
-const costOf = (section) => ({ actions: ['Action', 'action'], bonus: ['Bonus Action', 'bonus'], reactions: ['Reaction', 'reaction'], legendary: ['Legendary', 'accent'] })[section];
-
-/** Uma ação do bloco na linha da aba Features do jogador: nome e Tags, o texto na prévia, os botões ao lado. */
+/** Uma ação do bloco: o texto, e os botões do que ela rola ou gasta. */
 function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onSaves, onUse, onRecharge, onMulti }) {
-  const [label, tone] = costOf(section);
   const name = clean(action.name);
   const blocked = (action.recharge && spent) || (action.perDay && used >= action.perDay);
   const damage = action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
@@ -197,7 +146,7 @@ function ActionRow({ action, section, sectionLabel, source, spent, used, onAttac
     ...(onMulti ? [{ key: 'multi', label: 'Roll attacks', run: onMulti, primary: true, title: 'Roll every attack of the Multiattack' }] : []),
     ...(action.attack && action.attack.bonus != null ? [{ key: 'attack', label: `Attack ${signed(action.attack.bonus)}`, run: onAttack, primary: true }] : []),
     ...(action.damage.length ? [{ key: 'damage', label: damage, run: onDamage, title: `Roll ${damage}` }] : []),
-    ...(saves ? [{ key: 'saves', label: 'Ask for the save', run: onSaves, disabled: blocked, primary: true }] : []),
+    ...(saves ? [{ key: 'saves', label: saveLabel(action.save), run: onSaves, disabled: blocked, primary: true, title: 'Choose who makes the saving throw' }] : []),
     ...(!saves && (action.recharge || (action.perDay && !(action.damage.length && !action.attack)) || (section === 'reactions' && !action.attack)) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
     ...(action.recharge && spent ? [{ key: 'recharge', label: 'Roll recharge', run: onRecharge }] : []),
   ];
@@ -207,29 +156,24 @@ function ActionRow({ action, section, sectionLabel, source, spent, used, onAttac
     buttons.filter((b) => !b.disabled).map((b) => ({ label: b.label, run: b.run })),
   );
   return (
-    <li className={rows.row}>
-      <button type="button" className={rows.rowHit} onClick={preview} title={`About ${name}`}>
-        <span className={rows.rowText}>
-          <span className={rows.rowName}>{name}</span>
-          <span className={rows.rowSub}>
-            <Tag tone={tone}>{label}</Tag>
-            {action.recharge && <Tag tone={spent ? 'danger' : undefined}>{spent ? 'Spent' : action.recharge === 6 ? 'Recharge 6' : `Recharge ${action.recharge}-6`}</Tag>}
-            {action.save && <Tag>{`DC ${action.save.dc ?? '?'} ${action.save.ability.toUpperCase()} save`}</Tag>}
-          </span>
-        </span>
-      </button>
-      <div className={rows.rowSide}>
-        {action.perDay > 0 && <Pips left={Math.max(0, action.perDay - (used ?? 0))} max={action.perDay} label={`${name}: uses per day`} />}
-        {buttons.map((b) => (
-          <Button key={b.key} size="sm" variant={b.primary ? 'primary' : 'default'} onClick={b.run} disabled={b.disabled} title={b.title}>
-            {b.label}
-          </Button>
-        ))}
-      </div>
-    </li>
+    <LineRow
+      name={name}
+      onName={preview}
+      entries={action.text}
+      acts={buttons}
+      pips={action.perDay > 0 ? <Pips left={Math.max(0, action.perDay - (used ?? 0))} max={action.perDay} label={`${name}: uses per day`} /> : null}
+      tags={(
+        <>
+          {action.recharge && <Tag tone={spent ? 'danger' : undefined}>{spent ? 'Spent' : action.recharge === 6 ? 'Recharge 6' : `Recharge ${action.recharge}-6`}</Tag>}
+          {action.save && !saves && <Tag>{saveLabel(action.save)}</Tag>}
+        </>
+      )}
+    />
   );
 }
 
+/** O custo de um grupo de conjuração. */
+const COST_TAG = { action: ['Action', 'action'], bonus: ['Bonus Action', 'bonus'], reaction: ['Reaction', 'reaction'], legendary: ['Legendary', 'accent'] };
 /** O rótulo do círculo de uma magia ("Cantrip", "Level 3"). */
 const levelLabel = (level) => (level === 0 ? 'Cantrip' : level != null ? `Level ${level}` : null);
 
@@ -251,67 +195,55 @@ function SpellRow({ row, group, db, left, onCast, onAttack, onDamage }) {
     if (row.raw) open.then((v) => buttons.find((b) => b.key === v)?.run?.());
   };
   return (
-    <li className={rows.row}>
-      <button type="button" className={rows.rowHit} onClick={preview} title={`About ${row.name}`}>
-        <span className={rows.rowText}>
-          <span className={rows.rowName}>{row.name}{row.version ? ` (level ${row.version})` : ''}</span>
-          <span className={rows.rowSub}>
-            {levelLabel(row.level) && <Tag>{levelLabel(row.level)}</Tag>}
-            {!row.use && <Tag tone="info">At will</Tag>}
-            {row.concentration && <Tag>Concentration</Tag>}
-            {action?.save && <Tag>{`DC ${action.save.dc} ${action.save.ability.toUpperCase()} save`}</Tag>}
-          </span>
-        </span>
-      </button>
-      <div className={rows.rowSide}>
-        {row.use?.max && !row.use.pool && <Pips left={Math.max(0, left ?? row.use.max)} max={row.use.max} label={`${row.name}: uses per day`} />}
-        {buttons.map((b) => (
-          <Button key={b.key} size="sm" variant={b.primary ? 'primary' : 'default'} onClick={b.run} disabled={b.disabled} title={b.title}>
-            {b.label}
-          </Button>
-        ))}
-      </div>
-    </li>
+    <LineRow
+      name={`${row.name}${row.version ? ` (level ${row.version})` : ''}`}
+      nameTitle={`About ${row.name}`}
+      onName={preview}
+      acts={buttons}
+      pips={row.use?.max && !row.use.pool ? <Pips left={Math.max(0, left ?? row.use.max)} max={row.use.max} label={`${row.name}: uses per day`} /> : null}
+      tags={(
+        <>
+          {levelLabel(row.level) && <Tag>{levelLabel(row.level)}</Tag>}
+          {!row.use && <Tag tone="info">At will</Tag>}
+          {row.concentration && <Tag>Concentration</Tag>}
+          {action?.save && <Tag>{saveLabel(action.save)}</Tag>}
+        </>
+      )}
+    />
   );
 }
 
-/** Um traço do bloco na linha das ações: o texto na prévia e, com usos por dia, os pips e "Use". */
+/** Um traço do bloco, com os usos por dia. */
 function TraitRow({ trait, source, used, onUse }) {
   const name = clean(trait.name);
   const perDay = parseAction(trait).perDay ?? 0;
-  const blocked = perDay > 0 && used >= perDay;
-  const preview = () => showFeatureText({ name, section: 'Trait', source, entries: trait.entries }, null, perDay && !blocked ? [{ label: 'Use', run: onUse }] : []);
+  const acts = perDay ? [{ key: 'use', label: 'Use', run: onUse, primary: true, disabled: used >= perDay }] : [];
   return (
-    <li className={rows.row}>
-      <button type="button" className={rows.rowHit} onClick={preview} title={`About ${name}`}>
-        <span className={rows.rowText}>
-          <span className={rows.rowName}>{name}</span>
-          {perDay > 0 && <span className={rows.rowSub}><Tag>{`${perDay}/Day`}</Tag></span>}
-        </span>
-      </button>
-      {perDay > 0 && (
-        <div className={rows.rowSide}>
-          <Pips left={Math.max(0, perDay - used)} max={perDay} label={`${name}: uses per day`} />
-          <Button size="sm" variant="primary" onClick={onUse} disabled={blocked}>Use</Button>
-        </div>
-      )}
-    </li>
+    <LineRow
+      name={name}
+      onName={() => showFeatureText({ name, section: 'Trait', source, entries: trait.entries }, null, acts.filter((a) => !a.disabled))}
+      entries={trait.entries}
+      acts={acts}
+      pips={perDay ? <Pips left={Math.max(0, perDay - used)} max={perDay} label={`${name}: uses per day`} /> : null}
+    />
   );
 }
 
 /**
  * A ficha de play mode de uma criatura (ou de um grupo delas).
- * @param {{ group: object, play: object, actions: object, history: any, top?: any, menu?: any }} props
+ * @param {{ group: object, play: object, actions: object, identity?: object, initialMember?: number, layout?: 'page'|'turn', used?: object|null, menu?: any }} props
  */
-export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page', used = null, menu = null }) {
+export default function CreatureSheet({ group, play, actions, identity = {}, initialMember = 0, layout = 'page', used = null, menu = null }) {
   const turnLayout = layout === 'turn';
-  const wide = useMediaQuery(WIDE_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
   const { db } = useData();
   const { stats, raw } = group;
   const [memberIdx, setMemberIdx] = useState(Math.max(0, initialMember));
   const [tab, setTab] = useState('Actions');
-  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(turnLayout ? TURN_TABS : TABS, tab, setTab, { swipe: !turnLayout });
+  const spellGroups = creatureSpells(stats, db);
+  const tabs = ['Actions', ...(spellGroups.length ? ['Spells'] : []), ...(group.notes ? ['Notes'] : [])];
+  const shown = tabs.includes(tab) ? tab : 'Actions';
+  const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(tabs, shown, setTab, { swipe: !turnLayout && tabs.length > 1 });
   const [picker, setPicker] = useState(null);
   const showArt = useArtViewer();
   useEffect(() => {
@@ -330,20 +262,28 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const line = [
     [stats.size.join(' or '), stats.type ? String(stats.type).replace(/^./, (c) => c.toUpperCase()) : ''].filter(Boolean).join(' '),
     stats.cr != null && `CR ${stats.cr} (${xp.toLocaleString('en-US')} XP)`,
-    !turnLayout && stats.source,
+    stats.pb != null && `PB ${signed(stats.pb)}`,
   ].filter(Boolean).join(' · ');
 
   const target = () => ({ member, name: who, max: group.max, defenses: group.defenses });
   const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, view: v, quick, ...extra, payload: { member, ...(extra.payload ?? {}) } });
   const eff = memberEffective(stats, v);
   const combatNow = state.combat.on ? state.combat : null;
-  const hurt = async () => {
-    const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: eff.defenses });
-    if (res) play.record(hurtEvent({ state, targets: [target()], amount: res.amount, type: res.type, save: res.save, affectMax: res.affectMax }));
-  };
-  const heal = async () => {
-    const res = await askHeal({ title: `Heal ${who}`, vitals: v, maxNote: 'Raises the maximum for this scene.' });
-    if (res) play.record(healEvent({ state, member, name: who, max: group.max, kind: res.kind, amount: res.amount, replace: res.replace }));
+  const recordHurt = (r) => play.record(hurtEvent({ state, targets: [target()], amount: r.amount, type: r.type, save: r.save, affectMax: r.affectMax }));
+  const recordHeal = (r) => play.record(healEvent({ state, member, name: who, max: group.max, kind: r.kind, amount: r.amount, replace: r.replace }));
+  /** Os PV: um número num toque, ou o painel completo de Hurt e de Heal. */
+  const changeHp = async () => {
+    const r = await askHp({ vitals: v, defenses: eff.defenses, dice: false });
+    if (r?.kind === 'hurt') return recordHurt(r);
+    if (r?.kind === 'heal') return recordHeal(r);
+    if (r?.open === 'hurt') {
+      const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: eff.defenses });
+      if (res) recordHurt(res);
+    } else if (r?.open === 'heal') {
+      const res = await askHeal({ title: `Heal ${who}`, vitals: v, maxNote: 'Raises the maximum for this scene.' });
+      if (res) recordHeal(res);
+    }
+    return null;
   };
   const mark = (what, name, on, modifier = null) => play.record(markEvent({ state, member, name: who, what, mark: name, on, modifier }));
   const setExhaustion = (level) => play.record(exhaustionEvent({ state, member, name: who, level }));
@@ -417,9 +357,9 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
     .filter(([k]) => stats[k]?.length);
   const doc = play.doc;
   const last = doc && doc.cursor > 0 ? doc.events[doc.cursor - 1] : null;
-  const latest = last && !(turnLayout && (wide || last.kind === 'combat')) ? { ...doc, events: [last], cursor: 1 } : null;
-  const profs = profsOf(stats, saveOf);
-  const spellGroups = creatureSpells(stats, db);
+  /** A concentração que o último dano pôs em dúvida: fora do combate não há a faixa de lembretes. */
+  const due = !turnLayout && last ? actions.actionsOf(last).filter((a) => a.label.startsWith('Concentration')) : [];
+  const skills = skillsOf(stats);
   /** Quantos usos sobram de uma magia (null à vontade): o pool, a magia, a recarga ou as ações lendárias. */
   const spellLeft = (use) => {
     if (!use) return null;
@@ -447,7 +387,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   /** Uma ação básica (Dash, Disengage, Dodge, Hide, Help). */
   const takeBasic = (name) => {
     if (name === 'Dash') return move(true);
-    if (name === 'Hide') return roll('check', 'Hide (Stealth check)', profs.skills.ste?.bonus ?? stats.mods.dex, { ability: 'dex', payload: { economy: 'action' } });
+    if (name === 'Hide') return roll('check', 'Hide (Stealth check)', skills.find((k) => k.code === 'ste')?.bonus ?? stats.mods.dex, { ability: 'dex', payload: { economy: 'action' } });
     if (name === 'Dodge') {
       const event = markEvent({ state, member, name: who, what: 'effect', mark: 'Dodge', on: true, modifier: withRounds(featureModifier({ key: 'action:dodge' }), { combat: combatNow }, 1) });
       return play.record({ ...event, payload: { ...event.payload, member, economy: 'action' } });
@@ -503,124 +443,101 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
       })}
     </div>
   );
-  const splitButton = split
-    ? <ActButton icon="group" label="Back to the group" onClick={() => actions.rejoin(group, member)} title={`${who} acts on the group's initiative again`} />
-    : <ActButton icon="dice" label="Own initiative" onClick={() => actions.split(group, member)} title={`Roll an initiative for ${who} alone, a place of its own in the order`} />;
   const joinButton = state.combat.on && !unit
     ? <Button size="sm" variant="primary" onClick={() => actions.joinCombat(group)} title={`Put ${group.name} in the initiative order`}>Join combat</Button>
     : null;
   const rollInitiative = (quick) => roll('initiative', 'initiative', stats.initiative, {}, quick);
 
-  return (
-    <div className={turnLayout ? `${styles.sheet} ${styles.turnSheet}` : styles.sheet}>
-      {top}
-      {turnLayout ? (
-        <div className={styles.turnHead}>
-          <Token art={group.art} size={56} side={sideOf(state, group)} onClick={group.art?.src ? () => showArt(raw, { img: group.img, name: who }) : null} label={`View ${who}`} />
-          <div className={styles.turnTitle}>
-            <span className={styles.turnName}>
-              <span>{who}<SourceTag className={styles.turnSource} source={stats.source} /></span>
-            </span>
-            <span className={styles.turnSub}>{line}</span>
-          </div>
-          {phone && hud}
-          {((hud && !phone) || joinButton || menu) && <span className={styles.turnActs}>{!phone && hud}{joinButton}{menu}</span>}
-        </div>
-      ) : <IdentityBlock {...identity} name={identity.name ?? group.name} sub={line} />}
-      {!turnLayout && many && <div className={styles.identity}>{memberChips}</div>}
-      {!turnLayout && joinButton && <div className={styles.identity}>{joinButton}</div>}
+  const acFrom = effects.filter((m) => Number(m.ac) || Number(m.acMin));
+  const showAc = () => askNumber(`Armor Class ${eff.ac ?? acBase ?? '-'}`, {
+    rows: [['Stat block', stats.ac.text || acBase || '-'], ...acFrom.map((m) => [m.label, Number(m.ac) ? signed(Number(m.ac)) : `at least ${m.acMin}`])],
+  });
+  const showSpeed = async () => {
+    const r = await askNumber(combatNow ? `${moveLeft} ft left this turn` : 'Speed', {
+      rows: SPEEDS.filter((k) => eff.speeds[k] != null).map((k) => [k.replace(/^./, (c) => c.toUpperCase()), `${eff.speeds[k].feet} ft${eff.speeds[k].feet !== eff.speeds[k].base ? ` (${eff.speeds[k].base} in the stat block)` : ''}`]),
+      acts: combatNow ? [
+        { value: 'move', icon: 'move', label: 'Move', side: `${moveLeft} ft`, title: 'Move this turn (any speed)' },
+        { value: 'dash', icon: 'dash', label: 'Dash', side: walk ? `+${walk}` : null, title: 'One more move this turn (uses the action)' },
+      ] : [],
+    });
+    if (r) move(r === 'dash');
+  };
+  const showInitiative = async (e) => {
+    if (!unit || !many) return rollInitiative(!!e?.shiftKey);
+    const r = await askNumber(`Initiative ${initiative ?? ''}`.trim(), {
+      acts: [
+        { value: 'roll', icon: 'dice', label: 'Roll', side: signed(stats.initiative), title: 'An initiative check; the order does not change' },
+        split
+          ? { value: 'rejoin', icon: 'group', label: 'Back to the group', title: `${who} acts on the initiative of the group again` }
+          : { value: 'split', icon: 'dice', label: 'Own initiative', title: `A place of its own in the order for ${who}` },
+      ],
+    });
+    if (r === 'roll') return rollInitiative(false);
+    if (r === 'split') return actions.split(group, member);
+    if (r === 'rejoin') return actions.rejoin(group, member);
+    return null;
+  };
+  const legendaryLine = async () => {
+    const r = await askNumber(`${legendaryLeft} of ${stats.legendaryActions} legendary actions left`, {
+      note: 'They come back at the start of its turn.',
+      acts: [
+        { value: 'spend', icon: 'sparkles', label: 'Spend one', disabled: legendaryLeft === 0 },
+        { value: 'refill', icon: 'undo', label: 'Refill', disabled: legendaryLeft === stats.legendaryActions },
+      ],
+    });
+    if (r) play.record(legendaryEvent({ member, name: who, mode: r }));
+  };
+  const resistLine = async () => {
+    const left = Math.max(0, resist.max - resist.used);
+    const r = await askNumber(`${left} of ${resist.max} legendary resistances left`, {
+      note: 'Turns a failed saving throw into a success.',
+      acts: [{ value: 'use', icon: 'sparkles', label: 'Use one', disabled: !left }],
+    });
+    if (r) spendTrait(resist.trait, resistIndex);
+  };
+  const walkBase = eff.speeds.walk?.base ?? walk;
+  const cells = [
+    {
+      key: 'hp', label: v.temp > 0 ? `HP · +${v.temp} temp` : v.down ? 'HP · down' : 'HP', name: 'Hit Points', value: v.current, small: `/${v.max}`, say: `${v.current} of ${v.max}`,
+      title: 'Take damage or heal', onClick: changeHp, bar: v.max > 0 ? <HpBar key={member} v={v} className={parts.bar} /> : null,
+    },
+    { key: 'ac', label: 'AC', name: 'Armor Class', value: eff.ac ?? acBase ?? '-', tone: eff.ac != null && acBase != null && eff.ac !== acBase, title: 'Where the armor class comes from', onClick: showAc },
+    { key: 'speed', label: combatNow ? 'Feet left' : 'Speed', value: combatNow ? moveLeft : walk, small: combatNow ? null : ' ft', tone: walk !== walkBase, title: 'The speeds, and the movement this turn in combat', onClick: showSpeed },
+    { key: 'initiative', label: 'Initiative', value: initiative ?? signed(stats.initiative), small: initiative != null ? ` ${signed(stats.initiative)}` : null, title: unit && many ? 'Roll it, or give this one a place of its own' : 'Roll initiative', onClick: showInitiative },
+  ];
+  const hasConditions = v.conditions.length > 0 || v.exhaustion > 0 || !!v.concentration;
+  const tag = (label, left, max, onClick) => (
+    <button type="button" className={styles.pipTap} data-press onClick={onClick} aria-label={`${label}: ${left} of ${max} left`}><span>{label}</span><Pips left={left} max={max} label="" /></button>
+  );
 
-      <div className={`${sheet.tiles} ${tiles.playTiles}`} data-tour={turnLayout ? undefined : TUT.CREATURE_TILES}>
-        <ExpandTile
-          value={<>{v.current}<span className={tiles.max}>/{v.max}</span></>}
-          label="Hit Points"
-          note={v.temp > 0 ? `+${v.temp} temporary` : v.down ? 'Down' : null}
-          bar={v.max > 0 ? <HpBar key={member} v={v} className={tiles.hpBar} /> : null}
-          title="Heal or hurt"
-        >
-          <div className={tiles.acts}>
-            <ActButton icon="heal" tone="heal" label="Heal" onClick={heal} title="Heal, temporary hit points or a higher maximum" />
-            <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={hurt} title="Damage taken" />
-          </div>
-        </ExpandTile>
-        <ExpandTile value={eff.ac ?? acBase ?? '-'} label="Armor Class" note={eff.ac != null && acBase != null && eff.ac !== acBase ? `${acBase} in the stat block` : null}>
-          {(stats.ac.text && stats.ac.text !== String(stats.ac.value)) ? (
-            <div className={sheet.breakRow}><span className={sheet.bName}>{stats.ac.text}</span></div>
-          ) : <p className={sheet.emptyNote}>From the stat block.</p>}
-          {effects.filter((m) => Number(m.ac) || Number(m.acMin)).map((m) => (
-            <div className={sheet.breakRow} key={m.id}>
-              <span className={sheet.bName}>{m.label}</span>
-              <span className={sheet.bVal}>{Number(m.ac) ? signed(Number(m.ac)) : `at least ${m.acMin}`}</span>
-            </div>
-          ))}
-        </ExpandTile>
-        <ExpandTile
-          value={`${combatNow ? moveLeft : walk} ft`}
-          label={combatNow ? 'Left this turn' : 'Move'}
-          note={eff.speeds.walk && eff.speeds.walk.feet !== eff.speeds.walk.base ? `${eff.speeds.walk.base} ft in the stat block` : null}
-          title="The speeds, and the movement this turn in combat"
-        >
-          {SPEEDS.filter((k) => eff.speeds[k] != null).map((k) => (
-            <div className={sheet.breakRow} key={k}>
-              <span className={sheet.bName}>{k.replace(/^./, (c) => c.toUpperCase())}</span>
-              <span className={sheet.bVal}>{eff.speeds[k].feet} ft</span>
-            </div>
-          ))}
-          <div className={tiles.acts}>
-            <ActButton icon="move" label="Move" value={combatNow ? `${moveLeft} ft` : null} onClick={() => move(false)} disabled={!combatNow} title={combatNow ? 'Move this turn (any speed)' : 'In combat (roll initiative first)'} />
-            <ActButton icon="dash" label="Dash" value={combatNow && walk ? `+${walk}` : null} onClick={() => move(true)} disabled={!combatNow} title={combatNow ? 'Dash: one more move this turn (uses the action)' : 'In combat (roll initiative first)'} />
-          </div>
-        </ExpandTile>
-        {unit ? (
-          <ExpandTile value={initiative ?? signed(stats.initiative)} label={`Initiative · ${signed(stats.initiative)}`} title="The initiative: roll it, or give this one a place of its own">
-            <div className={tiles.acts}>
-              <ActButton icon="dice" label="Roll" value={signed(stats.initiative)} onClick={(e) => rollInitiative(!!e?.shiftKey)} title="Roll an initiative check (the order does not change)" />
-              {many && splitButton}
-            </div>
-          </ExpandTile>
-        ) : (
-          <RollTile
-            value={initiative ?? signed(stats.initiative)}
-            label={initiative != null ? `Initiative · ${signed(stats.initiative)}` : 'Roll initiative'}
-            title="Roll the initiative of this creature"
-            onRoll={rollInitiative}
-          />
-        )}
+  return (
+    <div className={styles.sheet}>
+      <CreatureHead
+        art={group.art}
+        side={turnLayout ? sideOf(state, group) : null}
+        artLabel={turnLayout || group.art?.src ? `View ${who}` : 'Add a picture'}
+        onArt={identity.onImage ?? (group.art?.src ? () => showArt(raw, { img: group.img, name: who }) : null)}
+        name={turnLayout ? who : group.name}
+        source={stats.source}
+        sub={line}
+        aside={(!phone && hud) || joinButton || menu ? <>{!phone && hud}{joinButton}{menu}</> : null}
+      />
+      {phone && hud}
+      {!turnLayout && many && memberChips}
+
+      <NumberStrip cells={cells} tour={turnLayout ? undefined : TUT.CREATURE_TILES} />
+
+      <div className={styles.marks}>
+        {stats.legendaryActions > 0 && tag('Legendary actions', legendaryLeft, stats.legendaryActions, legendaryLine)}
+        {resist && tag('Legendary resistance', Math.max(0, resist.max - resist.used), resist.max, resistLine)}
+        {due.map((a) => <Button key={a.label} size="sm" variant="primary" onClick={a.onClick}>{a.label}</Button>)}
+        {!hasConditions && <Chip add onClick={() => setPicker('condition')} title={`Add a condition to ${who}`}>Condition</Chip>}
+        {!effects.length && <Chip add onClick={() => setPicker('effect')} title={`Add an effect to ${who}`}>Effect</Chip>}
       </div>
 
-      {latest && (
-        <div aria-live="polite">
-          <PlayHistory doc={latest} onDamage={actions.onDamage} live={{ actionsOf: actions.actionsOf }} days={false} />
-        </div>
-      )}
-
-      {stats.legendaryActions > 0 && (
-        <div className={styles.legendary}>
-          <span className={styles.tileLabel}>Legendary actions</span>
-          <Pips left={legendaryLeft} max={stats.legendaryActions} />
-          <Button size="sm" disabled={legendaryLeft === 0} onClick={() => play.record(legendaryEvent({ member, name: who, mode: 'spend' }))}>Spend</Button>
-          <Button size="sm" disabled={legendaryLeft === stats.legendaryActions} onClick={() => play.record(legendaryEvent({ member, name: who, mode: 'refill' }))}>Refill</Button>
-        </div>
-      )}
-      {resist && (
-        <div className={styles.legendary}>
-          <span className={styles.tileLabel}>Legendary resistance</span>
-          <Pips left={Math.max(0, resist.max - resist.used)} max={resist.max} />
-          <Button size="sm" disabled={resist.used >= resist.max} onClick={() => spendTrait(resist.trait, resistIndex)} title="Turn a failed saving throw into a success">Use</Button>
-        </div>
-      )}
-
-      <AbilityCards abilities={abilityRows} onCheck={(ab) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab })} onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)} />
-
-      <ProficienciesCard
-        derived={profs}
-        onSave={(ab) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab })}
-        onSkill={(code) => roll('check', `${SKILL_LABEL[code]} check`, profs.skills[code].bonus, { ability: SKILL_ABILITY[code] })}
-        empty="The stat block lists no proficiencies."
-      />
-
+      {(hasConditions || effects.length > 0) && (
       <div className={`${styles.pair} ${card.side}`}>
-        <ConditionsCard
+        {hasConditions && <ConditionsCard
           title={many ? `Conditions · ${who}` : 'Conditions'}
           conditions={memberPlayState(v).conditions}
           concentration={v.concentration}
@@ -637,31 +554,29 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
             const c = conditionEntity.list(db).find((x) => conditionId(x.name) === id);
             if (c) showDetailPopup({ entity: conditionEntity, raw: c, db });
           }}
-        />
-        <EffectsCard
+        />}
+        {effects.length > 0 && <EffectsCard
           title={many ? `Effects · ${who}` : 'Effects'}
           modifiers={effects}
           combat={combatNow}
           onAdd={() => setPicker('effect')}
           onAddCustom={() => addCustomEffect()}
           onRemove={(e) => mark('effect', e, false)}
-        />
+        />}
       </div>
+      )}
 
-      {turnLayout
-        ? <TabBar items={TURN_TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Creature sections" />
-        : <TabBar items={TABS.map((t) => ({ id: t, label: t }))} active={tab} onChange={openTab} ariaLabel="Creature sections" stick dock className={page.tabBar} />}
+      <AbilityRow abilities={abilityRows} onCheck={(ab, quick) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab }, quick)} onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)} />
+      <SkillRow skills={skills} onSkill={(code, quick) => roll('check', `${SKILL_LABEL[code]} check`, skills.find((k) => k.code === code).bonus, { ability: SKILL_ABILITY[code] }, quick)} />
+      <FactLine facts={factsOf(stats)} />
+
+      {tabs.length > 1 && <TabBar items={tabs.map((t) => ({ id: t, label: t }))} active={shown} onChange={openTab} ariaLabel="Creature sections" {...(turnLayout ? {} : { stick: true, dock: true, className: page.tabBar })} />}
 
       <div ref={tabsRef}>
-      <div key={tab} className={`${styles.panel} ${tabSlide}`} data-tour={turnLayout ? undefined : TUT.CREATURE_ACTIONS}>
-        {tab === 'Actions' && (
+      <div key={shown} className={`${styles.panel} ${tabSlide}`} data-tour={turnLayout ? undefined : TUT.CREATURE_ACTIONS}>
+        {shown === 'Actions' && (
           sections.length ? sections.map(([key, label]) => (
-            <section key={key} className={rows.panel}>
-              <div className={rows.panelHead}>
-                <span className={rows.panelTitle}>{label}</span>
-                {key === 'reactions' && reactionTag}
-              </div>
-              <ul className={rows.list}>
+            <LineSection key={key} title={label} aside={key === 'reactions' ? reactionTag : null}>
                 {stats[key].map((a, i) => {
                   const attackKey = `${member}|${key}:${i}`;
                   const named = { ...a, name: clean(a.name) };
@@ -683,11 +598,15 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                     />
                   );
                 })}
-              </ul>
-            </section>
+            </LineSection>
           )) : <p className={styles.muted}>This creature has no actions.</p>
         )}
-        {tab === 'Actions' && unit && (
+        {shown === 'Actions' && stats.traits.length > 0 && (
+          <LineSection title="Traits">
+            {stats.traits.map((t, i) => <TraitRow key={`${t.name}-${i}`} trait={t} source={stats.source} used={v.spent[`day:traits:${i}`] ?? 0} onUse={() => spendTrait(t, i)} />)}
+          </LineSection>
+        )}
+        {shown === 'Actions' && unit && (
           <CombatSection name={unit.name} onLeave={() => actions.leaveCombat(unit)} aside={melee ? reactionTag : null}>
             {melee && (
               <ActionRow
@@ -706,26 +625,17 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
             )}
           </CombatSection>
         )}
-        {tab === 'Features' && (
-          stats.traits.length ? (
-            <section className={rows.panel}>
-              <ul className={rows.list}>
-                {stats.traits.map((t, i) => (
-                  <TraitRow key={`${t.name}-${i}`} trait={t} source={stats.source} used={v.spent[`day:traits:${i}`] ?? 0} onUse={() => spendTrait(t, i)} />
-                ))}
-              </ul>
-            </section>
-          ) : <p className={styles.muted}>No traits.</p>
-        )}
-        {tab === 'Spells' && (
-          spellGroups.length ? spellGroups.map((g) => {
-            const [costLabel, tone] = costOf(g.cost === 'action' ? 'actions' : g.cost === 'reaction' ? 'reactions' : g.cost);
+        {shown === 'Spells' && (
+          spellGroups.map((g) => {
+            const [costLabel, tone] = COST_TAG[g.cost];
             const poolLeft = g.pool ? Math.max(0, g.pool.max - (v.spent[g.pool.key] ?? 0)) : null;
             const rechargeSpent = g.recharge && !!v.spent[g.recharge.key];
             return (
-              <section key={g.index} className={rows.panel}>
-                <div className={`${rows.panelHead} ${styles.spellHead}`}>
-                  <span className={rows.panelTitle}>{g.name}</span>
+              <LineSection
+                key={g.index}
+                title={g.name}
+                aside={(
+                  <>
                   <Tag tone={tone}>{g.legendary ? `${costLabel} ${g.legendary}` : costLabel}</Tag>
                   {g.dc != null && <Tag>{`DC ${g.dc}`}</Tag>}
                   {g.attack != null && <Tag>{`${signed(g.attack)} to hit`}</Tag>}
@@ -734,10 +644,10 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                   {rechargeSpent && (
                     <Button size="xs" onClick={() => play.record(rechargeEvent({ member, name: who, action: { name: g.name, recharge: g.recharge.value }, key: g.recharge.key }))}>Roll recharge</Button>
                   )}
-                </div>
-                {g.rows.length ? (
-                  <ul className={rows.list}>
-                    {g.rows.map((row, si) => {
+                  </>
+                )}
+              >
+                {g.rows.length ? g.rows.map((row, si) => {
                       const attackKey = `${member}|spell-${g.index}:${si}`;
                       return (
                         <SpellRow
@@ -751,15 +661,12 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                           onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
                         />
                       );
-                    })}
-                  </ul>
-                ) : <div className={styles.spellText}><EntryContent entries={g.header} /></div>}
-              </section>
+                    }) : <li className={styles.spellText}><EntryContent entries={g.header} /></li>}
+              </LineSection>
             );
-          }) : <p className={styles.muted}>This creature casts no spells.</p>
+          })
         )}
-        {tab === 'Lore' && <EntryContent entries={statBlockEntries(raw, { vitals: true })} />}
-        {tab === 'History' && history}
+        {shown === 'Notes' && <p className={styles.notes}>{group.notes}</p>}
       </div>
       </div>
 

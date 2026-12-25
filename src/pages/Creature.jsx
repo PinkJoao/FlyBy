@@ -48,7 +48,9 @@ import { portraitFromText } from '../components/common/portraitChoice';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import TabBar from '../components/common/TabBar';
 import SceneLog from '../components/adventures/SceneLog';
-import { CombatReturn } from '../components/play/CombatControls';
+import PreviewLayer from '../components/common/PreviewLayer';
+import { showStatBlock } from '../components/adventures/sceneDialogs';
+import { CombatBar, CombatReturn } from '../components/play/CombatControls';
 import { creatureArt, pickCreature, statBlockEntries } from '../selector/entities/creature';
 import { getScene, listCampaignNpcs, listNpcs, saveNpc } from '../data/adventureRepo';
 import { applyCreaturePatch, patchFor, withMonsterFields, withMonsterPatch } from '../engine/creaturePatch';
@@ -93,6 +95,7 @@ export default function Creature() {
   const [npcs, setNpcs] = useState(undefined);
   const [scene, setScene] = useState(inScene ? undefined : null);
   const [monsterDraft, setMonsterDraft] = useState(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [buildTab, setBuildTab] = useState('Edit');
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(BUILD_TABS, buildTab, setBuildTab);
   const timer = useRef(null);
@@ -133,7 +136,8 @@ export default function Creature() {
 
   const sceneCast = useSceneCast(inScene ? scene : null, inScene ? adventure : null, npcs ?? []);
   const img = kind === 'npc' ? npc?.img : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.img;
-  const solo = soloCast(raw, name, img);
+  const notes = kind === 'npc' ? npc?.notes : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.notes;
+  const solo = soloCast(raw, name, img, notes);
   const cast = inScene ? sceneCast : solo;
   const doc = useScenePlay(inScene ? sid : null);
   const actions = useSceneActions({ play: doc, cast });
@@ -242,7 +246,6 @@ export default function Creature() {
       play={doc}
       actions={actions}
       identity={identity}
-      history={<SceneLog play={doc} actions={actions} />}
     />
   ) : null;
 
@@ -253,7 +256,7 @@ export default function Creature() {
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
         </div>
-        <AppMenu />
+        <AppMenu subject={group?.name ?? ''} items={block ? [{ label: 'Full stat block', onClick: () => showStatBlock(block) }] : []} />
       </header>
 
       {waiting && <PageLoading wait={wait} shape="sheet" top={false} portrait={false} stats={play} cards={play ? 1 : 0} tiles={play ? 4 : 0} side={play && wide} label="Loading the creature…" />}
@@ -269,6 +272,18 @@ export default function Creature() {
           </aside>
         </div>
       ) : sheet)}
+      {!waiting && play && sheet && !wide && (
+        <CombatBar
+          quiet
+          onHistory={() => setHistoryOpen(true)}
+          undo={{ onUndo: doc.undo, onRedo: doc.redo, canUndo: doc.canUndo, canRedo: doc.canRedo, last: doc.doc?.events[doc.doc.cursor - 1]?.label, next: doc.doc?.events[doc.doc.cursor]?.label }}
+        />
+      )}
+      {!wide && historyOpen && (
+        <PreviewLayer quiet drawer side fill maxWidth={380} title="History" onClose={() => setHistoryOpen(false)}>
+          <SceneLog play={doc} actions={actions} title={null} boxed />
+        </PreviewLayer>
+      )}
       {combat && <CombatReturn round={state.combat.round} label="Back to the combat" onClick={() => navigate(`${root}/play/scene/${sid}/combat`)} />}
 
       <input

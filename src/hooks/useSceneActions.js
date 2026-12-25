@@ -47,6 +47,8 @@
 //     janela por etapas do cartão do jogador da página de combate (logPlayerAction), que recebe o próprio objeto de ações (`api`).
 //   - O efeito do "Log what they did" (DDL-0380) vira o modificador do jogo pelo mesmo caminho do "Add effect" da ficha
 //     (effectModifier: o curado da magia, ou o efeito próprio preenchido com o nome e as rodadas).
+//   - Um Multiattack sem alvo abre um cartão com os golpes (`volley`), cada um com o dano, e volta depois de cada dano (volleyDamage);
+//     o "Apply to" diz num aviso quem perdeu quanto, onde o histórico não está à vista (DDL-0469).
 //   - O Multiattack (DDL-0383): rollMultiattack pergunta a forma quando há mais de uma (o `ask` com a escolha), abre
 //     o diálogo de rolagem uma vez (a nota diz os ataques, o bônus de cada um quando mudam e o que se usa à mão) e grava
 //     um card por ataque (multiattackEvents). Com um ataque só, o d20 anima como sempre; com vários, os cards bastam.
@@ -100,6 +102,8 @@ import { hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct
 import { askNoteEvent, askText, newAsk } from '../engine/sessionAsk';
 import { paperEvent } from '../engine/paper';
 import { ask, confirm } from '../components/common/dialog';
+import { notify } from '../components/common/notify';
+import { WIDE_QUERY } from '../breakpoints';
 import { ABILITY_NAME } from '../engine/playChecks';
 import useRollDesk from './useRollDesk';
 import useStrikes from './useStrikes';
@@ -134,6 +138,7 @@ export default function useSceneActions({ play, cast }) {
   const state = play.state;
   const seats = useSeats();
   const desk = useRollDesk({ undo: play.undo, redo: play.redo });
+  const [volley, setVolley] = useState(null);
   const [effectPick, setEffectPick] = useState(null);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
   const current = state?.combat.on ? order.find((u) => u.id === state.combat.turn) ?? null : null;
@@ -291,6 +296,7 @@ export default function useSceneActions({ play, cast }) {
 
   /** Grava uma rolagem e mostra o dado e o resultado, como o play mode do jogador. */
   const recordRoll = (event, opts) => {
+    if (event.kind !== 'damageRoll') setVolley(null);
     desk.show(event, opts);
     play.record(event);
     return event;
@@ -371,12 +377,14 @@ export default function useSceneActions({ play, cast }) {
     });
     if (!options) return;
     const events = multiattackEvents({ member, name, stats, option, conditions: view.conditions ?? [], ...marks, options });
-    events.forEach((e, i) => {
+    const rolled = events.map((e, i) => {
       const marked = strikes.mark(e, [options.at?.[i]], { member });
       if (events.length === 1) recordRoll(marked);
       else play.record(marked);
       strikes.sent(marked);
+      return marked;
     });
+    if (rolled.length > 1 && !rolled.some((e) => e.payload?.aims?.length)) setVolley({ label: `${name}: Multiattack`, events: rolled, done: [], open: true });
   };
 
   const onDamage = async (attackKey, { critical: crit = false, quick = false, strike = null } = {}) => {
@@ -459,6 +467,7 @@ export default function useSceneActions({ play, cast }) {
     if (hit) hit.payload.lines.push(`From ${event.label}`);
     const done = hit ?? playerNoteEvent({ state: play.state, player: event.label, what: 'applied', targets: res.targets, amount: res.amount, type: res.type });
     const playerIds = res.targets.filter((t) => !t.member && t.key).map((t) => t.key);
+    if (!window.matchMedia(WIDE_QUERY).matches) notify(done.payload.lines?.[0] ?? done.label);
     play.record({ ...done, payload: { ...done.payload, ...(event.payload?.member ? { source: event.payload.member } : {}), ...(playerIds.length ? { players: playerIds } : {}), ...(sent.length ? { sent, lines: [...(done.payload.lines ?? []), res.ask ? `Asked for a ${ability.toUpperCase()} save, DC ${dc}, on their device` : 'Sent to their sheet'] } : {}) } });
   };
 
@@ -673,17 +682,27 @@ export default function useSceneActions({ play, cast }) {
 
   /** O cartão do resultado (RollResult): sem alvo escolhido, que com alvo o cartão é o do golpe. */
   const shown = desk.result && !desk.result.payload?.aims?.length ? desk.result : null;
+  /** O dano de um golpe do Multiattack: o cartão dos ataques volta depois dele. */
+  const volleyDamage = (e) => {
+    setVolley({ ...volley, open: false, done: [...volley.done, e.id] });
+    onDamage(e.payload.attackKey, { critical: !!e.rolls.isCritical });
+  };
   const missed = shown?.kind === 'attack' && shown.rolls.isFumble;
-  const result = shown && {
+  const volleyCard = !shown && volley?.open && {
+    event: { id: volley.events[0].id, label: volley.label, rows: volley.events.map((e) => ({ event: e, done: volley.done.includes(e.id), onDamage: strikes.actionOf(e.payload.attackKey)?.damage?.length ? () => volleyDamage(e) : null })) },
+    onClose: () => setVolley((x) => (x?.open ? null : x)),
+  };
+  const result = shown ? {
     event: shown,
     steps: [
       ...(shown.kind === 'attack' && !missed && strikes.actionOf(shown.payload.attackKey)?.damage?.length ? [{ label: `Roll damage${shown.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => onDamage(shown.payload.attackKey, { critical: !!shown.rolls.isCritical }) }] : []),
       ...actionsOf(shown).filter((a) => a.primary),
+      ...(volley && shown.kind === 'damageRoll' && volley.done.length < volley.events.length ? [{ label: 'Other attacks', onClick: () => setVolley({ ...volley, open: true }) }] : []),
     ],
     onAdjust: adjust,
     onUndo: play.doc?.events[play.doc.cursor - 1]?.id === shown.id ? play.undo : null,
     onClose: desk.hush,
-  };
+  } : volleyCard || null;
 
   const api = { strikes, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endMark, endCondition, triggerHazard };
   return api;

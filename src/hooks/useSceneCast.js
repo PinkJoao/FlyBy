@@ -64,8 +64,8 @@ export function castOf(groups, loading = false) {
 }
 
 /** O elenco de uma criatura só (a ficha aberta pelas abas NPCs e Monsters, fora de uma cena). */
-export function soloCast(raw, name, img = null) {
-  return castOf(raw ? [groupOf({ id: 'solo', kind: 'monster', img, name: name || raw.name, members: ['solo#1'] }, raw)] : []);
+export function soloCast(raw, name, img = null, notes = '') {
+  return castOf(raw ? [groupOf({ id: 'solo', kind: 'monster', img, notes, name: name || raw.name, members: ['solo#1'] }, raw)] : []);
 }
 
 /**

@@ -7,6 +7,7 @@
 //
 // FUNÇÕES
 //   RollResult({ event, steps, onAdjust, onUndo, onClose }): `steps` são os próximos passos ({ label, onClick }), o primeiro em destaque.
+//     Num Multiattack sem alvo o evento traz `rows` ({ event, done, onDamage }), um golpe por linha (AttackRows).
 //   useCards(): quantos cartões estão na tela, com este.
 //
 // DECISÕES E ARMADILHAS
@@ -31,6 +32,21 @@ import styles from './RollResult.module.css';
 
 const useCards = () => useSyncExternalStore(backStack?.watch ?? (() => () => {}), () => (backStack ? backStack.liveCount() - backStack.coverCount() : 0));
 
+/** Os golpes de um Multiattack, cada um com o dano dele. */
+function AttackRows({ rows, run }) {
+  return (
+    <ul className={styles.rows}>
+      {rows.map(({ event, done, onDamage }) => (
+        <li key={event.id}>
+          <strong>{event.rolls.total}</strong>
+          <span>{event.payload.name}{event.rolls.isCritical ? ' (critical)' : event.rolls.isFumble ? ' (natural 1)' : ''}</span>
+          {onDamage && <Button size="sm" variant={done ? 'default' : 'primary'} onClick={run(onDamage)} aria-label={`Roll damage: ${event.label}`}>{done ? 'Again' : 'Damage'}</Button>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function RollResult({ event, steps = [], onAdjust = null, onUndo = null, onClose }) {
   const boxRef = useRef(null);
   const covered = useLayersOpen() > 0;
@@ -38,7 +54,7 @@ export default function RollResult({ event, steps = [], onAdjust = null, onUndo 
   const [free, setFree] = useState(!covered);
   if (!covered && !free) setFree(true);
   const close = useEffectEvent(onClose);
-  const waits = steps.length > 0;
+  const waits = steps.length > 0 || !!event.rows;
   const over = free && (covered || cards > 1);
   useBackLayer(free, onClose, { card: true });
   useEffect(() => {
@@ -66,7 +82,7 @@ export default function RollResult({ event, steps = [], onAdjust = null, onUndo 
   }, [free]);
   if (!free || over) return null;
 
-  const { rolls, payload, kind } = event;
+  const { rolls = {}, payload, kind } = event;
   const critical = rolls.isCritical || payload?.critical;
   const run = (fn) => () => {
     onClose();
@@ -78,8 +94,12 @@ export default function RollResult({ event, steps = [], onAdjust = null, onUndo 
       <section ref={boxRef} className={`${styles.card} ${critical ? styles.critical : ''} motion-pop`} role="status" aria-label="Roll result">
         <CloseButton onClick={onClose} className={styles.close} />
         <span className={styles.title}>{event.label}</span>
-        <strong className={styles.total}>{rolls.total}</strong>
-        <span className={styles.dice}>{diceOf(event)}</span>
+        {event.rows ? <AttackRows rows={event.rows} run={run} /> : (
+          <>
+            <strong className={styles.total}>{rolls.total}</strong>
+            <span className={styles.dice}>{diceOf(event)}</span>
+          </>
+        )}
         <span className={styles.tags}>
           {rolls.mode && rolls.mode !== 'normal' && <Tag>{rolls.mode === 'advantage' ? 'Advantage' : 'Disadvantage'}</Tag>}
           {critical && <Tag tone="success">{['attack', 'damageRoll', 'use'].includes(kind) ? 'Critical' : 'Natural 20'}</Tag>}

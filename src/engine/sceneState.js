@@ -720,12 +720,12 @@ export function sceneGroups(scene, adventure, npcs = []) {
       const npc = npcs.find((n) => n.id === p.ref);
       if (!npc) continue;
       const id = `n:${npc.id}`;
-      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, img: npc.img ?? null, hideArt: !!npc.hideArt, attitude: entryAttitude(p), talk: talkOf(p), members: [`${id}#1`] });
+      groups.push({ id, kind: 'npc', name: npc.name || npc.creature?.name || 'Unnamed NPC', ref: npc.creature, ...(npc.block ? { block: npc.block } : {}), npcId: npc.id, notes: npc.notes ?? '', img: npc.img ?? null, hideArt: !!npc.hideArt, attitude: entryAttitude(p), talk: talkOf(p), members: [`${id}#1`] });
     } else if (p.kind === 'monster') {
       const id = `m:${p.ref.name}|${p.ref.source}`;
       const count = Math.max(1, num(p.count) || 1);
       const kept = adventure?.monsters?.find((m) => m.name === p.ref.name && m.source === p.ref.source);
-      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, img: kept?.img ?? null, hideArt: !!kept?.hideArt, attitude: entryAttitude(p), talk: talkOf(p), members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
+      groups.push({ id, kind: 'monster', name: p.ref.name, ref: p.ref, notes: kept?.notes ?? '', img: kept?.img ?? null, hideArt: !!kept?.hideArt, attitude: entryAttitude(p), talk: talkOf(p), members: Array.from({ length: count }, (_, i) => `${id}#${i + 1}`) });
     }
   }
   return groups;

@@ -13,10 +13,12 @@
 //   - `cr` ("1/2"), `save` { dex: 4 } e `skill` { perception: 5 } (a lista inteira; null tira todas), `resist`,
 //     `immune`, `vulnerable`, `conditionImmune`, `senses`, `languages` (listas inteiras; null = nenhuma) e
 //     `passive` (DDL-0377);
+//   - `type`, `size` (a letra), `legendaryActions` (quantas por rodada) e `spellcasting` (a conjuração inteira, creatureSpellEdit);
 //   - `remove` [id], `duplicate` { id: quantas }: as linhas das seções;
 //   - `added` [{ key, field, name, entries }]: as linhas criadas no editor (DDL-0378), depois das do bloco;
-//   - `items` { id: { name, text, hit, damage, dc } }: uma linha mudada (o nome, o texto inteiro, o
-//     bônus do `{@hit}`, a fórmula do primeiro `{@damage}`, a CD de cada `{@dc}`).
+//   - `items` { id: { name, text, hit, damage, dc, recharge, perDay, ability } }: uma linha mudada (o nome, o texto inteiro, o
+//     bônus do `{@hit}`, a fórmula do primeiro `{@damage}`, a CD de cada `{@dc}`, a recarga e os usos por dia do nome; `ability`
+//     é o atributo que ela segue, para o creatureMath).
 //   O id de uma linha é "<campo>:<nome>" (`action:Greatclub`), o da criada "<campo>:new#<chave>"; a cópia é "<id>+<n>".
 //
 // FUNÇÕES
@@ -30,7 +32,8 @@
 //     só texto) com os números do bloco; addLine(patch, field, name, entries), dropLine(patch, id): pôr e tirar.
 //   applyCreaturePatch(raw, patch): o bloco mudado (uma cópia; o original nunca muda).
 //   patchSet(patch, path, value): o patch com um valor posto (undefined tira, e os vazios somem).
-//   cleanName(name), recharge(name): o nome sem e só com a marca de recarga.
+//   cleanName(name), recharge(name): o nome sem e só com a marca de recarga; bareName(name): sem ela e sem os usos por dia.
+//   rechargeOf(name), perDayOf(name): esses dois números; editName(name, edit): o nome com eles trocados.
 //   editStrings(entries, fn): aplica fn a cada texto de uma lista de entradas.
 //   firstOnly(fn): fn só no primeiro casamento.
 //   editItem(item, edit): uma linha com as mudanças dela (nome, texto, ataque, dano, CD).
@@ -120,6 +123,16 @@ export function defenseNames(raw, key) {
 
 /** O nome sem a marca de recarga. */
 export const cleanName = (name) => String(name ?? '').replace(RECHARGE, '').trim();
+const PER_DAY = /\s*[(][0-9]+[/]Day\b[^)]*[)]/i;
+/** O nome sem a recarga e sem os usos por dia ("Legendary Resistance"). */
+export const bareName = (name) => cleanName(name).replace(PER_DAY, '').trim();
+/** A recarga de um nome (5 é "5-6"; 0 sem ela). */
+export function rechargeOf(name) {
+  const m = String(name ?? '').match(/[{]@recharge ?([0-9])?[}]/);
+  return m ? Number(m[1]) || 6 : 0;
+}
+/** Os usos por dia de um nome ("(3/Day)"), ou 0. */
+export const perDayOf = (name) => Number(String(name ?? '').match(/[(]([0-9]+)[/]Day\b/i)?.[1]) || 0;
 /** Só a marca de recarga do nome (com o espaço antes), ou ''. */
 const recharge = (name) => String(name ?? '').match(RECHARGE)?.[0] ?? '';
 
@@ -273,6 +286,14 @@ export function averageOf(formula) {
   return Math.max(0, Math.floor(sum));
 }
 
+/** O nome de uma linha com o nome novo, os usos por dia e a recarga. */
+function editName(name, edit) {
+  if (!edit.name && edit.perDay == null && edit.recharge == null) return name;
+  const day = edit.perDay != null ? (edit.perDay ? ` (${edit.perDay}/Day)` : '') : edit.name && PER_DAY.test(edit.name) ? '' : cleanName(name).match(PER_DAY)?.[0] ?? '';
+  const mark = edit.recharge != null ? (edit.recharge ? ` {@recharge ${edit.recharge}}` : '') : recharge(name);
+  return `${edit.name || bareName(name)}${day}${mark}`;
+}
+
 /** Uma linha com as mudanças dela. */
 function editItem(item, edit) {
   if (!edit) return item;
@@ -288,8 +309,7 @@ function editItem(item, edit) {
     entries = editStrings(entries, (s) => once(s, /(?:([0-9]+) [(])?[{]@damage [^}]+[}]/));
   }
   if (edit.dc != null) entries = editStrings(entries, (s) => s.replace(/[{]@dc [0-9]+[}]/g, `{@dc ${Math.trunc(edit.dc)}}`));
-  const name = edit.name ? `${edit.name}${recharge(item.name)}` : item.name;
-  return { ...item, name, entries };
+  return { ...item, name: editName(item.name, edit), entries };
 }
 
 /**
@@ -325,6 +345,10 @@ export function applyCreaturePatch(raw, patch) {
     if (patch[k]?.length) out[k] = [...patch[k]];
     else delete out[k];
   }
+  if (patch.type) out.type = String(patch.type);
+  if (patch.size) out.size = [patch.size];
+  if (patch.legendaryActions != null) out.legendaryActions = Math.max(0, Math.trunc(patch.legendaryActions));
+  if (patch.spellcasting !== undefined) out.spellcasting = patch.spellcasting ?? [];
   if (patch.passive != null) out.passive = Math.trunc(patch.passive);
   for (const [field] of PATCH_FIELDS) {
     if (!raw[field] && !(patch.added ?? []).some((a) => a?.field === field)) continue;

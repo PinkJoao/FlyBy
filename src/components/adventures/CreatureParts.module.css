@@ -1,0 +1,388 @@
+/* =============================================================================
+ * CreatureParts.module.css: as peças da ficha de um monstro ou NPC
+ * =============================================================================
+ * CLASSES
+ *   .head, .title, .name, .nameField, .source, .sub, .aside: a imagem, o nome (texto ou campo), a fonte, a linha do bloco e os botões.
+ *   .strip, .cell, .value, .toned, .label, .note, .bar: a faixa dos números; `.toned` é o que um efeito mudou.
+ *   .abilities, .ability, .half, .save, .prof: os seis atributos, cada um com duas metades que rolam; `.prof` é a proficiência.
+ *   .skills, .skill: as perícias. .facts, .factGrid, .fact: o resto do bloco, em frase ou, em Build, em botões.
+ *   .edit: em Build, o tracejado do que o toque muda.
+ *   .line, .lineHead, .lineName, .nameTap, .lineActs, .gone, .dim: uma ação, um traço ou uma magia; `.gone` e `.dim` a que saiu.
+ *   .text, .clamp, .full, .more: o texto em três linhas e o "More".
+ *   .sectionHead, .add: o título de um quadro, que quebra a linha e não é botão, e o "Add" dele.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Seis células em 327 px dão 50 px cada: "save +12" cabe em 12 px sem espaço sobrando, então a célula não tem recuo.
+ *   - A metade da salvaguarda tem 40 px de toque pela altura mínima, não por um ::after, que cairia sobre a metade de cima.
+ * -------------------------------------------------------------------------- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.title {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.nameField {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 2px;
+  border: none;
+  border-bottom: 1px dashed var(--accent-border);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.nameField:focus {
+  outline: none;
+  border-bottom: 1px solid var(--accent);
+}
+
+.source {
+  margin-left: 6px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.sub {
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.aside {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.strip {
+  composes: card from '../common/Card.module.css';
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.cell {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-height: 58px;
+  padding: 8px 4px 9px;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.cell + .cell {
+  border-left: 1px solid var(--border);
+}
+
+.cell:hover,
+.half:hover,
+button.ability:hover,
+.fact:hover {
+  background: var(--accent-bg);
+}
+
+.value {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.value small {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.toned {
+  color: var(--accent);
+}
+
+.label {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.note {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.bar {
+  --hp-bar-h: 4px;
+  width: 70%;
+  margin-top: 3px;
+}
+
+.abilities {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ability {
+  composes: card from '../common/Card.module.css';
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  border-radius: var(--radius-field);
+  font: inherit;
+  color: inherit;
+  overflow: hidden;
+}
+
+button.ability {
+  cursor: pointer;
+}
+
+.half {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 4px 0 5px;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.half + .half {
+  border-top: 1px solid var(--border);
+}
+
+button.ability .half + .half {
+  min-height: 26px;
+}
+
+.save {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.prof {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.skill {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  font: inherit;
+  font-size: var(--fs-meta);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.skill:hover {
+  border-color: var(--accent-border);
+}
+
+.skill strong,
+.facts strong,
+.fact strong {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.facts {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.factGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 6px;
+}
+
+.fact {
+  composes: card from '../common/Card.module.css';
+  appearance: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: var(--radius-field);
+  font: inherit;
+  font-size: var(--fs-meta);
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.edit .value,
+.edit.factGrid .fact > span {
+  text-decoration: underline dotted var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-3);
+  padding: 9px 12px;
+}
+
+.line + .line {
+  border-top: 1px solid var(--border);
+}
+
+.lineHead {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.lineName {
+  font-size: var(--fs-field);
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.nameTap {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nameTap:hover .lineName {
+  color: var(--accent);
+}
+
+.gone {
+  text-decoration: line-through;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.lineActs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.text {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: var(--fs-body);
+}
+
+.clamp {
+  max-height: calc(1lh * var(--lines, 3));
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5em), transparent 135%);
+}
+
+.clamp p:last-child,
+.full p:last-child {
+  margin-bottom: 0;
+}
+
+.more {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.sectionHead {
+  flex-wrap: wrap;
+  cursor: default;
+}
+
+.sectionHead:hover {
+  filter: none;
+}
+
+.add {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .lineActs {
+    order: 2;
+    flex: 1 1 100%;
+  }
+  .cell:first-child .value {
+    font-size: 19px;
+  }
+}

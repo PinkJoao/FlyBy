@@ -97,7 +97,7 @@ function Quick({ title, sign, tone, disabled, onPick }) {
 
 /**
  * Os PV num lugar só: os números de um toque e os painéis completos.
- * @param {{ vitals: { current: number, max: number, temp: number }, defenses?: object, dice?: string|null }} props
+ * @param {{ vitals: { current: number, max: number, temp: number }, defenses?: object, dice?: string|null|false }} props
  */
 export function HpPanel({ vitals, defenses = null, dice = null }) {
   const close = useDialogClose();
@@ -113,7 +113,7 @@ export function HpPanel({ vitals, defenses = null, dice = null }) {
       <div className={styles.more}>
         <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={() => close({ open: 'hurt' })} title="Any number, with a damage type, a save or a lower maximum" />
         <ActButton icon="heal" tone="heal" label="Heal" onClick={() => close({ open: 'heal' })} title="Any number, temporary hit points or a higher maximum" />
-        <ActButton icon="hitDice" label="Hit dice" value={dice} onClick={() => close({ open: 'hitDice' })} title="Spend hit dice to heal, or give spent ones back" />
+        {dice !== false && <ActButton icon="hitDice" label="Hit dice" value={dice} onClick={() => close({ open: 'hitDice' })} title="Spend hit dice to heal, or give spent ones back" />}
       </div>
     </div>
   );

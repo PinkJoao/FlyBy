@@ -117,7 +117,7 @@
 }
 
 .longHint {
-  font-size: 10.5px;
+  font-size: var(--fs-small);
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--border);

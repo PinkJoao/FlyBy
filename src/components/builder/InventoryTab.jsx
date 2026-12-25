@@ -16,7 +16,7 @@
 //   EquipToggle(props): o radio de equipar.
 //   CustomDetail(props): o detalhe de um item custom (HTML do Foundry).
 //   ItemRow(props): uma linha. Exportada para a aba Inventory do play mode, que passa
-//     `readOnly` (sem quantidade nem equipar: só o "x3"), `onUse` (o botão de usar)
+//     `readOnly` (sem quantidade nem equipar: só o "x3"), `onUse` (o botão de usar), `rolls` (os botões da arma)
 //     e `usesLeft` (as cargas que sobram); com `onUsesLeft`, as cargas viram botão
 //     do ajuste à mão (DDL-0202).
 //
@@ -71,6 +71,7 @@ import {
 import styles from './InventoryTab.module.css';
 import Icon from '../common/Icon';
 import Collapse from '../common/Collapse';
+import { itemTint } from '../common/damageTint';
 import Thumb from '../common/Thumb';
 import { NAME_SORT, sortName } from '../../sorting';
 import { showImageSource } from '../common/imageSourceDialog';
@@ -580,7 +581,7 @@ function CustomDetail({ entry, meta }) {
   );
 }
 
-export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEquip = false, readOnly = false, onUse, useLabel = 'Use', usesLeft = null, onUsesLeft }) {
+export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEquip = false, readOnly = false, onUse, rolls = [], usesLeft = null, onUsesLeft }) {
   const canEquip = !readOnly && !hideEquip && EQUIPPABLE_GROUPS.has(entry.group);
   const rarity = entry.rarity ?? null;
   const rarityColor = rarity ? RARITY_COLOR[rarity] : null;
@@ -589,7 +590,7 @@ export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEq
   return (
     <li className={active ? `${styles.row} ${styles.rowActive}` : styles.row}>
       <button type="button" className={styles.rowHit} onClick={onInfo} title={`About ${nameOf(entry)}`}>
-        <Thumb src={thumb} icon={GROUP_ICONS[entry.group] ?? GROUP_ICONS.other} width={36} className={styles.thumb} />
+        <Thumb src={thumb} icon={GROUP_ICONS[entry.group] ?? GROUP_ICONS.other} tint={itemTint(entry.raw)} width={36} className={styles.thumb} />
         <span className={styles.rowText}>
           <span className={styles.rowName}>{nameOf(entry)}</span>
           <span className={styles.rowSub}>
@@ -634,10 +635,15 @@ export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEq
           </button>
         )}
         {onUse && (
-          <Button size="sm" variant="primary" onClick={onUse} title={`${useLabel} ${nameOf(entry)}`}>
-            {useLabel}
+          <Button size="sm" variant="primary" onClick={onUse} title={`Use ${nameOf(entry)}`}>
+            Use
           </Button>
         )}
+        {rolls.map((r) => (
+          <Button key={r.label} size="sm" variant={r.tone ?? 'default'} onClick={r.run} title={r.title}>
+            {r.label}
+          </Button>
+        ))}
         {canEquip && <EquipToggle equipped={entry.equipped} onClick={onEquip} name={nameOf(entry)} />}
       </div>
     </li>

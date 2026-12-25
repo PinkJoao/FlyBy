@@ -21,7 +21,7 @@
 //     ferramenta, iniciativa); com as partes do catálogo, uma linha por peça (o atributo, a
 //     proficiência, o item: engine/playChecks).
 //   bonusParts(options): a parte do bônus livre, se houver.
-//   rngFor(options, rng): o rng com os dados físicos na frente.
+//   rngFor(options, rng): o rng com os dados físicos na frente; com `options.tape` (engine/rollAsk), grava os dados e, no Adjust, os repete.
 //   modeFlags(mode): vantagem e desvantagem do modo.
 //   d20Options(options): o modo somado aos efeitos, o piso e o limiar, e `physical`
 //     quando o jogador digitou o dado da mesa.
@@ -54,7 +54,7 @@
 //     o baixa (Champion) é a fase C5.
 // -----------------------------------------------------------------------------
 
-import { d20Test, rollParts, sequenceRng, cryptoRng, resolveRefs } from './dice';
+import { d20Test, rollParts, sequenceRng, tapeRng, cryptoRng, resolveRefs } from './dice';
 import { makeEvent } from './playState';
 import { checkPartsOf, partLabel } from './playChecks';
 
@@ -94,13 +94,15 @@ export function bonusParts(options = {}) {
   return bonus ? [{ label: 'Bonus', formula: bonus }] : [];
 }
 
-/** O rng com os dados físicos digitados na frente (os que faltarem, o app rola). */
+/** O rng com os dados físicos digitados na frente (os que faltarem, o app rola), gravando na fita de `options.tape`. */
 export function rngFor(options = {}, rng = cryptoRng) {
+  const { tape } = options;
   const manual = (options.manual ?? []).filter((v) => Number.isFinite(v));
-  if (!manual.length) return rng;
-  const seq = sequenceRng(manual, rng);
-  seq.physical = true;
-  return seq;
+  if (!manual.length && !tape) return rng;
+  const base = manual.length && !tape?.replay ? sequenceRng(manual, rng) : rng;
+  const out = tape ? tapeRng(tape, base) : base;
+  if (manual.length) out.physical = true;
+  return out;
 }
 
 /** Vantagem e desvantagem do modo do diálogo. */

@@ -185,7 +185,7 @@ function openersOf({ state, db, groups, secret, hazard }) {
 function ListCard({ icon, title, hint, label, count, summary, children }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={open ? `${card.card} ${card.open}` : card.card}>
+    <div className={open ? `${card.card} ${card.open}` : card.card} data-empty={(!open && count == null) || undefined}>
       <button type="button" className={card.head} onClick={() => setOpen((v) => !v)} aria-expanded={open} title={hint}>
         <span className={card.icon}><Icon name={icon} /></span>
         <span className={card.title}>{title}</span>

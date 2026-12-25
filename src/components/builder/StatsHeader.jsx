@@ -2,18 +2,20 @@
 // StatsHeader: os tiles do topo e os atributos editáveis
 // =============================================================================
 // O QUE FAZ
-//   Level e Hit Points são tiles EXPANSÍVEIS (breakdown por classe); Alignment
+//   Hit Points, Armor Class e Speed são tiles EXPANSÍVEIS, nos mesmos lugares do modo jogo (DDL-0461; o nível por classe abre
+//   na linha das classes, ClassLine); Alignment
 //   expande com as 9 opções; cada atributo mostra o nome por extenso, o TOTAL e o
 //   modificador, e expandido traz Base (com stepper), Bonus e Modifier.
 //
 // FUNÇÕES
 //   StatsHeader(props): o cabeçalho.
 //   clamp(n, lo, hi), cap(s): utilitários.
-//   ExpandableTile(props), LevelTile(props), HpTile(props), AcTile(props),
+//   ExpandableTile(props), SpeedTile(props), HpTile(props), AcTile(props),
 //     AlignmentTile(props): os tiles.
 //   AbilityCard(props): um atributo.
 //
 // DECISÕES E ARMADILHAS
+//   - O deslocamento é o do catálogo do jogo (as features e os itens que somam), com o valor adiado: a conta não segura a digitação.
 //   - HP: o stepper edita o HP BASE (dados de vida mais ajuste manual), que vira o
 //     offset `hpBonus`; o "Bonus" mostra o que vem da CON.
 //   - O Stepper do HP preenche a largura do bloco (3 dígitos cabem, a borda não
@@ -26,9 +28,11 @@
 // -----------------------------------------------------------------------------
 
 import Button from '../common/Button';
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { ABILITIES } from '../../schema/character';
 import { formatBonus } from '../../engine/math';
+import { derivePlayCatalog } from '../../engine/playCatalog';
+import { SPEED_LABEL } from './labels';
 import Stepper from '../common/Stepper';
 import { TUT } from '../../tutorial/anchors';
 import { ABILITY_FULL } from './labels';
@@ -72,6 +76,7 @@ const ALIGNMENT_GROUP = {
 export default function StatsHeader({
   derived,
   character,
+  db,
   onChangeBaseScore,
   onChangeAlignment,
   onRollHp,
@@ -82,7 +87,6 @@ export default function StatsHeader({
   return (
     <div className={styles.header}>
       <div className={styles.tiles} data-tour={TUT.SHEET_TILES}>
-        <LevelTile level={derived.level} classBreakdown={derived.classBreakdown} />
         <HpTile
           maxHp={derived.maxHp}
           classBreakdown={derived.classBreakdown}
@@ -93,6 +97,7 @@ export default function StatsHeader({
           onChangeHpBonus={onChangeHpBonus}
         />
         <AcTile ac={derived.armorClass} />
+        <SpeedTile character={character} db={db} derived={derived} />
         <AlignmentTile current={character.identity.alignment} onSelect={onChangeAlignment} />
       </div>
 
@@ -138,23 +143,22 @@ function cap(s) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
-function LevelTile({ level, classBreakdown }) {
-  const named = classBreakdown.filter((c) => c.classId);
+function SpeedTile({ character, db, derived }) {
+  const shown = useDeferredValue(useMemo(() => ({ character, derived }), [character, derived]));
+  const { speed, speeds } = useMemo(() => derivePlayCatalog(shown.character, db, { derived: shown.derived }).stats, [shown, db]);
+  const modes = Object.keys(SPEED_LABEL).filter((m) => speeds?.[m]);
   return (
-    <ExpandableTile label="Level" value={level || '-'} flip="tile-level">
-      {named.length === 0 ? (
-        <p className={styles.emptyNote}>No classes yet.</p>
-      ) : (
-        named.map((c, i) => (
-          <div className={styles.breakRow} key={`${c.classId}-${i}`}>
-            <span className={styles.bName}>
-              {cap(c.classId)}
-              {c.subclassId && <em className={styles.bSub}>{c.subclassId}</em>}
-            </span>
-            <span className={styles.bVal}>{c.level}</span>
-          </div>
-        ))
-      )}
+    <ExpandableTile label="Speed" value={speed == null ? '-' : `${speed} ft`} flip="tile-move">
+      {modes.length === 0 && <p className={styles.emptyNote}>The species sets your speed.</p>}
+      {modes.map((m) => (
+        <div className={styles.breakRow} key={m}>
+          <span className={styles.bName}>
+            {SPEED_LABEL[m]}
+            {speeds[m].note && <em className={styles.bSub}>{speeds[m].note}</em>}
+          </span>
+          <span className={styles.bVal}>{speeds[m].feet} ft</span>
+        </div>
+      ))}
     </ExpandableTile>
   );
 }

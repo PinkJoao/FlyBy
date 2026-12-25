@@ -121,3 +121,9 @@
 .number:disabled {
   color: var(--stp-num-color, var(--text-h));
 }
+
+/* ATENÇÃO: a área de toque do Press só cresce na vertical aqui: para os lados ela cobria o número, que se digita. */
+.minus::after,
+.plus::after {
+  width: 100%;
+}

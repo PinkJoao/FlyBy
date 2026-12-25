@@ -40,7 +40,7 @@
 }
 
 .actLabel {
-  font-size: clamp(11px, 3.2vw, 13px);
+  font-size: clamp(12px, 3.2vw, 13px);
   font-weight: 600;
 }
 

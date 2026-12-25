@@ -24,3 +24,66 @@
 .full {
   align-self: center;
 }
+
+.big {
+  --hp-bar-h: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  text-align: center;
+  font-size: var(--fs-lead);
+  color: var(--text-muted);
+}
+
+.big strong {
+  font-size: var(--fs-page);
+  color: var(--text-h);
+}
+
+.quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.quickBtn {
+  composes: press from '../common/Press.module.css';
+  min-height: 48px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--border));
+  border-radius: var(--radius-field);
+  background: color-mix(in srgb, var(--tone) 9%, var(--bg-soft));
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.quickBtn:hover:not(:disabled) {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, var(--bg-soft));
+}
+
+.quickBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hurt {
+  --tone: var(--danger);
+}
+
+.heal {
+  --tone: var(--success);
+}
+
+.more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.more > :last-child {
+  grid-column: 1 / -1;
+}

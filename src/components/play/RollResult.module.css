@@ -1,0 +1,91 @@
+/* =============================================================================
+ * RollResult.module.css: o cartão do resultado de uma rolagem
+ * =============================================================================
+ * CLASSES
+ *   .stage: a tela toda, sem pegar toques; .card: o cartão, no centro; .critical: a borda do acerto crítico; .close: o X no canto.
+ *   .title, .total, .dice, .tags, .note: o que foi, o número, os dados, as etiquetas e "Sent to the DM"; .more: os botões menores.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Acima do HUD (25) e das abas, abaixo das janelas (110) e do dado (900).
+ * -------------------------------------------------------------------------- */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(320px, 100%);
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-layer);
+  background: var(--bg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.critical {
+  border-color: var(--gold, var(--warning));
+  box-shadow: 0 0 0 1px var(--gold, var(--warning)), 0 12px 40px rgb(0 0 0 / 45%);
+}
+
+.close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.title {
+  padding-inline: 32px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.total {
+  font-size: 44px;
+  line-height: 1.05;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.dice,
+.note {
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tags:empty,
+.dice:empty {
+  display: none;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+}

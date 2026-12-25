@@ -14,6 +14,7 @@
 //   `effects` são os efeitos que valem para esta rolagem (engine/playEffects:
 //   condições, Bless, Rage, Sneak Attack): cada um com uma caixa, ligada ou não
 //   pelo padrão dele, e a resposta leva `effectIds`, os que ficaram ligados.
+//   Com `start` (as opções de uma rolagem já feita), é o "Adjust": tudo como estava, e "Apply" no lugar de "Roll" (DDL-0459).
 //   Quem o abre num diálogo é o rollDialog.jsx.
 //
 // FUNÇÕES
@@ -125,21 +126,21 @@ function shownFormula(text, data) {
  * @param {{ kind: 'd20'|'damage', parts: { label: string, formula: string|number }[], rollData: object,
  *   defaultMode?: string, defaultCritical?: boolean, versatileDice?: string|null, note?: string, healOption?: boolean, effects?: object[] }} props
  */
-export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal', defaultCritical = false, canCrit = true, versatileDice = null, hands = null, defaultGrip = 'one', shield = null, damageTypes = null, note = '', healOption = false, effects = [], aim = null }) {
+export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal', defaultCritical = false, canCrit = true, versatileDice = null, hands = null, defaultGrip = 'one', shield = null, damageTypes = null, note = '', healOption = false, effects = [], aim = null, start = null }) {
   const close = useDialogClose();
-  const [mode, setMode] = useState(defaultMode);
-  const [bonus, setBonus] = useState('');
-  const [critical, setCritical] = useState(canCrit && defaultCritical);
+  const [mode, setMode] = useState(start?.mode ?? defaultMode);
+  const [bonus, setBonus] = useState(start?.bonus ?? '');
+  const [critical, setCritical] = useState(start ? start.critical : canCrit && defaultCritical);
   const gripHands = hands === 'mounted' || (versatileDice && (hands ?? 'versatile') === 'versatile') ? (hands ?? 'versatile') : null;
-  const [grip, setGrip] = useState(gripHands ? defaultGrip : 'one');
+  const [grip, setGrip] = useState(start ? (start.versatile ? 'two' : gripHands === 'versatile' ? 'one' : defaultGrip) : gripHands ? defaultGrip : 'one');
   const versatile = gripHands === 'versatile' && grip === 'two';
-  const [damageType, setDamageType] = useState(damageTypes?.[0] ?? null);
+  const [damageType, setDamageType] = useState(start?.damageType ?? damageTypes?.[0] ?? null);
   const physicalDice = useSettingsStore((s) => s.physicalDice);
-  const physical = physicalDice === 'all' || (physicalDice === 'd20' && kind === 'd20');
+  const physical = !start && (physicalDice === 'all' || (physicalDice === 'd20' && kind === 'd20'));
   const [manualText, setManualText] = useState('');
-  const [applyHeal, setApplyHeal] = useState(false);
-  const [at, setAt] = useState(aim?.picked ?? []);
-  const [effectIds, setEffectIds] = useState(() => effects.filter((e) => e.defaultOn).map((e) => e.id));
+  const [applyHeal, setApplyHeal] = useState(!!start?.applyHeal);
+  const [at, setAt] = useState(start?.at ?? aim?.picked ?? []);
+  const [effectIds, setEffectIds] = useState(() => start?.effectIds ?? effects.filter((e) => e.defaultOn).map((e) => e.id));
   const rollRef = useRef(null);
 
   useEffect(() => {
@@ -177,6 +178,7 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
           { mode: netMode, bonus, critical, versatile, rerollOnes: on.some((e) => e.rerollOnes), elven: on.some((e) => e.elven), twice: on.some((e) => e.twice), diceMin: on.reduce((m, e) => (e.diceMin ? Math.max(m ?? 0, e.diceMin) : m), null) },
         )}
       </p>
+      {start && <p className={styles.note}>The dice you rolled stay. Only what you add is rolled now.</p>}
       {note && <p className={styles.note}>{note}</p>}
 
       {aim && !applyHeal && <AimField aim={aim} value={at} onChange={setAt} />}
@@ -269,7 +271,7 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
       <PanelFoot>
         <Button onClick={() => close(null)}>Cancel</Button>
         <Button ref={rollRef} type="submit" variant="primary" disabled={!!(bonusError || manualError)}>
-          Roll
+          {start ? 'Apply' : 'Roll'}
         </Button>
       </PanelFoot>
     </form>

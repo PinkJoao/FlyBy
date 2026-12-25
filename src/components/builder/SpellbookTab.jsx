@@ -145,6 +145,7 @@ import {
   isConcentration,
 } from '../../engine/spells';
 import styles from './SpellbookTab.module.css';
+import { spellTint } from '../common/damageTint';
 import Icon from '../common/Icon';
 import Tag from '../common/Tag';
 import Collapse from '../common/Collapse';
@@ -857,13 +858,13 @@ export function GroupSlots({ pool, short, left = pool.count, onClick = null, tit
 }
 
 /** Thumbnail da magia: arte do fluff ou o glyph da escola. */
-function SpellThumb({ src, school, alt }) {
+function SpellThumb({ src, school, tint = null, alt }) {
   const [broken, setBroken] = useState(false);
   if (src && !broken) {
     return <img className={styles.thumb} src={src} alt={alt} loading="lazy" onError={() => setBroken(true)} />;
   }
   return (
-    <span className={styles.thumbGlyph} aria-hidden="true">
+    <span className={tint ? `${styles.thumbGlyph} ${styles.thumbTinted}` : styles.thumbGlyph} style={tint ? { color: tint } : undefined} aria-hidden="true">
       <Icon name={SCHOOL_GLYPHS[school] ?? 'sparkles'} />
     </span>
   );
@@ -881,7 +882,7 @@ export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePre
   return (
     <li className={rowClass}>
       <button type="button" className={styles.rowHit} onClick={onInfo} title={`About ${raw.name}`}>
-        <SpellThumb src={thumb} school={raw.school} alt="" />
+        <SpellThumb src={thumb} school={raw.school} tint={spellTint(raw)} alt="" />
         <span className={styles.rowText}>
           <span className={styles.rowName}>{raw.name}</span>
           <span className={styles.rowSub}>

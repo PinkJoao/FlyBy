@@ -177,7 +177,7 @@ button.more {
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 10px;
+  font-size: var(--fs-label);
   line-height: 1.2;
   cursor: pointer;
 }
@@ -203,7 +203,7 @@ button.more {
 }
 .stripSource {
   margin-top: -2px;
-  font-size: 9px;
+  font-size: var(--fs-label);
   letter-spacing: 0.04em;
   color: var(--text-muted);
 }

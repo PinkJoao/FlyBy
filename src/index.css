@@ -52,7 +52,7 @@
  *     --control-h-lg (46 px, o rodapé do guia), --fs-*
  *     (rótulo 11 a título de página 26) e o movimento, um tempo por USO (DDL-0431): --dur-tap (toque, hover, cor),
  *     --dur-enter (algo surge ou muda de estado), --dur-exit (algo some), --dur-slide (algo muda de lugar ou de tamanho),
- *     --dur-big (uma mudança grande) e --ease. O src/motion.js repete os mesmos números em DUR e EASE. Fica no :root e não muda por tema. Todo
+ *     --dur-big (uma mudança grande), --dur-sweep (a faixa "Your turn", DDL-0462) e --ease. O src/motion.js repete os mesmos números em DUR e EASE. Fica no :root e não muda por tema. Todo
  *     CSS de componente usa a escala onde o valor é dela (DDL-0313: 673 trocas exatas
  *     de tamanho de letra, espaço e raio; o raio de 10 px foi para --radius-field, 9);
  *     o valor fora da escala (6 px, 10 px de espaço, raio 12) fica escrito, de propósito.
@@ -139,7 +139,7 @@
   --control-h-sm: 34px;
   --control-h-xs: 30px;
   --control-h-lg: 46px;
-  --fs-label: 11px;
+  --fs-label: 12px;
   --fs-small: 12px;
   --fs-meta: 13px;
   --fs-body: 14px;
@@ -152,6 +152,7 @@
   --dur-exit: 160ms;
   --dur-slide: 240ms;
   --dur-big: 400ms;
+  --dur-sweep: 1500ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -276,7 +277,7 @@
 table.data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: clamp(10px, 3vw, 12.5px);
+  font-size: clamp(12px, 3vw, 12.5px);
 }
 
 table.data-table th,

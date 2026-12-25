@@ -10,7 +10,8 @@
  *   .start, .center, .end: as três partes (voltar com o retrato e os números,
  *     Build | Play, menu), na grade 1fr auto 1fr do topo da página.
  *   .who, .portrait: o retrato pequeno (volta ao topo).
- *   .stats, .stat, .statValue, .statLabel: os números do modo.
+ *   .stats, .stat, .statValue, .statLabel: os números do modo. .sideStat: o da direita, só no celular.
+ *   .wide: um número que só cabe na barra larga. .tap: o que abre uma janela. .max, .temp, .hpBar: os detalhes dos PV.
  *
  * DECISÕES E ARMADILHAS
  *   - Altura 52 px: as abas grudam em top: 51px (Builder.module.css .tabBar, a barra
@@ -24,8 +25,8 @@
  *     a do topo (pages/Character.module.css .bar: o espaço --space-3 e a coluna da direita `1fr`,
  *     que no celular alarga até caber o guia e o menu e empurra o centro); só a da esquerda é
  *     `minmax(0, 1fr)`, para o retrato e os números, que só a barra tem, nunca moverem o centro.
- *   - O retrato e os números só a partir de 560 px de barra: abaixo disso o
- *     alternador no centro não deixa espaço (o celular).
+ *   - O retrato, o nível e o máximo dos PV só a partir de 560 px de barra. Abaixo disso ficam os PV atuais, à
+ *     esquerda, e a CA, à direita (DDL-0460): cabem em 360 px com três algarismos.
  *   - A entrada vai pela linha do tempo `--flyby-top` (o view-timeline do topo da página,
  *     declarado na pages/Character.module.css, `timeline-scope` no .shell): o range
  *     `exit` é o topo cruzando a borda de cima, então a barra desce enquanto ele sobe,
@@ -36,6 +37,7 @@
  *     (`--bar-bleed`), onde não há controle nenhum; o fundo, o desfoque e a borda de baixo somem
  *     juntos, e os botões ficam intactos. No desktop as pontas sólidas destacavam a barra. Só a
  *     partir de 761 px: no celular a barra encosta nas bordas da tela e não há o que esmaecer.
+ *   No celular, com o botão do guia (o terceiro item do .end), tudo fica mais junto: os PV de três dígitos cabem a 360 px (DDL-0460).
  * -------------------------------------------------------------------------- */
 
 .anchor {
@@ -98,27 +100,54 @@
 }
 
 .who,
-.stats {
+.stat.wide,
+.max {
   display: none;
+}
+
+.stats,
+.sideStat {
+  display: flex;
 }
 
 @container cbar (min-width: 560px) {
   .who {
     display: block;
   }
-  .stats {
+  .stat.wide {
     display: flex;
+  }
+  .max {
+    display: inline;
+  }
+  .sideStat {
+    display: none;
   }
 }
 
 .who,
+.sideStat,
 .stats {
   transition: opacity var(--dur-enter) var(--ease);
 }
 .bar:not(.full) .who,
+.bar:not(.full) .sideStat,
 .bar:not(.full) .stats {
   opacity: 0;
   visibility: hidden;
+}
+
+@media (max-width: 420px) {
+  .bar:has(.end > :nth-child(3)) {
+    gap: 6px;
+    padding: 0 14px;
+  }
+  .bar:has(.end > :nth-child(3)) :is(.start, .end) {
+    gap: 6px;
+  }
+  .bar:has(.end > :nth-child(3)) .center button {
+    padding-inline: 9px;
+  }
 }
 
 @supports (animation-timeline: view()) {
@@ -187,9 +216,40 @@
   color: var(--text-h);
 }
 .statLabel {
-  font-size: 9px;
+  font-size: var(--fs-label);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--text-muted);
+}
+
+.tap {
+  composes: press from '../common/Press.module.css';
+  position: relative;
+  min-width: 34px;
+  padding: 4px 5px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  line-height: 1.05;
+  cursor: pointer;
+}
+
+.temp {
+  font-size: 0.75em;
+  color: var(--accent);
+}
+
+.statValue .max {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.hpBar {
+  --hp-bar-h: 3px;
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -1px;
 }

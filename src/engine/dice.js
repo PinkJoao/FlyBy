@@ -20,6 +20,7 @@
 //   cryptoRng(faces): um dado justo por crypto.getRandomValues.
 //   sequenceRng(values, fallback): usa os valores dados em ordem (dado físico,
 //     testes) e depois o fallback; valor fora do dado é erro.
+//   tapeRng(tape, fallback): grava cada dado na fita e, no Adjust, repete os gravados (engine/rollAsk).
 //   lookup(data, path): o valor de um caminho no objeto de dados.
 //   resolveRefs(text, data): troca cada `@ref` pelo valor; sem valor é erro.
 //   tokenize(text): os tokens da fórmula.
@@ -111,6 +112,25 @@ export function sequenceRng(values, fallback = cryptoRng) {
     return v;
   };
   return rng;
+}
+
+/**
+ * Um rng que grava cada dado na fita, por face; numa fita que se repete, devolve os gravados antes de rolar outro.
+ * @param {{ dice: Record<number, number[]>, replay: boolean, fresh: boolean }} tape
+ * @param {(faces: number) => number} [fallback]
+ */
+export function tapeRng(tape, fallback = cryptoRng) {
+  const at = {};
+  return (faces) => {
+    const list = (tape.dice[faces] ??= []);
+    const i = at[faces] ?? 0;
+    at[faces] = i + 1;
+    if (tape.replay && i < list.length) return list[i];
+    const v = fallback(faces);
+    list.push(v);
+    tape.fresh = true;
+    return v;
+  };
 }
 
 /** O valor de um caminho ("abilities.str.mod") num objeto plano ou aninhado. */

@@ -15,9 +15,11 @@
 //   CostRow(props): uma forma de pagar, em linha grande com rádio e "Used"; exportada
 //     para o CostPanel (o gasto de lançar uma magia, DDL-0165).
 //   Pick(props): uma linha tocável (nome, detalhe, valor à direita).
+//   attackDetail(a): o tipo do dano e a maestria. WeaponRow(props): uma arma com os dois botões; o SlotPanel usa a mesma.
 //   ActionPanel(props): o painel.
 //
 // DECISÕES E ARMADILHAS
+//   - Cada arma tem dois botões, o ataque e só o dano, como a linha do monstro (attackText, DDL-0459): a pergunta "o que rolar" acabou.
 //   - A linha do ataque mostra o dano extra da arma (Elemental Weapon) e a Weapon Mastery (DDL-0242).
 //   - A linha de cada ataque soma os efeitos ligados que são número fixo (`fixedRollBonus`:
 //     Archery, o extra da Rage), para dizer o que o diálogo vai rolar (DDL-0221).
@@ -41,7 +43,7 @@ import { useState } from 'react';
 import { ACTION_MEANS, ACTION_SKILLS } from '../../engine/playBasicActions';
 import { testBreakdown } from '../../engine/playChecks';
 import { remainingOf } from '../../engine/playState';
-import { fixedRollBonus, attackRollContext } from '../../engine/playEffects';
+import { attackRolls } from './attackText';
 import { formatBonus } from '../../engine/math';
 import { SKILL_LABEL } from '../builder/labels';
 import { useDialogClose } from '../common/dialogContext';
@@ -93,6 +95,26 @@ function Pick({ name, detail, value, onPick }) {
   );
 }
 
+const attackDetail = (a) => [...new Set([...(a.damage?.types ?? []).slice(0, 1), ...(a.damage?.extra ?? []).map((x) => x.type)])].concat(a.mastery ? [`mastery ${a.mastery}`] : []).filter(Boolean).join(', ');
+
+/** Uma arma, com o botão de atacar e o de só o dano. */
+export function WeaponRow({ attack, detail = null, catalog, state, disabled = false, onRoll }) {
+  const about = [detail, attackDetail(attack)].filter(Boolean).join(' · ');
+  return (
+    <li className={styles.weapon}>
+      <span className={styles.pickMain}>
+        <span className={styles.pickName}>{attack.name}</span>
+        {about && <span className={styles.pickDetail}>{about}</span>}
+      </span>
+      <span className={styles.weaponRolls}>
+        {attackRolls(attack, state, catalog).map((r, i) => (
+          <Button key={r.roll} size="sm" variant={i ? 'default' : 'primary'} disabled={disabled} onClick={() => onRoll(r.roll)} title={r.title}>{r.label}</Button>
+        ))}
+      </span>
+    </li>
+  );
+}
+
 /**
  * O painel de uma ação.
  * @param {{ item: object, ctx: object, catalog: object, state: object, rule: object|null }} props
@@ -109,11 +131,6 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
   const readied = state.combat?.used?.readied ?? null;
 
   const attacks = item.name === 'Opportunity Attack' ? ctx.melee : item.name === 'Two-Weapon Fighting' ? ctx.light : ctx.attacks;
-  const attackDetail = (a) => {
-    const hit = a.toHit ? a.toHit.total + fixedRollBonus(state, catalog, attackRollContext(a, 'attack', catalog)) : null;
-    const dmg = a.damage ? (a.damage.bonus ?? 0) + fixedRollBonus(state, catalog, attackRollContext(a, 'damage', catalog)) : 0;
-    return [hit != null ? `${formatBonus(hit)} to hit` : null, a.damage ? `${a.damage.dice ? `${a.damage.dice}${dmg ? formatBonus(dmg) : ''}` : Math.max(0, dmg)} ${a.damage.types?.[0] ?? ''}`.trim() : null, ...(a.damage?.extra ?? []).map((x) => `+${x.formula} ${x.type}`), a.mastery ? `mastery ${a.mastery}` : null].filter(Boolean).join(', ');
-  };
 
   return (
     <div className={styles.panel}>
@@ -137,7 +154,7 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
       {means === 'attack' && (
         <ul className={styles.list}>
           {attacks.map((a) => (
-            <Pick key={a.key} name={a.name} detail={attackDetail(a)} onPick={() => done({ kind: 'attack', attack: a })} />
+            <WeaponRow key={a.key} attack={a} catalog={catalog} state={state} onRoll={(roll) => done({ kind: 'attack', attack: a, roll })} />
           ))}
         </ul>
       )}

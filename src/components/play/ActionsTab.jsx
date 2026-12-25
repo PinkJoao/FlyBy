@@ -34,26 +34,31 @@ import Collapse from '../common/Collapse';
 import Icon from '../common/Icon';
 import styles from './ActionsTab.module.css';
 import Tag from '../common/Tag';
+import econ from './econ.module.css';
+
+const MAIN_COST = 'action';
 
 /** O card de uma ação: o nome, os custos e o que sobra no turno. */
-function ActionCard({ item, readied, inCombat, onAct }) {
+function ActionCard({ item, readied, inCombat, usual = null, onAct }) {
   const seen = new Set();
   const costs = item.costs.filter((c) => {
     const k = `${c.cost}|${c.available}`;
-    if (seen.has(k)) return false;
+    if (c.cost === usual || seen.has(k)) return false;
     seen.add(k);
     return true;
   });
   return (
     <button type="button" className={inCombat && !item.available ? `${styles.card} ${styles.spent}` : styles.card} onClick={() => onAct(item)}>
       <span className={styles.name}>{item.name}</span>
-      <span className={styles.costs}>
-        {costs.map((c) => (
-          <Tag key={`${c.cost}|${c.available}`} tone={c.cost} dim={inCombat && !c.available} title={c.source ? `${c.label}, from ${c.source}` : c.label}>
-            {c.label}
-          </Tag>
-        ))}
-      </span>
+      {costs.length > 0 && (
+        <span className={styles.costs}>
+          {costs.map((c) => (
+            <Tag key={`${c.cost}|${c.available}`} tone={c.cost} dim={inCombat && !c.available} title={c.source ? `${c.label}, from ${c.source}` : c.label}>
+              {usual ? `or ${c.label}` : c.label}
+            </Tag>
+          ))}
+        </span>
+      )}
       {readied && <span className={styles.readied}>Readied: {readied}</span>}
       {item.attacks && <span className={styles.readied}>{item.attacks.done} of {item.attacks.max} attacks</span>}
     </button>
@@ -70,10 +75,10 @@ export default function ActionsTab({ list, state, onAct, dataTour }) {
   const readied = state.combat?.used?.readied ?? null;
   const main = list.filter((a) => a.group === 'main');
   const other = list.filter((a) => a.group === 'other');
-  const card = (a) => <ActionCard key={a.key} item={a} inCombat={inCombat} readied={a.name === 'Ready' ? readied : null} onAct={onAct} />;
+  const card = (a) => <ActionCard key={a.key} item={a} inCombat={inCombat} usual={a.group === 'main' ? MAIN_COST : null} readied={a.name === 'Ready' ? readied : null} onAct={onAct} />;
   return (
     <section className={styles.tab} data-tour={dataTour}>
-      {inCombat && <p className={styles.hint}>Faded costs are already used this turn.</p>}
+      <h3 className={`${styles.head} ${econ[MAIN_COST]}`}>Action{inCombat && state.combat.used?.[MAIN_COST] && <span className={styles.hint}>already used this turn</span>}</h3>
       <div className={styles.grid}>{main.map(card)}</div>
       {other.length > 0 && (
         <>

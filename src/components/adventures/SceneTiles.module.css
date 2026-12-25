@@ -93,14 +93,14 @@
 }
 
 .rowName {
-  font-size: clamp(11px, 3.3vw, 13px);
+  font-size: clamp(12px, 3.3vw, 13px);
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .rowSub {
-  font-size: clamp(10px, 3vw, 12px);
+  font-size: var(--fs-small);
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }

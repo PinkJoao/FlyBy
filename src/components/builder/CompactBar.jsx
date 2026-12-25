@@ -6,8 +6,8 @@
 //   uma barra fina desce do alto com os MESMOS controles: voltar à esquerda, o
 //   alternador Build | Play no centro, o guia (quando ativo) e o menu à direita
 //   (DDL-0306, DDL-0331). Quando a identidade também sai, à esquerda entram o retrato
-//   pequeno e os números do modo (na ficha o nível, os PV e a CA; no jogo os PV atuais
-//   e a CA), se couberem; no celular estreito eles não cabem e somem. As abas grudam logo abaixo dela
+//   pequeno e os números do modo: o nível, os PV e a CA. No celular ficam só os PV, à esquerda do
+//   alternador, e a CA, à direita (DDL-0460); no jogo, tocar nos PV abre a janela deles. As abas grudam logo abaixo dela
 //   (TabBar `stick`). Vale no celular e no desktop: no desktop costuma não
 //   aparecer, porque a página cabe na tela.
 //
@@ -15,7 +15,7 @@
 //   CompactBar(props): a barra; `character`, `watch` (o topo da página: fora da
 //     tela, a barra está toda à vista e clicável), `detail` (a identidade: fora da
 //     tela, o retrato e os números aparecem), `slotRef` (onde cada modo põe os
-//     números, por portal), `back`, `center`, `end` (os controles, os mesmos do
+//     números, por portal), `endRef` (o lugar da CA no celular), `back`, `center`, `end` (os controles, os mesmos do
 //     topo da página).
 //   useGone(el): se o elemento já saiu da tela por cima (IntersectionObserver).
 //   CompactStat(props): um número da barra, com o rótulo pequeno (`label`, `value`).
@@ -41,11 +41,12 @@
 
 import { useEffect, useState } from 'react';
 import Icon from '../common/Icon';
+import HpBar from '../common/HpBar';
 import styles from './CompactBar.module.css';
 import { portraitIcon } from '../common/portraitIcon';
 
 /** A barra fina que aparece ao rolar: voltar, Build | Play e menu, e o retrato com os números quando cabem. */
-export default function CompactBar({ character, watch, detail, slotRef, back, center, end }) {
+export default function CompactBar({ character, watch, detail, slotRef, endRef, back, center, end }) {
   const shown = useGone(watch);
   const full = useGone(detail);
   const toTop = () => watch?.closest('main')?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -62,7 +63,10 @@ export default function CompactBar({ character, watch, detail, slotRef, back, ce
           <div ref={slotRef} className={styles.stats} />
         </div>
         <div className={styles.center}>{center}</div>
-        <div className={styles.end}>{end}</div>
+        <div className={styles.end}>
+          <div ref={endRef} className={styles.sideStat} />
+          {end}
+        </div>
       </div>
     </div>
   );
@@ -80,12 +84,20 @@ function useGone(el) {
   return gone;
 }
 
-/** Um número da barra compacta. */
-export function CompactStat({ label, value }) {
-  return (
-    <span className={styles.stat}>
-      <span className={styles.statValue}>{value}</span>
+/** Um número da barra compacta; `bar` desenha a barra dos PV, `onClick` o torna um botão e `wide` o esconde no celular. */
+export function CompactStat({ label, value, max = null, temp = 0, bar = null, wide = false, onClick = null, title }) {
+  const className = [styles.stat, wide && styles.wide, onClick && styles.tap].filter(Boolean).join(' ');
+  const body = (
+    <>
+      <span className={styles.statValue}>
+        {value}
+        {temp > 0 && <span className={styles.temp}>+{temp}</span>}
+        {max != null && <span className={styles.max}>/{max}</span>}
+      </span>
       <span className={styles.statLabel}>{label}</span>
-    </span>
+      {bar && bar.max > 0 && <HpBar v={bar} className={styles.hpBar} />}
+    </>
   );
+  if (!onClick) return <span className={className}>{body}</span>;
+  return <button type="button" className={className} onClick={onClick} title={title}>{body}</button>;
 }

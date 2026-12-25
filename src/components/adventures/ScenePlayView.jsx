@@ -86,6 +86,7 @@ import effectSourceEntity from '../../selector/entities/effectSource';
 import { showDetailPopup } from '../common/detailPopup';
 import { ask } from '../common/dialog';
 import { useData } from '../../data/dataContext';
+import card from '../builder/ProficienciesCard.module.css';
 import sheetStyles from './CreatureSheet.module.css';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import useTabSwipe from '../../hooks/useTabSwipe';
@@ -212,7 +213,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
         dataTour={TUT.SCENE_TILES}
       />
 
-      <div className={`${sheetStyles.pair} ${styles.cards}`} data-tour={TUT.SCENE_MARKS}>
+      <div className={`${sheetStyles.pair} ${styles.cards} ${card.side}`} data-tour={TUT.SCENE_MARKS}>
         <SceneCards scene={scene} state={state} db={db} groups={cast.groups} secret={secretActions} hazard={hazardActions} onAddHazard={() => setPicker('hazard')} />
         <ConditionsCard
           title="Scene conditions"

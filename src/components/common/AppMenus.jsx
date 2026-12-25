@@ -64,7 +64,6 @@ const GUIDANCE_CHOICES = [
 const HISTORY_EVENT_CHOICES = [100, 500, 2000];
 const HISTORY_DAY_CHOICES = [7, 30, 90];
 
-/** As preferências do aparelho: tema, guia e tutoriais. */
 /** Grava os personagens modelo, perguntando antes. */
 async function onLoadTestCharacters() {
   if (!(await confirm({ title: 'Load test characters', message: 'Adds the SRD model characters (every class at levels 3, 11 and 20) to this device. Loading again replaces them.', confirmLabel: 'Load' }))) return;
@@ -79,6 +78,7 @@ async function onRemoveTestCharacters() {
   notify(n ? `${n} model characters removed` : 'There were no model characters here');
 }
 
+/** As preferências do aparelho: tema, guia e tutoriais. */
 export function SettingsMenu({ onReplayTutorials }) {
   const navigate = useNavigate();
   const theme = useSettingsStore((s) => s.theme);
@@ -98,6 +98,8 @@ export function SettingsMenu({ onReplayTutorials }) {
   const setDiceSound = useSettingsStore((s) => s.setDiceSound);
   const physicalDice = useSettingsStore((s) => s.physicalDice);
   const setPhysicalDice = useSettingsStore((s) => s.setPhysicalDice);
+  const rollAtOnce = useSettingsStore((s) => s.rollAtOnce);
+  const setRollAtOnce = useSettingsStore((s) => s.setRollAtOnce);
   const trackAmmo = useSettingsStore((s) => s.trackAmmo);
   const setTrackAmmo = useSettingsStore((s) => s.setTrackAmmo);
   const keepAwake = useSettingsStore((s) => s.keepAwake);
@@ -146,6 +148,8 @@ export function SettingsMenu({ onReplayTutorials }) {
           onClick: () => setTutEnabled(!tutEnabled),
         },
         { label: 'Replay tutorials', sub: 'Show them all again as you navigate', onClick: onReplayTutorials },
+        { heading: 'Rolling' },
+        { label: 'Roll at once', sub: 'One tap rolls, unless there is something to choose. Adjust it on the result card', checked: rollAtOnce, toggle: true, keepOpen: true, onClick: () => setRollAtOnce(!rollAtOnce) },
         { heading: 'Dice animation' },
         { label: 'All dice', sub: 'Every roll shows its dice: the d20 up close, the rest in a tray', checked: diceAnimation === 'all', keepOpen: true, onClick: () => setDiceAnimation('all') },
         { label: 'Only the d20', sub: 'Damage, healing and hit dice show just the result', checked: diceAnimation === 'd20', keepOpen: true, onClick: () => setDiceAnimation('d20') },

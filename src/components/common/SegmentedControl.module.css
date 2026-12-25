@@ -171,3 +171,11 @@
     width var(--dur-slide) var(--ease),
     opacity var(--dur-tap) ease;
 }
+
+@media (pointer: coarse) {
+  .seg button::after {
+    content: '';
+    position: absolute;
+    inset: calc(50% - max(50%, 20px)) 0;
+  }
+}

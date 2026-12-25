@@ -53,6 +53,8 @@
 //     e o conteúdo começar logo abaixo dela. O lugar da barra no fluxo se mede com ela `static` por um
 //     instante (sem pintar): presa no alto ou no pé, o retângulo dela é o da tela, não o do fluxo. As
 //     barras sem `stick` (as sub-abas) não rolam: o ponto delas dependeria do que gruda em cima.
+//   - Presa ao PÉ, tocar em qualquer aba também leva ao conteúdo dela (DDL-0458): ali embaixo o conteúdo está fora da tela, e o
+//     primeiro toque não mudava nada à vista. Rola depois da troca, com a aba nova já montada (`goTo`).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -157,6 +159,19 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
   useStickBelow(navRef, stick);
   useActiveInView(navRef, active);
   const box = useIndicator(navRef, active, [items.length, items.map((i) => i.label).join('|')]);
+  const goTo = useRef(false);
+  useEffect(() => {
+    if (goTo.current) scrollToTabTop(navRef.current);
+    goTo.current = false;
+  }, [active]);
+  const pick = (id) => {
+    if (id === active) {
+      if (stick) scrollToTabTop(navRef.current);
+      return;
+    }
+    goTo.current = docked;
+    onChange(id);
+  };
   const cls = [styles.bar, variant === 'sub' ? styles.sub : styles.main, fill ? styles.fill : null, stick ? styles.stick : null, stick && dock ? styles.dock : null, className]
     .filter(Boolean)
     .join(' ');
@@ -179,7 +194,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
             className={it.id === active ? `${styles.tab} ${styles.on}` : styles.tab}
             data-active={it.id === active ? 'true' : undefined}
             data-tour={it.tour}
-            onClick={() => (it.id === active ? stick && scrollToTabTop(navRef.current) : onChange(it.id))}
+            onClick={() => pick(it.id)}
           >
             {it.icon && <Icon name={it.icon} className={styles.icon} />}
             {it.label}

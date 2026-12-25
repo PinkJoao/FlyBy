@@ -12,6 +12,7 @@
 //
 // FUNÇÕES
 //   openPanel(title, content, maxWidth): abre um painel num diálogo.
+//   askHp(props): a janela dos PV (DDL-0460).
 //   askHeal(props), askHurt(props), askHitDice(props): os painéis do card de HP
 //     (`title` opcional: o summon usa os dois com o nome dele, DDL-0201).
 //   askShortRest(props): o ShortRestPanel.
@@ -32,7 +33,7 @@
 import useDialogStore from '../../store/dialogStore';
 import ResourcePanel from './ResourcePanel';
 import RerollDicePanel from './RerollDicePanel';
-import { HealPanel, HurtPanel, HitDicePanel } from './HpPanels';
+import { HpPanel, HealPanel, HurtPanel, HitDicePanel } from './HpPanels';
 import ShortRestPanel from './ShortRestPanel';
 import UsePanel from './UsePanel';
 import CastPanel from './CastPanel';
@@ -56,6 +57,11 @@ function openPanel(title, content, maxWidth) {
     dismissValue: null,
     maxWidth,
   });
+}
+
+/** Os PV: os números de um toque e a porta para curar, tomar dano e os dados de vida. */
+export function askHp(props) {
+  return openPanel('Hit Points', <HpPanel {...props} />, 420);
 }
 
 /**

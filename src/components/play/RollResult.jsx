@@ -1,0 +1,104 @@
+// =============================================================================
+// RollResult: o resultado de uma rolagem, no centro da tela, com o próximo passo
+// =============================================================================
+// O QUE FAZ
+//   Depois do dado, um cartão com o total, os dados e o que fazer agora: "Roll damage" depois de um ataque, "Apply to" no dano de um
+//   monstro, "Adjust" (a mesma rolagem com vantagem, um bônus) e "Undo". Sem próximo passo, some sozinho.
+//
+// FUNÇÕES
+//   RollResult({ event, steps, onAdjust, onUndo, onClose }): `steps` são os próximos passos ({ label, onClick }), o primeiro em destaque.
+//   useCards(): quantos cartões estão na tela, com este.
+//
+// DECISÕES E ARMADILHAS
+//   - No centro, como os cartões da mesa (a escolha do dono, DDL-0458), mas sem véu e sem segurar nada: tocar fora o fecha e o toque ainda
+//     vale onde caiu, e rolar a página não o fecha. Fechar não perde o passo: ele continua no histórico.
+//   - Uma janela ou um cartão da mesa que abre por cima o fecha: nunca há dois resultados na tela. Por isso ele entra na pilha do voltar
+//     como cartão, e conta os outros.
+//   - Nasce escondido enquanto o dado ou a janela da rolagem ainda sai da tela.
+// -----------------------------------------------------------------------------
+
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { backStack } from '../../backStack';
+import { diceOf } from '../../engine/rollAsk';
+import { useBackLayer, useLayersOpen } from '../../hooks/useBack';
+import { READ_MS } from '../../session/beats';
+import Button from '../common/Button';
+import CloseButton from '../common/CloseButton';
+import Tag from '../common/Tag';
+import { Countdown } from '../session/CardStage';
+import styles from './RollResult.module.css';
+
+const useCards = () => useSyncExternalStore(backStack?.watch ?? (() => () => {}), () => (backStack ? backStack.liveCount() - backStack.coverCount() : 0));
+
+export default function RollResult({ event, steps = [], onAdjust = null, onUndo = null, onClose }) {
+  const boxRef = useRef(null);
+  const covered = useLayersOpen() > 0;
+  const cards = useCards();
+  const [free, setFree] = useState(!covered);
+  if (!covered && !free) setFree(true);
+  const close = useEffectEvent(onClose);
+  const waits = steps.length > 0;
+  const over = free && (covered || cards > 1);
+  useBackLayer(free, onClose, { card: true });
+  useEffect(() => {
+    if (over) close();
+  }, [over]);
+  useEffect(() => {
+    if (!free || waits) return undefined;
+    const t = setTimeout(close, READ_MS);
+    return () => clearTimeout(t);
+  }, [free, waits]);
+  useEffect(() => {
+    if (!free) return undefined;
+    const away = (e) => {
+      if (!boxRef.current?.contains(e.target)) close();
+    };
+    const key = (e) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('click', away, true);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('click', away, true);
+      document.removeEventListener('keydown', key);
+    };
+  }, [free]);
+  if (!free || over) return null;
+
+  const { rolls, payload, kind } = event;
+  const critical = rolls.isCritical || payload?.critical;
+  const run = (fn) => () => {
+    onClose();
+    fn();
+  };
+  const [first, ...rest] = steps;
+  return createPortal(
+    <div className={styles.stage}>
+      <section ref={boxRef} className={`${styles.card} ${critical ? styles.critical : ''} motion-pop`} role="status" aria-label="Roll result">
+        <CloseButton onClick={onClose} className={styles.close} />
+        <span className={styles.title}>{event.label}</span>
+        <strong className={styles.total}>{rolls.total}</strong>
+        <span className={styles.dice}>{diceOf(event)}</span>
+        <span className={styles.tags}>
+          {rolls.mode && rolls.mode !== 'normal' && <Tag>{rolls.mode === 'advantage' ? 'Advantage' : 'Disadvantage'}</Tag>}
+          {critical && <Tag tone="success">{['attack', 'damageRoll', 'use'].includes(kind) ? 'Critical' : 'Natural 20'}</Tag>}
+          {rolls.isFumble && <Tag tone="danger">Natural 1</Tag>}
+          {kind === 'damageRoll' && payload?.types?.length > 0 && <Tag>{payload.types.join(' / ')}</Tag>}
+          {payload?.at?.length > 0 && <Tag>{`At ${payload.at.map((t) => t.name).join(', ')}`}</Tag>}
+        </span>
+        {payload?.act && <span className={styles.note}>Sent to the DM</span>}
+        {!waits && <Countdown ms={READ_MS} />}
+        {first && <Button variant="primary" block onClick={run(first.onClick)}>{first.label}</Button>}
+        {(rest.length > 0 || onAdjust || onUndo) && (
+          <span className={styles.more}>
+            {rest.map((s) => <Button key={s.label} size="sm" onClick={run(s.onClick)}>{s.label}</Button>)}
+            {onAdjust && <Button size="sm" onClick={run(onAdjust)} title="Advantage, a bonus or an effect, with the same dice">Adjust</Button>}
+            {onUndo && <Button size="sm" onClick={run(onUndo)}>Undo</Button>}
+          </span>
+        )}
+      </section>
+    </div>,
+    document.body,
+  );
+}

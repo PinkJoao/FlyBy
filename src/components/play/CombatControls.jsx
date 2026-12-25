@@ -7,16 +7,15 @@
 //   - SlotButton: Action, Bonus Action e Reaction, botão e indicador ao mesmo tempo;
 //     o toque abre o que aquele gasto paga (SlotPanel), e sem nada disponível o
 //     botão fica desligado.
-//   - CombatFloat: no celular, fixos na tela: os três gastos empilhados à esquerda;
-//     Next turn, End combat e a rodada à direita.
-//   - HistoryFloat: o histórico do jogador, no mesmo canto do mestre (o da CombatBar), dentro e fora do combate.
+//   - CombatFloat: no celular, os três gastos empilhados à esquerda, fixos na tela.
+//   - CombatBar: no celular, a barra do pé, a MESMA do jogador e do mestre (DDL-0458): à esquerda o histórico, o Undo e o Redo;
+//     à direita, em combate, os comandos de turno.
 //   - CombatDock: no desktop, os MESMOS dois painéis, deitados na base da coluna do
 //     histórico (os três gastos; Next turn e End combat); a rodada vai no título do
 //     histórico (RoundBadge).
 //
 // FUNÇÕES
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
-//   HistoryFloat({ onClick, quiet, dataTour }): o botão do histórico do jogador fora do desktop (DDL-0456); `quiet`, fora de combate, mais apagado.
 //   TurnHud({ slots, onPick, float }): os mesmos botões na ficha do monstro do mestre, e um quarto, Legendary, com o número que resta
 //     (DDL-0453): `float` no celular, fixos à esquerda; senão na cabeça da ficha. O gasto usado apaga, mas ainda abre: só avisa.
 //   CombatReturn(props): fora da página de combate (a cena, a aventura, a ficha da criatura), o pod com a rodada e "Back to
@@ -24,12 +23,12 @@
 //   TurnButtons(props): Next turn e End combat, nos dois lugares. Numa sessão (`session`, useTableSync), só o "End turn", aceso na
 //     vez do jogador: quem passa a vez e encerra é o mestre (DDL-0445). (Os comandos de turno da cena do mestre, TurnFloat e
 //     TurnDock, saíram com a página de combate, DDL-0407: lá eles moram na linha de cima.)
-//   CombatBar(props): no celular, a barra do pé da página de combate do mestre (DDL-0411): à esquerda o histórico (a lista
-//     de iniciativa foi para a faixa do topo, DDL-0418); à direita End combat, voltar uma vez e Next turn, com o
-//     nome (DDL-0414); olhando outro ator, "Back to <quem age>" num pod centrado logo acima (`back`).
-//   TurnPod(props): End combat, voltar uma vez, a rodada e Next turn num pod só (a CombatBar do celular e o TurnDock;
-//     DDL-0416: a rodada entre voltar e Next turn, que é só o ícone, como os outros). `size="sm"` (o TurnDock, DDL-0418):
-//     botões de 34 px, o pod mais baixo.
+//   CombatBar({ onHistory, undo, turn, session, back, quiet, historyTour, turnTour }): a barra do pé (DDL-0411, DDL-0458). `undo`
+//     ({ onUndo, onRedo, canUndo, canRedo, last, next }); `turn` são as props do TurnPod, ou null fora de combate, e aí a barra fica
+//     mais apagada (`quiet`); numa sessão (`session`), só a rodada e o "End turn"; `back`, o "Back to <quem age>" logo acima.
+//   HistoryPod({ onHistory, undo, tour }): o pod da esquerda da CombatBar.
+//   TurnPod(props): End combat, voltar uma vez (só quem tem para onde, `onPrev`), a rodada e Next turn num pod só (a CombatBar e o
+//     TurnDock; DDL-0416). `size="sm"` (o TurnDock, DDL-0418): botões de 34 px, o pod mais baixo.
 //   TurnDock(props): fora do celular, o mesmo pod no pé da coluna da lista de iniciativa da página de combate (DDL-0414),
 //     com o "Back to <quem age>" flutuando acima dele, como no celular (`back`, DDL-0416).
 //   BackPod(props): o "Back to <quem age>" em pod (a CombatBar e o TurnDock).
@@ -37,6 +36,8 @@
 //   SLOTS: os três gastos, com o rótulo e o ícone; `available` diz quais ainda dão.
 //
 // DECISÕES E ARMADILHAS
+//   - Um turno vivo (DDL-0462): a cada rodada (`round`, a chave do pod) os três gastos acendem um a um, e com a ação gasta (`ready`) o botão de
+//     passar a vez acende e pulsa uma vez.
 //   - Símbolos em vez de texto (experimento do dono, 2026-11-08): círculo para a
 //     ação, triângulo para a bônus, raio para a reação, "pular" para a próxima vez,
 //     bandeira para encerrar. O nome vai no aria-label e no title; se ficar pouco
@@ -50,6 +51,9 @@
 //   - Voltar é o próprio pod (CombatReturn), nunca um Button dentro de um pod: o botão quadrado com borda dentro
 //     da pílula com borda dava duas molduras e dois raios (DDL-0393). Pela mesma razão a CombatBar usa os botões
 //     redondos do pod (.btn), todos de 42 px, e o Next turn é uma pílula da mesma altura (.next), não um Button.
+//   - Os comandos de turno do jogador saíram da coluna da direita: ela ficava em cima dos botões "Cast" (medido: 21 de 421
+//     botões da aba Spells cobertos). Na barra, em 360 px, os dois pods cabem lado a lado com botões de 40 px (DDL-0458).
+//   - A CombatBar publica a altura dela em --foot-h no <html>: o aviso de rolagem e o aviso curto aparecem acima dela.
 //   - A CombatBar fica no pé da tela, na largura dela: no celular a linha de cima ficava com seis controles de três
 //     alturas (o pedido do dono, DDL-0411); o polegar alcança o pé, e a página ganha o espaço da barra embaixo.
 //   - O número da rodada rola ao mudar (AnimatedNumber), e a barra do pé e o pod de volta sobem do pé ao surgir
@@ -60,6 +64,7 @@
 //   - Voltar uma vez (o ícone do Next turn espelhado) fica desligado quando não há para onde voltar (`canPrev`).
 // -----------------------------------------------------------------------------
 
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import AnimatedNumber from '../common/AnimatedNumber';
 import Icon from '../common/Icon';
@@ -127,18 +132,20 @@ export function RoundBadge({ round, compact = false, className = '' }) {
 }
 
 /** Os comandos de turno: próxima vez e encerrar; numa sessão, o fim da vez. */
-function TurnButtons({ onNextTurn, onEndCombat, session = null, size }) {
-  const cls = size === 'sm' ? `${styles.btn} ${styles.cmd} ${styles.sm}` : `${styles.btn} ${styles.cmd}`;
+function TurnButtons({ onNextTurn, onEndCombat, session = null, ready = false, size }) {
+  const sm = size === 'sm' ? ` ${styles.sm}` : '';
+  const cls = `${styles.btn} ${styles.cmd}${sm}`;
+  const lit = `${styles.btn} ${styles.next}${sm}${ready ? ` ${styles.ready}` : ''}`;
   if (session) {
     return (
-      <button type="button" className={session.mine ? `${styles.btn} ${size === 'sm' ? styles.sm : ''} ${styles.next}` : cls} onClick={session.end} disabled={!session.mine || session.ending} aria-label="End turn" title={session.mine ? 'End your turn' : 'Not your turn'}>
+      <button type="button" className={session.mine ? lit : cls} onClick={session.end} disabled={!session.mine || session.ending} aria-label="End turn" title={session.mine ? 'End your turn' : 'Not your turn'}>
         <Icon name="nextTurn" />
       </button>
     );
   }
   return (
     <>
-      <button type="button" className={cls} onClick={onNextTurn} aria-label="Next turn" title="Next turn">
+      <button type="button" className={ready ? lit : cls} onClick={onNextTurn} aria-label="Next turn" title="Next turn">
         <Icon name="nextTurn" />
       </button>
       <button type="button" className={`${cls} ${styles.end}`} onClick={onEndCombat} aria-label="End combat" title="End combat">
@@ -149,20 +156,16 @@ function TurnButtons({ onNextTurn, onEndCombat, session = null, size }) {
 }
 
 /**
- * No celular: os gastos à esquerda e os comandos e a rodada à direita, fixos na tela.
- * @param {{ round: number, available: object, onPick: Function, onNextTurn: Function, onEndCombat: Function, dataTour?: string }} props
+ * No celular: os gastos numa coluna à esquerda, fixa na tela.
+ * @param {{ available: object, onPick: Function, dataTour?: string, summons?: object[] }} props
  */
-export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat, session = null, dataTour, summons = [] }) {
+export function CombatFloat({ available, round = null, onPick, dataTour, summons = [] }) {
   return createPortal(
     <>
-      <div className={`${styles.pod} ${styles.float} ${styles.left} motion-page`} data-tour={dataTour}>
+      <div key={round} className={`${styles.pod} ${styles.float} ${styles.left} ${styles.lighting}`} data-tour={dataTour}>
         {SLOTS.map((s) => (
           <SlotButton key={s.slot} {...s} available={!!available[s.slot]} onPick={onPick} />
         ))}
-      </div>
-      <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
-        <RoundBadge round={round} compact />
-        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} session={session} />
       </div>
       {summons.length > 0 && <SummonsLine summons={summons} className={`${styles.float} ${styles.summonsFloat} motion-page`} />}
     </>,
@@ -170,31 +173,21 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
   );
 }
 
-/** O histórico do jogador, sempre à mão. */
-export function HistoryFloat({ onClick, quiet = false, dataTour }) {
-  return createPortal(
-    <div className={[styles.pod, styles.float, styles.foot, quiet ? styles.quiet : null].filter(Boolean).join(' ')}>
-      <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={onClick} aria-label="History" title="History" data-tour={dataTour}>
-        <Icon name="history" />
-      </button>
-    </div>,
-    document.body,
-  );
-}
-
 /** End combat, voltar uma vez, a rodada e Next turn num pod só. */
-function TurnPod({ round, onPrev, canPrev, onNextTurn, onEndCombat, tour, size }) {
+function TurnPod({ round, ready = false, onPrev, canPrev, onNextTurn, onEndCombat, tour, size }) {
   const sm = size === 'sm' ? ` ${styles.sm}` : '';
   return (
     <span className={size === 'sm' ? `${styles.pod} ${styles.podSm}` : styles.pod} data-tour={tour}>
       <button type="button" className={`${styles.btn}${sm} ${styles.cmd} ${styles.end}`} onClick={onEndCombat} aria-label="End combat" title="End combat">
         <Icon name="endCombat" />
       </button>
-      <button type="button" className={`${styles.btn}${sm} ${styles.cmd} ${styles.prev}`} onClick={onPrev} disabled={!canPrev} aria-label="Previous turn" title="Back one turn">
-        <Icon name="nextTurn" />
-      </button>
+      {onPrev && (
+        <button type="button" className={`${styles.btn}${sm} ${styles.cmd} ${styles.prev}`} onClick={onPrev} disabled={!canPrev} aria-label="Previous turn" title="Back one turn">
+          <Icon name="nextTurn" />
+        </button>
+      )}
       <RoundBadge round={round} compact />
-      <button type="button" className={`${styles.btn}${sm} ${styles.next}`} onClick={onNextTurn} aria-label="Next turn" title="Next turn">
+      <button type="button" className={`${styles.btn}${sm} ${styles.next}${ready ? ` ${styles.ready}` : ''}`} onClick={onNextTurn} aria-label="Next turn" title="Next turn">
         <Icon name="nextTurn" />
       </button>
     </span>
@@ -211,22 +204,46 @@ function BackPod({ back, className = '' }) {
   );
 }
 
+/** O histórico, o Undo e o Redo num pod. */
+function HistoryPod({ onHistory, undo, tour }) {
+  return (
+    <span className={styles.pod}>
+      <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={onHistory} aria-label="History" title="History" data-tour={tour}>
+        <Icon name="history" />
+      </button>
+      <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={undo.onUndo} disabled={!undo.canUndo} aria-label="Undo" title={undo.last ? `Undo: ${undo.last}` : 'Nothing to undo'}>
+        <Icon name="undo" />
+      </button>
+      <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={undo.onRedo} disabled={!undo.canRedo} aria-label="Redo" title={undo.next ? `Redo: ${undo.next}` : 'Nothing to redo'}>
+        <Icon name="redo" />
+      </button>
+    </span>
+  );
+}
+
 /**
- * No celular, o pé da página de combate do mestre (DDL-0411).
- * @param {{ waiting: number, onList: Function, onHistory: Function, onNextTurn: Function, onPrev: Function, canPrev: boolean,
- *   onEndCombat: Function, back?: { label: string, onClick: Function }|null, listTour?: string, historyTour?: string, turnTour?: string }} props
+ * No celular, a barra do pé do jogo, do jogador e do mestre.
+ * @param {{ onHistory: Function, undo: object, turn?: object|null, session?: object|null, back?: { label: string, onClick: Function }|null,
+ *   quiet?: boolean, historyTour?: string, turnTour?: string }} props
  */
-export function CombatBar({ round, onHistory, onNextTurn, onPrev, canPrev, onEndCombat, back = null, historyTour, turnTour }) {
+export function CombatBar({ onHistory, undo, turn = null, session = null, back = null, quiet = false, historyTour, turnTour }) {
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--foot-h', '58px');
+    return () => root.style.removeProperty('--foot-h');
+  }, []);
   return createPortal(
-    <div className={`${styles.bar} motion-rise`}>
+    <div className={quiet ? `${styles.bar} ${styles.quiet}` : `${styles.bar} motion-rise`}>
       {back && <BackPod back={back} />}
       <div className={styles.barRow}>
-        <span className={styles.pod}>
-          <button type="button" className={`${styles.btn} ${styles.cmd}`} onClick={onHistory} aria-label="History" title="History" data-tour={historyTour}>
-            <Icon name="history" />
-          </button>
-        </span>
-        <TurnPod round={round} onPrev={onPrev} canPrev={canPrev} onNextTurn={onNextTurn} onEndCombat={onEndCombat} tour={turnTour} />
+        <HistoryPod onHistory={onHistory} undo={undo} tour={historyTour} />
+        {turn && !session && <TurnPod {...turn} tour={turnTour} />}
+        {turn && session && (
+          <span className={`${styles.pod} motion-rise`} data-tour={turnTour}>
+            <RoundBadge round={turn.round} compact />
+            <TurnButtons session={session} ready={turn.ready} />
+          </span>
+        )}
       </div>
     </div>,
     document.body,
@@ -237,11 +254,11 @@ export function CombatBar({ round, onHistory, onNextTurn, onPrev, canPrev, onEnd
  * Fora do celular, os comandos de turno no pé da coluna da lista de iniciativa (DDL-0414).
  * @param {{ onNextTurn: Function, onPrev: Function, canPrev: boolean, onEndCombat: Function, tour?: string }} props
  */
-export function TurnDock({ round, onNextTurn, onPrev, canPrev, onEndCombat, back = null, tour }) {
+export function TurnDock({ round, ready = false, onNextTurn, onPrev, canPrev, onEndCombat, back = null, tour }) {
   return (
     <div className={styles.turnDock}>
       {back && <BackPod back={back} className={styles.dockBack} />}
-      <TurnPod round={round} onPrev={onPrev} canPrev={canPrev} onNextTurn={onNextTurn} onEndCombat={onEndCombat} tour={tour} size="sm" />
+      <TurnPod round={round} ready={ready} onPrev={onPrev} canPrev={canPrev} onNextTurn={onNextTurn} onEndCombat={onEndCombat} tour={tour} size="sm" />
     </div>
   );
 }
@@ -267,16 +284,16 @@ export function CombatReturn({ round, label, onClick }) {
  * No desktop: a barra na base da coluna do histórico.
  * @param {{ available: object, onPick: Function, onNextTurn: Function, onEndCombat: Function, dataTour?: string }} props
  */
-export function CombatDock({ available, onPick, onNextTurn, onEndCombat, session = null, dataTour, summons = [] }) {
+export function CombatDock({ available, round = null, ready = false, onPick, onNextTurn, onEndCombat, session = null, dataTour, turnTour, summons = [] }) {
   return (
-    <div className={styles.dock} data-tour={dataTour}>
-      <span className={styles.pod}>
+    <div className={styles.dock}>
+      <span key={round} className={`${styles.pod} ${styles.lighting}`} data-tour={dataTour}>
         {SLOTS.map((s) => (
           <SlotButton key={s.slot} {...s} available={!!available[s.slot]} onPick={onPick} />
         ))}
       </span>
-      <span className={styles.pod}>
-        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} session={session} />
+      <span className={styles.pod} data-tour={turnTour}>
+        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} session={session} ready={ready} />
       </span>
       {summons.length > 0 && <SummonsLine summons={summons} />}
     </div>

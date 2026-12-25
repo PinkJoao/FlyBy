@@ -51,9 +51,6 @@
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tiles > :nth-child(2) { order: 3; }
-  .tiles > :nth-child(3) { order: 4; }
-  .tiles > :nth-child(4) { order: 2; }
 }
 
 .tile {
@@ -93,15 +90,15 @@ button.tileHead:hover {
 }
 
 .tile .value.small {
-  font-size: clamp(11px, 3.7vw, 14px);
+  font-size: clamp(12px, 3.7vw, 14px);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .tile .label {
-  font-size: clamp(9px, 2.9vw, 11px);
+  font-size: var(--fs-label);
   text-transform: uppercase;
-  letter-spacing: 0.7px;
+  letter-spacing: 0.3px;
   color: var(--text-dim);
 }
 
@@ -130,7 +127,7 @@ button.tileHead:hover {
   align-items: center;
   gap: clamp(3px, 1.2vw, 6px);
   padding: 7px clamp(6px, 2.6vw, 10px);
-  font-size: clamp(10px, 3.2vw, 12px);
+  font-size: var(--fs-small);
 }
 
 .breakRow + .breakRow {
@@ -149,7 +146,7 @@ button.tileHead:hover {
 }
 
 .breakRow .bSub {
-  font-size: clamp(9px, 2.9vw, 11px);
+  font-size: var(--fs-label);
   font-style: normal;
   color: var(--accent);
   opacity: 0.85;
@@ -162,7 +159,7 @@ button.tileHead:hover {
 }
 
 .die {
-  font-size: clamp(10px, 3.2vw, 12px);
+  font-size: var(--fs-small);
   color: var(--accent);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -171,7 +168,7 @@ button.tileHead:hover {
 
 .emptyNote {
   padding: 10px 14px;
-  font-size: clamp(10px, 3.2vw, 12px);
+  font-size: var(--fs-small);
   color: var(--text-dim);
 }
 
@@ -212,7 +209,7 @@ button.tileHead:hover {
   display: grid;
   place-items: center;
   font: inherit;
-  font-size: clamp(8px, 2.8vw, 11px);
+  font-size: var(--fs-label);
   font-weight: 600;
   padding: 0;
   border: 1px solid var(--border);
@@ -295,7 +292,7 @@ button.tileHead:hover {
 
   .alignFull {
     display: flex;
-    font-size: clamp(9px, 6cqw, 11px);
+    font-size: var(--fs-label);
     text-align: center;
     line-height: 1.1;
     gap: 2px;
@@ -335,9 +332,9 @@ button.tileHead:hover {
 }
 
 .ability .name {
-  font-size: clamp(8px, 2.7vw, 10px);
+  font-size: var(--fs-label);
   text-transform: uppercase;
-  letter-spacing: 0.2px;
+  letter-spacing: 0;
   font-weight: 600;
   color: var(--text-dim);
   white-space: nowrap;
@@ -390,7 +387,7 @@ button.tileHead:hover {
 }
 
 .stepLabel {
-  font-size: clamp(10px, 3.2vw, 12px);
+  font-size: var(--fs-small);
   color: var(--text-dim);
   text-align: center;
 }
@@ -400,7 +397,7 @@ button.tileHead:hover {
   justify-content: space-between;
   align-items: center;
   padding: 5px clamp(6px, 2.6vw, 10px);
-  font-size: clamp(10px, 3.2vw, 12px);
+  font-size: var(--fs-small);
   border-top: 1px solid var(--border);
 }
 

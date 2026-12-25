@@ -138,6 +138,7 @@ import { ask } from '../common/dialog';
 import { useData } from '../../data/dataContext';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
+import card from '../builder/ProficienciesCard.module.css';
 import styles from './CreatureSheet.module.css';
 import page from '../../pages/Adventure.module.css';
 
@@ -618,7 +619,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
         empty="The stat block lists no proficiencies."
       />
 
-      <div className={styles.pair}>
+      <div className={`${styles.pair} ${card.side}`}>
         <ConditionsCard
           title={many ? `Conditions · ${who}` : 'Conditions'}
           conditions={memberPlayState(v).conditions}

@@ -232,7 +232,7 @@
 
 .partLabel {
   max-width: 100%;
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-weight: 600;
   line-height: 1.3;
   text-transform: uppercase;

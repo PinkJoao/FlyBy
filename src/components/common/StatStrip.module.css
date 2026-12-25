@@ -101,11 +101,11 @@ button.limit:focus-visible {
 }
 
 .label {
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-weight: 600;
   line-height: 1.3;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: 0;
   color: var(--text-muted);
   white-space: nowrap;
 }

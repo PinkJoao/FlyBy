@@ -201,6 +201,7 @@
 @media (max-width: 760px) {
   .corner {
     left: 72px;
+    bottom: calc(96px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
   }
 
   .pill,

@@ -5,7 +5,7 @@
 //   A aba "Inventory" do play mode (docs/PLAY-MODE-V2-PLAN.md §6, DDL-0150): a
 //   busca, o filtro por grupo (o ListControls da ficha, ao lado dela) e as seções por tipo, com a linha ItemRow da ficha só para USAR: o
 //   consumível (poção, pergaminho, comida) tem "Use", o item com cargas mostra o que
-//   sobra e o "Use" gasta uma, e a arma tem "Attack" (DDL-0165), o mesmo ataque da
+//   sobra e o "Use" gasta uma, e a arma tem "Attack +5" e o dano (DDL-0165, DDL-0459), o mesmo ataque da
 //   aba Actions. Tocar na linha abre o detalhe do item.
 //
 // FUNÇÕES
@@ -33,6 +33,7 @@ import { useState } from 'react';
 import { GROUP_ORDER } from '../../engine/items';
 import { isUsable } from '../../engine/playInventory';
 import { remainingOf } from '../../engine/playState';
+import { attackRolls } from './attackText';
 import itemEntity from '../../selector/entities/item';
 import { showDetailPopup } from '../common/detailPopup';
 import Collapse from '../common/Collapse';
@@ -73,17 +74,18 @@ export default function InventoryTab({ catalog, state, inventory, db, onUse, onC
     const entry = pact ? { ...raw, customName: nameOf(raw) + ' (pact weapon)' } : raw;
     const charge = charges.get(entry.uid);
     const attack = attacks.get(entry.uid);
-    const use = isUsable(entry.raw) ? () => onUse(entry) : charge ? () => onCharge(charge) : attack ? () => onAttack(attack) : undefined;
-    const useLabel = !isUsable(entry.raw) && !charge && attack ? 'Attack' : 'Use';
+    const use = isUsable(entry.raw) ? () => onUse(entry) : charge ? () => onCharge(charge) : undefined;
+    const rolls = attack ? attackRolls(attack, state, catalog).map((r, i) => ({ ...r, tone: i || use ? undefined : 'primary', run: () => onAttack(attack, r.roll) })) : [];
+    const steps = [...(use ? [{ label: 'Use', tone: 'primary', run: use }] : []), ...rolls];
     return (
       <ItemRow
         key={entry.uid ?? nameOf(entry)}
         entry={entry}
         thumb={thumbOf(entry, db)}
         readOnly
-        onInfo={() => entry.raw && showDetailPopup({ entity: itemEntity, raw: entry.raw, db, actions: use ? [{ label: useLabel, value: 'use', tone: 'primary' }] : [] }).then((v) => v === 'use' && use())}
+        onInfo={() => entry.raw && showDetailPopup({ entity: itemEntity, raw: entry.raw, db, actions: steps.map((x, i) => ({ label: x.label, value: `s${i}`, tone: x.tone })) }).then((v) => steps[Number(String(v ?? '').slice(1) || -1)]?.run())}
         onUse={use}
-        useLabel={useLabel}
+        rolls={rolls}
         usesLeft={charge ? `${remainingOf(state, charge.key, charge.max)}/${charge.max}` : null}
         onUsesLeft={charge && onResource ? () => onResource(charge) : undefined}
       />

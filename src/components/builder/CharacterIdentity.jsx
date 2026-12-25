@@ -43,7 +43,6 @@
 // -----------------------------------------------------------------------------
 
 import { useRef, useState } from 'react';
-import { classSummary } from '../../schema/character';
 import { useCards } from '../../store/campaignKeys';
 import { showImageViewer } from '../../store/imageViewerStore';
 import { fileToPortrait } from '../common/imageFile';
@@ -53,6 +52,7 @@ import { applySuggestion, portraitFromText, portraitViewerImage } from '../commo
 import PortraitSuggestionsModal from '../common/PortraitSuggestionsModal';
 import PortraitSuggestionStrip from '../common/PortraitSuggestionStrip';
 import { TUT } from '../../tutorial/anchors';
+import ClassLine from './ClassLine';
 import IdentityBlock from './IdentityBlock';
 import styles from '../../pages/Builder.module.css';
 import { portraitIcon } from '../common/portraitIcon';
@@ -138,7 +138,7 @@ export default function CharacterIdentity({ character, save, slotRef }) {
         name={character.meta.name}
         onName={rename}
         placeholder="Character name"
-        sub={[classSummary(character) || 'No class set', ...cards.map((c) => c.name)].join(' · ')}
+        sub={<><ClassLine character={character} />{cards.map((c) => ` · ${c.name}`).join('')}</>}
       >
         <div ref={slotRef} className={styles.levelSlot} data-tour={TUT.SHEET_LEVEL} />
       </IdentityBlock>

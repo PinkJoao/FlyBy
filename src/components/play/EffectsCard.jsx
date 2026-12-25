@@ -99,7 +99,7 @@ export default function EffectsCard({ modifiers, combat, onAdd, onAddCustom = nu
   const list = modifiers ?? [];
 
   return (
-    <div className={open ? `${card.card} ${card.open}` : card.card} data-flip="effects" data-flip-scale="" data-flip-after="">
+    <div className={open ? `${card.card} ${card.open}` : card.card} data-empty={(!open && !list.length) || undefined} data-flip="effects" data-flip-scale="" data-flip-after="">
       <button type="button" className={card.head} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={card.icon}><Icon name="effect" /></span>
         <span className={card.title}>{title}</span>

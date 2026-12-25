@@ -2,7 +2,7 @@
  * ActionsTab.module.css: os cards das ações básicas do play mode
  * =============================================================================
  * CLASSES
- *   .tab, .hint, .grid: a aba, o aviso do combate e a grade dos cards.
+ *   .tab, .head, .hint, .grid: a aba, o gasto do grupo (na cor dele), o aviso de que já foi e a grade dos cards.
  *   .card, .spent, .name, .costs, .readied: um card (apagado quando nada
  *     sobra no turno), o nome, as pílulas de custo (a gasta, apagada) e o gatilho
  *     guardado do Ready.
@@ -21,9 +21,23 @@
   gap: 10px;
 }
 
-.hint {
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
   margin: 0;
-  font-size: var(--fs-meta);
+  padding: 0 2px;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--econ);
+}
+
+.hint {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--text-muted);
 }
 

@@ -82,7 +82,7 @@ function Wait({ spec, ms = null }) {
 }
 
 /** O tempo que resta. */
-function Countdown({ ms }) {
+export function Countdown({ ms }) {
   const [left, setLeft] = useState(Math.ceil(ms / 1000));
   useEffect(() => {
     const t = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);

@@ -9,16 +9,14 @@
  *   .pod: o painel flutuante (borda redonda, fundo translúcido, desfoque, sombra),
  *     o MESMO no celular (em coluna) e no desktop (em linha).
  *   .legendary, .spent, .hud, .count: o quarto botão do monstro, o gasto usado que ainda abre, os botões na cabeça da ficha e o número que resta.
- *   .float, .left, .right: as colunas fixas do celular (os gastos à esquerda, os
- *     comandos e a rodada à direita).
- *   .quiet: o histórico do jogador fora de combate, mais apagado até o toque.
- *   .foot: o canto dele, o mesmo do histórico na .bar do mestre.
+ *   .float, .left, .right: o que fica fixo na tela do celular: os gastos numa coluna à esquerda, e à direita o .returnPod.
+ *   .quiet: a barra do pé fora de combate, mais apagada até o toque.
  *   .btn, .sm, .action, .bonus, .reaction, .cmd, .end: os botões redondos de ícone;
  *     cada gasto com a cor dele, o usado apagado.
  *   .round, .roundCompact, .roundLabel, .roundValue: a rodada.
  *   .dock: a base da coluna do histórico no desktop, com os mesmos dois painéis
  *     (os gastos e os comandos) deitados.
- *   .bar, .barRow, .barBack, .next: o pé da página de combate do mestre no celular (CombatBar, DDL-0411): os dois pods
+ *   .bar, .barRow, .barBack, .next: a barra do pé do jogo no celular (CombatBar, DDL-0411, DDL-0458): os dois pods
  *     nas pontas, o Next turn redondo no accent (só o ícone desde o DDL-0416, com a rodada ao lado), e acima, centrado, o "Back to <quem age>" (DDL-0414).
  *   .podSm: o pod do TurnDock fora do celular, mais baixo, com os botões .sm e a rodada estreita (DDL-0418).
  *   .dockBack: o "Back to" do TurnDock fora do celular, acima do pod e na largura da coluna (DDL-0416).
@@ -27,6 +25,8 @@
  *   .turnDock: o pod dos comandos FLUTUANDO no pé da coluna da lista na página de combate fora do celular (DDL-0414,
  *     DDL-0415: por cima da lista, sem faixa própria; a lista deixa o espaço dele no fim para o último ficar à vista).
  *
+ *   .ready: o botão de passar a vez, aceso com a ação gasta. .lighting: os gastos que acendem um a um na rodada nova.
+ *   light-up, ready-ring (keyframes): os dois movimentos.
  * DECISÕES E ARMADILHAS
  *   - O que fica preso ao pé da tela soma --dock-h, a altura da barra de abas do rodapé
  *     (a TabBar com `dock`) enquanto ela está presa lá (DDL-0306, DDL-0311).
@@ -70,14 +70,8 @@
   right: max(6px, env(safe-area-inset-right));
 }
 
-.foot {
-  left: max(8px, env(safe-area-inset-left));
-  bottom: calc(10px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
-}
-
 .quiet {
   opacity: 0.65;
-  transition: opacity var(--dur-tap) ease, bottom var(--dur-slide) var(--ease);
 }
 
 .quiet:hover,
@@ -175,7 +169,8 @@
 }
 
 .roundCompact .roundLabel {
-  font-size: 9px;
+  font-size: var(--fs-label);
+  letter-spacing: 0;
 }
 
 .roundCompact .roundValue {
@@ -209,7 +204,7 @@
 
 .summonsFloat {
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 4px + var(--dock-h, 0px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 66px + var(--dock-h, 0px));
   transform: translateX(-50%);
   padding: 2px 10px;
   border-radius: 999px;
@@ -275,6 +270,7 @@
   align-items: center;
   gap: var(--space-2);
   pointer-events: none;
+  transition: opacity var(--dur-tap) ease, bottom var(--dur-slide) var(--ease);
 }
 
 .barRow {
@@ -287,6 +283,20 @@
 
 .bar .pod {
   pointer-events: auto;
+}
+
+.barRow .pod {
+  gap: 4px;
+  padding: 4px;
+}
+
+.barRow .btn {
+  width: 40px;
+  height: 40px;
+}
+
+.barRow .roundCompact {
+  width: 34px;
 }
 
 .barBack {
@@ -336,7 +346,7 @@
   border-radius: 999px;
   background: var(--slot);
   color: var(--bg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 17px;
   text-align: center;
@@ -369,6 +379,49 @@
   border-width: 1px;
   border-color: var(--accent-border);
   background: var(--accent-bg);
+}
+
+.next.ready:not(:disabled) {
+  --slot: var(--bg);
+  border-color: var(--accent);
+  background: var(--accent);
+  animation: ready-ring var(--dur-big) ease-out;
+}
+
+.lighting > .btn {
+  animation: light-up var(--dur-big) var(--ease) backwards;
+}
+.lighting > .btn:nth-child(2) {
+  animation-delay: var(--dur-tap);
+}
+.lighting > .btn:nth-child(3) {
+  animation-delay: calc(var(--dur-tap) * 2);
+}
+
+@keyframes light-up {
+  from {
+    opacity: 0.2;
+    scale: 0.8;
+  }
+  60% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--slot) 35%, transparent);
+  }
+}
+
+@keyframes ready-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next.ready:not(:disabled),
+  .lighting > .btn {
+    animation: none;
+  }
 }
 
 .btn:focus-visible {

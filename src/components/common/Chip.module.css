@@ -201,3 +201,25 @@ button.labelBtn:hover .label {
 .wrap .label {
   overflow: visible;
 }
+
+@media (pointer: coarse) {
+  button.labelBtn,
+  .remove {
+    position: relative;
+  }
+
+  button.labelBtn::after,
+  .remove::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 40px;
+    transform: translateY(-50%);
+  }
+
+  .remove::after {
+    width: calc(100% + 8px);
+  }
+}

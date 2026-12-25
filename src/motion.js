@@ -19,7 +19,7 @@
 //     recusa um tempo escrito à mão fora da escala (DDL-0431).
 // -----------------------------------------------------------------------------
 
-export const DUR = { tap: 120, enter: 240, exit: 160, slide: 240, big: 400 };
+export const DUR = { tap: 120, enter: 240, exit: 160, slide: 240, big: 400, sweep: 1500 };
 export const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 /** A classe de entrada para 'next', 'prev' ou nenhuma. */

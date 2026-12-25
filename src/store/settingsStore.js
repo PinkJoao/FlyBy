@@ -27,6 +27,7 @@
 //   usa o padrão atual (o 'd20' salvo antes era só o padrão antigo gravado junto).
 //   physicalDice: os dados rolados na mesa (DDL-0158): 'off' (o padrão), 'd20' (o
 //   diálogo pede o d20 digitado) ou 'all' (pede todos os dados).
+//   rollAtOnce: rolar no toque, sem a janela, quando não há nada a decidir (DDL-0459); desligado por padrão.
 //   trackAmmo: o ataque do play mode gasta a munição do inventário (DDL-0161);
 //   ligado por padrão.
 //   keepAwake: a tela acesa enquanto uma sessão conectada está aberta (DDL-0444); ligada por padrão.
@@ -60,7 +61,7 @@ import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
 
 function load() {
   try {
@@ -79,7 +80,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -122,6 +123,12 @@ const useSettingsStore = create((set, get) => ({
   /** Os dados da mesa: 'off', 'd20' (só os testes de d20) ou 'all'. */
   setPhysicalDice: (physicalDice) => {
     set({ physicalDice });
+    persist(get());
+  },
+
+  /** Liga ou desliga rolar no toque, sem a janela, quando não há nada a decidir. */
+  setRollAtOnce: (on) => {
+    set({ rollAtOnce: !!on });
     persist(get());
   },
 

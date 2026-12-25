@@ -13,6 +13,7 @@
  * -------------------------------------------------------------------------- */
 
 .adjust {
+  composes: press from '../common/Press.module.css';
   appearance: none;
   font: inherit;
   display: inline-flex;
@@ -24,7 +25,7 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: border-color var(--dur-tap) ease;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .adjust:hover:not(:disabled),

@@ -1,0 +1,23 @@
+/* =============================================================================
+ * ClassLine.module.css: a linha das classes embaixo do nome
+ * =============================================================================
+ * CLASSES
+ *   .line: o texto que abre os níveis; o pontilhado é o mesmo dos termos que abrem um texto.
+ * -------------------------------------------------------------------------- */
+
+.line {
+  composes: press from '../common/Press.module.css';
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--text-muted);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.line:hover {
+  color: var(--text-h);
+}

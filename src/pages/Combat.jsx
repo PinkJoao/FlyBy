@@ -287,6 +287,8 @@ export default function Combat() {
   const group = unit && unit.kind !== 'player' ? cast.byId.get(unit.groupId ?? unit.id) ?? null : null;
   const at = group ? Math.max(0, group.members.indexOf(member ?? unit.members[0])) : 0;
   const used = focusActor ? usedOf(economy, state, focusActor) : null;
+  const turnActor = !turnUnit ? null : turnUnit.kind === 'player' ? turnUnit.id : actions.turnMember;
+  const acted = !!(turnActor && usedOf(economy, state, turnActor)?.action);
   const menuItems = [{ label: 'End combat', sub: 'A summary of the fight, then back to the scene', onClick: endCombat }];
   const menu = phone ? null : <AdventureMenu items={menuItems} />;
   const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
@@ -329,7 +331,7 @@ export default function Combat() {
     </span>
   );
   const back = looking ? { label: `Back to ${turnName}`, onClick: () => setFocus(null) } : null;
-  const dock = <TurnDock round={state.combat.round} onNextTurn={actions.nextTurn} onPrev={actions.previousTurn} canPrev={actions.canPreviousTurn} onEndCombat={endCombat} back={back} tour={TUT.SCENE_TURN_POD} />;
+  const dock = <TurnDock round={state.combat.round} ready={acted} onNextTurn={actions.nextTurn} onPrev={actions.previousTurn} canPrev={actions.canPreviousTurn} onEndCombat={endCombat} back={back} tour={TUT.SCENE_TURN_POD} />;
 
   return (
     <div className={`${styles.page} ${phone ? `${styles.withBar}${looking ? ` ${styles.withBack}` : ''}` : styles.fixed} motion-page`}>
@@ -397,11 +399,8 @@ export default function Combat() {
       {phone && (
         <CombatBar
           onHistory={() => setDrawer('history')}
-          onNextTurn={actions.nextTurn}
-          onPrev={actions.previousTurn}
-          canPrev={actions.canPreviousTurn}
-          onEndCombat={endCombat}
-          round={state.combat.round}
+          undo={{ onUndo: doc.undo, onRedo: doc.redo, canUndo: doc.canUndo, canRedo: doc.canRedo, last: doc.doc?.events[doc.doc.cursor - 1]?.label, next: doc.doc?.events[doc.doc.cursor]?.label }}
+          turn={{ round: state.combat.round, ready: acted, onNextTurn: actions.nextTurn, onPrev: actions.previousTurn, canPrev: actions.canPreviousTurn, onEndCombat: endCombat }}
           back={back}
           historyTour={TUT.COMBAT_HISTORY}
           turnTour={TUT.SCENE_TURN_POD}

@@ -16,3 +16,6 @@ export const ABILITY_FULL = {
 };
 
 export { SKILL_NAME as SKILL_LABEL } from '../../engine/proficiency';
+
+/** Os deslocamentos. */
+export const SPEED_LABEL = { walk: 'Walk', fly: 'Fly', swim: 'Swim', climb: 'Climb', burrow: 'Burrow' };

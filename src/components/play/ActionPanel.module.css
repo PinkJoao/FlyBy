@@ -8,6 +8,7 @@
  *     do econ.module.css, DDL-0163).
  *   .group, .heading, .list, .pick, .pickMain, .pickName, .pickDetail, .pickValue:
  *     os grupos (círculos de magia) e as linhas tocáveis.
+ *   .weapon, .weaponRolls: a linha de uma arma, com o ataque e o dano.
  *   .field, .input: o gatilho do Ready.
  *   .rulesHead, .rules: o texto da regra, recolhido.
  *
@@ -60,6 +61,19 @@
   gap: 6px;
 }
 
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pairs > li {
+  display: flex;
+}
+
+.pairs > .whole {
+  grid-column: 1 / -1;
+}
+
 .pick {
   composes: press from '../common/Press.module.css';
   appearance: none;
@@ -75,6 +89,28 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.weapon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text);
+}
+
+.weapon .pickMain {
+  flex: 1 1 88px;
+}
+
+.weaponRolls {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .pick:hover {

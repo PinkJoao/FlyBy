@@ -213,6 +213,7 @@
 }
 
 .rowQtyBtn {
+  composes: press from '../common/Press.module.css';
   appearance: none;
   font-family: inherit;
   min-height: 32px;
@@ -237,6 +238,7 @@
 }
 
 .equipRadio {
+  composes: press from '../common/Press.module.css';
   display: inline-grid;
   place-items: center;
   width: 28px;

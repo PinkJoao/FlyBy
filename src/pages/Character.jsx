@@ -274,6 +274,7 @@ export default function Character() {
   const [guideRequest, setGuideRequest] = useState(0);
   const [sideSlot, setSideSlot] = useState(null);
   const [compactSlot, setCompactSlot] = useState(null);
+  const [compactEnd, setCompactEnd] = useState(null);
   const [identityEl, setIdentityEl] = useState(null);
   const [topEl, setTopEl] = useState(null);
   const pageRef = useRef(null);
@@ -326,6 +327,7 @@ export default function Character() {
           watch={topEl}
           detail={identityEl}
           slotRef={setCompactSlot}
+          endRef={setCompactEnd}
           back={<BackButton to="/" label="characters" />}
           center={<ModeSwitch mode={mode} onChange={switchMode} />}
           end={
@@ -357,6 +359,7 @@ export default function Character() {
               sideSlot={sideSlot}
               levelSlot={levelSlot}
               compactSlot={compactSlot}
+              compactEnd={compactEnd}
             />
           ) : (
             <BuilderInner
@@ -369,6 +372,7 @@ export default function Character() {
               setActiveTab={setSheetTab}
               levelSlot={levelSlot}
               compactSlot={compactSlot}
+              compactEnd={compactEnd}
               guideRequest={guideRequest}
               onGuideHandled={() => setGuideRequest(0)}
             />

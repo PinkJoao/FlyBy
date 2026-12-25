@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   Os tiles da ficha (o mesmo CSS, StatsHeader.module.css) no lugar da antiga faixa
-//   de números: Hit points (expande com Heal, Hurt e Hit dice), Armor Class (expande
+//   de números: Hit points (abre a janela dos PV, DDL-0460), Armor Class (expande
 //   com as peças, como na ficha), Move (expande com os deslocamentos e os botões
 //   Move e Dash) e Roll initiative (o bônus; rolar começa o combate). Em combate, a
 //   iniciativa mostra o valor rolado e a rodada, e o Move os pés que sobram no turno.
@@ -44,10 +44,9 @@ import Collapse from '../common/Collapse';
 import AnimatedNumber from '../common/AnimatedNumber';
 import HpBar from '../common/HpBar';
 import RollButton from './RollButton';
+import { SPEED_LABEL } from '../builder/labels';
 import sheet from '../builder/StatsHeader.module.css';
 import styles from './PlayTiles.module.css';
-
-const SPEED_LABEL = { walk: 'Walk', fly: 'Fly', swim: 'Swim', climb: 'Climb', burrow: 'Burrow' };
 
 /** O tile que rola: o dado no canto, o valor e o rótulo. */
 export function RollTile({ value, label, onRoll, title, flip }) {
@@ -94,31 +93,23 @@ export function ActButton({ icon, label, value, tone = 'neutral', onClick, disab
 
 /**
  * Os quatro tiles do topo.
- * @param {{ hp: object, hitDice: object[], initiative: number, combat: object|null, ac: number|null, baseAc: number|null, acBreakdown: object[], acEffects: object[], speed: number|null, baseSpeed: number|null, speeds: object, moveLeft: number|null, onInitiative: Function, onHeal: Function, onHurt: Function, onHitDice: Function, onMove: Function, onDash: Function, dataTour?: string }} props
+ * @param {{ hp: object, initiative: number, combat: object|null, ac: number|null, baseAc: number|null, acBreakdown: object[], acEffects: object[], speed: number|null, baseSpeed: number|null, speeds: object, moveLeft: number|null, onInitiative: Function, onHp: Function, onMove: Function, onDash: Function, dataTour?: string }} props
  */
 export default function PlayTiles({
-  hp, hitDice, initiative, combat, ac, baseAc, acBreakdown, acEffects, speed, baseSpeed, speeds, moveLeft,
-  onInitiative, onHeal, onHurt, onHitDice, onMove, onDash, dataTour,
+  hp, initiative, combat, ac, baseAc, acBreakdown, acEffects, speed, baseSpeed, speeds, moveLeft,
+  onInitiative, onHp, onMove, onDash, dataTour,
 }) {
-  const diceLeft = hitDice.reduce((s, d) => s + d.left, 0);
-  const diceMax = hitDice.reduce((s, d) => s + d.max, 0);
   const modes = Object.keys(SPEED_LABEL).filter((m) => speeds?.[m]);
   return (
     <div className={`${sheet.tiles} ${styles.playTiles}`} data-tour={dataTour}>
-      <ExpandTile
-        flip="tile-hp"
-        value={<><AnimatedNumber value={hp.current} /><span className={styles.max}>/{hp.max}</span></>}
-        label="Hit Points"
-        note={hp.temp > 0 ? `+${hp.temp} temporary` : null}
-        bar={hp.max > 0 ? <HpBar v={hp} className={styles.hpBar} /> : null}
-        title="Heal, hurt or spend hit dice"
-      >
-        <div className={styles.acts}>
-          <ActButton icon="heal" tone="heal" label="Heal" onClick={onHeal} title="Heal, temporary hit points or a higher maximum" />
-          <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={onHurt} title="Damage taken" />
-          <ActButton icon="hitDice" label="Hit dice" value={diceMax ? `${diceLeft}/${diceMax}` : null} onClick={onHitDice} title="Spend hit dice to heal, or give spent ones back" />
-        </div>
-      </ExpandTile>
+      <div className={sheet.tile} data-flip="tile-hp" data-flip-scale="">
+        <button type="button" className={hp.max > 0 && hp.temp > 0 ? `${sheet.tileHead} ${styles.tight}` : sheet.tileHead} data-press onClick={onHp} title="Take damage, heal or spend hit dice">
+          <span className={sheet.value}><AnimatedNumber value={hp.current} /><span className={styles.max}>/{hp.max}</span></span>
+          <span className={sheet.label}>Hit Points</span>
+          {hp.temp > 0 && <span className={styles.note}>+{hp.temp} temporary</span>}
+          {hp.max > 0 && <HpBar v={hp} className={styles.hpBar} />}
+        </button>
+      </div>
       <ExpandTile flip="tile-ac" value={ac ?? '-'} label="Armor Class" changed={ac !== baseAc}>
         {acBreakdown.length === 0 && acEffects.length === 0 && <p className={sheet.emptyNote}>Equip armor or a shield in Build mode to change AC.</p>}
         {acBreakdown.map((b, i) => (
@@ -137,7 +128,7 @@ export default function PlayTiles({
       <ExpandTile
         flip="tile-move"
         value={speed == null ? '-' : `${combat ? moveLeft : speed} ft`}
-        label={combat ? 'Move · left this turn' : 'Move'}
+        label={combat ? 'Left this turn' : 'Move'}
         changed={speed !== baseSpeed || (combat && moveLeft < 0)}
         title="Your speeds, and your movement this turn in combat"
       >
@@ -156,7 +147,7 @@ export default function PlayTiles({
       <RollTile
         flip="tile-init"
         value={combat ? combat.initiative : formatBonus(initiative)}
-        label={combat ? `Initiative · round ${combat.round}` : 'Roll initiative'}
+        label={combat ? 'Initiative' : 'Roll initiative'}
         title={combat ? 'Roll initiative again (combat goes on)' : 'Roll initiative and start combat'}
         onRoll={onInitiative}
       />

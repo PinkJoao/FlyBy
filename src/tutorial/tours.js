@@ -139,7 +139,7 @@ const sheet = {
     {
       anchor: TUT.SHEET_TILES,
       title: 'Key numbers',
-      body: 'Level, Hit Points, Armor Class and Alignment. Tap any tile to expand it - see the breakdown, roll HP, or set your alignment.',
+      body: 'Hit Points, Armor Class, Speed and Alignment. Tap any tile to expand it - see the breakdown, roll HP, or set your alignment. The class line under the name opens the levels.',
       placement: 'bottom',
     },
     {
@@ -364,8 +364,8 @@ const playStart = {
       anchor: TUT.PLAY_STATS,
       title: 'Hit points, initiative and movement',
       body: {
-        desktop: 'Click Hit points to open Heal, Hurt and Hit dice. Roll initiative starts combat. Move opens your speeds and, in combat, Move and Dash. Armor Class shows what makes it up.',
-        mobile: 'Tap Hit points to open Heal, Hurt and Hit dice. Roll initiative starts combat. Move opens your speeds and, in combat, Move and Dash. Armor Class shows what makes it up.',
+        desktop: 'Click Hit points to take damage or heal in one click; Hurt, Heal and Hit dice there do the rest. Roll initiative starts combat. Move opens your speeds and, in combat, Move and Dash. Armor Class shows what makes it up.',
+        mobile: 'Tap Hit points to take damage or heal in one tap; Hurt, Heal and Hit dice there do the rest. When you scroll, they stay at the top. Roll initiative starts combat. Move opens your speeds and, in combat, Move and Dash. Armor Class shows what makes it up.',
       },
       placement: 'bottom',
     },
@@ -393,7 +393,7 @@ const playStart = {
     {
       anchor: TUT.PLAY_HISTORY,
       title: 'History',
-      body: 'Every roll and change lands in the history, like a chat log. Tap a card to read what it was; its buttons do the next step, such as Roll damage after a hit. Undo and redo sit at its top: undo takes back the last action, even a long rest.',
+      body: 'Every roll and change lands in the history, like a chat log. Tap a card to read what it was; its buttons do the next step. Right after a roll, the result shows that step too, with Adjust to add advantage or a bonus to the same dice. Undo takes back the last action, even a long rest, and redo brings it again.',
       placement: 'auto',
     },
   ],
@@ -468,14 +468,14 @@ const playCombat = {
     {
       anchor: TUT.PLAY_COMBAT,
       title: 'Combat',
-      body: 'Your round and initiative. Action, Bonus and Reaction are crossed out as you use them; tap one to fix it by hand.',
-      placement: 'bottom',
+      body: 'Your action, bonus action and reaction. Tap one to see what it can pay for; it goes dark when you use it.',
+      placement: 'auto',
     },
     {
-      anchor: TUT.PLAY_COMBAT,
+      anchor: TUT.PLAY_TURN_POD,
       title: 'Next turn',
-      body: 'Press Next turn when your turn starts: your action, bonus action and reaction come back, and effects that ran out end on their own. End combat when the fight is over.',
-      placement: 'bottom',
+      body: 'Press Next turn when your turn starts: your action, bonus action and reaction come back, and effects that ran out end on their own. End combat (the flag) when the fight is over.',
+      placement: 'auto',
     },
   ],
 };

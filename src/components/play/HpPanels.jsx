@@ -11,15 +11,19 @@
 //     máximo. Fecha com { amount, type, affectMax }.
 //   - HitDicePanel: quantos dados de vida rolar para curar; negativo devolve os
 //     gastos. Fecha com { count }.
+//   - HpPanel: a janela que abre ao tocar nos PV (o tile e o topo do celular, DDL-0460): tomar ou curar 1, 5, 10 ou 20 num toque, e a porta para os
+//     três de cima. Fecha com { kind: 'hurt'|'heal', amount } ou { open: 'hurt'|'heal'|'hitDice' }.
 //   Cada um mostra antes o que vai acontecer. O número vem com menos, mais e
 //   saltos (AmountStepper): Heal e Hurt de 1 em 1 e saltos de 5 e 10, os dados de
 //   vida de 1 em 1.
 //
 // FUNÇÕES
-//   HealPanel(props), HurtPanel(props), HitDicePanel(props): os painéis.
+//   HpPanel(props), HealPanel(props), HurtPanel(props), HitDicePanel(props): os painéis. Quick(props): a fileira de números de um toque.
 //   defenseLine(defenses): as defesas do personagem numa linha, para o Hurt.
 //
 // DECISÕES E ARMADILHAS
+//   - Os números de um toque FECHAM a janela: cada um é um evento com Undo, e o resultado se lê nos PV. Não levam tipo de dano; quem tem uma defesa
+//     lê a linha dela ali e usa o Hurt, que pergunta o tipo.
 //   - O foco e o corte no mínimo são do AmountStepper (o foco só com mouse).
 //   - A prévia é uma conta da TELA, curta, para o jogador conferir; o que vale é o
 //     evento do engine (playHealth, playRest), que faz a mesma regra.
@@ -41,6 +45,8 @@
 
 import PanelFoot from '../common/PanelFoot';
 import { useState } from 'react';
+import HpBar from '../common/HpBar';
+import { ActButton } from './PlayTiles';
 import { useDialogClose } from '../common/dialogContext';
 import SegmentedControl from '../common/SegmentedControl';
 import AmountStepper from './AmountStepper';
@@ -59,6 +65,7 @@ const HEAL_KINDS = [
 ];
 
 const HP_JUMPS = [5, 10];
+const HP_QUICK = [1, 5, 10, 20];
 
 const TRAIT_NOTE = { immune: 'Immune', resist: 'Resistant (halved)', vulnerable: 'Vulnerable (doubled)', 'resist+vulnerable': 'Resistant and vulnerable' };
 
@@ -69,6 +76,46 @@ function defenseLine(defenses) {
     .map(([word, list]) => `${word}: ${list.join(', ')}`);
   for (const r of defenses?.reduce ?? []) parts.push(`${r.label}: -${r.amount} ${r.types.join(', ')}`);
   return parts.join(' · ');
+}
+
+/** Os quatro números de um toque. */
+function Quick({ title, sign, tone, disabled, onPick }) {
+  return (
+    <div className={panel.field}>
+      <span className={panel.label}>{title}</span>
+      <div className={styles.quick}>
+        {HP_QUICK.map((n) => (
+          <button key={n} type="button" className={`${styles.quickBtn} ${styles[tone]}`} disabled={disabled} onClick={() => onPick(n)} aria-label={`${title} ${n}`}>
+            {sign}{n}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Os PV num lugar só: os números de um toque e os painéis completos.
+ * @param {{ vitals: { current: number, max: number, temp: number }, defenses?: object, dice?: string|null }} props
+ */
+export function HpPanel({ vitals, defenses = null, dice = null }) {
+  const close = useDialogClose();
+  return (
+    <div className={panel.form}>
+      <div className={styles.big}>
+        <span><strong>{vitals.current}</strong> / {vitals.max}{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</span>
+        <HpBar v={vitals} />
+      </div>
+      <Quick title="Take damage" sign="-" tone="hurt" disabled={!vitals.current && !vitals.temp} onPick={(amount) => close({ kind: 'hurt', amount })} />
+      {defenses && defenseLine(defenses) && <span className={panel.note}>{defenseLine(defenses)}. Hurt asks the type.</span>}
+      <Quick title="Regain hit points" sign="+" tone="heal" disabled={vitals.current >= vitals.max} onPick={(amount) => close({ kind: 'heal', amount })} />
+      <div className={styles.more}>
+        <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={() => close({ open: 'hurt' })} title="Any number, with a damage type, a save or a lower maximum" />
+        <ActButton icon="heal" tone="heal" label="Heal" onClick={() => close({ open: 'heal' })} title="Any number, temporary hit points or a higher maximum" />
+        <ActButton icon="hitDice" label="Hit dice" value={dice} onClick={() => close({ open: 'hitDice' })} title="Spend hit dice to heal, or give spent ones back" />
+      </div>
+    </div>
+  );
 }
 
 /**

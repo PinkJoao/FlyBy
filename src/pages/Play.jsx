@@ -76,15 +76,11 @@
 //     shieldNote(attack, catalog): o aviso da arma Two-Handed com o escudo na mão (DDL-0247).
 //     shownTestExtra(state, catalog): o que a rolagem de cada salvaguarda e perícia soma, ligado e
 //       fixo, além do número da ficha (a Aura of Protection, DDL-0247).
-//     withFixedDamage(attack, state, catalog): o ataque com os extras fixos ligados no dano (o rótulo
-//       mostra o mesmo número que o diálogo rola: o +4 do Agonizing Blast, DDL-0239).
 //     askEffectChoice(title, choice, confirmLabel): a escolha do efeito curado da magia (botões até cinco, lista
 //       acima), no lançamento e no efeito que outro pôs (DDL-0260).
-//     askRollKind(opts), damageText(attack): a pergunta "d20 ou os outros dados" e o
-//       texto do dano (DDL-0156).
-//     attackOrDamage(attack, cost, extraOps), withAmmo(event, attack): o ataque da
-//       aba Actions, que pergunta o que rolar; a munição no mesmo evento (nada com
-//       Settings > Track ammunition desligado, DDL-0161).
+//     attackOrDamage(attack, kind, cost, extraOps), withAmmo(event, attack): o ataque ou o dano de uma arma, pelo botão tocado
+//       (DDL-0459); a munição no mesmo evento (nada com Settings > Track ammunition desligado, DDL-0161).
+//     damageOf(event, critical), resultSteps(event): o dano que segue um ataque, e o próximo passo no cartão do resultado.
 //     featureEffectFromHistory(event): o dano ou a cura de uma feature que rolou só o
 //       ataque, sem gastar de novo.
 //     rerollFromHistory(event): o "Reroll" do card do teste e do ataque: pergunta a regra
@@ -95,11 +91,9 @@
 //       lado certo).
 //     moveCursor(fn, verb), undo(), redo(): mexem no cursor e avisam um
 //       conflito de inventário.
-//     record(event, cost): grava (marcando o custo do turno, em combate) e mostra o aviso;
-//       um teste de d20 do app abre antes o d20 em destaque (D20Overlay, DDL-0152) e,
-//       com "All dice", o resto abre a bandeja (DiceTrayOverlay, DDL-0153); o aviso
-//       vem quando a camada fecha (closeRoll).
-//     openHeal(), openHurt(), openHitDice(): os botões do card de HP; com
+//     record(event, cost, opts): grava (marcando o custo do turno, em combate) e mostra; uma rolagem passa pelo
+//       useRollDesk (o dado e o cartão do resultado, no centro), o resto é o aviso no pé.
+//     openHp(): a janela dos PV, com os números de um toque; openHeal(), openHurt(), openHitDice(): os painéis dela; com
 //       concentração, o dano já pede o save.
 //     rollDeathSave(quick), rollConcentration(dc, quick), askConcentrationSave(),
 //       startConcentration(), endConcentration(): morte e concentração.
@@ -150,7 +144,7 @@
 //   chosenOptions(character, db): as opções de classe escolhidas, resolvidas (as formas especiais
 //     de familiar do Pact of the Chain saem do texto delas, DDL-0238).
 //   HistoryHead(props): o título do histórico com desfazer, refazer e limpar.
-//   toastNumber(event): o número do aviso de um evento.
+//   toastOf(event), toastNumber(event): o aviso de um evento e o número dele.
 //
 // DECISÕES E ARMADILHAS
 //   - O estado da arma (DDL-0242, engine/playWeapons): a magia de arma pede a arma (`pickWeapon`) e, se
@@ -190,7 +184,7 @@
 //     guardou (a origem trocada antes do `castEvent`) e sai do item na mesma ação (`takeStoredOp`).
 //   - O histórico é uma COLUNA ao lado da página a partir de 1140px (WIDE_QUERY,
 //     o mesmo número do Play.module.css) e, mais estreito, uma GAVETA aberta pelo
-//     botão fixo do HUD (HistoryFloat, DDL-0456, no lugar da aba do DDL-0115), que os
+//     botão da barra do pé (CombatBar, DDL-0458, no lugar da aba do DDL-0115), que os
 //     cartões da mesa podem cobrir. Depois de cada rolagem, um aviso
 //     curto embaixo mostra o total (some sozinho; tocar abre o histórico).
 //   - Desfazer e refazer moram no HISTÓRICO (HistoryHead, DDL-0116): no topo da
@@ -284,10 +278,9 @@ import {
 import { shortRestEvent, longRestEvent, hitDiceLeft, hitDiceEvent, restProficiencies, restProficiencyModifier } from '../engine/playRest';
 import { emptyPlayState, makeEvent, hpView, remainingOf } from '../engine/playState';
 import { pactChoices, pactEvent, hasPactOfTheBlade } from '../engine/playPact';
-import { weaponRuleOf, eligibleWeapons, weaponModifier, strikeAttack, strikeSecondary, strikeFromKey, masteryNote, armorBlessing, itemExtraEffects } from '../engine/playWeapons';
+import { weaponRuleOf, eligibleWeapons, weaponModifier, strikeAttack, strikeFromKey, masteryNote, armorBlessing, itemExtraEffects } from '../engine/playWeapons';
 import { screenCatalog } from '../engine/playView';
-import { resolveRefs } from '../engine/dice';
-import { activityEvent, activityRollData, featureModifierOps, apotheosisApplies, activityLabel, slotRecoveryEvent, slotRecoveryShort, fontOfMagicEvent, adjustResourceEvent, setResourceEvent, featureLogEvent, resolveCosts, left as leftOf } from '../engine/playUse';
+import { activityEvent, featureModifierOps, apotheosisApplies, activityLabel, slotRecoveryEvent, slotRecoveryShort, fontOfMagicEvent, adjustResourceEvent, setResourceEvent, featureLogEvent, resolveCosts, left as leftOf } from '../engine/playUse';
 import { featureCosts } from '../engine/playFeatures';
 import { featureUseOf, riderSpendOps } from '../engine/playFeatureRolls';
 import { inspirationEvent, rerollOptions, rerollEvent, rerollDiceOptions, rerollDiceEvent, rerollableDice } from '../engine/playRerolls';
@@ -301,8 +294,7 @@ import {
   ECONOMY, startCombatEvent, nextTurnEvent, endCombatEvent, economyEvent, economyOp, costOfActivation, withRounds, roundsOf,
   movementLeft, moveEvent, dashEvent, readyEvent, readiedReactionEvent,
 } from '../engine/playCombat';
-import { askRoll } from '../components/play/rollDialog';
-import { askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice } from '../components/play/playDialogs';
+import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice } from '../components/play/playDialogs';
 import ActionsTab from '../components/play/ActionsTab';
 import { actionContext, attackStepOp, basicActionList, costAvailable, offhandAttack, slotChoices, spellCosts } from '../engine/playBasicActions';
 import FeaturesTab from '../components/play/FeaturesTab';
@@ -311,7 +303,12 @@ import InventoryTab from '../components/play/InventoryTab';
 import SummonsTab from '../components/play/SummonsTab';
 import useBestiary from '../hooks/useBestiary';
 import useSessionVitals from '../hooks/useSessionVitals';
-import useRollStage from '../hooks/useRollStage';
+import useRollDesk from '../hooks/useRollDesk';
+import { turnList } from '../engine/turnList';
+import card from '../components/builder/ProficienciesCard.module.css';
+import TurnSweep from '../components/play/TurnSweep';
+import RollResult from '../components/play/RollResult';
+import { damageText } from '../components/play/attackText';
 import useTableAsks from '../hooks/useTableAsks';
 import useTableSync from '../hooks/useTableSync';
 import { summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
@@ -319,7 +316,7 @@ import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../
 import { optionEntries } from '../engine/optionTargets';
 import { resolveSpellObj } from '../engine/spells';
 import RollButton from '../components/play/RollButton';
-import { CombatDock, CombatFloat, HistoryFloat, RoundBadge } from '../components/play/CombatControls';
+import { CombatBar, CombatDock, CombatFloat, RoundBadge } from '../components/play/CombatControls';
 import PreviewLayer from '../components/common/PreviewLayer';
 import PlayHistory from '../components/play/PlayHistory';
 import SharedHistory from '../components/session/SharedHistory';
@@ -349,7 +346,6 @@ import { showDetailPopup } from '../components/common/detailPopup';
 import useNoticeStore from '../store/noticeStore';
 import useSessionStore, { sayInitiative, setTodo } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
-import { formatBonus } from '../engine/math';
 import D20Overlay from '../dice3d/D20Overlay';
 import DiceTrayOverlay from '../dice3d/DiceTrayOverlay';
 import sheetPage from './Builder.module.css';
@@ -371,24 +367,11 @@ const TOAST_MS = 4000;
 // ATENÇÃO: o dano destas cai no turno do alvo, sem gasto seu; mudar de alvo é o "Use" (TC-0171).
 const FREE_LIGHT_ROLLS = new Set(['transfix', "songal's elemental suffusion"]);
 
+/** O aviso de um evento: a rodada nova já passa na tela (TurnSweep), e só avisa o que terminou com ela. */
+const toastOf = (e) => (e.kind !== 'combat' || e.payload?.ended == null ? e : e.payload.ended.length ? { ...e, label: `${e.payload.ended.join(', ')} ended`, payload: {} } : null);
+
 /** O número do aviso de um evento: o total rolado, o dano, a cura ou o temporário. */
 const toastNumber = (e) => e.rolls?.total ?? e.payload?.taken ?? e.payload?.healed ?? e.payload?.to ?? e.payload?.round ?? e.payload?.left ?? null;
-
-/**
- * O que rolar, quando a coisa tem o d20 e outros dados (dano, cura): resolve
- * 'attack', 'effect' ou null (cancelou).
- */
-const askRollKind = ({ title, attack, effect, effectLabel = 'Damage', more = [] }) =>
-  ask({
-    title,
-    message: 'Roll the attack (d20) or the other dice?',
-    actions: [
-      { label: 'Cancel', value: null },
-      ...more,
-      { label: `${effectLabel}${effect ? ` (${effect})` : ''}`, value: 'effect' },
-      { label: `Attack${attack ? ` (${attack})` : ''}`, value: 'attack', tone: 'primary' },
-    ],
-  });
 
 /** A escolha que o efeito curado de uma magia pede (botões até cinco opções, uma lista acima disso); resolve o valor ou null. */
 const askEffectChoice = async (title, ch, confirmLabel = 'Cast') => {
@@ -401,18 +384,6 @@ const askEffectChoice = async (title, ch, confirmLabel = 'Cast') => {
   });
   return r?.action === 'ok' ? r.values.pick : null;
 };
-
-/** O texto curto do dano de um ataque ("1d8 + 4"). */
-const damageText = (attack) => {
-  const d = attack?.damage;
-  if (!d) return '';
-  const bonus = d.bonus ? `${d.bonus > 0 ? ' + ' : ' - '}${Math.abs(d.bonus)}` : '';
-  const extra = (d.extra ?? []).map((x) => ` + ${x.formula}`).join('');
-  return d.dice ? `${d.dice}${bonus}${extra}` : `${Math.max(0, d.bonus ?? 0)}${extra}`;
-};
-
-/** O ataque com os extras fixos ligados por padrão somados ao dano (o CAR do Agonizing Blast), para o rótulo. */
-const withFixedDamage = (attack, state, catalog) => (attack?.damage ? { ...attack, damage: { ...attack.damage, bonus: (attack.damage.bonus ?? 0) + fixedRollBonus(state, catalog, attackRollContext(attack, 'damage', catalog)) } } : attack);
 
 /** As notas de um ataque: a da arma (Shadow Blade, Booming Blade) e a da Weapon Mastery, com os números. */
 const attackNotes = (attack, catalog) => [attack?.note, masteryNote(attack, catalog), shieldNote(attack, catalog)].filter(Boolean).join('. ');
@@ -478,7 +449,7 @@ function HistoryHead({ onUndo, onRedo, onClear, canUndo, canRedo, canClear, last
 // ATENÇÃO: as condições do XPHB que incluem Incapacitated (a regra do Wild Shape acaba com ela).
 const INCAPACITATING = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 
-export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot }) {
+export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot, compactEnd }) {
   const { db } = useData();
   const baseCatalog = useMemo(() => derivePlayCatalog(character, db, { derived }), [character, db, derived]);
   const play = usePlayDoc(character.id);
@@ -519,7 +490,18 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const [toast, setToast] = useState(null);
   const dialogOpen = useDialogStore((s) => s.dialogs.length > 0);
   const noticed = useNoticeStore((s) => !!s.notice);
-  const { rollShow, stage, closeRoll: leaveRoll } = useRollStage();
+  /** Desfaz ou refaz e avisa se um item do inventário não pôde voltar. */
+  const moveCursor = (fn, verb) => {
+    const r = fn();
+    if (r?.conflicts?.length) {
+      alert({ title: `Could not ${verb} everything`, message: 'An item changed in Build mode since this action, so it was left as it is now.' });
+    }
+    return r?.event;
+  };
+  const undo = () => acts.untell(moveCursor(play.undo, 'undo'));
+  const redo = () => acts.tell(moveCursor(play.redo, 'redo'));
+  const desk = useRollDesk({ undo, redo });
+  const { rollShow, closeRoll } = desk;
   const trackAmmo = useSettingsStore((s) => s.trackAmmo);
   const [picker, setPicker] = useState(null);
 
@@ -573,42 +555,40 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   useSessionVitals(character.id, !!play.state, { hp, ac: effectiveAc(catalog, state), conditions: state.conditions, concentration: state.concentration });
   const hitDice = hitDiceLeft(catalog, state);
 
-  /** Pergunta no diálogo (ou não, no atalho), rola, grava o evento e mostra o total. */
-  const roll = async (build, { aim: aimKind = null, ...dialog }, quick, effects = [], cost = null) => {
+  /** Pergunta no diálogo (ou não: o atalho, "Roll at once"), rola, grava o evento e mostra o resultado; `after` recebe o evento gravado, e `told` é a que o mestre já recebeu (não se ajusta). */
+  const roll = async (build, { aim: aimKind = null, after = null, told = false, ...dialog }, quick, effects = [], cost = null) => {
     const aim = acts.aimOf(aimKind);
-    let options = { mode: 'normal', critical: !!dialog.defaultCritical };
-    if (!quick) {
-      options = await askRoll({ ...dialog, effects, aim });
-      if (!options) return;
-    }
-    options = { ...options, applied: applyEffects(effects, quick ? null : options.effectIds) };
-    let event;
-    try {
-      event = build(options);
-    } catch (e) {
-      await problem(rollProblem(e));
-      return;
-    }
-    const riders = riderSpendOps(options.applied, catalog);
-    if (riders.ops.length) event = { ...event, ops: [...event.ops, ...riders.ops], payload: { ...event.payload, spent: riders.lines } };
-    record(aim ? acts.aimed(event, aim, options.at ?? aim.picked) : event, cost);
-    return options.applied;
+    const options = await desk.choose({ dialog, effects, aim, quick });
+    if (!options) return;
+    const write = async (chosen) => {
+      let event;
+      try {
+        event = build(chosen);
+      } catch (e) {
+        await problem(rollProblem(e));
+        return null;
+      }
+      const riders = riderSpendOps(chosen.applied, catalog);
+      if (riders.ops.length) event = { ...event, ops: [...event.ops, ...riders.ops], payload: { ...event.payload, spent: riders.lines } };
+      const done = record(aim ? acts.aimed(event, aim, chosen.at ?? aim.picked) : event, cost, { still: chosen.tape.replay && !chosen.tape.fresh });
+      if (!told) desk.keep(done, { dialog, effects, aim, options: chosen, again: write });
+      after?.(done);
+      return done;
+    };
+    return (await write(options)) ? options.applied : undefined;
   };
 
-  /** Grava o evento (com o custo do turno, em combate) e mostra o aviso. */
-  const record = (event, cost = null) => {
+  /** Grava o evento (com o custo do turno, em combate) e mostra o resultado ou o aviso. */
+  const record = (event, cost = null, opts = {}) => {
     const op = cost ? economyOp(state, cost) : null;
     const final = acts.mark(op ? { ...event, ops: [...event.ops, op] } : event, cost);
-    setToast(stage(final) ? null : final);
+    if (final.rolls) desk.show(final, opts);
+    else desk.hush();
+    setToast(final.rolls ? null : toastOf(final));
     const conflicts = play.record(final);
     acts.tell(final);
     if (conflicts?.length) alert({ title: 'Not applied to the character', message: 'The character does not have that much, so the item or coins were left as they are.' });
-  };
-
-  /** Fecha o d20 em destaque e mostra o aviso da rolagem. */
-  const closeRoll = () => {
-    setToast(rollShow?.event ?? null);
-    leaveRoll();
+    return final;
   };
 
   /** O Heal do card de HP: curar, temporário ou máximo. */
@@ -635,6 +615,19 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const openHitDice = async () => {
     const r = await askHitDice({ dice: hitDice, vitals: hp });
     if (r) record(hitDiceEvent({ state, catalog, count: r.count }));
+  };
+
+  /** Os PV: um número num toque, ou um dos painéis. */
+  const openHp = async () => {
+    const left = hitDice.reduce((n, d) => n + d.left, 0);
+    const max = hitDice.reduce((n, d) => n + d.max, 0);
+    const r = await askHp({ vitals: hp, defenses: effectiveDefenses(catalog, state), dice: max ? `${left}/${max}` : null });
+    if (r?.open) return { hurt: openHurt, heal: openHeal, hitDice: openHitDice }[r.open]();
+    if (r?.kind === 'heal') record(healEvent({ state, catalog, amount: r.amount }));
+    if (r?.kind !== 'hurt') return;
+    const event = hurtEvent({ state, catalog, amount: r.amount });
+    record(event);
+    if (event.payload.concentrationDc) rollConcentration(event.payload.concentrationDc);
   };
 
   const rollDeathSave = (quick) =>
@@ -876,18 +869,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     const weaponRule = !extra.free && !extra.only ? weaponRuleOf(action.name) : null;
     const weaponOps = weaponRule ? await weaponStateOps(weaponRule) : [];
     if (!weaponOps) return;
-    let only = extra.only ?? null;
-    if (!only && activity.attack && (activity.heal || (activity.damage ?? []).length)) {
-      const raw = (activity.damage ?? []).map((p) => p.formula).join(' + ') || activity.heal?.formula;
-      let effect = raw;
-      try {
-        effect = resolveRefs(raw, activityRollData(catalog, state, activity)).replace(/[()]/g, '');
-      } catch {
-        // ATENÇÃO: referência sem valor fica crua no rótulo; o evento resolve com os mesmos dados.
-      }
-      only = await askRollKind({ title: action.name, effect, effectLabel: activity.heal ? 'Healing' : 'Damage' });
-      if (!only) return;
-    }
+    const only = extra.only ?? (activity.attack && (activity.heal || (activity.damage ?? []).length) ? 'attack' : null);
     const needs = activity.scalable || activity.heal || activity.attack || (activity.damage ?? []).length > 0
       || (activity.consumes ?? []).some((c) => c.spellSlot != null);
     let options = {};
@@ -1068,12 +1050,13 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     return [...old, { op: 'modifier', add: withRounds(mod, state, rule.rounds) }];
   };
 
-  const castSpell = async (origin, spell) => {
+  const castSpell = async (origin, spell, slot = null) => {
     if (state.form && !state.form.spells && !(await confirm({ title: 'No spellcasting in this form', message: `${state.form.source}: you can't cast spells in this form. Cast anyway?`, confirmLabel: 'Cast anyway' }))) return;
     const transformRule = transformRuleOf(spell.name);
     const costs = spellCosts(spell, catalog);
-    let cost = costs[0];
-    if (costs.length > 1) {
+    const paid = costs.filter((c) => c.cost === slot);
+    let cost = paid[0] ?? costs[0];
+    if (costs.length > 1 && paid.length !== 1) {
       cost = await askCost({ title: spell.name, costs: costs.map((c) => ({ ...c, available: costAvailable(c.cost, state) })), inCombat: !!state.combat });
       if (!cost) return;
     }
@@ -1147,16 +1130,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     }
     if (strikeWith) {
       const atk = strikeAttack(strikeWith, weaponRule, catalog, origin.ability);
-      const second = strikeSecondary(atk, weaponRule, catalog, origin.ability);
-      const kind = await askRollKind({
-        title: atk.name,
-        attack: formatBonus(atk.toHit.total + fixedRollBonus(state, catalog, attackRollContext(atk, 'attack', catalog))),
-        effect: damageText(withFixedDamage(atk, state, catalog)),
-        more: second ? [{ label: `${second.label} (${damageText(withFixedDamage(second, state, catalog))})`, value: 'second' }] : [],
-      });
-      if (kind === 'attack') rollAttack(atk);
-      else if (kind === 'effect') rollDamage(atk);
-      else if (kind === 'second') rollDamage(second);
+      rollAttack(atk);
       return;
     }
     if (weaponRule) return;
@@ -1183,12 +1157,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       await rollShots(origin, spell, way.level, shots);
       return;
     }
-    if (spell.mechanics?.attack && spell.mechanics?.damage?.dice) {
-      const atk = spellAttackOf(origin, spell, way.level);
-      const kind = await askRollKind({ title: spell.name, attack: atk.attack?.bonus != null ? formatBonus(atk.attack.bonus + fixedRollBonus(state, catalog, attackRollContext(atk, 'attack', catalog))) : '', effect: damageText(withFixedDamage(atk, state, catalog)) });
-      if (kind === 'attack') rollAttack(atk);
-      else if (kind === 'effect') rollDamage(atk);
-    } else if (spell.mechanics?.attack) rollAttack(spellAttackOf(origin, spell, way.level));
+    if (spell.mechanics?.attack) rollAttack(spellAttackOf(origin, spell, way.level));
     else if (spell.mechanics?.damage?.dice) rollDamage(spellAttackOf(origin, spell, way.level));
     else if (spell.mechanics?.heal?.dice) rollSpellHeal(origin, spell, way.level);
   };
@@ -1197,7 +1166,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const rollShots = async (origin, spell, level, { count, noun }) => {
     const atk = spellAttackOf(origin, spell, level);
     if (atk.attack) {
-      for (let i = 0; i < count; i += 1) await rollAttack({ ...atk, name: `${spell.name} (${noun} ${i + 1} of ${count})` });
+      for (let i = 0; i < count; i += 1) await rollAttack({ ...atk, each: true, name: `${spell.name} (${noun} ${i + 1} of ${count})` });
       return;
     }
     let left = count;
@@ -1235,11 +1204,8 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     else if (choice === 'recast') castSpell(origin, spell);
     else if (choice === 'damage') {
       const atk = { ...spellAttackOf(origin, spell, zone.level), name: `${spell.name} (again)` };
-      if (atk.attack) {
-        const kind = await askRollKind({ title: atk.name, attack: formatBonus(atk.attack.bonus + fixedRollBonus(state, catalog, attackRollContext(atk, 'attack', catalog))), effect: damageText(withFixedDamage(atk, state, catalog)) });
-        if (kind === 'attack') rollAttack(atk);
-        else if (kind === 'effect') zoneDamage(atk, spell);
-      } else zoneDamage(atk, spell);
+      if (atk.attack) rollAttack(atk);
+      else zoneDamage(atk, spell);
     }
   };
 
@@ -1386,7 +1352,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
         total = event.rolls.total;
         return event;
       },
-      { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, defaultMode: ask.mode, note: `${why}. The result goes to the DM` },
+      { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, defaultMode: ask.mode, note: `${why}. The result goes to the DM`, told: true },
       false,
       rollEffects(state, catalog, rollOf(catalog, test)),
     );
@@ -1525,7 +1491,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   };
 
   /** O estado vivo que os cards do histórico leem: os summons em campo e o evento da forma atual. */
+  const adjust = desk.adjustOf(play.doc);
   const historyLive = {
+    actionsOf: (event) => (adjust && desk.lastId === event.id ? [{ label: 'Adjust', onClick: adjust }] : []),
     summons: new Set((state.summons ?? []).map((g) => g.id)),
     form: state.form,
     formEventId: state.form ? formEventId(play.doc) : null,
@@ -1597,22 +1565,14 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       spend ? cost : null,
     );
 
-  /**
-   * Um ataque da aba Actions: pergunta se rola o d20 ou o dano (DDL-0156); o custo do
-   * turno, o passo do Extra Attack e a munição vão em quem for rolado.
-   */
-  const attackOrDamage = async (attack, cost, extraOps = []) => {
-    const kind = attack.damage
-      ? await askRollKind({ title: attack.name, attack: attack.toHit ? formatBonus(attack.toHit.total + fixedRollBonus(state, catalog, attackRollContext(attack, 'attack', catalog))) : '', effect: damageText(withFixedDamage(attack, state, catalog)) })
-      : 'attack';
-    if (kind === 'attack') rollAttack(attack, false, true, cost, extraOps);
-    else if (kind === 'effect') rollDamage(attack, {}, false, true, cost, extraOps);
-  };
+  /** O ataque ou o dano de uma arma, pelo botão tocado: o custo do turno, o passo do Extra Attack e a munição vão em quem for rolado. */
+  const attackOrDamage = (attack, kind, cost, extraOps = []) =>
+    kind === 'damage' ? rollDamage(attack, {}, false, true, cost, extraOps) : rollAttack(attack, false, true, cost, extraOps);
 
-  /** O "Attack" de uma arma na aba Inventory: o mesmo da ação Attack (o passo do Extra Attack, o gasto, a munição). */
-  const attackFromInventory = (attack) => {
+  /** O ataque ou o dano de uma arma na aba Inventory: o mesmo da ação Attack (o passo do Extra Attack, o gasto, a munição). */
+  const attackFromInventory = (attack, kind) => {
     const step = attackStepOp(catalog, state);
-    attackOrDamage(attack, step ? null : 'action', step ? [step] : []);
+    attackOrDamage(attack, kind, step ? null : 'action', step ? [step] : []);
   };
 
   /** O "Roll damage" do cartão de um ataque no histórico. */
@@ -1635,8 +1595,8 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
         message: 'Which damage?',
         actions: [
           { label: 'Cancel', value: null },
-          { label: `${second.label} (${damageText(withFixedDamage(second, state, catalog))})`, value: 'second' },
-          { label: `Hit (${damageText(withFixedDamage(attack, state, catalog))})`, value: 'hit', tone: 'primary' },
+          { label: `${second.label} (${damageText(second, state, catalog)})`, value: 'second' },
+          { label: `Hit (${damageText(attack, state, catalog)})`, value: 'hit', tone: 'primary' },
         ],
       });
       if (kind === 'second') return rollDamage(second, opts);
@@ -1670,18 +1630,12 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
 
   const startCombat = async (quick) => {
-    let total = null;
     await roll(
-      (options) => {
-        const event = startCombatEvent({ catalog, options });
-        total = event.rolls.total;
-        return event;
-      },
-      { title: 'Initiative', kind: 'd20', parts: testParts(catalog, { type: 'initiative' }), rollData: catalog.rollData, note: called ? 'The total goes to the DM' : 'Starts combat at round 1' },
+      (options) => startCombatEvent({ catalog, options }),
+      { title: 'Initiative', kind: 'd20', parts: testParts(catalog, { type: 'initiative' }), rollData: catalog.rollData, note: called ? 'The total goes to the DM' : 'Starts combat at round 1', after: (e) => sayInitiative(character.id, e.rolls.total) },
       quick,
       rollEffects(state, catalog, { kind: 'initiative', ability: 'dex' }),
     );
-    if (total != null) sayInitiative(character.id, total);
   };
 
   const rollInitiative = (quick) => (state.combat && !called ? rollTest({ type: 'initiative' }, 'Initiative', quick) : startCombat(quick));
@@ -1705,7 +1659,11 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const takeAction = async (item) => {
     const rule = (db?.actions?.action ?? []).find((a) => a.name === item.name && a.source === 'XPHB') ?? null;
     const r = await askAction({ item, ctx: actionCtx, catalog, state, rule });
-    if (!r) return;
+    if (r) doAction(item, r);
+  };
+
+  /** Faz o que se escolheu numa ação básica (`r`: { cost, kind, ... }). */
+  const doAction = (item, r) => {
     if (r.kind === 'skill' && !r.name) r.name = `${item.name}: ${SKILL_LABEL[r.skill] ?? r.skill}${item.name === 'Hide' ? ' (DC 15)' : ''}`;
     const owner = r.cost.via ? catalog.actions.find((a) => a.key === r.cost.via.action) : null;
     const activity = owner?.activities.find((x) => x.id === r.cost.via.activity) ?? null;
@@ -1714,9 +1672,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     const extra = [...(viaEvent?.ops ?? []), ...featureModifierOps(state, effect)];
     const cost = ECONOMY.includes(r.cost.cost) ? r.cost.cost : null;
     const step = r.kind === 'attack' && item.name === 'Attack' && !r.cost.via ? attackStepOp(catalog, state) : null;
-    if (r.kind === 'attack' && step) attackOrDamage(r.attack, null, [...extra, step]);
-    else if (r.kind === 'attack' && item.name === 'Two-Weapon Fighting') attackOrDamage(offhandAttack(r.attack, catalog), String(r.attack.mastery ?? '').toLowerCase() === 'nick' ? 'attack' : cost ?? 'bonus', extra);
-    else if (r.kind === 'attack') attackOrDamage(r.attack, cost ?? 'action', extra);
+    if (r.kind === 'attack' && step) attackOrDamage(r.attack, r.roll, null, [...extra, step]);
+    else if (r.kind === 'attack' && item.name === 'Two-Weapon Fighting') attackOrDamage(offhandAttack(r.attack, catalog), r.roll, String(r.attack.mastery ?? '').toLowerCase() === 'nick' ? 'attack' : cost ?? 'bonus', extra);
+    else if (r.kind === 'attack') attackOrDamage(r.attack, r.roll, cost ?? 'action', extra);
     else if (r.kind === 'spell') castSpell(r.origin, r.spell);
     else if (r.kind === 'charge') spendCharge(r.resource, cost);
     else if (r.kind === 'item') consumeItem(r.entry);
@@ -1732,18 +1690,38 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     }
   };
 
+  /** O dano (ou a cura) que segue uma rolagem de ataque. */
+  const damageOf = (event, critical = false) =>
+    event.kind === 'use'
+      ? featureEffectFromHistory(event)
+      : damageFromHistory(event.payload?.attackKey, { critical: critical || !!event.payload?.critical, level: event.payload?.level ?? null, name: event.payload?.name ?? null });
+
+  /** O próximo passo no cartão de um resultado: o dano de um ataque que o mestre não vai julgar. */
+  const resultSteps = (event) => {
+    const p = event.payload ?? {};
+    if (p.act || event.rolls.isFumble) return [];
+    const spell = catalog.spells.flatMap((o) => o.spells).find((x) => x.key === p.attackKey);
+    const strikes = event.kind === 'attack' && (spell ? !!spell.mechanics?.damage?.dice : catalog.attacks.find((a) => a.key === p.attackKey)?.damage !== null);
+    if (!strikes && !(event.kind === 'use' && p.only === 'attack')) return [];
+    const heals = event.kind === 'use' && !(p.types ?? []).length;
+    return [{ label: `${heals ? 'Roll healing' : 'Roll damage'}${p.critical || event.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => damageOf(event) }];
+  };
+
   const nextTurn = () => record(nextTurnEvent({ state }));
 
   const endCombat = () => record(endCombatEvent({ state }));
 
   const slotInfo = Object.fromEntries(ECONOMY.map((slot) => [slot, slotChoices(slot, basicActions, catalog, state)]));
+  const turnDone = !!state.combat?.used?.action && !slotInfo.action.available;
   const slotAvailable = Object.fromEntries(ECONOMY.map((slot) => [slot, slotInfo[slot].available]));
 
   /** Um botão de combate (ação, bônus, reação): o que aquele gasto paga, e faz. */
   const pickSlot = async (slot) => {
-    const r = await askSlot({ slotLabel: SLOT_LABEL[slot], choices: slotInfo[slot] });
+    const r = await askSlot({ slotLabel: SLOT_LABEL[slot], list: turnList(slot, slotInfo[slot], actionCtx, catalog, state), catalog, state });
     if (!r) return;
     if (r.kind === 'basic') takeAction(r.item);
+    else if (r.kind === 'attack') doAction(r.item, { kind: 'attack', cost: r.item.costs.find((c) => c.available) ?? r.item.costs[0], attack: r.attack, roll: r.roll });
+    else if (r.kind === 'spell') castSpell(r.origin, r.spell, slot);
     else if (r.kind === 'feature') applyFeature(r.action, r.activity);
     else if (r.kind === 'mark') record(economyEvent({ state, cost: slot, used: true }));
   };
@@ -1756,20 +1734,10 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     else if (todo.concentration) rollConcentration(todo.concentration);
     else if (todo.damage) {
       const e = play.doc.events.find((x) => x.id === todo.damage.id);
-      if (e?.kind === 'use') featureEffectFromHistory(e);
-      else if (e) damageFromHistory(e.payload?.attackKey, { critical: todo.damage.critical || !!e.payload?.critical, level: e.payload?.level ?? null, name: e.payload?.name ?? null });
+      if (e) damageOf(e, todo.damage.critical);
     }
   });
 
-  /** Desfaz ou refaz e avisa se um item do inventário não pôde voltar. */
-  const moveCursor = (fn, verb) => {
-    const r = fn();
-    if (r?.conflicts?.length) {
-      alert({ title: `Could not ${verb} everything`, message: 'An item changed in Build mode since this action, so it was left as it is now.' });
-    }
-    return r?.event;
-  };
-  const undo = () => acts.untell(moveCursor(play.undo, 'undo'));
   /** Limpa o histórico depois de confirmar (o estado atual fica; o desfazer acaba). */
   const clearHistory = async () => {
     const ok = await confirm({
@@ -1780,7 +1748,6 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     });
     if (ok) play.clear();
   };
-  const redo = () => acts.tell(moveCursor(play.redo, 'redo'));
 
   const lastApplied = play.doc && play.doc.cursor > 0 ? play.doc.events[play.doc.cursor - 1] : null;
   const nextUndone = play.doc && play.doc.cursor < play.doc.events.length ? play.doc.events[play.doc.cursor] : null;
@@ -1808,11 +1775,13 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     <>
       {compactSlot && createPortal(
         <>
-          <CompactStat label="Level" value={derived.level || '-'} />
-          <CompactStat label="HP" value={hp.temp ? `${hp.current}+${hp.temp}/${hp.max}` : `${hp.current}/${hp.max}`} />
+          <CompactStat label="Level" value={derived.level || '-'} wide />
+          <CompactStat label="HP" value={hp.current} max={hp.max} temp={hp.temp} bar={hp} onClick={openHp} title="Take damage, heal or spend hit dice" />
+          <CompactStat label="AC" value={effectiveAc(catalog, state) ?? '-'} wide />
         </>,
         compactSlot,
       )}
+      {compactEnd && createPortal(<CompactStat label="AC" value={effectiveAc(catalog, state) ?? '-'} />, compactEnd)}
       {levelSlot && createPortal(
         <div className={styles.restGroup} data-flip="slot-mode" data-flip-morph="">
           <button type="button" className={styles.restBtn} onClick={shortRest}>Short rest</button>
@@ -1832,7 +1801,6 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       <div className={sheetHeader.header}>
         <PlayTiles
           hp={hp}
-          hitDice={hitDice}
           initiative={checks.initiative.bonus + fixedRollBonus(state, catalog, rollOf(catalog, { type: 'initiative' }))}
           combat={state.combat}
           ac={effectiveAc(catalog, state)}
@@ -1844,9 +1812,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
           speeds={effectiveSpeeds(catalog, state)}
           moveLeft={movementLeft(state, effectiveSpeed(catalog, state))}
           onInitiative={rollInitiative}
-          onHeal={openHeal}
-          onHurt={openHurt}
-          onHitDice={openHitDice}
+          onHp={openHp}
           onMove={() => moveFeet(false)}
           onDash={() => moveFeet(true)}
           dataTour={TUT.PLAY_STATS}
@@ -1864,7 +1830,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
           onTool={rollTool}
         />
       </div>
-      <div className={styles.cardPair} data-tour={TUT.PLAY_CONDITIONS}>
+      <div className={`${styles.cardPair} ${card.side}`} data-tour={TUT.PLAY_CONDITIONS}>
         <ConditionsCard
           conditions={state.conditions}
           concentration={state.concentration}
@@ -1965,13 +1931,25 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
           </div>
           <div className={`${styles.sideScroll} fade-scroll-top`}>
             {historyList}
-            {state.combat && <CombatDock available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />}
+            {state.combat && <CombatDock available={slotAvailable} round={state.combat.round} ready={turnDone} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} turnTour={TUT.PLAY_TURN_POD} summons={summonLine} />}
           </div>
         </div>,
         sideSlot,
       )}
 
-      {!wide && <HistoryFloat onClick={() => setHistoryOpen(true)} quiet={!state.combat} dataTour={TUT.PLAY_HISTORY} />}
+      <TurnSweep round={state.combat?.round ?? null} session={session} />
+
+      {!wide && (
+        <CombatBar
+          onHistory={() => setHistoryOpen(true)}
+          undo={{ onUndo: undo, onRedo: redo, canUndo: play.canUndo, canRedo: play.canRedo, last: lastApplied?.label, next: nextUndone?.label }}
+          turn={state.combat ? { round: state.combat.round, ready: turnDone, onNextTurn: nextTurn, onEndCombat: endCombat } : null}
+          session={session}
+          quiet={!state.combat}
+          historyTour={TUT.PLAY_HISTORY}
+          turnTour={TUT.PLAY_TURN_POD}
+        />
+      )}
       {!wide && historyOpen && (
         <PreviewLayer quiet drawer side fill maxWidth={380} title="History" onClose={() => setHistoryOpen(false)}>
           <div className={styles.historyDrawer}>
@@ -1981,7 +1959,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
         </PreviewLayer>
       )}
       {!wide && state.combat && (
-        <CombatFloat round={state.combat.round} available={slotAvailable} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />
+        <CombatFloat available={slotAvailable} round={state.combat.round} onPick={pickSlot} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />
       )}
 
       {picker === 'condition' && (
@@ -2037,6 +2015,16 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       {rollShow?.kind === 'd20' && <D20Overlay key={rollShow.event.id} show={rollShow.show} onDone={closeRoll} />}
       {rollShow?.kind === 'tray' && <DiceTrayOverlay key={rollShow.event.id} show={rollShow.show} onDone={closeRoll} />}
 
+      {desk.result && (
+        <RollResult
+          key={desk.result.id}
+          event={desk.result}
+          steps={resultSteps(desk.result)}
+          onAdjust={adjust}
+          onUndo={lastApplied?.id === desk.result.id ? undo : null}
+          onClose={desk.hush}
+        />
+      )}
       {toast && !dialogOpen && !noticed && (
         <button key={toast.id} type="button" className={`${styles.toast} motion-pop`} onClick={() => { setToast(null); if (!wide) setHistoryOpen(true); }}>
           <span className={styles.toastLabel}>{toast.label}</span>

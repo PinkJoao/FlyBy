@@ -16,6 +16,9 @@
  *   - Um texto, uma linha de lista, uma aba e o cabeçalho de um card que abre NÃO compõem: afundar uma faixa colada nas vizinhas
  *     parece defeito.
  *   - A regra do `:has` é separada: num navegador sem ele, só ela é descartada.
+ *   - A ÁREA DE TOQUE (DDL-0458): num aparelho de toque, todo botão que compõe a peça tem ao menos 40 px, sem mudar o desenho: um
+ *     ::after invisível, centrado nele. `:where` no position, para a peça que já é absolute ou fixed continuar sendo. Um botão com
+ *     overflow hidden corta a área; um ::after próprio a substitui.
  * -------------------------------------------------------------------------- */
 
 :where(.press) {
@@ -29,4 +32,20 @@
 
 .press:has([data-press]:active:not(:disabled)) {
   scale: 0.97;
+}
+
+:where(.press:where(button)) {
+  position: relative;
+}
+
+@media (pointer: coarse) {
+  .press:where(button)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 40px);
+    height: max(100%, 40px);
+    transform: translate(-50%, -50%);
+  }
 }

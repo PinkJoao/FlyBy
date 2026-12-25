@@ -97,7 +97,7 @@ const TAB_TOUR = {
 };
 
 /** O modo ficha da página do personagem. */
-export function BuilderInner({ character, db, save, derived, activeTab, setActiveTab, levelSlot, compactSlot, guideRequest, onGuideHandled }) {
+export function BuilderInner({ character, db, save, derived, activeTab, setActiveTab, levelSlot, compactSlot, compactEnd, guideRequest, onGuideHandled }) {
   const [tabDir, setTabDir] = useState(null);
   const swipeRef = useRef(null);
   const tabIndex = TABS.indexOf(activeTab);
@@ -274,15 +274,18 @@ export function BuilderInner({ character, db, save, derived, activeTab, setActiv
       )}
       {compactSlot && createPortal(
         <>
-          <CompactStat label="Level" value={derived.level || '-'} />
+          <CompactStat label="Level" value={derived.level || '-'} wide />
           <CompactStat label="HP" value={derived.maxHp ?? 0} />
+          <CompactStat label="AC" value={derived.armorClass?.total ?? '-'} wide />
         </>,
         compactSlot,
       )}
+      {compactEnd && createPortal(<CompactStat label="AC" value={derived.armorClass?.total ?? '-'} />, compactEnd)}
 
       <StatsHeader
         derived={derived}
         character={character}
+        db={db}
         onChangeBaseScore={setBaseScore}
         onChangeAlignment={setAlignment}
         onRollHp={rollHp}

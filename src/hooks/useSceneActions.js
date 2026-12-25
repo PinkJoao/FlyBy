@@ -11,7 +11,7 @@
 //   useSceneActions({ play, cast }): { order, current, turnMember, targets, startCombat, joinCombat(group), leaveCombat(unit), nextTurn, previousTurn,
 //     canPreviousTurn (voltar uma vez, DDL-0414), endCombat,
 //     openPlayer(group), rollTest(opts), rollMultiattack(opts), onDamage(attackKey, opts), concentrationSave(member, dc, quick), nameOf(member),
-//     actionsOf(event), rollShow, closeRoll, effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
+//     actionsOf(event), rollShow, closeRoll, result (o que o RollResult mostra), effectPick, closeEffectPick(source), split(group, member), rejoin(group, member),
 //     pickEffectSource(heading), pickCondition(heading), playerTargets(player), lastDc(player), rollPlayerSaves(targets, ability, dc),
 //     previewPlayer(player, log), applyPlayer(player, log), pickSource(heading, currentId, scope), prepOf(entry, level, player),
 //     logPlayerAction(player, economy, start, card), applyHeal(player, chosen, card), sendTo, endCondition, triggerHazard(hazard, quick) } (o turno do
@@ -26,6 +26,7 @@
 //   recordStrike(at, event, more): grava a rolagem com os alvos, que vira um cartão (useStrikes, no `strikes` do objeto). callSaves(attackKey, make): uma ação que
 //     só pede salvaguarda; `make` dá o evento no lugar do gasto comum (a magia).
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i". signed(n): "+3".
+//   damagePartsOf(damage): as partes de um dano, para a janela de rolar.
 //
 // DECISÕES E ARMADILHAS
 //   - As rolagens da criatura passam pelo diálogo do jogador (DDL-0375): o rollDialog com vantagem, desvantagem, o
@@ -76,7 +77,6 @@
 
 import { useState } from 'react';
 import { askApply, askPlayer, askPlayerAction, askSave, askStartCombat, askTargets, showCombatSummary } from '../components/adventures/sceneDialogs';
-import { askRoll } from '../components/play/rollDialog';
 import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent, previousTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
@@ -90,7 +90,7 @@ import { targetEffectsOf } from '../engine/targetEffects';
 import { sourceOf } from '../selector/entities/source';
 import { withPicked } from '../components/adventures/composerDraft';
 import { attackSteps } from '../engine/multiattack';
-import { applyEffects, conditionId, makeModifier, sourceModifier, spellEffectChoice } from '../engine/playEffects';
+import { conditionId, makeModifier, sourceModifier, spellEffectChoice } from '../engine/playEffects';
 import { roundsOf, withRounds } from '../engine/playCombat';
 import { askHeal, askHurt, askModifier } from '../components/play/playDialogs';
 import { vitalsView } from '../engine/session';
@@ -98,7 +98,7 @@ import { hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct
 import { askNoteEvent, newAsk } from '../engine/sessionAsk';
 import { ask, confirm } from '../components/common/dialog';
 import { ABILITY_NAME } from '../engine/playChecks';
-import useRollStage from './useRollStage';
+import useRollDesk from './useRollDesk';
 import useStrikes from './useStrikes';
 import { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
@@ -114,6 +114,9 @@ export function splitKey(attackKey) {
   return { member, section, index: Number(index), group: member.replace(/#\d+$/, '') };
 }
 
+/** As partes de um dano, para a janela de rolar. */
+const damagePartsOf = (damage) => damage.map((d) => ({ label: d.type ? `${d.type[0].toUpperCase()}${d.type.slice(1)}` : 'Damage', formula: d.formula }));
+
 /** A salvaguarda que acompanha um dano, para pedir aos jogadores ligados: { dcSave } ou nada. */
 function dcSaveOf(save, text) {
   if (!save?.dc || !save.ability) return {};
@@ -127,7 +130,7 @@ function dcSaveOf(save, text) {
 export default function useSceneActions({ play, cast }) {
   const state = play.state;
   const seats = useSeats();
-  const { rollShow, stage, closeRoll } = useRollStage();
+  const desk = useRollDesk({ undo: play.undo, redo: play.redo });
   const [effectPick, setEffectPick] = useState(null);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
   const current = state?.combat.on ? order.find((u) => u.id === state.combat.turn) ?? null : null;
@@ -263,17 +266,35 @@ export default function useSceneActions({ play, cast }) {
     return modifier ? withRounds(modifier, { combat }, curated ? rounds : modifier.rounds) : null;
   };
 
-  /** Grava uma rolagem e mostra o d20 em destaque ou a bandeja, como o play mode do jogador. */
-  const recordRoll = (event) => {
-    stage(event);
+  /** Grava uma rolagem e mostra o dado e o resultado, como o play mode do jogador. */
+  const recordRoll = (event, opts) => {
+    desk.show(event, opts);
     play.record(event);
+    return event;
+  };
+
+  /**
+   * Pergunta (ou não: o atalho, "Roll at once"), rola e grava; o "Adjust" passa pelo mesmo `write`.
+   * @param {{ dialog: object, effects?: object[], aim?: object|null, quick?: boolean }} opts
+   * @param {(options: object, how: object) => object} write grava com as opções e devolve o evento
+   */
+  const rollWith = async ({ dialog, effects = [], aim = null, quick = false }, write) => {
+    const options = await desk.choose({ dialog, effects, aim, quick });
+    if (!options) return;
+    const again = async (chosen) => {
+      const event = write(chosen, { still: chosen.tape.replay && !chosen.tape.fresh });
+      if (!event.payload?.aims?.length) desk.keep(event, { dialog, effects, aim, options: chosen, again });
+      return event;
+    };
+    await again(options);
   };
 
   /** Grava uma rolagem com os alvos dela, que vira um cartão (useStrikes). */
-  const recordStrike = (at, event, more) => {
+  const recordStrike = (at, event, more, how) => {
     const marked = strikes.mark(event, at, more);
-    recordRoll(marked);
+    recordRoll(marked, how);
     strikes.sent(marked);
+    return marked;
   };
 
   /**
@@ -284,13 +305,11 @@ export default function useSceneActions({ play, cast }) {
     const marks = { exhaustion: view.exhaustion ?? 0, modifiers: view.modifiers ?? [] };
     const effects = memberRollEffects(view.conditions ?? [], { kind, ability }, marks);
     const aim = kind === 'attack' && payload.attackKey ? strikes.aimAt(payload.member) : null;
-    let options = {};
-    if (!quick) {
-      const res = await askRoll({ title, kind: 'd20', parts: [{ label: PART_TITLE[kind] ?? 'Modifier', formula: bonus }], rollData: {}, effects, aim });
-      if (!res) return;
-      options = { ...res, applied: applyEffects(effects, res.effectIds) };
-    }
-    recordStrike(options.at, testEvent({ label: reaction && !/opportunity attack/i.test(label) ? `${label} (reaction)` : label, bonus, kind, ability, conditions: view.conditions ?? [], ...marks, options, payload, ops: [...(reaction ? [reactionOp(reaction)] : []), ...spend] }));
+    const name = reaction && !/opportunity attack/i.test(label) ? `${label} (reaction)` : label;
+    await rollWith(
+      { dialog: { title, kind: 'd20', parts: [{ label: PART_TITLE[kind] ?? 'Modifier', formula: bonus }], rollData: {} }, effects, aim, quick },
+      (options, how) => recordStrike(options.at, testEvent({ label: name, bonus, kind, ability, conditions: view.conditions ?? [], ...marks, options, payload, ops: [...(reaction ? [reactionOp(reaction)] : []), ...spend] }), {}, how),
+    );
   };
 
   /**
@@ -315,20 +334,19 @@ export default function useSceneActions({ play, cast }) {
     const steps = attackSteps(option);
     const aim = strikes.aimAt(member, { steps: steps.map((x) => (x.of > 1 ? `${x.name} (${x.n} of ${x.of})` : x.name)) });
     const bonuses = [...new Set(steps.map((s) => stats.actions[s.index].attack?.bonus ?? 0))];
-    let options = {};
-    if (!quick) {
-      const res = await askRoll({
+    const options = await desk.choose({
+      dialog: {
         title: `${name}: Multiattack`,
         kind: 'd20',
         parts: [{ label: 'Attack', formula: bonuses[0] }],
         rollData: {},
-        effects,
-        aim,
         note: `${option.label}${bonuses.length > 1 ? ` (${option.steps.map((s) => `${s.name} ${signed(stats.actions[s.index].attack?.bonus ?? 0)}`).join(', ')})` : ''}${option.uses.length ? `. Also ${option.uses.join(' and ')}, by hand.` : ''}`,
-      });
-      if (!res) return;
-      options = { ...res, applied: applyEffects(effects, res.effectIds) };
-    }
+      },
+      effects,
+      aim,
+      quick,
+    });
+    if (!options) return;
     const events = multiattackEvents({ member, name, stats, option, conditions: view.conditions ?? [], ...marks, options });
     events.forEach((e, i) => {
       const marked = strikes.mark(e, [options.at?.[i]], { member });
@@ -351,36 +369,26 @@ export default function useSceneActions({ play, cast }) {
     const aim = strikes.aimAt(k.member, { many: !action.attack, fixed: hit?.act.targets ?? null });
     const types = action.damage.map((d) => d.type).filter(Boolean);
     const effects = memberRollEffects([], { kind: 'damage', types }, { modifiers });
-    let options = { critical };
-    if (!quick) {
-      const res = await askRoll({
-        title: name,
-        kind: 'damage',
-        parts: action.damage.map((d) => ({ label: d.type ? `${d.type[0].toUpperCase()}${d.type.slice(1)}` : 'Damage', formula: d.formula })),
-        rollData: {},
-        defaultCritical: critical,
-        canCrit: !!action.attack,
-        effects,
-        aim,
-      });
-      if (!res) return;
-      options = { ...res, applied: applyEffects(effects, res.effectIds) };
-    }
     const usable = action.recharge ? `recharge:${k.section}:${k.index}` : action.perDay ? `day:${k.section}:${k.index}` : null;
-    const event = damageRollEvent({
-      label: name,
-      damage: action.damage,
-      critical: !!options.critical,
-      modifiers,
-      options,
-      payload: { attackKey, member: k.member, name: cleanName(action.name), ...dcSaveOf(action.save, JSON.stringify(action.text ?? '')) },
-    });
-    const at = options.at ?? hit?.act.targets;
     const uses = [
       ...(usable && !action.attack && (action.perDay || !view.spent[usable]) ? [{ op: 'spend', member: k.member, key: usable }] : []),
       ...(k.section === 'reactions' && !view.spent.reaction ? [reactionOp(k.member)] : []),
     ];
-    recordStrike(at, { ...event, ops: [...event.ops, ...uses] }, at?.length && hit ? { of: hit.act.id } : {});
+    await rollWith(
+      { dialog: { title: name, kind: 'damage', parts: damagePartsOf(action.damage), rollData: {}, defaultCritical: critical, canCrit: !!action.attack }, effects, aim, quick },
+      (options, how) => {
+        const event = damageRollEvent({
+          label: name,
+          damage: action.damage,
+          critical: !!options.critical,
+          modifiers,
+          options,
+          payload: { attackKey, member: k.member, name: cleanName(action.name), ...dcSaveOf(action.save, JSON.stringify(action.text ?? '')) },
+        });
+        const at = options.at ?? hit?.act.targets;
+        return recordStrike(at, { ...event, ops: [...event.ops, ...uses] }, at?.length && hit ? { of: hit.act.id } : {}, how);
+      },
+    );
   };
 
   /** Uma ação que só pede salvaguarda: os alvos, o gasto e o cartão. */
@@ -396,26 +404,18 @@ export default function useSceneActions({ play, cast }) {
   };
 
   const triggerHazard = async (hazard, quick = false) => {
-    let roll = null;
-    if (hazard.damage.length) {
-      let options = {};
-      if (!quick) {
-        const res = await askRoll({
-          title: `${hazard.name}: damage`,
-          kind: 'damage',
-          parts: hazard.damage.map((d) => ({ label: d.type ? `${d.type[0].toUpperCase()}${d.type.slice(1)}` : 'Damage', formula: d.formula })),
-          rollData: {},
-          canCrit: false,
-          effects: [],
-        });
-        if (!res) return;
-        options = { ...res, applied: applyEffects([], res.effectIds) };
-      }
-      roll = damageRollEvent({ label: hazard.name, damage: hazard.damage, options, payload: dcSaveOf(hazard.save, 'half') });
+    if (!hazard.damage.length) {
+      play.record(hazardTriggerEvent({ state: play.state, hazard, roll: null }));
+      return;
     }
-    const event = hazardTriggerEvent({ state: play.state, hazard, roll });
-    if (roll) recordRoll(event);
-    else play.record(event);
+    await rollWith(
+      { dialog: { title: `${hazard.name}: damage`, kind: 'damage', parts: damagePartsOf(hazard.damage), rollData: {}, canCrit: false }, quick },
+      (options, how) => recordRoll(hazardTriggerEvent({
+        state: play.state,
+        hazard,
+        roll: damageRollEvent({ label: hazard.name, damage: hazard.damage, options, payload: dcSaveOf(hazard.save, 'half') }),
+      }), how),
+    );
   };
 
   const applyTo = async (event) => {
@@ -453,20 +453,20 @@ export default function useSceneActions({ play, cast }) {
     const name = cast.memberName(group, member);
     const marks = { exhaustion: view.exhaustion, modifiers: view.modifiers };
     const effects = memberRollEffects(view.conditions, { kind: 'save', ability: 'con' }, marks);
-    let options = {};
-    if (!quick) {
-      const res = await askRoll({
-        title: `${name}: concentration save`,
-        kind: 'd20',
-        parts: [{ label: 'Constitution save', formula: bonus }],
-        rollData: {},
+    await rollWith(
+      {
+        dialog: {
+          title: `${name}: concentration save`,
+          kind: 'd20',
+          parts: [{ label: 'Constitution save', formula: bonus }],
+          rollData: {},
+          note: `DC ${dc} to keep concentrating on ${view.concentration.name}`,
+        },
         effects,
-        note: `DC ${dc} to keep concentrating on ${view.concentration.name}`,
-      });
-      if (!res) return;
-      options = { ...res, applied: applyEffects(effects, res.effectIds) };
-    }
-    recordRoll(concentrationSaveEvent({ state: play.state, member, name, dc, bonus, view, options }));
+        quick,
+      },
+      (options, how) => recordRoll(concentrationSaveEvent({ state: play.state, member, name, dc, bonus, view, options }), how),
+    );
   };
 
   /** Os saves de concentração que um card de dano ainda pede (o membro segue concentrado e não rolou depois dele). */
@@ -480,7 +480,9 @@ export default function useSceneActions({ play, cast }) {
     });
   };
 
+  const adjust = desk.adjustOf(play.doc);
   const actionsOf = (event) => [
+    ...(adjust && desk.lastId === event.id ? [{ label: 'Adjust', onClick: adjust }] : []),
     ...(event.kind === 'damageRoll' && event.rolls?.total > 0 && targets.length ? [{ label: 'Apply to', primary: true, onClick: () => applyTo(event) }] : []),
     ...(event.kind === 'cast' && event.payload?.spellDamage && event.payload.attackKey ? [{ label: 'Roll damage', primary: true, onClick: (e) => onDamage(event.payload.attackKey, { quick: !!e?.shiftKey }) }] : []),
     ...(event.kind === 'damage' || event.kind === 'note' ? pendingChecks(event).map((c) => ({
@@ -628,6 +630,20 @@ export default function useSceneActions({ play, cast }) {
   /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
   const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u) });
 
-  const api = { strikes, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow, closeRoll, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endCondition, triggerHazard };
+  /** O cartão do resultado (RollResult): sem alvo escolhido, que com alvo o cartão é o do golpe. */
+  const shown = desk.result && !desk.result.payload?.aims?.length ? desk.result : null;
+  const missed = shown?.kind === 'attack' && shown.rolls.isFumble;
+  const result = shown && {
+    event: shown,
+    steps: [
+      ...(shown.kind === 'attack' && !missed && strikes.actionOf(shown.payload.attackKey)?.damage?.length ? [{ label: `Roll damage${shown.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => onDamage(shown.payload.attackKey, { critical: !!shown.rolls.isCritical }) }] : []),
+      ...actionsOf(shown).filter((a) => a.primary),
+    ],
+    onAdjust: adjust,
+    onUndo: play.doc?.events[play.doc.cursor - 1]?.id === shown.id ? play.undo : null,
+    onClose: desk.hush,
+  };
+
+  const api = { strikes, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endCondition, triggerHazard };
   return api;
 }

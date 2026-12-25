@@ -213,7 +213,7 @@ export function sentOf(player, log) {
   const { save, damage, effects } = log;
   const marks = effects.map((e) => (e.kind === 'condition' ? { what: 'condition', condition: e.name, level: 1 } : e.modifier && { what: 'effect', modifier: e.modifier })).filter(Boolean);
   const asks = save
-    ? [{ what: 'save', ...save, ...(damage.length ? { amount: damage.reduce((n, d) => n + d.amount, 0), type: damage.length === 1 ? damage[0].type : '' } : {}) }]
+    ? [{ what: 'save', ...save, ...(damage.length ? { amount: damage.reduce((n, d) => n + d.amount, 0), type: damage.length === 1 ? damage[0].type : '' } : {}), marks: effects.filter((e) => e.kind === 'condition').map((e) => e.name) }]
     : [...damage.map((d) => ({ what: 'damage', ...d })), ...marks];
   return log.targets.filter((t) => t.linked).flatMap((t) => asks.map(({ what, ...fields }) => ({ to: t.characterId, ask: newAsk(what, { ...fields, from }) })));
 }

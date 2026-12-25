@@ -15,6 +15,8 @@
 //
 // FUNÇÕES
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
+//   TurnHud({ slots, onPick, float }): os mesmos botões na ficha do monstro do mestre, e um quarto, Legendary, com o número que resta
+//     (DDL-0453): `float` no celular, fixos à esquerda; senão na cabeça da ficha. O gasto usado apaga, mas ainda abre: só avisa.
 //   CombatReturn(props): fora da página de combate (a cena, a aventura, a ficha da criatura), o pod com a rodada e "Back to
 //     combat", que leva de volta a ela (DDL-0388, DDL-0407).
 //   TurnButtons(props): Next turn e End combat, nos dois lugares. Numa sessão (`session`, useTableSync), só o "End turn", aceso na
@@ -67,6 +69,8 @@ const SLOTS = [
   { slot: 'reaction', label: 'Reaction', icon: 'econReaction' },
 ];
 
+const HUD = { ...Object.fromEntries(SLOTS.map((s) => [s.slot, s])), legendary: { label: 'Legendary Actions', icon: 'sparkles' } };
+
 /** Um gasto do turno: botão e indicador. */
 export function SlotButton({ slot, label, icon, available, onPick, size = 'md' }) {
   return (
@@ -81,6 +85,33 @@ export function SlotButton({ slot, label, icon, available, onPick, size = 'md' }
       <Icon name={icon} />
     </button>
   );
+}
+
+/**
+ * Os botões do turno de um monstro: o que resta, e o toque abre a lista.
+ * @param {{ slots: { slot: string, used: boolean, none: boolean, left?: number }[], onPick: (slot: string) => void, float?: boolean }} props
+ */
+export function TurnHud({ slots, onPick, float = false }) {
+  const buttons = slots.map(({ slot, used, none, left }) => {
+    const { label, icon } = HUD[slot];
+    const now = none ? 'nothing to use' : left != null ? `${left} left` : used ? 'used' : 'available';
+    return (
+      <button
+        key={slot}
+        type="button"
+        className={[styles.btn, styles[slot], float ? null : styles.sm, used ? styles.spent : null].filter(Boolean).join(' ')}
+        onClick={() => onPick(slot)}
+        disabled={none}
+        aria-label={`${label}: ${now}`}
+        title={`${label} (${now})`}
+      >
+        <Icon name={icon} />
+        {left != null && <span className={styles.count}>{left}</span>}
+      </button>
+    );
+  });
+  if (!float) return <span className={styles.hud} role="group" aria-label="Turn">{buttons}</span>;
+  return createPortal(<div className={`${styles.pod} ${styles.float} ${styles.left} motion-page`} role="group" aria-label="Turn">{buttons}</div>, document.body);
 }
 
 /** A rodada atual (`className` acerta a altura onde ela fica numa linha de controles). */

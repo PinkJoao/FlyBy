@@ -26,6 +26,7 @@
 // -----------------------------------------------------------------------------
 
 import { readAct, readHit } from './sessionAct';
+import { readStruck } from './strikes';
 import { readAsk } from './sessionAsk';
 import { readRoll } from './sessionFeed';
 import { isFace } from '../session/face';
@@ -147,6 +148,10 @@ export function readMessage(raw) {
       return { t: 'unact', id: text(raw.id, 64) };
     case 'result':
       return text(raw.text, 300) ? { t: 'result', text: text(raw.text, 300), hit: readHit(raw.hit) } : null;
+    case 'struck': {
+      const struck = readStruck(raw.struck);
+      return struck && { t: 'struck', struck };
+    }
     case 'roll': {
       const roll = readRoll(raw.roll);
       return roll && { t: 'roll', roll };

@@ -8,14 +8,16 @@
 // FUNÇÕES
 //   CardStage({ cards }): `cards` é a fila: { id, build } ou o cartão pronto; só o da vez é montado. Um cartão: { id, title, faces
 //     ([{ art, side, name }], quem fez primeiro), word, tone ('good' ou 'bad'), lines, hp ({ from, to, max }), later (com o botão "Later"), buttons
-//     ([{ label, onClick, primary, busy }]), extra (um botão pequeno no corpo: { label, onClick }), pass (some sozinho: faz isto em PASS_MS) }.
+//     ([{ label, onClick, primary, busy }]), chips ([{ label, on, onClick }]), extra (um botão pequeno no corpo: { label, onClick }), pass (some sozinho: faz isto em PASS_MS) }.
 //   Table({ card, place, onLater }): o cartão da vez. Faces({ faces }): os retratos, com a seta entre os dois lados.
 //   Drop({ hp }): a barra de PV descendo do valor de antes para o de agora.
+//   useCalm(free): se a tela está livre há CALM_MS.
 //   useTyping(): se alguém está escrevendo num campo da página (onFocus avisa quando o foco muda).
 //
 // DECISÕES E ARMADILHAS
 //   - Nunca cobre uma janela, um seletor, o visor nem os dados na tela: todos entram na pilha do voltar (backStack), e o cartão
 //     espera ela esvaziar. Ele próprio entra marcado (`card`), para não esperar por si mesmo.
+//   - Os dados entram na tela um instante depois da rolagem gravada: sem a espera de CALM_MS o cartão piscava antes deles.
 //   - Quem está escrevendo não perde o campo: o cartão espera na pílula até ele sair dali.
 //   - Guardado não é resolvido: fica na pílula, e um cartão novo aparece mesmo assim.
 //   - O número de "Ogre 1" não cai sozinho na linha de baixo do título (NBSP).
@@ -26,6 +28,7 @@ import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react
 import { createPortal } from 'react-dom';
 import { useBackLayer, useLayersOpen } from '../../hooks/useBack';
 import Button from '../common/Button';
+import Chip from '../common/Chip';
 import HpBar from '../common/HpBar';
 import Icon from '../common/Icon';
 import { PreviewFrame } from '../common/PreviewLayer';
@@ -35,6 +38,7 @@ import styles from './CardStage.module.css';
 const NBSP = String.fromCharCode(160);
 const PASS_MS = 3000;
 const DROP_MS = 350;
+const CALM_MS = 150;
 const FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [contenteditable="true"]';
 
 const onFocus = (tell) => {
@@ -48,6 +52,20 @@ const onFocus = (tell) => {
 
 /** Se alguém está escrevendo num campo. */
 const useTyping = () => useSyncExternalStore(onFocus, () => !!document.activeElement?.matches?.(FIELD));
+
+/** Se a tela está livre há um instante. */
+function useCalm(free) {
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    if (!free) return undefined;
+    const t = setTimeout(() => setCalm(true), CALM_MS);
+    return () => {
+      clearTimeout(t);
+      setCalm(false);
+    };
+  }, [free]);
+  return free && calm;
+}
 
 /** A barra de PV descendo. */
 function Drop({ hp }) {
@@ -101,6 +119,11 @@ function Table({ card, place, onLater }) {
         {card.word && <strong className={`${styles.word} ${card.tone ? styles[card.tone] : ''}`}>{card.word}</strong>}
         {(card.lines ?? []).filter(Boolean).map((l) => <span key={l} className={styles.line}>{l}</span>)}
         {card.hp && <Drop hp={card.hp} />}
+        {card.chips?.length > 0 && (
+          <div className={styles.chips} role="group" aria-label="Conditions">
+            {card.chips.map((c) => <Chip key={c.label} active={c.on} onClick={c.onClick}>{c.label}</Chip>)}
+          </div>
+        )}
         {card.extra && <Button variant="link" onClick={card.extra.onClick}>{card.extra.label}</Button>}
       </div>
     </PreviewFrame>
@@ -109,12 +132,12 @@ function Table({ card, place, onLater }) {
 
 export default function CardStage({ cards }) {
   const [later, setLater] = useState([]);
-  const covered = useLayersOpen() > 0;
-  const typing = useTyping();
+  const free = [useLayersOpen() > 0, useTyping()].every((x) => !x);
   const waiting = cards.filter((c) => !later.includes(c.id));
   const [next] = waiting;
-  const show = next && !covered && !typing;
-  if (!cards.length) return null;
+  const calm = useCalm(free && !!next);
+  const show = next && calm;
+  if (!cards.length || (next && free && !calm)) return null;
   if (show) {
     const card = next.build ? { ...next.build(), id: next.id } : next;
     return createPortal(

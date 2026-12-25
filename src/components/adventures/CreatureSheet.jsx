@@ -16,9 +16,10 @@
 //   toque grava um evento (`play.record`), com desfazer no log.
 //
 // FUNÇÕES
-//   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout, badge, menu }): a ficha; `identity` vai para o
+//   CreatureSheet({ group, play, actions, history, top, identity, initialMember, layout, used, menu }): a ficha; `identity` vai para o
 //     IdentityBlock (a imagem e o nome editável do NPC); `layout` "turn" é a ficha do centro da página de combate (DDL-0388, DDL-0407). Por dentro: target, roll, hurt, heal, mark, setExhaustion,
 //     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf, move(dash).
+//     Os botões do turno (DDL-0453): pickTurn(slot) abre a lista do gasto e faz a linha escolhida; castFromTurn(row), takeBasic(name).
 //   ActionRow(props): uma ação do bloco, com as rolagens.
 //   SpellRow(props), TraitRow(props), levelLabel(level): uma magia de um grupo de conjuração, um traço, o círculo.
 //   Por dentro da ficha também: spellLeft(use) (quantos usos sobram de uma magia) e spendTrait(trait, i).
@@ -48,7 +49,7 @@
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
 //   - O arranjo de turno (`layout="turn"`, o centro da página de combate, DDL-0388 e DDL-0407) é a MESMA ficha, nunca uma
 //     cópia: a cabeça numa linha (o nome do MEMBRO com a fonte do bloco ao lado, a `SourceTag`, e a linha do bloco, sem o
-//     IdentityBlock grande; o `badge` da página, o marcador de gasto, à direita com o `menu`; DDL-0415 a DDL-0418), sem o seletor
+//     IdentityBlock grande; os botões do turno, TurnHud, à direita com o `menu`, ou flutuando no celular, DDL-0453; DDL-0415 a DDL-0418), sem o seletor
 //     de membro (cada membro tem a vez dele e a página escolhe pela lista ou pela faixa), e as abas sem History (que é da
 //     cena) e sem `stick dock` (a barra presa é a da página). Desde
 //     o DDL-0414 a ordem é a da ficha do jogador nos dois arranjos (o pedido do dono): os tiles, as lendárias, os atributos,
@@ -57,6 +58,8 @@
 //     (askMove); o card (creatureMoveEvent) guarda os pés no membro, e a vez seguinte dele os devolve.
 //   - As seções da aba Actions (Actions, Reactions, In combat) e os grupos de magia ficam com o espaço da página
 //     entre elas (`.panel` em coluna): coladas, a borda de uma sumia sob o cabeçalho da outra (o Giant Boar, DDL-0414).
+//   - Os botões do turno (DDL-0453) são o mesmo gesto da ficha do jogador e tomaram o lugar das marcas de gasto; `used` é o que já foi gasto na
+//     rodada. Nada trava: o gasto usado avisa. A ação lendária é gravada antes da rolagem que ela manda fazer.
 //   - O último card no arranjo de turno (DDL-0392): fora no desktop largo (a coluna do histórico está ao lado) e quando é
 //     do turno ("Combat starts", a vez de outro): no celular fica, com os botões dele ("Roll damage", "Apply to").
 //   - As reações (DDL-0391): em combate, a seção Reactions leva a Tag "Reaction used" depois do gasto, cada linha dela gasta
@@ -108,7 +111,10 @@ import useTabSwipe from '../../hooks/useTabSwipe';
 import Tag from '../common/Tag';
 import PlayHistory from '../play/PlayHistory';
 import useMediaQuery from '../../hooks/useMediaQuery';
-import { WIDE_QUERY } from '../../breakpoints';
+import { PHONE_QUERY, WIDE_QUERY } from '../../breakpoints';
+import { turnChoices } from '../../engine/creatureTurn';
+import { TurnHud } from '../play/CombatControls';
+import { askTurn } from './sceneDialogs';
 import { askHeal, askHurt, askModifier, askMove } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
@@ -121,7 +127,7 @@ import { multiattackPlan } from '../../engine/multiattack';
 import { creatureXp } from '../../engine/encounterXp';
 import { SKILL_NAME_TO_CODE } from '../../engine/classData';
 import { SKILL_ABILITY } from '../../engine/proficiency';
-import { conditionId, sourceModifier, spellEffectChoice } from '../../engine/playEffects';
+import { conditionId, featureModifier, sourceModifier, spellEffectChoice } from '../../engine/playEffects';
 import { roundsOf, withRounds } from '../../engine/playCombat';
 import {
   castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective,
@@ -138,6 +144,7 @@ import page from '../../pages/Adventure.module.css';
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SPEEDS = ['walk', 'fly', 'swim', 'climb', 'burrow'];
 const TABS = ['Actions', 'Features', 'Spells', 'Lore', 'History'];
+const TURN_LABEL = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction', legendary: 'Legendary Actions' };
 const TURN_TABS = ['Actions', 'Features', 'Spells', 'Lore'];
 
 /** "+3" ou "-1". */
@@ -179,16 +186,18 @@ function profsOf(stats, saveOf) {
 const costOf = (section) => ({ actions: ['Action', 'action'], bonus: ['Bonus Action', 'bonus'], reactions: ['Reaction', 'reaction'], legendary: ['Legendary', 'accent'] })[section];
 
 /** Uma ação do bloco na linha da aba Features do jogador: nome e Tags, o texto na prévia, os botões ao lado. */
-function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onUse, onRecharge, onMulti }) {
+function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onSaves, onUse, onRecharge, onMulti }) {
   const [label, tone] = costOf(section);
   const name = clean(action.name);
   const blocked = (action.recharge && spent) || (action.perDay && used >= action.perDay);
   const damage = action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
+  const saves = onSaves && action.save?.dc && !action.damage.length && !action.attack;
   const buttons = [
     ...(onMulti ? [{ key: 'multi', label: 'Roll attacks', run: onMulti, primary: true, title: 'Roll every attack of the Multiattack' }] : []),
     ...(action.attack && action.attack.bonus != null ? [{ key: 'attack', label: `Attack ${signed(action.attack.bonus)}`, run: onAttack, primary: true }] : []),
     ...(action.damage.length ? [{ key: 'damage', label: damage, run: onDamage, title: `Roll ${damage}` }] : []),
-    ...((action.recharge || action.perDay || (section === 'reactions' && !action.attack)) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
+    ...(saves ? [{ key: 'saves', label: 'Ask for the save', run: onSaves, disabled: blocked, primary: true }] : []),
+    ...(!saves && (action.recharge || (action.perDay && !(action.damage.length && !action.attack)) || (section === 'reactions' && !action.attack)) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
     ...(action.recharge && spent ? [{ key: 'recharge', label: 'Roll recharge', run: onRecharge }] : []),
   ];
   const preview = () => showFeatureText(
@@ -293,9 +302,10 @@ function TraitRow({ trait, source, used, onUse }) {
  * A ficha de play mode de uma criatura (ou de um grupo delas).
  * @param {{ group: object, play: object, actions: object, history: any, top?: any, menu?: any }} props
  */
-export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page', badge = null, menu = null }) {
+export default function CreatureSheet({ group, play, actions, history, top = null, identity = {}, initialMember = 0, layout = 'page', used = null, menu = null }) {
   const turnLayout = layout === 'turn';
   const wide = useMediaQuery(WIDE_QUERY);
+  const phone = useMediaQuery(PHONE_QUERY);
   const { db } = useData();
   const { stats, raw } = group;
   const [memberIdx, setMemberIdx] = useState(Math.max(0, initialMember));
@@ -422,6 +432,64 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
   const legendaryLeft = Math.max(0, stats.legendaryActions - (v.spent.legendary ?? 0));
   const initiative = ownInitiative;
 
+  const choices = turnLayout ? turnChoices({ stats, view: v, plan, spells: spellGroups }) : null;
+  /** Conjura uma magia pelos botões do turno: o gasto, e o que ela rola. */
+  const castFromTurn = async ({ group: g, row, index }) => {
+    const attackKey = `${member}|spell-${g.index}:${index}`;
+    const event = () => castSpellEvent({ state, member, name: who, group: g, row, index });
+    if (row.action?.save && !row.action.damage?.length && !row.action.attack) return actions.callSaves(attackKey, event);
+    play.record(event());
+    if (row.action?.attack) return roll('attack', row.name, row.action.attack.bonus, { payload: { attackKey, name: row.name, economy: g.cost } });
+    if (row.action?.damage?.length) return actions.onDamage(attackKey);
+    return null;
+  };
+  /** Uma ação básica (Dash, Disengage, Dodge, Hide, Help). */
+  const takeBasic = (name) => {
+    if (name === 'Dash') return move(true);
+    if (name === 'Hide') return roll('check', 'Hide (Stealth check)', profs.skills.ste?.bonus ?? stats.mods.dex, { ability: 'dex', payload: { economy: 'action' } });
+    if (name === 'Dodge') {
+      const event = markEvent({ state, member, name: who, what: 'effect', mark: 'Dodge', on: true, modifier: withRounds(featureModifier({ key: 'action:dodge' }), { combat: combatNow }, 1) });
+      return play.record({ ...event, payload: { ...event.payload, member, economy: 'action' } });
+    }
+    return play.record(spendEvent({ member, name: who, action: { name }, section: 'actions', index: 'basic' }));
+  };
+  /** Um botão do turno: a lista daquele gasto, e o que a linha escolhida faz. */
+  const pickTurn = async (slot) => {
+    const label = TURN_LABEL[slot];
+    const row = await askTurn({ title: `${who}: ${label}`, slotLabel: label, rows: choices[slot], used: !!used?.[slot], markable: slot !== 'legendary' });
+    if (!row) return null;
+    if (row === 'mark') return play.record(spendEvent({ member, name: who, action: { name: `${label} used` }, section: slot === 'action' ? 'actions' : slot, index: 'mark', reaction: slot === 'reaction' }));
+    if (row.kind === 'multi') return actions.rollMultiattack({ member, name: who, stats, plan, view: v });
+    if (row.kind === 'basic') return takeBasic(row.name);
+    if (row.kind === 'spell') return castFromTurn(row);
+    if (row.cost) play.record(legendaryEvent({ member, name: who, mode: 'spend', action: row.name, cost: row.cost }));
+    const [section, index] = row.follow != null ? ['actions', row.follow] : [row.section, row.index];
+    const a = stats[section][index];
+    const attackKey = `${member}|${section}:${index}`;
+    const name = clean(a.name);
+    if (a.attack?.bonus != null) {
+      const key = a.recharge ? `recharge:${section}:${index}` : a.perDay ? `day:${section}:${index}` : null;
+      return roll('attack', row.opportunity ? `Opportunity attack: ${name}` : row.cost && row.name !== name ? `${row.name}: ${name}` : name, a.attack.bonus, {
+        payload: { attackKey, name, ...(row.cost ? { economy: 'legendary' } : {}) },
+        ...(slot === 'reaction' ? { reaction: member } : {}),
+        spend: key ? [{ op: 'spend', member, key }] : [],
+      });
+    }
+    if (a.damage.length) return actions.onDamage(attackKey);
+    if (a.save?.dc) return actions.callSaves(attackKey);
+    return row.cost ? null : play.record(spendEvent({ member, name: who, action: { ...a, name }, section, index, reaction: slot === 'reaction' }));
+  };
+  const hud = choices && unit ? (
+    <TurnHud
+      float={phone}
+      onPick={pickTurn}
+      slots={[
+        ...['action', 'bonus', 'reaction'].map((slot) => ({ slot, used: !!used?.[slot], none: !choices[slot].length })),
+        ...(stats.legendaryActions > 0 ? [{ slot: 'legendary', used: legendaryLeft === 0, none: !choices.legendary.length, left: legendaryLeft }] : []),
+      ]}
+    />
+  ) : null;
+
   const memberChips = (
     <div className={styles.chips} role="group" aria-label="Members">
       {group.members.map((m, i) => {
@@ -454,7 +522,8 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
             </span>
             <span className={styles.turnSub}>{line}</span>
           </div>
-          {(badge || joinButton || menu) && <span className={styles.turnActs}>{badge}{joinButton}{menu}</span>}
+          {phone && hud}
+          {((hud && !phone) || joinButton || menu) && <span className={styles.turnActs}>{!phone && hud}{joinButton}{menu}</span>}
         </div>
       ) : <IdentityBlock {...identity} name={identity.name ?? group.name} sub={line} />}
       {!turnLayout && many && <div className={styles.identity}>{memberChips}</div>}
@@ -606,6 +675,7 @@ export default function CreatureSheet({ group, play, actions, history, top = nul
                       used={v.spent[`day:${key}:${i}`] ?? 0}
                       onAttack={(e) => roll('attack', named.name, a.attack.bonus, { payload: { attackKey, name: named.name }, ...(key === 'reactions' ? { reaction: member } : {}) }, !!e?.shiftKey)}
                       onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
+                      onSaves={() => actions.callSaves(attackKey)}
                       onUse={() => play.record(spendEvent({ member, name: who, action: named, section: key, index: i, reaction: key === 'reactions' }))}
                       onRecharge={() => play.record(rechargeEvent({ member, name: who, action: named, key: `recharge:${key}:${i}` }))}
                       onMulti={key === 'actions' && plan?.index === i ? (e) => actions.rollMultiattack({ member, name: who, stats, plan, view: v, quick: !!e?.shiftKey }) : null}

@@ -8,6 +8,8 @@
 // FUNÇÕES
 //   openPanel(title, content): abre um painel num diálogo.
 //   askStartCombat(props), askPlayer(props), askApply(props): os três painéis.
+//   askTurn({ title, rows, slotLabel, used, markable }): a lista de um gasto do turno do monstro (TurnPickPanel, DDL-0453).
+//   askTargets({ title, note, aim }): em quem uma ação de monstro pega (AimPanel, DDL-0452).
 //   askSave({ name }): a salvaguarda pedida a um jogador ligado (session/SendPanels, DDL-0446).
 //   askPlayerAction(props): a janela por etapas de uma ação do jogador (PlayerActionPanel, DDL-0394), com o gasto no título.
 //   showCombatSummary(summary): o resumo do fim na janela de prévia; resolve 'treasure' ou 'done' (DDL-0392).
@@ -21,7 +23,8 @@
 
 import { SavePanel } from '../session/SendPanels';
 import useDialogStore from '../../store/dialogStore';
-import { ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
+import TurnPickPanel from './TurnPickPanel';
+import { AimPanel, ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
 import PlayerActionPanel from './PlayerActionPanel';
 import CheckTotalsPanel from './CheckTotalsPanel';
 import InfluencePanel from './InfluencePanel';
@@ -91,6 +94,16 @@ export function askSave({ name }) {
 /** O "Apply to" de um dano. */
 export function askApply({ title = 'Apply to', ...props }) {
   return openPanel(title, <ApplyPanel {...props} />);
+}
+
+/** O que um gasto do turno do monstro pode fazer; resolve com a linha, 'mark' ou null. */
+export function askTurn({ title, ...props }) {
+  return openPanel(title, <TurnPickPanel {...props} />);
+}
+
+/** Em quem uma ação pega; resolve com as chaves, ou null. */
+export function askTargets({ title, ...props }) {
+  return openPanel(title, <AimPanel {...props} />);
 }
 
 /** O resumo do fim do combate; resolve 'treasure' (abrir a aba Treasure) ou 'done'. */

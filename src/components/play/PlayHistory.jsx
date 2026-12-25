@@ -404,7 +404,7 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
   return (
     <li className={cls} data-motion-key={event.id} {...cardProps}>
       <div className={styles.head}>
-        <span className={styles.kind}>{event.kind === 'use' && event.payload?.spellKey ? 'Spell' : KIND_LABEL[event.kind] ?? event.kind}</span>
+        <span className={styles.kind}>{event.kind === 'use' && event.payload?.spellKey ? 'Spell' : event.payload?.strike ? 'Applied' : KIND_LABEL[event.kind] ?? event.kind}</span>
         {whole ? (
           <span className={`${styles.title} ${styles.titleButton}`}>
             {event.label}

@@ -604,13 +604,13 @@ const sceneCombat = {
     {
       anchor: TUT.SCENE_STRIP,
       title: 'Initiative',
-      body: 'The order of the fight, with the hit points of each monster. Each member of a group takes its own turn on the group initiative; the one acting is marked Turn. Tap anyone to look at them. The three small dots (blue action, green bonus action, yellow reaction) glow while someone still has them this round and go dark once used, like the icons at the top of the sheet. Groups that are not in the fight yet wait at the end, with Join combat.',
+      body: 'The order of the fight, with the hit points of each monster. Each member of a group takes its own turn on the group initiative; the one acting is marked Turn. Tap anyone to look at them. The three small dots (blue action, green bonus action, yellow reaction) glow while someone still has them this round and go dark once used. Groups that are not in the fight yet wait at the end, with Join combat.',
       placement: 'bottom',
     },
     {
       anchor: TUT.SCENE_TURN_CARDS,
       title: 'Who you are looking at',
-      body: 'A monster opens on its actions; a player has the four turn buttons, each one logs what they did, with the targets, their AC and hit points, the save and the damage. Looking at someone else does not change the turn: Back to brings you to whose turn it is. On a phone, swipe sideways to go to the next or the previous one.',
+      body: 'The round buttons are the turn of a monster: action, bonus action, reaction and, for some, legendary actions. Each opens what it can do, from Multiattack to Dash. A player has four buttons, each one logs what they did, with the targets, their AC and hit points, the save and the damage. Looking at someone else does not change the turn: Back to brings you to whose turn it is. On a phone, swipe sideways to go to the next or the previous one.',
       placement: 'top',
     },
     {

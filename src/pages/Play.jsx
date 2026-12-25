@@ -1692,17 +1692,6 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     );
 
   const rollInitiative = (quick) => (state.combat && !called ? rollTest({ type: 'initiative' }, 'Initiative', quick) : startCombat(quick));
-  useEffect(() => {
-    if (!todo || !play.state) return;
-    setTodo(null);
-    if (todo === 'initiative') startCombat(false);
-    else if (todo.concentration) rollConcentration(todo.concentration);
-    else if (todo.damage) {
-      const e = play.doc.events.find((x) => x.id === todo.damage.id);
-      if (e?.kind === 'use') featureEffectFromHistory(e);
-      else if (e) damageFromHistory(e.payload?.attackKey, { critical: todo.damage.critical || !!e.payload?.critical, level: e.payload?.level ?? null, name: e.payload?.name ?? null });
-    }
-  });
 
   /** O Move e o Dash do card de movimento: quantos pés, e quanto sobra. */
   const moveFeet = async (dash, cost = 'action', extraOps = []) => {
@@ -1765,6 +1754,19 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     else if (r.kind === 'feature') applyFeature(r.action, r.activity);
     else if (r.kind === 'mark') record(economyEvent({ state, cost: slot, used: true }));
   };
+
+  useEffect(() => {
+    if (!todo || !play.state) return;
+    setTodo(null);
+    if (todo === 'initiative') startCombat(false);
+    else if (todo === 'reaction') queueMicrotask(() => pickSlot('reaction'));
+    else if (todo.concentration) rollConcentration(todo.concentration);
+    else if (todo.damage) {
+      const e = play.doc.events.find((x) => x.id === todo.damage.id);
+      if (e?.kind === 'use') featureEffectFromHistory(e);
+      else if (e) damageFromHistory(e.payload?.attackKey, { critical: todo.damage.critical || !!e.payload?.critical, level: e.payload?.level ?? null, name: e.payload?.name ?? null });
+    }
+  });
 
   /** Desfaz ou refaz e avisa se um item do inventário não pôde voltar. */
   const moveCursor = (fn, verb) => {

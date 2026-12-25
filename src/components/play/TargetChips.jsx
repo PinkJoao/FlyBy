@@ -1,26 +1,36 @@
 // =============================================================================
-// TargetChips: os alvos em chips
+// TargetChips: os alvos em blocos com o retrato
 // =============================================================================
 // O QUE FAZ
-//   A lista de alvos em chips que ligam e desligam: no "Apply to" do mestre e na rolagem do jogador numa sessão.
+//   A lista de alvos em blocos que ligam e desligam, com o retrato, o nome e como cada um está: na rolagem do jogador numa sessão, na dos monstros
+//   e no "Apply to" do mestre.
 //
 // FUNÇÕES
-//   TargetChips(props): `targets` [{ key, name, hp? }] (`hp`: o que vem depois do nome), `chosen` (as chaves), `onToggle(key)`, `label`.
+//   TargetChips(props): `targets` [{ key, name, hp?, art?, side? }] (`hp`: a linha de baixo), `chosen` (as chaves), `onToggle(key)`, `label`,
+//     `compact` (blocos menores).
 //
 // DECISÕES E ARMADILHAS
 //   - Quem usa decide se cabe mais de um: aqui só se avisa qual foi tocado.
+//   - Com mais de MANY alvos os blocos encolhem sozinhos.
 // -----------------------------------------------------------------------------
 
-import Chip from '../common/Chip';
-import panel from './PlayPanels.module.css';
+import Token from '../common/Token';
+import styles from './TargetChips.module.css';
 
-export default function TargetChips({ targets, chosen, onToggle, label = 'Targets' }) {
+const MANY = 8;
+
+export default function TargetChips({ targets, chosen, onToggle, label = 'Targets', compact = false }) {
+  const small = compact || targets.length > MANY;
   return (
-    <div className={panel.chips} role="group" aria-label={label}>
+    <div className={small ? `${styles.grid} ${styles.small}` : styles.grid} role="group" aria-label={label}>
       {targets.map((t) => (
-        <Chip key={t.key} active={chosen.includes(t.key)} onClick={() => onToggle(t.key)}>
-          {t.name}{t.hp ? ` · ${t.hp}` : ''}
-        </Chip>
+        <button key={t.key} type="button" className={styles.block} aria-pressed={chosen.includes(t.key)} onClick={() => onToggle(t.key)}>
+          <Token art={t.art} side={t.side} size={small ? 24 : 36} />
+          <span className={styles.text}>
+            <span className={styles.name}>{t.name}</span>
+            {t.hp && <span className={styles.hp}>{t.hp}</span>}
+          </span>
+        </button>
       ))}
     </div>
   );

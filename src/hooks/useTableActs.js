@@ -35,7 +35,7 @@ export default function useTableActs(characterId) {
       const heal = kind === 'heal';
       const side = (r) => (r.side === 'ally') === heal;
       const rows = table.rows.filter((r) => r.key !== table.you && (heal || r.word !== 'Down'));
-      const targets = [...rows.filter(side), ...rows.filter((r) => !side(r))].map((r) => ({ key: r.key, name: r.name, hp: r.word === 'Unhurt' ? '' : r.word }));
+      const targets = [...rows.filter(side), ...rows.filter((r) => !side(r))].map((r) => ({ key: r.key, name: r.name, hp: r.word === 'Unhurt' ? '' : r.word, side: r.side === 'other' ? null : r.side, art: { src: guest.faces?.[r.face] ?? null, icon: r.side === 'foe' ? 'creatureMonstrosity' : 'portrait' } }));
       const last = (guest.aim?.[heal ? 'heal' : 'harm'] ?? []).filter((k) => targets.some((t) => t.key === k));
       return targets.length ? { targets, heal, single: kind === 'one', picked: kind === 'one' && last.length > 1 ? [] : last } : null;
     },

@@ -1349,11 +1349,11 @@ export function rechargeEvent({ member, name, action, key, rng, now = new Date()
 }
 
 /** Gastar uma ação lendária (`spend`) ou devolver todas (`refill`). */
-export function legendaryEvent({ member, name, mode, now = new Date() }) {
+export function legendaryEvent({ member, name, mode, action = null, cost = 1, now = new Date() }) {
   return makeEvent('legendary', {
-    label: mode === 'spend' ? `${name}: legendary action` : `${name}: legendary actions back`,
-    ops: [mode === 'spend' ? { op: 'spend', member, key: 'legendary' } : { op: 'restore', member, key: 'legendary' }],
-    payload: { lines: [mode === 'spend' ? 'One spent' : 'All back'] },
+    label: mode === 'spend' ? `${name}: ${action ?? 'legendary action'}` : `${name}: legendary actions back`,
+    ops: [mode === 'spend' ? { op: 'spend', member, key: 'legendary', ...(cost > 1 ? { amount: cost } : {}) } : { op: 'restore', member, key: 'legendary' }],
+    payload: { lines: [mode === 'spend' ? (cost > 1 ? `${cost} spent` : 'One spent') : 'All back'] },
   }, now);
 }
 
@@ -1981,7 +1981,7 @@ export function turnEconomy(doc, groups = []) {
   for (let i = start; i < events.length; i += 1) {
     const e = events[i];
     const marks = economyOf(e, groups, lastKind);
-    if (e.kind === 'attack' && e.payload?.attackKey && marks.length) lastKind.set(String(e.payload.attackKey), marks[marks.length - 1].kind);
+    if (e.kind === 'attack' && e.payload?.attackKey && (marks.length || e.payload.economy)) lastKind.set(String(e.payload.attackKey), marks[marks.length - 1]?.kind ?? null);
     for (const { actor, kind } of marks) {
       if (i <= since(actor)) continue;
       const row = out[actor] ?? (out[actor] = { action: false, bonus: false, reaction: false });

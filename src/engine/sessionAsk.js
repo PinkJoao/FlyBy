@@ -113,7 +113,8 @@ export function readAsk(raw) {
     case 'save': {
       const dc = int(raw.dc, 1, 40);
       if (!dc || !Object.hasOwn(ABILITY_NAME, raw.ability)) return null;
-      return { ...base, ability: raw.ability, dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(amount ? { amount, type } : {}) };
+      const marks = (Array.isArray(raw.marks) ? raw.marks : []).slice(0, 4).map((c) => conditionId(word(c, 40))).filter(Boolean);
+      return { ...base, ability: raw.ability, dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(amount ? { amount, type } : {}), ...(marks.length ? { marks } : {}) };
     }
     case 'check': {
       const skill = skillCode(raw.skill);
@@ -156,8 +157,9 @@ export function askEvents({ ask, state, catalog, evasion = false, total = null, 
     case 'check': return [];
     default: {
       const saved = passed(ask, total);
-      if (!amount || (saved && ask.onSave === 'none')) return [];
-      return [mark(hurtEvent({ state, catalog, amount, type, save: saved ? 'saved' : 'failed', evasion: evasion && ask.ability === 'dex' && ask.onSave === 'half', label, now }))];
+      const marks = saved ? [] : (ask.marks ?? []).map((id) => mark(conditionEvent({ state, id, level: 1, now })));
+      if (!amount || (saved && ask.onSave === 'none')) return marks;
+      return [mark(hurtEvent({ state, catalog, amount, type, save: saved ? 'saved' : 'failed', evasion: evasion && ask.ability === 'dex' && ask.onSave === 'half', label, now })), ...marks];
     }
   }
 }
@@ -169,6 +171,8 @@ export function askDone(ask, events, total = null) {
   const parts = [];
   if (ask.what === 'save') parts.push(`${total} against DC ${ask.dc}: ${passed(ask, total) ? 'saved' : 'failed'}`);
   if (hurt) parts.push(`${hurt.taken} damage taken${hurt.trait ? ` (${TRAIT[hurt.trait] ?? hurt.trait})` : ''}`);
+  const marks = events.filter((e) => e.kind === 'condition').length ? (ask.marks ?? []).map(conditionName) : [];
+  if (marks.length) parts.push(marks.join(', '));
   if (heal) parts.push(`${heal.from} to ${heal.to} HP`);
   return parts.join('. ');
 }

@@ -16,6 +16,7 @@
 //
 // FUNÇÕES
 //   StartCombatPanel(props), PlayerPanel(props), ApplyPanel(props), CombatSummaryPanel(props): os painéis.
+//   AimPanel({ note, aim }): em quem pega uma ação que só pede salvaguarda (DDL-0452).
 //   SummaryRow(props): uma linha do resumo, o nome e o valor.
 //
 // DECISÕES E ARMADILHAS
@@ -35,6 +36,7 @@ import { useDialogClose } from '../common/dialogContext';
 import AmountStepper from '../play/AmountStepper';
 import EconomyButtons from './EconomyButtons';
 import DamageTypePicker from '../play/DamageTypePicker';
+import AimField from '../play/AimField';
 import TargetChips from '../play/TargetChips';
 import useSessionStore from '../../store/sessionStore';
 import Toggle from '../common/Toggle';
@@ -170,6 +172,25 @@ export function ApplyPanel({ amount, types, targets, dcSave = null }) {
         <Button type="submit" variant="danger" disabled={!chosen.length || n <= 0}>Apply</Button>
       </PanelFoot>
     </form>
+  );
+}
+
+/**
+ * Em quem uma ação pega (uma salvaguarda sem dano).
+ * @param {{ note: string, aim: object }} props
+ */
+export function AimPanel({ note, aim }) {
+  const close = useDialogClose();
+  const [at, setAt] = useState(aim.picked);
+  return (
+    <div className={panel.form}>
+      <p className={panel.note}>{note}</p>
+      <AimField aim={aim} value={at} onChange={setAt} />
+      <PanelFoot>
+        <Button onClick={() => close([])}>No target</Button>
+        <Button variant="primary" disabled={!at.length} onClick={() => close(at)}>Next</Button>
+      </PanelFoot>
+    </div>
   );
 }
 

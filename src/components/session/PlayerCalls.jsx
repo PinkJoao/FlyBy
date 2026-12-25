@@ -3,12 +3,12 @@
 // =============================================================================
 // O QUE FAZ
 //   Os cartões do jogador, em fila (CardStage), sobre qualquer página: a iniciativa que o mestre pede; o ataque dele que acertou, com
-//   "Roll damage", ou errou; o dano, a cura e as condições já feitos na ficha, com a barra de PV e Undo; a salvaguarda e o teste a
+//   "Roll damage", ou errou; o ataque de um monstro nele, com "Use a reaction"; o dano, a cura e as condições já feitos na ficha, com a barra de PV e Undo; a salvaguarda e o teste a
 //   rolar; e a imagem que o mestre mostra. Os botões abrem a ficha em jogo, e ela faz.
 //
 // FUNÇÕES
 //   PlayerCalls(): os cartões, ou nada.
-//   hitCard(hit, look, roll): o resultado de um ataque. askCard(item, opts): o de um pedido; `open` leva à ficha, `here` diz se ela já está
+//   hitCard(hit, look, roll): o resultado de um ataque. struckCard(struck, look, react): o ataque de um monstro nele. askCard(item, opts): o de um pedido; `open` leva à ficha, `here` diz se ela já está
 //     aberta em jogo. doneCard(item, base, act): o do que já foi feito.
 //   lookOf(guest, me): o retrato de alguém da mesa pela chave da linha ou pelo nome.
 //   capital(text): com a primeira letra maiúscula.
@@ -26,7 +26,7 @@ import { ABILITY_NAME } from '../../engine/playChecks';
 import { askText } from '../../engine/sessionAsk';
 import useCharacterStore from '../../store/characterStore';
 import { showImageViewer } from '../../store/imageViewerStore';
-import useSessionStore, { dropHits, sawPicture, setAsk, setTodo } from '../../store/sessionStore';
+import useSessionStore, { dropHits, dropStrucks, sawPicture, setAsk, setTodo } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import CardStage from './CardStage';
 
@@ -56,6 +56,21 @@ function hitCard(hit, look, roll) {
     tone: miss ? 'bad' : 'good',
     lines: [total != null && `${total} to hit`],
     ...(miss ? { pass: drop } : { later: true, buttons: [{ label: 'Roll damage', primary: true, onClick: roll }], extra: { label: 'No damage this time', onClick: drop } }),
+  };
+}
+
+/** O ataque de um monstro no jogador. */
+function struckCard({ id, key, name, attack, total, ac, outcome }, look, react) {
+  const drop = () => dropStrucks((s) => s.id === id);
+  const miss = outcome === 'miss';
+  return {
+    id: `struck|${id}|${outcome}`,
+    title: `${name} ${miss ? 'misses' : 'hits'} you`,
+    faces: [look(key), look(null)].filter(Boolean),
+    word: miss ? 'Miss' : outcome === 'crit' ? 'Critical hit' : 'Hit',
+    tone: miss ? 'good' : 'bad',
+    lines: [`${attack ? `${attack}: ` : ''}${total}${ac != null ? ` against your AC ${ac}` : ' to hit'}`],
+    ...(miss ? { pass: drop } : { buttons: [{ label: 'Use a reaction', onClick: () => { drop(); react(); } }, { label: 'OK', primary: true, onClick: drop }] }),
   };
 }
 
@@ -120,7 +135,7 @@ export default function PlayerCalls() {
   const me = { name: 'You', side: 'ally', art: { src: portrait, icon: 'portrait' } };
   const see = lookOf(guest, me);
   const look = (id) => (id == null ? me : see(id));
-  const { hits = [], picture } = guest;
+  const { hits = [], strucks = [], picture } = guest;
   const asks = (guest.asks ?? []).filter((a) => a.ask && !a.back);
   const asked = (a) => askCard(a, { me, look: (name) => (name ? see(name) : null), open, here: pathname === sheet, askFirst });
   const cards = [
@@ -134,6 +149,7 @@ export default function PlayerCalls() {
     },
     ...asks.filter((a) => !a.done).map(asked),
     ...hits.map((h) => hitCard(h, look, () => { setTodo({ damage: { id: h.id, critical: h.outcome === 'crit' } }); open(); })),
+    ...strucks.map((s) => struckCard(s, look, () => { setTodo('reaction'); open(); })),
     ...asks.filter((a) => a.done).map(asked),
     picture?.seen === false && {
       id: `picture|${picture.id}`,

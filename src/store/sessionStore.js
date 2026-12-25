@@ -12,10 +12,11 @@
 //       mandaram e a cena ainda não tratou ({ id, from, msg }); `acts`, o que eles fizeram e o mestre ainda não
 //       aplicou ({ from, act, fight }, engine/sessionAct), que cai com o fim do combate; `checks`, o teste pedido a cada personagem
 //       pela janela aberta ({ ask, total }), só na memória.
-//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said, hits, picture, feed, faces } ou null: `table` é a mesa
+//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said, hits, strucks, picture, feed, faces } ou null: `table` é a mesa
 //       (engine/sessionTable); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
 //       vez já mandados, até a mesa responder; `said`, o último resultado que o mestre mandou; `hits`, os ataques já
-//       julgados que esperam o dano ou o aviso (engine/sessionAct, readHit), só na memória; `picture`, a
+//       julgados que esperam o dano ou o aviso (engine/sessionAct, readHit), só na memória; `strucks`, os
+//       ataques que os monstros fizeram nele (engine/strikes, readStruck); `picture`, a
 //       imagem que ele mostra ({ id, src, seen }), e `faces`, os retratos da mesa pelo `face` da linha, só na memória.
 //     Os dois têm `feed`, as últimas rolagens da mesa (engine/sessionFeed), só na memória.
 //   useSeats(): os jogadores ligados, por personagem.
@@ -24,11 +25,11 @@
 //     callInitiative(ids): pede a iniciativa a estes e só a eles; o total de quem já rolou fica. setCall(id, value): o de um só (null esquece).
 //     hearAct(from, act), hearUnact(from, id): o que um jogador fez ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
 //     askChecks(ids, { skill, mode }), hearCheck(from, msg), endChecks(ids): os testes que uma janela do mestre pede às fichas.
-//     ruleAct(item, ruled): o ataque acertou e espera o dano. sayResult(to, text, hit): o resultado, para o jogador; `hit`, o de um ataque.
+//     ruleAct(item, ruled): o ataque acertou e espera o dano. sayStruck(to, struck): o ataque de um monstro nele. sayResult(to, text, hit): o resultado, para o jogador; `hit`, o de um ataque.
 //   Jogador: joinSession(character, secret), joinByCode(character, code), askAgain(), leaveSession(), publishVitals(characterId, vitals).
 //     sayInitiative(characterId, total), endTurn(), sayAnswer(text): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
-//     sayAct(act), sayUnact(id): o que a ficha rolou, ou desfez. dropHits(gone): tira resultados de ataque já tratados. setAim(aim): os últimos alvos, por jeito ('harm' ou 'heal').
-//     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative', { concentration: dc } ou { damage: evento }), ou null.
+//     sayAct(act), sayUnact(id): o que a ficha rolou, ou desfez. dropHits(gone), dropStrucks(gone): tiram resultados de ataque já tratados. setAim(aim): os últimos alvos, por jeito ('harm' ou 'heal').
+//     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative', { concentration: dc }, 'reaction' ou { damage: evento }), ou null.
 //     setAsk(id, patch): um pedido do mestre à ficha (engine/sessionAsk): `go`, `back` e `done` dizem em que pé está; sem `patch`, some.
 //     sawPicture(): o jogador já viu a imagem.
 //   Do mestre também: showFaces(faces): os retratos da mesa. showPicture(src): uma imagem na tela de todos (session/picture).
@@ -262,6 +263,7 @@ export const keepAct = (item) => setActs((acts) => [...acts.filter((a) => a.act.
 export const ruleAct = (item, ruled) => setActs((acts) => acts.map((a) => (a.act.id === item.act.id ? { ...a, act: { ...a.act, ruled } } : a)));
 
 /** O resultado, para o jogador. */
+export const sayStruck = (to, struck) => host?.say(to, { t: 'struck', struck });
 export const sayResult = (to, text, hit = null) => text && host?.say(to, { t: 'result', text, ...(hit ? { hit } : {}) });
 
 /** Muda os pedidos de iniciativa e avisa quem mudou. */
@@ -326,7 +328,7 @@ function openGuest(character, { secret, pass, adventure = '', tray = null, seen 
     pass,
     tray,
     hello,
-    onTable: (next) => guest === g && setGuest({ table: next, ...(!next.fight && useSessionStore.getState().guest?.table?.fight ? { hits: [] } : {}), ...(next.call ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) }),
+    onTable: (next) => guest === g && setGuest({ table: next, ...(!next.fight && useSessionStore.getState().guest?.table?.fight ? { hits: [], strucks: [] } : {}), ...(next.call ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) }),
     onSay: (msg) => guest === g && hearAsk(msg),
     onTray: (box) => guest === g && keepGuest({ tray: box }),
     onFace: (key, src) => guest === g && useSessionStore.setState((s) => (s.guest ? { guest: { ...s.guest, faces: { ...s.guest.faces, [key]: src } } } : s)),
@@ -353,7 +355,7 @@ function openGuest(character, { secret, pass, adventure = '', tray = null, seen 
   guest = g;
   smallFace(character.meta?.portrait).then((src) => guest === g && src && g.setFace(src));
   guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, saw, welcomed: !!pass };
-  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, asks, feed: [], faces: {}, hits: [], ...g.view() } });
+  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, asks, feed: [], faces: {}, hits: [], strucks: [], ...g.view() } });
   return g;
 }
 
@@ -434,6 +436,12 @@ export function dropHits(gone) {
   if (hits.some(gone)) setGuest({ hits: hits.filter((h) => !gone(h)) });
 }
 
+/** Tira os avisos de ataque que `gone` aponta: vistos, ou o dano deles já chegou. */
+export function dropStrucks(gone) {
+  const strucks = useSessionStore.getState().guest?.strucks ?? [];
+  if (strucks.some(gone)) setGuest({ strucks: strucks.filter((s) => !gone(s)) });
+}
+
 /** Os últimos alvos escolhidos, por jeito ('harm' ou 'heal'). */
 export const setAim = (aim) => useSessionStore.setState((s) => (s.guest ? { guest: { ...s.guest, aim: { ...s.guest.aim, ...aim } } } : s));
 
@@ -442,6 +450,8 @@ export const sayAnswer = (text, more = {}) => guest?.say({ t: 'answer', text, ..
 
 /** O que o mestre mandou: um pedido novo, ou tirar um. */
 function hearAsk(msg) {
+  if (msg.t === 'struck') setGuest({ strucks: [...(useSessionStore.getState().guest?.strucks ?? []).filter((s) => s.id !== msg.struck.id), msg.struck] });
+  if (msg.t === 'ask') dropStrucks((s) => s.name === msg.ask.from);
   if (msg.t === 'ask') setAsks((asks) => [...asks.filter((a) => a.id !== msg.ask.id), { id: msg.ask.id, ask: msg.ask }]);
   if (msg.t === 'roll') setGuest({ feed: addRoll(useSessionStore.getState().guest?.feed ?? [], msg.roll) });
   if (msg.t === 'result') setGuest(msg.hit ? { hits: [...(useSessionStore.getState().guest?.hits ?? []).filter((h) => h.id !== msg.hit.id), msg.hit] } : { said: { text: msg.text } });

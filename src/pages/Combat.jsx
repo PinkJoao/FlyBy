@@ -118,6 +118,7 @@ import { SendButtons } from '../components/session/SendPanels';
 import { showStatBlock } from '../components/adventures/sceneDialogs';
 import { paperMarks } from '../engine/paper';
 import useSessionStore, { useSeats } from '../store/sessionStore';
+import { useHoldUpdate } from '../hooks/usePlaced';
 import useWaiting from '../hooks/useWaiting';
 
 /** A chave de um lugar da vez ("unidade|membro"; null sem lugar). */
@@ -223,6 +224,7 @@ export default function Combat() {
   const phone = useMediaQuery(PHONE_QUERY);
   const state = doc.state;
   const combatOn = !!state?.combat.on;
+  useHoldUpdate(combatOn);
   const wait = useWaiting(!loaded || scene === undefined || !state || cast.loading);
   const ready = combatOn && !cast.loading;
 

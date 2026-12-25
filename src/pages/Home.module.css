@@ -1,50 +1,41 @@
 /* =============================================================================
- * Home.module.css: a página inicial (roster)
+ * Home.module.css: a página inicial
  * =============================================================================
  * CLASSES
- *   .pageWide: a página alargada no desktop quando a lista está em grade (DDL-0308).
- *   .viewToggle, .viewOpt, .srOnly: o alternador Lista | Grade | Carrossel, só com ícones.
- *   .sideToggle: o alternador Characters | Adventures no lugar do título (DDL-0358).
- *   .side: o lado aberto (personagens ou aventuras), que entra deslizando do lado dele na troca (DDL-0413).
- *   .subPlain: a linha de baixo de uma aventura, em frase (o .sub capitaliza os nomes de classe).
- *   .newCard, .newIcon, .newSub: o card de criar (NewCard): o primeiro em List, o último em Grid e Carousel.
- *   .grid, .carousel: os outros dois jeitos de ver; o card fica em pé, com o retrato
- *     grande em cima e Play e o menu embaixo.
- *   .page: preenche a área de conteúdo e NÃO rola.
- *   .topbar, .brand, .brandLogo: a marca à esquerda (logo e nome; a
- *     altura do logo define o tamanho, o SVG é quadrado) e o menu à direita.
- *   .main, .rosterTitle: o roster no espaço restante; título, controles e botão
- *     têm altura fixa.
- *   .controls: a busca (SearchField) e o botão de ordenar
- *     (SortButton), como nas abas de inventário e magias; o botão tem a altura
- *     da busca.
- *   .listScroll: a ÚNICA área que rola, com padding lateral para a barra não colar
- *     nos cards.
- *   .list, .card*, .avatar, .avatarImg, .info, .name, .sub: os cards; o retrato
- *     cabe em qualquer proporção, sem distorcer nem cortar.
- *   .cardActions: os atalhos do card (Build, Play e o menu), Button icon `sm` (DDL-0309).
- *   .muted: a busca sem resultado. .emptyText: a frase acima dos cards de começar, na lista vazia (NewCard, DDL-0474).
- *   .attribution: a atribuição discreta (fonte de dados e licença SRD).
+ *   .page: preenche a área de conteúdo e NÃO rola; a mesma largura nos três jeitos de ver.
+ *   .topbar, .brand, .brandLogo, .brandName, .rosterTitle, .menu: a linha do topo; o nome do app some no celular.
+ *   .main, .side: o lado aberto (personagens ou campanhas), que entra deslizando do lado dele na troca (DDL-0413).
+ *   .attribution: a fonte de dados e a licença, no fim do que rola.
  *   .installHint, .installHintText, .installHintActions: o aviso do Samsung Internet sob o topo (DDL-0095).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Três colunas no topo, com as pontas iguais: o alternador fica no centro da página seja qual for o tamanho do logo.
+ *   - Os cartões estão em components/home/Roster.module.css.
  * -------------------------------------------------------------------------- */
 
 .page {
   height: 100%;
-  max-width: 760px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 20px 24px;
+  padding: 14px 24px 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
+@media (max-width: 760px) {
+  .page {
+    padding: 10px 16px 0;
+  }
+}
 
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
   flex: none;
+  min-height: 46px;
 }
 
 .brand {
@@ -56,167 +47,42 @@
   letter-spacing: -0.02em;
   color: var(--text-h);
 }
-
 .brandLogo {
-  height: 28px;
+  height: 32px;
   width: auto;
   display: block;
 }
-
-.main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-height: 0;
-  padding: 20px 0 0;
-}
-
-.side {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-height: 0;
+@media (max-width: 560px) {
+  .brandName {
+    display: none;
+  }
 }
 
 .rosterTitle {
   margin: 0;
-  text-align: center;
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: 0.02em;
   color: var(--text-h);
 }
 
-.controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: none;
+.menu {
+  justify-self: end;
 }
 
-.listScroll {
+.main,
+.side {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
-  margin: 0 -4px;
-  padding: 0 var(--space-1);
 }
-
-.muted {
-  color: var(--text-dim);
-  text-align: center;
-}
-
-.emptyText {
-  margin: 0 0 var(--space-4);
-  text-align: center;
-  color: var(--text-dim);
-}
-
-.list {
-  position: relative;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.card {
-  composes: press from '../components/common/Press.module.css';
-  composes: card from '../components/common/Card.module.css';
-  display: flex;
-  align-items: stretch;
-  overflow: hidden;
-  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
-}
-.card:hover {
-  border-color: var(--accent-border);
-}
-
-.cardMain {
-  appearance: none;
-  border: none;
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  flex: 1;
-  text-align: left;
-  min-width: 0;
-}
-
-.avatar {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-field);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 26px;
-  color: var(--accent);
-  background: var(--accent-bg);
-}
-
-.avatarImg {
-  flex: none;
-  max-width: 64px;
-  max-height: 44px;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  border-radius: var(--radius-control);
-  display: block;
-}
-
-.info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.name {
-  font-weight: 600;
-  color: var(--text-h);
-  font-size: var(--fs-lead);
-  line-height: 1.25;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-
-.sub {
-  font-size: var(--fs-meta);
-  color: var(--text-dim);
-  text-transform: capitalize;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cardActions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 var(--space-2);
+.main {
+  padding-top: var(--space-2);
 }
 
 .attribution {
   flex: none;
-  margin-top: var(--space-3);
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+  padding: 10px 0 14px;
   text-align: center;
   font-size: var(--fs-label);
   line-height: 1.45;
@@ -252,140 +118,3 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-
-.pageWide {
-  max-width: 760px;
-}
-@media (min-width: 1024px) {
-  .pageWide {
-    max-width: 1240px;
-  }
-}
-
-.viewToggle {
-  flex: none;
-}
-.viewOpt {
-  display: grid;
-  place-items: center;
-  font-size: 16px;
-  line-height: 0;
-}
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.newCard {
-  border-style: dashed;
-  border-color: var(--accent-border);
-  background: color-mix(in srgb, var(--accent) 6%, var(--bg-soft));
-}
-.newIcon {
-  font-size: 20px;
-}
-.newSub {
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
-}
-@media (max-width: 560px) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-}
-
-.carousel {
-  flex-direction: row;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  gap: 14px;
-  padding: 2px 2px 10px;
-  scrollbar-width: none;
-}
-.carousel::-webkit-scrollbar {
-  display: none;
-}
-.carousel > li {
-  flex: 0 0 min(78%, 300px);
-  scroll-snap-align: center;
-}
-
-.grid .card,
-.carousel .card {
-  flex-direction: column;
-}
-.grid .cardMain,
-.carousel .cardMain {
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 14px 12px 10px;
-  gap: 10px;
-}
-.grid .avatar,
-.grid .avatarImg,
-.carousel .avatar,
-.carousel .avatarImg {
-  width: 100%;
-  max-width: none;
-  height: 120px;
-  max-height: none;
-  border-radius: var(--radius-field);
-  object-fit: cover;
-}
-.carousel .avatar,
-.carousel .avatarImg {
-  height: 220px;
-}
-.grid .avatar,
-.carousel .avatar {
-  font-size: 44px;
-}
-.grid .info,
-.carousel .info {
-  align-items: center;
-  width: 100%;
-}
-.grid .name,
-.carousel .name {
-  max-width: 100%;
-}
-.grid .sub,
-.carousel .sub {
-  max-width: 100%;
-  white-space: normal;
-  text-wrap: balance;
-}
-.grid .cardActions,
-.carousel .cardActions {
-  justify-content: space-between;
-  padding: 8px 10px 10px;
-  border-top: 1px solid var(--border);
-}
-.grid .newCard .cardMain,
-.carousel .newCard .cardMain {
-  flex: 1;
-  justify-content: center;
-}
-
-.sideToggle {
-  flex: none;
-  align-self: center;
-}
-
-.subPlain {
-  text-transform: none;
-}
-

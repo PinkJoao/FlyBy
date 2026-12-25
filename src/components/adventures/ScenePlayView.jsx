@@ -63,6 +63,7 @@ import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './ScenePlay.module.css';
 import page from '../../pages/Adventure.module.css';
 import PageLoading from '../common/PageLoading';
+import { useHoldUpdate } from '../../hooks/usePlaced';
 import useWaiting from '../../hooks/useWaiting';
 
 /**
@@ -77,6 +78,7 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
   const [picker, setPicker] = useState(null);
   const [history, setHistory] = useState(false);
   const { state } = play;
+  useHoldUpdate(!!state?.combat.on);
   const wait = useWaiting(!state);
   const carry = useNpcCarry({ scene, groups: cast.groups });
   const ready = !!state && !cast.loading;

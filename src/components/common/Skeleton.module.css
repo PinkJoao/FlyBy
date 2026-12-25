@@ -170,7 +170,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
   gap: 14px;
 }
 
@@ -185,15 +185,16 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 74px;
-  padding: 0 var(--space-4);
+  height: 78px;
+  padding: 0;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
 .card .face {
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 74px;
+  height: 100%;
 }
 
 .cardTall {
@@ -205,7 +206,7 @@
 }
 
 .cardTall .face {
-  height: 120px;
+  height: 190px;
 }
 
 .cardTall .lines {

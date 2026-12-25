@@ -17,10 +17,14 @@
 //     jogo (turno, rolagem, PV)? nunca no menu, já tem o lugar dela na tela.
 //   - O que apaga é o último, depois de uma linha: na cena, "Delete scene" era o item mais perto do dedo.
 //   - As ações de cada coisa moram num lugar só (characterActions, dmActions), lidas também pelo ⋯ dos cards.
+//   - Com uma versão nova esperando, o botão ganha um ponto e o menu o "Update now": é o caminho de quem está em combate, numa
+//     sessão, ou tocou em "Later" (DDL-0479).
 //   - Session vai direto a ler o código quando não há nada a mostrar: nem sessão, nem campanha guardada, nem o lado do mestre.
 // -----------------------------------------------------------------------------
 
+import { useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { applyUpdate, getUpdateState, subscribeUpdate } from '../../appUpdate';
 import { openGlossary } from '../../store/glossaryStore';
 import useCampaignKeys from '../../store/campaignKeys';
 import useSessionStore, { useInSession } from '../../store/sessionStore';
@@ -52,6 +56,7 @@ function Shortcut({ icon, label, live = false, onClick }) {
 export default function AppMenu({ subject = '', items = [], tour = false }) {
   const navigate = useNavigate();
   const live = useInSession();
+  const { ready: fresh } = useSyncExternalStore(subscribeUpdate, getUpdateState);
   const guest = useSessionStore((s) => !!s.guest);
   const known = useCampaignKeys((s) => Object.keys(s.cards).length > 0);
   const dm = useSettingsStore((s) => s.experimental);
@@ -75,11 +80,17 @@ export default function AppMenu({ subject = '', items = [], tour = false }) {
             <Shortcut icon="settings" label="Settings" onClick={go(close, () => menu({ title: 'Settings', maxWidth: 720, content: <SettingsPanel /> }))} />
             <Shortcut icon="help" label="Help" onClick={go(close, () => menu({ title: 'Help', content: <HelpMenu /> }))} />
           </div>
+          {fresh && (
+            <button type="button" role="menuitem" className={styles.fresh} data-press onClick={go(close, () => applyUpdate())}>
+              <strong>Update now</strong>
+              <span>A new version of FlyBy is here</span>
+            </button>
+          )}
           {items.length > 0 && subject && <div className={styles.subject} role="presentation">{subject}</div>}
         </>
       )}
     >
-      <span aria-hidden="true"><Icon name="menu" /></span>
+      <span aria-hidden="true" className={fresh ? styles.dotted : undefined}><Icon name="menu" /></span>
     </MenuButton>
   );
 }

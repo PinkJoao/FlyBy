@@ -1,0 +1,113 @@
+/* =============================================================================
+ * RowCard.module.css: a linha que abre alguma coisa nas telas do mestre e no Join
+ * =============================================================================
+ * CLASSES
+ *   .list: a lista. .card, .cardMain: a linha e o toque que a abre.
+ *   .avatar, .avatarImg: o ícone ou o retrato, que cabe em qualquer proporção sem distorcer.
+ *   .info, .name, .sub, .subPlain: os textos; .subPlain é a linha de baixo em frase (o .sub capitaliza os nomes de classe).
+ *   .cardActions: os atalhos da linha.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Eram os cartões da tela inicial, que as abas do mestre (e o Join) pegavam emprestados; a tela inicial ganhou os dela no DDL-0480.
+ * -------------------------------------------------------------------------- */
+
+.list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card {
+  composes: press from '../common/Press.module.css';
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
+}
+.card:hover {
+  border-color: var(--accent-border);
+}
+
+.cardMain {
+  appearance: none;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+}
+
+.avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-field);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 26px;
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.avatarImg {
+  flex: none;
+  max-width: 64px;
+  max-height: 44px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-control);
+  display: block;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  color: var(--text-h);
+  font-size: var(--fs-lead);
+  line-height: 1.25;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+  text-transform: capitalize;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-2);
+}
+
+.subPlain {
+  text-transform: none;
+}

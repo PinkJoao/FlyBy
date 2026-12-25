@@ -13,7 +13,7 @@
 //
 // DECISÕES E ARMADILHAS
 //   - OWN são as peças com tempo próprio, de propósito: os dados 3D, o tutorial e os laços de espera (Skeleton, Spinner, o
-//     brilho dos retratos, a tela de atualização). Peça nova entra aqui só com motivo.
+//     brilho dos retratos, a tela de atualização, o fogo do acampamento). Peça nova entra aqui só com motivo.
 //   - A regra de "reduzir movimento" (1ms !important) não é um tempo da escala e fica de fora.
 //   - `ease`, `ease-in` e `ease-out` são permitidos: a curva de um esmaecer. O que se move usa --ease.
 // -----------------------------------------------------------------------------
@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest';
 import { DUR, EASE } from './motion';
 
 const ROOT = import.meta.dirname;
-const OWN = [/^dice3d\//, /TutorialOverlay\.module\.css$/, /Skeleton\.module\.css$/, /Spinner\.module\.css$/, /UpdateOverlay\.module\.css$/];
+const OWN = [/^dice3d\//, /TutorialOverlay\.module\.css$/, /Skeleton\.module\.css$/, /Spinner\.module\.css$/, /UpdateOverlay\.module\.css$/, /CampScene\.module\.css$/];
 const OWN_LOOP = /portrait-shimmer/;
 
 /** Os arquivos de uma pasta com uma das terminações. */

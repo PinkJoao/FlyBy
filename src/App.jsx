@@ -91,7 +91,7 @@ export default function App() {
   return (
     <DataProvider value={{ db, stale, forceCacheUpdate, source, missing, changeSource }}>
       <div className={styles.app}>
-        <main className={styles.main}>
+        <main className={styles.main} data-keep-scroll="page">
           <Pages />
         </main>
       </div>

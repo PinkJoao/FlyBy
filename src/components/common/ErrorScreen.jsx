@@ -11,25 +11,24 @@
 // -----------------------------------------------------------------------------
 
 import Button from './Button';
+import WaitFace from './WaitFace';
 import styles from './UpdatingScreen.module.css';
 import { describeSource } from '../../data/dataSource';
 
 export default function ErrorScreen({ onRetry, source, onUseSrd }) {
   const fromUrl = source?.kind === 'url';
   return (
-    <div className={styles.wrap}>
-      <div className={styles.card}>
-        <h1 className={styles.title}>No data yet</h1>
-        <p className={styles.subtitle}>
-          {fromUrl
-            ? `Couldn't download the game data from ${describeSource(source)}, and there's no saved copy from this source yet. Check your connection or the address, or explore with the built-in SRD 5.2 content.`
-            : "The built-in game data did not load. Check your connection and try again."}
-        </p>
-        <div className={styles.actions}>
-          {fromUrl && onUseSrd ? <Button onPage onClick={onUseSrd}>Use the built-in SRD 5.2</Button> : null}
-          <Button variant="primary" onPage onClick={onRetry}>Try again</Button>
-        </div>
+    <WaitFace>
+      <h1 className={styles.title}>No data yet</h1>
+      <p className={styles.subtitle}>
+        {fromUrl
+          ? `Couldn't download the game data from ${describeSource(source)}, and there's no saved copy from this source yet. Check your connection or the address, or explore with the built-in SRD 5.2 content.`
+          : "The built-in game data did not load. Check your connection and try again."}
+      </p>
+      <div className={styles.actions}>
+        {fromUrl && onUseSrd ? <Button onPage onClick={onUseSrd}>Use the built-in SRD 5.2</Button> : null}
+        <Button variant="primary" onPage onClick={onRetry}>Try again</Button>
       </div>
-    </div>
+    </WaitFace>
   );
 }

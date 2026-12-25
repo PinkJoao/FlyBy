@@ -14,7 +14,7 @@
 //   - Renomear, exportar e apagar são os campaignItems (dmActions), os mesmos do ⋯ da lista.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { campaignItems } from '../components/adventures/dmActions';
 import { AdventuresTab, NpcsTab, PartyTab } from '../components/adventures/CampaignTabs';
@@ -32,6 +32,7 @@ import useAdventureImport from '../hooks/useAdventureImport';
 import useLazySave from '../hooks/useLazySave';
 import useMediaQuery from '../hooks/useMediaQuery';
 import useTabSwipe from '../hooks/useTabSwipe';
+import usePlaced from '../hooks/usePlaced';
 import useWaiting from '../hooks/useWaiting';
 import { partyLevels } from '../schema/adventure';
 import useAdventureStore from '../store/adventureStore';
@@ -54,7 +55,7 @@ export default function Campaign() {
   const loaded = useAdventureStore((s) => s.loaded);
   const stored = useAdventureStore((s) => s.campaigns.find((c) => c.id === id) ?? null);
   const { value: campaign, update, saveNow, forget } = useLazySave(id, stored, REPO);
-  const [tab, setTab] = useState('Adventures');
+  const [tab, setTab] = usePlaced('campaign', 'Adventures');
   const { ref: tabsRef, open: openTab, slide } = useTabSwipe(TABS, tab, setTab);
   const { inputRef, onFileChange, pickFile } = useAdventureImport(id);
   const wait = useWaiting(!loaded);

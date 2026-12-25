@@ -94,7 +94,7 @@ A source does not need every file: anything missing is left out (the **Game data
 
 ## Getting started
 
-Open **[flyby-hub.web.app](https://flyby-hub.web.app)**. The first time, choose **Explore with SRD 5.2** (built in, ready right away) or **Use my own game data**. Then tap **New Character**. Your characters are saved on this device as you go.
+Open **[flyby-hub.web.app](https://flyby-hub.web.app)**. The first time, choose **Built-in rules** (SRD 5.2, ready right away) or **My own game data**. Then tap **New Character**. Your characters are saved on this device as you go.
 
 To install it like an app (its own icon and window, and it works offline): on **iPhone and iPad**, Safari's **Share > Add to Home Screen**; on **Android**, Chrome's **⋮ > Install app**; on a **computer**, the install icon at the end of Chrome's or Edge's address bar. Updates arrive on their own.
 

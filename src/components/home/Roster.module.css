@@ -1,0 +1,569 @@
+/* =============================================================================
+ * Roster.module.css: a lista e os cartões da tela inicial
+ * =============================================================================
+ * CLASSES
+ *   .scroll: a única área que rola, com tudo dentro. .tools, .search: a busca e o View. .none, .emptyText: a busca sem resultado, a lista vazia.
+ *   .list com .rows, .grid ou .carousel: os três jeitos de ver. .camp: o acampamento no fim.
+ *   .card: o item, com o matiz da classe em --hue; .face: a carta (a que se inclina); .shine: o reflexo.
+ *   .open, .art, .blank, .emblem, .about, .name, .sub, .meta, .die: o toque que abre, a arte, a arte de quem não tem retrato, o emblema ao fundo,
+ *     os textos e o nível num dado (Grid).
+ *   .hurt, .hp: os PV de quem não está inteiro. .side, .square: Build e o ⋯.
+ *   .stage, .pair, .position, .place: o Carousel: a luz sob a carta, os dois botões, "2 of 8".
+ *   .book, .openBook, .cover, .faces, .live: o cartão da campanha.
+ *   .newCard, .start, .startIcon: o cartão de começar. .srOnly: só para o leitor de tela.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A cor da classe é sempre misturada ao fundo do tema: o texto por cima mantém o contraste dos três.
+ *   - Sobre a arte, o texto é branco num degradê escuro, nos três temas.
+ *   - Cabeças inteiras: a arte se corta de baixo para cima (object-position no topo).
+ *   - Quem gira é a .face, dentro do item: o item se mexe pela lista (useListMotion), e as duas coisas no mesmo elemento brigariam.
+ * -------------------------------------------------------------------------- */
+
+.scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 0 var(--space-1);
+  overflow: hidden auto;
+  container-type: inline-size;
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-3);
+}
+.search {
+  flex: 1;
+  min-width: 0;
+}
+
+.none,
+.emptyText {
+  margin: var(--space-2) 0 var(--space-4);
+  text-align: center;
+  color: var(--text-dim);
+}
+.emptyText {
+  text-wrap: balance;
+}
+
+.list {
+  position: relative;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 10px;
+}
+
+.camp {
+  margin-top: auto;
+}
+
+.card {
+  composes: press from '../common/Press.module.css';
+  --tint: hsl(var(--hue, 270) 62% 52%);
+  position: relative;
+  min-width: 0;
+}
+
+.face {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 78px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tint) 26%, var(--border));
+  border-radius: var(--radius-card);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tint) 17%, var(--bg-soft)), var(--bg-soft) 72%);
+  transition: border-color var(--dur-tap) ease, transform var(--dur-big) var(--ease), box-shadow var(--dur-slide) var(--ease);
+}
+.card:hover .face {
+  border-color: color-mix(in srgb, var(--tint) 62%, var(--border));
+}
+
+.emblem {
+  position: absolute;
+  top: 50%;
+  right: 74px;
+  width: 92px;
+  height: 92px;
+  color: var(--tint);
+  opacity: 0.1;
+  transform: translateY(-50%) rotate(-8deg);
+  pointer-events: none;
+}
+
+.open {
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  gap: 14px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.open:focus-visible,
+.openBook:focus-visible,
+.start:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+  border-radius: var(--radius-card);
+}
+
+.art {
+  display: block;
+  flex: none;
+  width: 74px;
+  height: auto;
+  min-height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.rows .open .art {
+  contain: size;
+}
+
+.blank {
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  color: color-mix(in srgb, var(--tint) 78%, var(--text-h));
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--tint) 42%, var(--bg)), color-mix(in srgb, var(--tint) 14%, var(--bg)));
+}
+
+.about {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--fs-lead);
+  font-weight: 650;
+  line-height: 1.22;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.sub,
+.meta {
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+  color: var(--text);
+}
+.meta {
+  color: var(--text-muted);
+}
+
+.hurt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  color: var(--text);
+}
+.hurt strong {
+  color: var(--text-h);
+}
+.hurt[data-shape='Down'] strong,
+.hurt[data-shape='Bloodied'] strong {
+  color: var(--danger-text);
+}
+.hp {
+  flex: 0 1 56px;
+  min-width: 24px;
+}
+
+.side {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 6px;
+}
+.square.square {
+  background: var(--bg);
+}
+
+.shine {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle 190px at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 80%);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-slide) var(--ease);
+}
+.face[data-tilting] {
+  box-shadow: 0 14px 26px -14px color-mix(in srgb, var(--tint) 70%, #000);
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition-duration: var(--dur-tap);
+}
+.face[data-tilting] .shine {
+  opacity: 1;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 14px;
+}
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+.grid .card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.grid .face {
+  flex: 1;
+  height: auto;
+  aspect-ratio: 3 / 4;
+}
+.grid .open .art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.grid .blank {
+  padding-bottom: 22%;
+  box-sizing: border-box;
+  font-size: 76px;
+}
+.grid .emblem,
+.carousel .emblem {
+  display: none;
+}
+.grid .open .about {
+  z-index: 1;
+  align-self: flex-end;
+  justify-content: flex-end;
+  padding: 46px 12px 12px;
+  background: linear-gradient(transparent, rgba(10, 8, 16, 0.62) 44%, rgba(10, 8, 16, 0.88));
+}
+.grid .open .name {
+  color: #fff;
+}
+.grid .open .sub,
+.grid .open .meta,
+.grid .open .hurt {
+  color: rgba(255, 255, 255, 0.86);
+}
+.grid .open .hurt strong {
+  color: #ffc2c2;
+}
+.grid .hurt {
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  margin-top: 3px;
+}
+.grid .hp {
+  flex: 1 0 100%;
+}
+.grid .side,
+.carousel .side,
+.book .side {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 0;
+}
+.grid .side {
+  flex-direction: column;
+}
+.grid .square.square,
+.carousel .square.square,
+.book .square.square {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(16, 13, 24, 0.62);
+  color: #fff;
+}
+
+.die {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 42px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(160deg, hsl(var(--hue) 58% 46%), hsl(var(--hue) 62% 26%));
+  font-size: var(--fs-field);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  pointer-events: none;
+}
+
+.carousel {
+  --slide: min(72cqw, 330px);
+  display: flex;
+  gap: 12px;
+  padding: 6px calc((100cqw - var(--slide)) / 2) 4px;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+.carousel > li {
+  display: flex;
+  flex: 0 0 var(--slide);
+  flex-direction: column;
+  scroll-snap-align: center;
+  opacity: 0.42;
+  scale: 0.93;
+  transition: opacity var(--dur-slide) var(--ease), scale var(--dur-slide) var(--ease);
+}
+.carousel > li[data-active] {
+  opacity: 1;
+  scale: 1;
+}
+.carousel .face {
+  flex: none;
+  height: clamp(220px, 100dvh - 430px, 520px);
+}
+.carousel .open .art {
+  width: 100%;
+  height: 100%;
+}
+.carousel .open .blank {
+  font-size: 130px;
+}
+.stage {
+  height: 26px;
+  margin: -6px -8% 0;
+  background: radial-gradient(50% 50% at 50% 40%, color-mix(in srgb, var(--tint) 75%, transparent), transparent);
+  opacity: 0;
+  transition: opacity var(--dur-big) var(--ease);
+}
+[data-active] > .stage {
+  opacity: 0.85;
+}
+.carousel .card > .about {
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 0 12px;
+  text-align: center;
+}
+.carousel .card > .about .name {
+  font-size: 21px;
+}
+.carousel .hp {
+  flex-basis: 90px;
+}
+.carousel .hurt {
+  width: 100%;
+  justify-content: center;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: var(--space-2);
+}
+
+.position {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-bottom: auto;
+  padding: var(--space-3) 0 0;
+}
+.place {
+  min-width: 72px;
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.book {
+  --hue: 270;
+}
+.book .face {
+  flex-direction: column;
+}
+.openBook {
+  appearance: none;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cover {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-height: clamp(124px, 13cqw, 160px);
+}
+.cover .art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-position: 50% 30%;
+}
+.cover .name {
+  position: relative;
+  flex: 1;
+  padding: 34px 14px 10px;
+  background: linear-gradient(transparent, rgba(10, 8, 16, 0.78));
+  font-size: var(--fs-title);
+  color: #fff;
+}
+.live {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(12, 38, 20, 0.86);
+  font-size: var(--fs-small);
+  font-weight: 650;
+  color: #a9f0bb;
+}
+.live::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #58d67a;
+}
+.openBook .about {
+  flex: none;
+  gap: 6px;
+  padding: 10px 14px 12px;
+}
+.faces {
+  display: flex;
+  align-items: center;
+}
+.faces > * + * {
+  margin-left: -7px;
+}
+.faces .meta {
+  margin-left: 6px;
+}
+.grid .book .face {
+  aspect-ratio: auto;
+  min-height: 236px;
+}
+@media (min-width: 561px) {
+  .grid:has(.book) {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
+.newCard .start {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  min-height: 78px;
+  box-sizing: border-box;
+  padding: 0 14px 0 0;
+  border: 1px dashed var(--accent-border);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-soft));
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.newCard .start:hover {
+  border-color: var(--accent);
+}
+.startIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 74px;
+  font-size: 24px;
+  color: var(--accent);
+}
+.grid .start,
+.carousel .start {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: var(--space-4) var(--space-3);
+  text-align: center;
+}
+.grid .start .about,
+.carousel .start .about {
+  flex: none;
+  align-items: center;
+}
+.grid .startIcon,
+.carousel .startIcon {
+  font-size: 34px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face[data-tilting] {
+    transform: none;
+  }
+}

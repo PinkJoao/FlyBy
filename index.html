@@ -33,13 +33,13 @@
       /* A tela de abertura (src/bootScreen.js, DDL-0428). As cores são o --bg e o --text de cada tema (src/index.css), porque o CSS do app
          ainda não chegou; bootScreen.test.js confere que são iguais. */
       html { background: #fff; }
-      #boot { --boot-text: #6b6375; position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 18px; background: #fff; color: var(--boot-text); font: 14px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif; transition: opacity 240ms ease-out, visibility 0s; }
+      #boot { --boot-text: #6b6375; position: fixed; inset: 0; z-index: 9999; background: #fff; color: var(--boot-text); font: 14px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif; transition: opacity 240ms ease-out, visibility 0s; }
       html[data-theme='dark'], html[data-theme='dark'] #boot { background: #16171d; }
       html[data-theme='dark'] #boot { --boot-text: #9ca3af; }
       html[data-theme='paper'], html[data-theme='paper'] #boot { background: #f3e8d0; }
       html[data-theme='paper'] #boot { --boot-text: #5b4636; }
-      #boot svg { width: 84px; height: 84px; }
-      #boot p { margin: 0; opacity: 0; }
+      #boot svg { position: absolute; top: 44%; left: 50%; width: 84px; height: 84px; margin: -42px; }
+      #boot p { position: absolute; top: calc(44% + 60px); left: 0; right: 0; margin: 0; text-align: center; opacity: 0; }
       #boot:not(.gone) p { animation: boot-late 240ms 2.5s ease-out forwards; }
       #boot.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 240ms ease-out, visibility 0s 240ms; }
       @keyframes boot-late { to { opacity: 1; } }

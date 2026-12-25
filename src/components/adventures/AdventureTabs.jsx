@@ -48,7 +48,7 @@ import { listScenes, orderScenes, playedScenes, saveScene } from '../../data/adv
 import { blankNpcBlock, createScene } from '../../schema/adventure';
 import { isOwn, sourceLabel } from '../../schema/ownCreature';
 import { isEmptyPatch } from '../../engine/creaturePatch';
-import roster from '../../pages/Home.module.css';
+import roster from './RowCard.module.css';
 import styles from './AdventureTabs.module.css';
 
 /** A lista com uma linha noutro lugar. */

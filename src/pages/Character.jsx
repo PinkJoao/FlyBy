@@ -107,6 +107,7 @@ import { PlayInner } from './Play';
 import sheetPage from './Builder.module.css';
 import styles from './Character.module.css';
 import PageLoading from '../components/common/PageLoading';
+import usePlaced from '../hooks/usePlaced';
 import useWaiting from '../hooks/useWaiting';
 
 const MOVE = { duration: DUR.slide, easing: EASE };
@@ -268,7 +269,7 @@ export default function Character() {
   const save = useCharacterStore((s) => s.save);
   const wantsPlay = pathname.startsWith('/play/');
   const mode = wantsPlay ? 'play' : 'sheet';
-  const [sheetTab, setSheetTab] = useState('Species');
+  const [sheetTab, setSheetTab] = usePlaced('sheet', 'Species');
   const derived = useMemo(() => (character ? deriveFromDb(character, db) : null), [character, db]);
   const [levelSlot, setLevelSlot] = useState(null);
   const [guideRequest, setGuideRequest] = useState(0);

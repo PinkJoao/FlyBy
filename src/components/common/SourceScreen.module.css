@@ -3,7 +3,7 @@
  * =============================================================================
  * CLASSES
  *   .options, .option, .optionTitle, .optionSub, .primary, .field, .input,
- *   .row, .error, .source.
+ *   .row, .error, .source. .camp: o acampamento no pé, onde a tela é alta.
  *
  * DECISÕES E ARMADILHAS
  *   - O quadro e o título vêm de UpdatingScreen.module.css: as telas antes do app
@@ -111,4 +111,16 @@
   font-size: var(--fs-meta);
   color: var(--text-h);
   word-break: break-all;
+}
+
+.camp {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+@media (max-height: 939px) {
+  .camp {
+    display: none;
+  }
 }

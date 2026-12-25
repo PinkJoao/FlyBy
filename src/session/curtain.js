@@ -8,6 +8,7 @@
 //
 // FUNÇÕES
 //   raiseCurtain(): o dado entrou na tela. dropCurtain(): saiu; manda o que esperava.
+//   diceUp(): há um dado na tela?
 //   afterDice(fn): faz agora, ou quando o dado sair. diceEnd(): o mesmo, como promessa.
 //
 // DECISÕES E ARMADILHAS
@@ -37,6 +38,9 @@ export function raiseCurtain() {
   clearTimeout(limit);
   limit = setTimeout(dropCurtain, MAX_MS);
 }
+
+/** Há um dado na tela? */
+export const diceUp = () => up;
 
 /** Faz agora, ou quando o dado sair. */
 export function afterDice(fn) {

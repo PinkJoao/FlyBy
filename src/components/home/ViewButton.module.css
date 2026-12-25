@@ -1,0 +1,113 @@
+/* =============================================================================
+ * ViewButton.module.css: a janela "View" da tela inicial
+ * =============================================================================
+ * CLASSES
+ *   .panel: a janela. .shapes, .shape: os três jeitos de ver. .mini com .list, .grid ou .carousel: o desenho de cada um.
+ *   .heading, .sorts, .sort, .dir: as ordens, com a direção na escolhida.
+ * -------------------------------------------------------------------------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.shapes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.shape {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text-h);
+  cursor: pointer;
+}
+.shape[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.mini {
+  display: grid;
+  gap: 3px;
+  width: 48px;
+  height: 44px;
+}
+.mini i {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 60%, var(--border));
+}
+.grid {
+  grid-template-columns: 1fr 1fr;
+}
+.carousel {
+  grid-template-columns: 8px 1fr 8px;
+  align-items: center;
+}
+.carousel i {
+  height: 28px;
+  opacity: 0.45;
+}
+.carousel i:nth-child(2) {
+  height: 44px;
+  opacity: 1;
+}
+.carousel i:nth-child(4) {
+  display: none;
+}
+
+.heading {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.sorts {
+  display: grid;
+}
+
+.sort {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-field);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-body);
+  color: var(--text-h);
+  text-align: left;
+  cursor: pointer;
+}
+.sort:hover {
+  background: var(--bg-soft);
+}
+.sort[aria-checked='true'] {
+  background: var(--accent-bg);
+  font-weight: 600;
+}
+
+.dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  color: var(--text);
+}

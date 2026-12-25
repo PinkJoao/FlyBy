@@ -18,7 +18,7 @@
 //     combate da cena (DDL-0407): sair da cena não encerra o combate (DDL-0388).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { adventureItems } from '../components/adventures/dmActions';
 import { CastTab, ScenesTab } from '../components/adventures/AdventureTabs';
@@ -33,6 +33,7 @@ import { CombatReturn } from '../components/play/CombatControls';
 import useLazySave from '../hooks/useLazySave';
 import useSceneCombat from '../hooks/useSceneCombat';
 import useTabSwipe from '../hooks/useTabSwipe';
+import usePlaced from '../hooks/usePlaced';
 import useWaiting from '../hooks/useWaiting';
 import useAdventureStore, { useCampaignOf } from '../store/adventureStore';
 import useSettingsStore from '../store/settingsStore';
@@ -54,7 +55,7 @@ export default function Adventure() {
   const stored = useAdventureStore((s) => s.adventures.find((a) => a.id === id) ?? null);
   const campaign = useCampaignOf(id);
   const { value: adventure, update, saveNow, forget } = useLazySave(id, stored, REPO);
-  const [tab, setTab] = useState('Scenes');
+  const [tab, setTab] = usePlaced('adventure', 'Scenes');
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(TABS, tab, setTab);
   const wait = useWaiting(!loaded);
 

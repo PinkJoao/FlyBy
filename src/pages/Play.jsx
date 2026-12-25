@@ -306,6 +306,7 @@ import TurnSweep from '../components/play/TurnSweep';
 import RollResult from '../components/play/RollResult';
 import { damageText } from '../components/play/attackText';
 import useTableAsks from '../hooks/useTableAsks';
+import usePlaced, { useHoldUpdate } from '../hooks/usePlaced';
 import useTableTurn from '../hooks/useTableTurn';
 import { summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
 import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../engine/resolve';
@@ -340,6 +341,8 @@ import { showFeatureText } from '../components/play/featureText';
 import effectSourceEntity from '../selector/entities/effectSource';
 import { showDetailPopup } from '../components/common/detailPopup';
 import useNoticeStore from '../store/noticeStore';
+import { noteSeen } from '../store/rosterStore';
+import { totalLevel } from '../schema/character';
 import useSessionStore, { sayInitiative, setTodo } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 import D20Overlay from '../dice3d/D20Overlay';
@@ -456,7 +459,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const tabList = summonsActive ? [...TABS.slice(0, 3), 'Summons', ...TABS.slice(3)] : TABS;
   const tabs = tabList;
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [tab, setTab] = useState('Actions');
+  const [tab, setTab] = usePlaced('play', 'Actions');
   const activeTab = tabs.includes(tab) ? tab : 'Actions';
   const [tabDir, setTabDir] = useState(null);
   const swipeRef = useRef(null);
@@ -500,6 +503,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
 
   const state = play.state ?? emptyPlayState();
   const inCombat = !!state.combat;
+  useHoldUpdate(inCombat);
 
   useEffect(() => {
     const t = setTimeout(() => maybeStartTutorial('play-start'), 300);
@@ -535,6 +539,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     return () => clearTimeout(t);
   }, [formOn]);
   const hp = vitalsOf(state, catalog);
+  const level = totalLevel(character);
+  const { current: hpNow, max: hpMax } = hp;
+  useEffect(() => noteSeen(character.id, { hp: hpNow, max: hpMax, level }), [character.id, hpNow, hpMax, level]);
   const called = useSessionStore((s) => s.guest?.characterId === character.id && !!s.guest.table?.call);
   const todo = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.todo : null));
   const session = useTableTurn(character.id);

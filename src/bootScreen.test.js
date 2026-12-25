@@ -32,6 +32,16 @@ function token(css, theme, name) {
   return block.match(new RegExp(`\\s--${name}: ([^;]+);`))[1];
 }
 
+describe('o ponto do logo (DDL-0479)', () => {
+  it('é o mesmo na abertura e no WaitFace', () => {
+    const html = read('../index.html');
+    const css = read('./components/common/WaitFace.module.css');
+    expect(html).toMatch(/#boot svg \{[^}]*top: 44%[^}]*width: 84px/);
+    expect(css).toMatch(/grid-template-rows: minmax\(76px, 44fr\) minmax\(max-content, 56fr\)/);
+    expect(css).toMatch(/width: 84px;\n?\r?\s*height: 84px;/);
+  });
+});
+
 describe('a tela de abertura', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

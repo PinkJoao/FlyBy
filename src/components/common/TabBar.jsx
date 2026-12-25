@@ -46,6 +46,9 @@
 //     e um salto direto do fim para o topo (que nunca cruza a tela) ainda troca o estado. A raiz é o
 //     ANCESTRAL QUE ROLA (scrollParent): com a janela como raiz, o recorte do .main escondia o marcador
 //     acima e abaixo igualmente, e a margem não valia.
+//   - A primeira medida é antes da pintura: o observador só responde um quadro depois, e até lá os botões do jogo ficavam em cima das
+//     abas (o toque dado durante a viagem ia para o histórico, DDL-0480). Nessa primeira vez eles já nascem no lugar: a
+//     transição do `bottom` deles é terminada na hora.
 //   - Só a barra presa ao pé mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as
 //     origens das magias) deixava o botão do histórico e o HUD do turno em cima das abas do rodapé.
 //   - Tocar na aba JÁ ATIVA de uma barra com `stick` rola até o topo da aba (scrollToTabTop): para cima
@@ -111,6 +114,11 @@ function scrollToTabTop(nav) {
 /** Se a barra (com `dock`) está presa ao pé da tela: o lugar dela, marcado por `markRef`, está abaixo. */
 function useDocked(markRef, navRef, on) {
   const [docked, setDocked] = useState(false);
+  const born = useRef(true);
+  useLayoutEffect(() => {
+    const mark = markRef.current;
+    if (on && mark) setDocked(mark.getBoundingClientRect().top > (scrollParent(mark)?.getBoundingClientRect().bottom ?? window.innerHeight));
+  }, [markRef, on]);
   useEffect(() => {
     const mark = markRef.current;
     if (!on || !mark || typeof IntersectionObserver === 'undefined') return undefined;
@@ -119,10 +127,12 @@ function useDocked(markRef, navRef, on) {
     io.observe(mark);
     return () => io.disconnect();
   }, [markRef, on]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!docked) return undefined;
     const root = document.documentElement;
     root.style.setProperty('--dock-h', `${navRef.current?.offsetHeight ?? 0}px`);
+    if (born.current) for (const a of document.getAnimations?.() ?? []) if (a.transitionProperty === 'bottom') a.finish();
+    born.current = false;
     return () => root.style.removeProperty('--dock-h');
   }, [docked, navRef]);
   return docked;

@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import { orderRoster, orderCampaigns, primaryClass, stamp } from './roster';
+import { orderRoster, orderCampaigns, playedAt, primaryClass, shapeOf, stamp } from './roster';
 
 const mk = (name, opts = {}) => ({
   id: name,
@@ -26,6 +26,28 @@ const multiclass = mk('Bilbo', {
 const blank = mk('', { createdAt: 50, classes: [{ classId: '', level: 1, isOriginalClass: true }] });
 
 const all = [wizard5, fighter3, multiclass, blank];
+
+describe('quem jogou por último e quem está ferido (DDL-0480)', () => {
+  const seen = { Bilbo: { hp: 4, max: 20, level: 6, at: 900 }, Aragorn: { hp: 0, max: 28, level: 3, at: 500 } };
+
+  it('ordena pela última vez no jogo, e quem nunca jogou pela data dele', () => {
+    const [g] = orderRoster(all, { sortBy: 'played', seen });
+    expect(g.items.map((c) => c.meta.name)).toEqual(['Bilbo', 'Aragorn', 'Gandalf', '']);
+    expect(playedAt(wizard5, seen)).toBe(100);
+  });
+
+  it('diz como está quem não está inteiro', () => {
+    expect(shapeOf(multiclass, seen.Bilbo)).toEqual({ hp: 4, max: 20, word: 'Bloodied' });
+    expect(shapeOf(fighter3, seen.Aragorn).word).toBe('Down');
+    expect(shapeOf(fighter3, { hp: 15, max: 28, level: 3 }).word).toBe('Hurt');
+  });
+
+  it('cala sem foto, inteiro, ou com a foto de outro nível', () => {
+    expect(shapeOf(fighter3, undefined)).toBe(null);
+    expect(shapeOf(fighter3, { hp: 28, max: 28, level: 3 })).toBe(null);
+    expect(shapeOf(fighter3, { hp: 5, max: 20, level: 2 })).toBe(null);
+  });
+});
 
 describe('primaryClass', () => {
   it('usa a classe ORIGINAL, não a primeira do array', () => {

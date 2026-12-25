@@ -16,7 +16,17 @@ import {
   LEAVING_GAP,
   installAppUpdates,
   getUpdateState,
-  dismissUpdate,
+  postponeUpdate,
+  nextStep,
+  usage,
+  applyUpdate,
+  holdUpdate,
+  isHeld,
+  FRESH_MS,
+  CALM_MS,
+  AWAY_MS,
+  LATER_MS,
+  AUTO_GAP,
   shouldCheck,
   chunkReloadAllowed,
   CHECK_GAP,
@@ -35,9 +45,18 @@ function fakeWindow() {
     handlers,
     docHandlers,
     addEventListener: (t, fn) => (handlers[t] = fn),
-    document: { visibilityState: 'visible', addEventListener: (t, fn) => (docHandlers[t] = fn) },
+    document: {
+      visibilityState: 'visible',
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      addEventListener: (t, fn) => {
+        const before = docHandlers[t];
+        docHandlers[t] = () => { before?.(); fn(); };
+      },
+    },
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
     navigator: { onLine: true },
-    location: { reload: vi.fn() },
+    location: { reload: vi.fn(), pathname: '/' },
     sessionStorage: memoryStorage(),
     setInterval: vi.fn(),
   };
@@ -63,6 +82,79 @@ describe('chunkReloadAllowed', () => {
   });
 });
 
+describe('nextStep', () => {
+  const base = { ready: true, later: false, busy: false, spent: false, openedAt: 1000, touchedAt: 0 };
+
+  it('enters at once while nobody has touched the app', () => {
+    expect(nextStep(base, 1000 + FRESH_MS - 1)).toBe('enter');
+    expect(nextStep(base, 1000 + FRESH_MS)).toBe('count');
+  });
+
+  it('waits for a calm moment after a touch, then counts', () => {
+    const used = { ...base, touchedAt: 9000 };
+    expect(nextStep(used, 9000 + 1000)).toBe(CALM_MS - 1000);
+    expect(nextStep(used, 9000 + CALM_MS)).toBe('count');
+  });
+
+  it('never enters by itself while busy, postponed, or right after another entry', () => {
+    for (const patch of [{ ready: false }, { later: true }, { busy: true }, { spent: true }]) expect(nextStep({ ...base, ...patch }, 1500)).toBe(null);
+  });
+});
+
+describe('the use of the app', () => {
+  it('coming back after a while counts as opening it again; a quick look away does not', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+    const win = fakeWindow();
+    installAppUpdates(() => {}, win);
+    vi.setSystemTime(110_000);
+    win.handlers.pointerdown();
+    expect(usage(win)).toEqual({ openedAt: 100_000, touchedAt: 110_000, spent: false });
+    const leave = (ms) => {
+      win.document.visibilityState = 'hidden';
+      win.docHandlers.visibilitychange();
+      vi.setSystemTime(Date.now() + ms);
+      win.document.visibilityState = 'visible';
+      win.docHandlers.visibilitychange();
+    };
+    leave(AWAY_MS - 1);
+    expect(usage(win).openedAt).toBe(100_000);
+    leave(AWAY_MS);
+    expect(usage(win).openedAt).toBe(Date.now());
+    postponeUpdate();
+    leave(AWAY_MS);
+    expect(getUpdateState().later).toBe(true);
+    leave(LATER_MS);
+    expect(getUpdateState().later).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('a version enters alone once per window, and by hand any time', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(500_000);
+    const win = fakeWindow();
+    applyUpdate({}, win);
+    vi.runAllTimers();
+    expect(win.location.reload).toHaveBeenCalledTimes(1);
+    expect(usage(win).spent).toBe(false);
+    applyUpdate({ alone: true }, win);
+    expect(usage(win).spent).toBe(true);
+    vi.setSystemTime(Date.now() + AUTO_GAP);
+    expect(usage(win).spent).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('a combat holds it until the last one lets go', () => {
+    const a = holdUpdate();
+    const b = holdUpdate();
+    a();
+    a();
+    expect(isHeld()).toBe(true);
+    b();
+    expect(isHeld()).toBe(false);
+  });
+});
+
 describe('installAppUpdates', () => {
   it('shows the notice when the new worker takes over, and checks on return', () => {
     vi.useFakeTimers();
@@ -83,11 +175,11 @@ describe('installAppUpdates', () => {
     expect(update).toHaveBeenCalledTimes(1);
 
     opts.onNeedReload();
-    expect(getUpdateState()).toEqual({ ready: true, dismissed: false });
-    dismissUpdate();
-    expect(getUpdateState().dismissed).toBe(true);
+    expect(getUpdateState()).toEqual({ ready: true, later: false });
+    postponeUpdate();
+    expect(getUpdateState().later).toBe(true);
     opts.onNeedReload();
-    expect(getUpdateState().dismissed).toBe(false);
+    expect(getUpdateState().later).toBe(false);
     vi.useRealTimers();
   });
 

@@ -23,7 +23,7 @@ import useCreatures from '../../hooks/useCreatures';
 import useListMotion from '../../hooks/useListMotion';
 import useNpcs from '../../hooks/useNpcs';
 import useWaiting from '../../hooks/useWaiting';
-import roster from '../../pages/Home.module.css';
+import roster from './RowCard.module.css';
 import { createPlayer, inOrder } from '../../schema/adventure';
 import { sourceLabel } from '../../schema/ownCreature';
 import { isEmptyPatch } from '../../engine/creaturePatch';

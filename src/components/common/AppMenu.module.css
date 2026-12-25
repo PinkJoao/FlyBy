@@ -4,6 +4,7 @@
  * CLASSES
  *   .shortcuts, .shortcut: a fila dos quatro atalhos, com o ícone sobre o nome.
  *   .live: o atalho da sessão com uma aberta (o ponto verde).
+ *   .fresh, .dotted: o "Update now" de uma versão que espera, e o ponto dela no botão do menu.
  *   .subject: o nome do que está aberto, sobre as ações dele.
  *
  * DECISÕES E ARMADILHAS
@@ -58,6 +59,42 @@
   height: 9px;
   border-radius: 50%;
   background: var(--success);
+}
+
+.fresh {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: 10px;
+  background: var(--accent-bg);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+.fresh strong {
+  font-size: var(--fs-body);
+  color: var(--text-h);
+}
+
+.dotted {
+  position: relative;
+}
+.dotted::after {
+  content: '';
+  position: absolute;
+  top: -13px;
+  right: -14px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .subject {

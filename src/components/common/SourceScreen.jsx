@@ -21,10 +21,13 @@
 //   - FirstVisit testa o endereço antes de gravar (resolveSourceInput), mas a
 //     falha não bloqueia: "Use anyway" grava a base que o resolve achou, porque
 //     um servidor fora do ar agora pode ser o certo depois (liberdade com aviso).
+//   - O logo fica no ponto da abertura (WaitFace, DDL-0479): a primeira visita é a abertura com duas escolhas embaixo.
 //   - Nenhuma escolha é definitiva: o menu da Home troca a fonte depois.
 // -----------------------------------------------------------------------------
 
 import Button from './Button';
+import WaitFace from './WaitFace';
+import CampScene from '../home/CampScene';
 import { useState } from 'react';
 import base from './UpdatingScreen.module.css';
 import styles from './SourceScreen.module.css';
@@ -34,15 +37,14 @@ import { describeProblem } from '../../data/sourceAddress';
 
 export default function SourceScreen({ pending, onChoose, onDismiss }) {
   return (
-    <div className={base.wrap}>
-      <div className={base.card}>
+    <WaitFace>
         {pending?.action === 'confirm' ? (
           <ConfirmLink link={pending.link} current={pending.current} onChoose={onChoose} onDismiss={onDismiss} />
         ) : (
           <FirstVisit onChoose={onChoose} />
         )}
-      </div>
-    </div>
+      <CampScene className={styles.camp} />
+    </WaitFace>
   );
 }
 
@@ -104,15 +106,15 @@ function FirstVisit({ onChoose }) {
     <>
       <h1 className={base.title}>Welcome to FlyBy</h1>
       <p className={base.subtitle}>
-        Choose where the game content comes from. You can change it later in the menu.
+        Where should the rules come from? You can change it later in Settings.
       </p>
       <div className={styles.options}>
         <button type="button" className={`${styles.option} ${styles.primary}`} onClick={() => onChoose(SRD_SOURCE)}>
-          <span className={styles.optionTitle}>Explore with SRD 5.2</span>
-          <span className={styles.optionSub}>Built in, free to use, works offline. No download.</span>
+          <span className={styles.optionTitle}>Built-in rules</span>
+          <span className={styles.optionSub}>SRD 5.2. Free, works offline, no download.</span>
         </button>
         <button type="button" className={styles.option} onClick={() => setStep('url')}>
-          <span className={styles.optionTitle}>Use my own game data</span>
+          <span className={styles.optionTitle}>My own game data</span>
           <span className={styles.optionSub}>Paste the setup link or data address you were given.</span>
         </button>
       </div>
@@ -146,7 +148,7 @@ function ConfirmLink({ link, current, onChoose, onDismiss }) {
           </button>
         ) : (
           <button type="button" className={styles.option} onClick={() => onChoose(SRD_SOURCE)}>
-            <span className={styles.optionTitle}>Explore with SRD 5.2 instead</span>
+            <span className={styles.optionTitle}>Use the built-in rules instead</span>
           </button>
         )}
       </div>

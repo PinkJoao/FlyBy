@@ -45,7 +45,7 @@ import useCampaignKeys from '../store/campaignKeys';
 import useCharacterStore from '../store/characterStore';
 import useSessionStore, { askAgain, isOver, joinByCode, joinSession, leaveSession, linkNearby, rejoin } from '../store/sessionStore';
 import styles from '../components/session/Session.module.css';
-import roster from './Home.module.css';
+import roster from '../components/adventures/RowCard.module.css';
 
 /** Os personagens deste aparelho. */
 function PickCharacter({ list, value, onChange }) {

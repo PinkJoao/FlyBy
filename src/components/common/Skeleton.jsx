@@ -115,13 +115,12 @@ function Roster({ view = 'list' }) {
     <>
       <div className={styles.bar}>
         <span className={styles.fill}><Bone h={40} r={9} /></span>
-        <Bone w={40} h={40} r={9} />
-        <Bone w={118} h={40} r={9} />
+        <Bone w={92} h={40} r={9} />
       </div>
       <div className={styles[view] ?? styles.list}>
         <Many n={list ? 4 : 3}>
           <span className={list ? styles.card : styles.cardTall}>
-            <span className={styles.face}><Bone w="100%" h="100%" r={9} /></span>
+            <span className={styles.face}><Bone w="100%" h="100%" r={0} /></span>
             <span className={styles.lines}>
               <Bone w="58%" h={16} />
               <Bone w="40%" h={11} />
@@ -159,9 +158,9 @@ function Sheet({ top = true, mode = true, portrait = true, tiles = 4, stats = fa
     <>
       {top && (
         <div className={styles.top}>
-          <Bone w={40} h={40} r={9} />
+          <Bone w={92} h={40} r={9} />
           {mode && <Bone w={140} h={40} r={9} />}
-          <Bone w={40} h={40} r={9} />
+          <Bone w={92} h={40} r={9} />
         </div>
       )}
       {portrait && identity}
@@ -176,7 +175,7 @@ function Guide() {
     <div className={styles.guide}>
       <div className={styles.top}>
         <span className={styles.fill}><Bone h={7} r={4} /></span>
-        <Bone w={40} h={40} r={9} />
+        <Bone w={92} h={40} r={9} />
       </div>
       <div className={styles.guideHead}>
         <Bone w="min(280px, 80%)" h={28} />
@@ -197,7 +196,7 @@ function Combat() {
   return (
     <>
       <div className={styles.bar}>
-        <Bone w={40} h={40} r={9} />
+        <Bone w={92} h={40} r={9} />
         <Bone w={150} h={30} />
       </div>
       <span className={styles.strip}><Bone h={48} r={9} /></span>

@@ -1,113 +1,138 @@
 // =============================================================================
-// UpdateOverlay: o aviso de que uma versão nova do app está pronta, em tela inteira
+// UpdateOverlay: a versão nova do app, que entra sozinha num momento calmo
 // =============================================================================
 // O QUE FAZ
-//   Lê o estado de src/appUpdate.js e, quando a versão nova assumiu, escurece a tela
-//   toda e mostra no centro a logo, a frase e o botão Refresh. Tocar em qualquer
-//   outro ponto, o Escape ou o voltar do celular ignoram até a próxima versão.
+//   Pergunta ao appUpdate o que fazer com a versão que chegou: entrar na hora (ninguém tocou em nada desde que o app abriu ou voltou),
+//   contar dez segundos na tela, ou esperar. A tela da contagem é o rosto da abertura (WaitFace) com o anel, "Update now" e "Later".
+//   Depois da recarga, devolve a rolagem e diz que o app está atualizado (DDL-0479).
 //
 // FUNÇÕES
-//   UpdateOverlay(): decide se há o que mostrar e guarda a saída animada.
-//   OverlayBody(props): o overlay aberto.
+//   UpdateOverlay(): decide, conta e mostra.
+//   Counting({ until, onLater }): a tela da contagem.
+//   typing(): o foco está num campo?
 //
 // DECISÕES E ARMADILHAS
-//   - Montado pelo main, FORA do App: o App troca a tela inteira enquanto checa ou
-//     baixa os dados (UpdatingScreen) e o aviso tem de valer em qualquer tela.
-//   - Era um cartão no topo, que não bloqueava nada (UpdateToast, DDL-0208); o dono
-//     pediu a tela inteira, com o ignorar em qualquer ponto (DDL-0318). Acima de tudo,
-//     inclusive dos diálogos, e por isso é uma camada do voltar (useBackLayer).
-//   - Ele aparece no meio do que a pessoa está fazendo: o foco vai para o overlay e não
-//     para o botão (um Enter de quem digitava recarregaria o app), e nos primeiros
-//     ARM_MS nenhum toque vale, nem o de ignorar.
-//   - Depois de ignorado a versão nova entra em qualquer recarga, ou quando outra chega.
+//   - Montado pelo main, FORA do App: o App troca a tela inteira enquanto checa ou baixa os dados e a versão nova tem de valer em
+//     qualquer tela.
+//   - Espera enquanto houver uma janela aberta, um campo em foco, um dado na tela, um combate (`holdUpdate`) ou uma sessão: a recarga
+//     derruba a ligação por instantes, e a mesa inteira vê. Quem espera ou adia tem o ponto e o "Update now" no menu (AppMenu).
+//   - Tocar em qualquer outro ponto, o Escape e o voltar adiam (DDL-0318). O foco vai para a tela e não para o botão (um Enter de quem
+//     digitava recarregaria o app), e nos primeiros ARM_MS nenhum toque vale.
+//   - O tempo é um prazo, não uma soma de segundos: numa aba em segundo plano os temporizadores param, e na volta ela já entra.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { subscribeUpdate, getUpdateState, applyUpdate, dismissUpdate } from '../../appUpdate';
-import { useBackLayer } from '../../hooks/useBack';
-import { DUR, reducedMotion } from '../../motion';
+import { COUNT_S, applyUpdate, getUpdateState, isHeld, nextStep, postponeUpdate, subscribeUpdate, usage } from '../../appUpdate';
+import { useBackLayer, useLayersOpen } from '../../hooks/useBack';
+import { cameBack, restoreScroll } from '../../keepPlace';
+import { diceUp } from '../../session/curtain';
+import useSessionStore, { isOver } from '../../store/sessionStore';
 import Button from './Button';
-import Icon from './Icon';
+import WaitFace from './WaitFace';
+import { notify } from './notify';
 import styles from './UpdateOverlay.module.css';
 
 const ARM_MS = 400;
-const EXIT_MS = DUR.exit;
+const ASK_MS = 1000;
 
-/** O overlay aberto: a logo, a frase e o Refresh. */
-function OverlayBody({ closing, onDismiss }) {
+/** O foco está num campo? */
+const typing = () => !!document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]');
+
+/** A tela da contagem. */
+function Counting({ until, onLater }) {
   const ref = useRef(null);
-  const openedAt = useRef(0);
+  const [left, setLeft] = useState(COUNT_S);
+  useBackLayer(true, onLater);
 
   useEffect(() => {
-    openedAt.current = Date.now();
     const prev = document.activeElement;
-    ref.current?.focus();
+    ref.current?.querySelector('[data-face]')?.focus();
+    const tick = setInterval(() => {
+      const ms = until - Date.now();
+      setLeft(Math.max(0, Math.ceil(ms / 1000)));
+      if (ms > 0) return;
+      clearInterval(tick);
+      applyUpdate({ alone: true });
+    }, 200);
     return () => {
+      clearInterval(tick);
       if (prev instanceof HTMLElement) prev.focus();
     };
-  }, []);
+  }, [until]);
 
-  const armed = () => Date.now() - openedAt.current >= ARM_MS;
-
-  return (
-    <div
-      ref={ref}
-      className={closing ? `${styles.overlay} ${styles.closing}` : styles.overlay}
-      tabIndex={-1}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="update-title"
-      onClick={() => armed() && onDismiss()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape') onDismiss();
-      }}
-    >
-      <div className={styles.center}>
-        <span className={styles.emblem} aria-hidden="true">
-          <img className={styles.logo} src="/logo.svg" alt="" draggable={false} />
-        </span>
-        <h2 id="update-title" className={`${styles.title} ornate-rule ornate-rule-center`}>A new version is ready</h2>
-        <p className={styles.text}>Refresh to update FlyBy. Your characters stay as they are.</p>
+  const armed = () => until - Date.now() <= COUNT_S * 1000 - ARM_MS;
+  return createPortal(
+    <div ref={ref}>
+      <WaitFace
+        top
+        seconds={COUNT_S}
+        className={styles.screen}
+        data-face=""
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="update-title"
+        aria-describedby="update-text"
+        onClick={() => armed() && onLater()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Escape') onLater();
+        }}
+      >
+        <h2 id="update-title" className={styles.title}>A new version is here</h2>
+        <p id="update-text" className={styles.text}>
+          FlyBy updates in <strong className={styles.left}>{left}</strong>
+        </p>
         <Button
           variant="primary"
           size="lg"
+          block
           onPage
-          className={styles.refresh}
           onClick={(e) => {
             e.stopPropagation();
             if (armed()) applyUpdate();
           }}
         >
-          <Icon name="refresh" /> Refresh
+          Update now
         </Button>
-        <p className={styles.hint}>Tap anywhere else to do it later</p>
-      </div>
-    </div>
+        <Button variant="link" className={styles.later} onClick={(e) => { e.stopPropagation(); if (armed()) onLater(); }}>Later</Button>
+      </WaitFace>
+    </div>,
+    document.body,
   );
 }
 
-/** O aviso de versão nova (nada quando não há uma, ou quando foi ignorada). */
+/** A versão nova: entra, conta ou espera. */
 export default function UpdateOverlay() {
-  const { ready, dismissed } = useSyncExternalStore(subscribeUpdate, getUpdateState);
-  const [closing, setClosing] = useState(false);
-  const open = ready && !dismissed;
+  const { ready, later } = useSyncExternalStore(subscribeUpdate, getUpdateState);
+  const layers = useLayersOpen();
+  const inSession = useSessionStore((s) => !!s.host || (!!s.guest && !isOver(s.guest.status)));
+  const [until, setUntil] = useState(null);
 
-  const dismiss = () => {
-    if (closing) return;
-    if (reducedMotion()) {
-      dismissUpdate();
-      return;
-    }
-    setClosing(true);
-    setTimeout(() => {
-      setClosing(false);
-      dismissUpdate();
-    }, EXIT_MS);
+  useEffect(() => {
+    if (!cameBack()) return;
+    restoreScroll();
+    notify('FlyBy is up to date');
+  }, []);
+
+  useEffect(() => {
+    if (!ready || later || until) return undefined;
+    let timer = null;
+    const ask = () => {
+      const busy = layers > 0 || inSession || isHeld() || diceUp() || typing();
+      const step = nextStep({ ready, later, busy, ...usage() }, Date.now());
+      if (step === 'enter') applyUpdate({ alone: true });
+      else if (step === 'count') setUntil(Date.now() + COUNT_S * 1000);
+      else timer = setTimeout(ask, step ?? ASK_MS);
+    };
+    timer = setTimeout(ask, 0);
+    return () => clearTimeout(timer);
+  }, [ready, later, until, layers, inSession]);
+
+  const postpone = () => {
+    setUntil(null);
+    postponeUpdate();
   };
-  useBackLayer(open, dismiss);
-
-  if (!open) return null;
-  return createPortal(<OverlayBody closing={closing} onDismiss={dismiss} />, document.body);
+  return ready && until ? <Counting until={until} onLater={postpone} /> : null;
 }

@@ -64,7 +64,7 @@ import SceneSecrets, { SecretsTab } from './SceneSecrets';
 import { findsOf } from './sceneParts';
 import people from './SceneCast.module.css';
 import tabs from './AdventureTabs.module.css';
-import roster from '../../pages/Home.module.css';
+import roster from './RowCard.module.css';
 
 const fmt = (n) => n.toLocaleString('en-US');
 const keyOf = (r) => `${r.name}|${r.source}`;

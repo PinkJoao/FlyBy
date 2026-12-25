@@ -10,7 +10,9 @@
 //   cap(s), nameOf(c): texto.
 //   primaryClass(c): a classe principal (a original, ou a primeira com id).
 //   stamp(v): uma data salva (ISO, ou número nos testes antigos) em milissegundos.
-//   orderRoster(characters, opts): os grupos; `reverse` inverte a ordenação
+//   playedAt(c, seen): quando se jogou com ele pela última vez; sem isso, quando foi mexido ou criado.
+//   shapeOf(c, snap): { hp, max, word } de quem está ferido, pela foto do rosterStore; null inteiro, sem foto, ou com a foto de outro nível.
+//   orderRoster(characters, opts): os grupos; `seen` são as fotos (o "Last played"); `reverse` inverte a ordenação
 //     escolhida (cada uma tem a sua direção natural: nível e criação, do maior e
 //     do mais recente).
 //   orderCampaigns(campaigns, opts): a lista do lado Campaigns, pela busca no nome
@@ -40,6 +42,16 @@ export function stamp(v) {
   return Number.isNaN(t) ? 0 : t;
 }
 
+/** Quando se jogou com ele pela última vez. */
+export const playedAt = (c, seen) => seen?.[c?.id]?.at ?? stamp(c?.meta?.updatedAt ?? c?.meta?.createdAt);
+
+/** Como está quem não está inteiro; null para os outros. */
+export function shapeOf(c, snap) {
+  if (!snap?.max || snap.level !== totalLevel(c) || snap.hp >= snap.max) return null;
+  const word = snap.hp <= 0 ? 'Down' : snap.hp * 2 <= snap.max ? 'Bloodied' : 'Hurt';
+  return { hp: snap.hp, max: snap.max, word };
+}
+
 const SORTERS = {
   name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
   level: (a, b) => totalLevel(b) - totalLevel(a) || nameOf(a).localeCompare(nameOf(b)),
@@ -50,15 +62,16 @@ const SORTERS = {
 /**
  * Os personagens filtrados, ordenados e agrupados.
  * @param {object[]} characters
- * @param {{ query?: string, sortBy?: string, reverse?: boolean, groupBy?: string }} opts
+ * @param {{ query?: string, sortBy?: string, reverse?: boolean, groupBy?: string, seen?: object }} opts
  * @returns {Array<{ key: string|null, items: object[] }>}
  */
-export function orderRoster(characters, { query = '', sortBy = 'name', reverse = false, groupBy = 'none' } = {}) {
+export function orderRoster(characters, { query = '', sortBy = 'name', reverse = false, groupBy = 'none', seen = {} } = {}) {
   const q = query.trim().toLowerCase();
   let list = characters ?? [];
   if (q) list = list.filter((c) => nameOf(c).toLowerCase().includes(q) || (nameOf(c) === '' && 'unnamed'.includes(q)));
 
-  const sorter = SORTERS[sortBy] ?? SORTERS.name;
+  const byPlay = (a, b) => playedAt(b, seen) - playedAt(a, seen) || nameOf(a).localeCompare(nameOf(b));
+  const sorter = sortBy === 'played' ? byPlay : SORTERS[sortBy] ?? SORTERS.name;
   const sorted = [...list].sort(reverse ? (a, b) => sorter(b, a) : sorter);
 
   if (groupBy !== 'class') return [{ key: null, items: sorted }];

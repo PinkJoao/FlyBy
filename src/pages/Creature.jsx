@@ -77,6 +77,7 @@ import { WIDE_QUERY } from '../breakpoints';
 import styles from './Adventure.module.css';
 import scenePlay from '../components/adventures/ScenePlay.module.css';
 import PageLoading from '../components/common/PageLoading';
+import { useHoldUpdate } from '../hooks/usePlaced';
 import useWaiting from '../hooks/useWaiting';
 
 const EMPTY = {};
@@ -150,6 +151,7 @@ export default function Creature() {
   const solo = soloCast(raw, name, img, notes);
   const cast = inScene ? sceneCast : solo;
   const doc = useScenePlay(inScene ? sid : null);
+  useHoldUpdate(!!(inScene && doc.state?.combat.on));
   const actions = useSceneActions({ play: doc, cast });
   const wait = useWaiting(bestiary.loading || npcs === undefined || (inScene && (scene === undefined || !loaded || !doc.state)));
 

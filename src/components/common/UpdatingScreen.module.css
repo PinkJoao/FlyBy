@@ -2,28 +2,8 @@
  * UpdatingScreen.module.css: a tela de atualização do compêndio
  * =============================================================================
  * CLASSES
- *   .wrap, .card, .logo, .title, .subtitle, .bar, .fill, .count, .actions.
+ *   .title, .subtitle, .bar, .fill, .count, .actions.
  * -------------------------------------------------------------------------- */
-
-.wrap {
-  min-height: 100svh;
-  display: grid;
-  place-items: center;
-  padding: var(--space-5);
-}
-
-.card {
-  width: 100%;
-  max-width: 420px;
-  text-align: center;
-}
-
-.logo {
-  display: block;
-  width: 84px;
-  height: 84px;
-  margin: 0 auto var(--space-5);
-}
 
 .title {
   font-size: 28px;

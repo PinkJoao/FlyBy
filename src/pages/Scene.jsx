@@ -61,6 +61,7 @@ import SceneOverlays from '../components/adventures/SceneOverlays';
 import useTabSwipe from '../hooks/useTabSwipe';
 import styles from './Adventure.module.css';
 import PageLoading from '../components/common/PageLoading';
+import usePlaced from '../hooks/usePlaced';
 import useWaiting from '../hooks/useWaiting';
 
 const SAVE_DELAY = 400;
@@ -94,7 +95,7 @@ function ScenePage() {
   const [scene, setScene] = useState(undefined);
   const [npcs, setNpcs] = useState([]);
   const [next, setNext] = useState(null);
-  const [chosen, setChosen] = useState(() => navState?.tab ?? last.get(sid) ?? null);
+  const [chosen, setChosen] = usePlaced('scene', navState?.tab ?? last.get(sid) ?? null);
   const tab = chosen ?? (play && scene?.focus === 'combat' ? 'Cast' : 'Story');
   const setTab = (t) => {
     last.set(sid, t);

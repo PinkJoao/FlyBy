@@ -8,7 +8,7 @@
 //   CreatureRow({ art, name, sub, tags, onOpen, menu, motionKey }): `tags`: os textos das etiquetas; `motionKey`: o id da useListMotion.
 // -----------------------------------------------------------------------------
 
-import roster from '../../pages/Home.module.css';
+import roster from './RowCard.module.css';
 import Icon from '../common/Icon';
 import MenuButton from '../common/MenuButton';
 import Tag from '../common/Tag';

@@ -7,6 +7,10 @@
 // FUNÇÕES
 //   earlyLine(guest): a frase de antes de entrar, ou undefined.
 //   statusLine(guest): a frase de qualquer estado; `on` diz só em qual sessão se está.
+//   waitingText(n): "2 actions waiting", o que ainda não chegou ao mestre.
+//
+// DECISÕES E ARMADILHAS
+//   - Sem ligação a frase diz o que é verdade: a ficha segue, e quantas ações o mestre ainda não viu (DDL-0466).
 // -----------------------------------------------------------------------------
 
 /** O que se diz antes de entrar, por estado. */
@@ -29,8 +33,11 @@ const OVER = {
 /** A frase de antes de entrar. */
 export const earlyLine = ({ status, adventure }) => EARLY[status]?.(adventure);
 
+/** O que ainda não chegou ao outro lado. */
+export const waitingText = (n, what = 'action') => `${n} ${what}${n === 1 ? '' : 's'} waiting`;
+
 /** A frase do estado de agora. */
 export function statusLine(guest) {
   if (guest.status === 'on') return `In session: ${guest.adventure}`;
-  return OVER[guest.status] ?? earlyLine(guest) ?? (guest.fresh ? 'Connection lost. Ask the DM for a new code.' : 'Reconnecting. Keep playing: nothing is lost.');
+  return OVER[guest.status] ?? earlyLine(guest) ?? `No connection to the DM. ${guest.queued ? `${waitingText(guest.queued)}.` : 'Keep playing.'}${guest.fresh ? ' Ask for a new code.' : ''}`;
 }

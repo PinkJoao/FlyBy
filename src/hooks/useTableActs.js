@@ -10,7 +10,7 @@
 //     aimOf(kind): o que o diálogo mostra ({ targets, picked, single, heal }), ou null fora de um combate da sessão. `kind`: 'one' (uma
 //       rolagem de ataque), 'many' (salvaguarda ou área) ou 'heal'.
 //     aimed(event, aim, keys): o evento com os alvos escolhidos (`payload.at`), que ficam lembrados para a rolagem seguinte.
-//     mark(event, cost): o evento com a mensagem dele (`payload.act`). tell e untell a mandam e a tiram.
+//     mark(event, cost): o evento com a mensagem dele (`payload.act`), e o combate e a rodada de agora (`payload.actAt`). tell e untell a mandam e a tiram.
 //   withPayload(event, more): o evento com mais campos no payload.
 //
 // DECISÕES E ARMADILHAS
@@ -45,11 +45,11 @@ export default function useTableActs(characterId) {
     },
     mark: (event, cost) => {
       const act = live ? actOf(event, { targets: (event.payload?.at ?? []).map((t) => t.key), economy: cost }) : null;
-      return act || event.payload?.act ? withPayload(event, { act }) : event;
+      return act || event.payload?.act ? withPayload(event, { act, actAt: act && { fight: table.fight, round: table.round } }) : event;
     },
     tell: (event) => {
       shareRoll(event, { characterId });
-      if (event?.payload?.act) sayAct(event.payload.act);
+      if (event?.payload?.act) sayAct(event.payload.act, event.payload.actAt ?? {});
     },
     untell: (event) => {
       shareRoll(event, { characterId, gone: true });

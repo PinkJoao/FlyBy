@@ -5,7 +5,7 @@
 //   Publica os PV, a CA, as condições e a concentração na sessão conectada, cada vez que um deles muda. Sem sessão, nada.
 //
 // FUNÇÕES
-//   useSessionVitals(characterId, ready, now): `now` é { hp, ac, conditions, concentration }; `ready` é o jogo já ter sido lido.
+//   useSessionVitals(characterId, ready, now): `now` é { hp, ac, conditions, concentration, saves }; `ready` é o jogo já ter sido lido.
 //
 // DECISÕES E ARMADILHAS
 //   - Compara pelo texto: a tela refaz os objetos a cada desenho, e a ligação só leva o que mudou.

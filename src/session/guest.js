@@ -13,10 +13,10 @@
 //     ask(): pede para entrar (ou de novo). enterByCode(code): a entrada pelos dois códigos; devolve o código da resposta.
 //     publish(vitals): os sinais de agora. say(msg): uma mensagem numerada ao mestre, que espera na caixa se a ligação caiu. nudge(msg): só agora,
 //       ou nunca. `onWatch(msg)`: um aviso que espera alguém, na tela do outro.
-//     setFace(src): o retrato pequeno do personagem (session/face), mandado a cada volta. `onFace(key, src)`: o de alguém da mesa.
+//     setHello(hello): o nome, o nível ou as classes mudaram. setFace(src): o retrato pequeno do personagem (session/face), mandado a cada volta. `onFace(key, src)`: o de alguém da mesa.
 //     leave(): avisa o mestre e sai. stop(): sai sem avisar, para outra aba assumir.
 //     gateway(): um endereço da rede, para o pedido da permissão (session/nearby).
-//     view(): { status, unheard, fresh, name }: `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
+//     view(): { status, unheard, fresh, name, queued }: `queued` é o que o mestre ainda não recebeu; `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
 //       (aceito, mas não se acharam), 'offline' (o serviço não respondeu), 'on', 'lost' (caiu, e tenta voltar), 'closed' (o mestre ainda não abriu: `name` é a campanha),
 //       'expired' (a chave mudou), 'removed' (o mestre o tirou da campanha) ou 'ended';
 //       `fresh` é só um código novo do mestre resolver.
@@ -24,6 +24,7 @@
 //   Por dentro: set(status), newLink(), moved(link), heard(link, raw), flush(), drop(), out(status): fora da sessão, por recusa ou pelo fim, request(again), answer(link, id, text), look(), beat().
 //
 // DECISÕES E ARMADILHAS
+//   - Sem o serviço (a entrada pelos dois códigos) não há a quem pedir: quem recarregou fica como quem caiu, até ler outro código, e o que esperava segue na caixa.
 //   - A ligação que caiu continua tentando enquanto o pedido novo espera: a primeira que abrir fica, a outra fecha.
 //   - A espera antes de pedir de novo conta batidas, não o relógio: um celular que dormiu 5 min acorda com "5 min de queda",
 //     e pediria antes de a ligação original ter o segundo que ela leva para voltar.
@@ -79,7 +80,10 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
       const msg = readMessage(raw);
       if (msg) onSay(msg);
     },
-    onSave: (box) => onTray(box),
+    onSave: (box) => {
+      onTray(box);
+      if (status !== 'on') onChange();
+    },
   });
 
   const gather = createGather((picture) => onPicture(picture));
@@ -242,7 +246,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
   const timer = setInterval(beat, BEAT_MS);
 
   return {
-    ask: () => request(!!link),
+    ask: () => (joined && !(secret && base) ? set('lost') : request(!!link)),
     async enterByCode(code) {
       drop();
       const mine = { link: newLink(), id: null, stop: null, answered: true };
@@ -256,6 +260,10 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
       vitals = next;
       unsent = true;
       flush();
+    },
+    setHello(next) {
+      hello = next;
+      if (status === 'on') link?.send({ t: 'hello', hello });
     },
     setFace(src) {
       portrait = src;
@@ -278,6 +286,6 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
       drop();
       setTimeout(() => l?.close(), BYE_MS);
     },
-    view: () => ({ status, name, unheard: !!trying?.link.view().unheard, fresh: status === 'lost' && !(secret && base) && link?.view().state === 'invite' }),
+    view: () => ({ status, name, unheard: !!trying?.link.view().unheard, fresh: status === 'lost' && !(secret && base) && (!link || link.view().state === 'invite'), queued: tray.pending() }),
   };
 }

@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   Montado uma vez, no App: retoma a sessão depois de recarregar, mostra por cima de tudo quem pede para entrar (mestre) e o que o
-//   mestre pede (jogador), leva a cena em jogo à mesa, avisa a vez do jogador, segura a tela acesa e guarda que a ligação já
+//   mestre pede (jogador), mantém a ficha dele respondendo, leva a cena em jogo à mesa, avisa a vez do jogador, segura a tela acesa e guarda que a ligação já
 //   funcionou neste aparelho.
 //
 // FUNÇÕES
@@ -15,18 +15,20 @@
 //   - A vez é avisada com texto e, onde o aparelho deixa, uma vibração curta: o jogador espera com o celular na mesa.
 // -----------------------------------------------------------------------------
 
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { yourTurn } from '../../engine/sessionTable';
 import useWakeLock from '../../hooks/useWakeLock';
 import { nearbyWorks } from '../../session/nearby';
-import useSessionStore, { resumeSession } from '../../store/sessionStore';
+import useSessionStore, { isOver, resumeSession } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import { notify } from '../common/notify';
 import AskCards from './AskCards';
 import PlayerCalls from './PlayerCalls';
 import SessionTable from './SessionTable';
 import styles from './Session.module.css';
+
+const SessionSheet = lazy(() => import('./SessionSheet'));
 
 export default function SessionHost() {
   const experimental = useSettingsStore((s) => s.experimental);
@@ -37,6 +39,7 @@ export default function SessionHost() {
   const scene = useSessionStore((s) => s.host?.scene);
   const turn = useSessionStore((s) => (yourTurn(s.guest?.table) ? `${s.guest.table.fight}|${s.guest.table.round}` : null));
   const said = useSessionStore((s) => s.guest?.said);
+  const playing = useSessionStore((s) => !!s.guest && !isOver(s.guest.status));
   const works = useSessionStore((s) => s.guest?.status === 'on' || Object.values(s.host?.seats ?? {}).some((x) => x.state === 'connected'));
 
   useWakeLock(inSession && keepAwake);
@@ -61,6 +64,7 @@ export default function SessionHost() {
     <>
       {experimental && scene && <SessionTable campaignId={campaignId} scene={scene} />}
       {asking && createPortal(<div className={styles.float}><AskCards /></div>, document.body)}
+      {playing && <Suspense fallback={null}><SessionSheet /></Suspense>}
       <PlayerCalls />
     </>
   );

@@ -57,7 +57,7 @@ function PermissionNote() {
 
 /** Os dois códigos, sem internet. */
 function TwoCodes({ onDone }) {
-  const joined = useSessionStore((s) => Object.keys(s.host?.seats ?? {}).length);
+  const joined = useSessionStore((s) => Object.values(s.host?.seats ?? {}).filter((x) => x.state === 'connected').length);
   const [first] = useState(joined);
   const [code, setCode] = useState('');
   const [reading, setReading] = useState(false);

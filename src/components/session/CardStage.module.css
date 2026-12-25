@@ -4,6 +4,7 @@
  * CLASSES
  *   .body: a coluna do cartão. .faces, .arrow, .more: os retratos, a seta e quantos mais. .word: o resultado grande; .good, .bad: a cor dele.
  *   .line: a conta e o que está em jogo. .hp, .hpText: a barra de PV e o texto dela.
+ *   .items: o que aconteceu enquanto o jogador estava fora, uma linha com Undo por coisa.
  *   .chips: as condições que se podem ligar.
  *   .time, .track, .sand, .left: o tempo que resta: o trilho, o que escoa e os segundos. .small: os botões pequenos do corpo.
  *   .corner: o canto da mesa no pé da tela, com .watch, o aviso aberto noutro aparelho, e .pill, .count, o que ficou para depois e o número.
@@ -59,6 +60,34 @@
   color: var(--text);
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text);
+}
+
+.items span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.items button {
+  flex: none;
 }
 
 .hp {

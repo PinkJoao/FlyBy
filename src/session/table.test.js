@@ -6,8 +6,7 @@
 //   recusado, mandar os sinais, cair e voltar sozinho, recarregar um dos lados, sair e encerrar.
 //
 // FUNÇÕES
-//   world(): o correio e as ligações de um teste: { make, wires, box, cut(), heal() }; `box.deaf()` é a
-//     página de quem escutava ter morrido.
+//   world(): o correio e as ligações de um teste (session/fakeNet).
 //   table(w, opts): um mestre aberto e o que ele anotou. player(w, opts): um jogador e o que ele anotou.
 //   seated(w): um jogador já aceito.
 //   settle(ms): deixa as promessas e o relógio andarem.
@@ -17,6 +16,7 @@
 // -----------------------------------------------------------------------------
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeNet as world } from './fakeNet';
 import { createGuest } from './guest';
 import { createHost, forwardRoom, lookAt, shutRoom } from './host';
 import { newSecret } from './room';
@@ -24,85 +24,6 @@ import { newSecret } from './room';
 const HELLO = { v: 1, id: 'c1', name: 'Brunhilde', level: 5, classes: 'Paladin' };
 const VITALS = { t: 'vitals', hp: 31, max: 44, temp: 0, ac: 18, conditions: [], concentration: null };
 const realTimeout = globalThis.setTimeout;
-
-function world() {
-  const wires = [];
-  const docs = new Map();
-  const ears = new Set();
-  let n = 0;
-  const say = (path) => { for (const e of [...ears]) e(path); };
-  const put = async (path, text) => { docs.set(path, text); say(path); };
-  const box = {
-    down: false,
-    docs,
-    deaf: () => ears.clear(),
-    create: ({ room }) => {
-      const at = (path) => `${room}/${path}`;
-      const guard = (fn) => async (...a) => { if (box.down) throw new Error('down'); return fn(...a); };
-      return {
-        putAsk: guard((id, t) => put(at(`asks/${id}`), t)),
-        putReply: guard((id, t) => put(at(`replies/${id}`), t)),
-        dropAsk: guard(async (id) => { docs.delete(at(`asks/${id}`)); say(at(`asks/${id}`)); }),
-        dropReply: guard(async (id) => { docs.delete(at(`replies/${id}`)); }),
-        clear: guard(async () => { for (const p of [...docs.keys()]) if (p.startsWith(at(''))) docs.delete(p); }),
-        readReply: guard(async (id) => docs.get(at(`replies/${id}`)) ?? null),
-        watchAsks(fn, onNet) {
-          const top = at('asks/');
-          const ear = (p) => p.startsWith(top) && fn(p.slice(top.length), docs.get(p) ?? null);
-          ears.add(ear);
-          onNet(true);
-          for (const p of docs.keys()) ear(p);
-          return () => ears.delete(ear);
-        },
-        watchReply(id, fn) {
-          const ear = (p) => p === at(`replies/${id}`) && docs.has(p) && fn(docs.get(p));
-          ears.add(ear);
-          return () => ears.delete(ear);
-        },
-      };
-    },
-  };
-  const createLink = ({ role, onChange, onMessage }) => {
-    const me = { role, state: 'idle', peer: null, onMessage, set(s) { if (me.state !== s && me.state !== 'closed') { me.state = s; onChange(); } } };
-    const api = {
-      invite: async () => { n += 1; me.code = `offer${n}`; wires.push(me); me.set('waiting'); return me.code; },
-      join: async (code) => {
-        const other = wires.find((w) => w.code === code);
-        me.peer = other;
-        me.wants = other;
-        me.set('waiting');
-        me.answer = `answer:${code}`;
-        wires.push(me);
-        return me.answer;
-      },
-      accept: async (answer) => {
-        me.peer = wires.find((w) => w.answer === answer);
-        me.peer.peer = me;
-        me.set('linking');
-        if (box.apart) return;
-        me.set('connected');
-        me.peer.set('connected');
-      },
-      send: (data) => {
-        if (me.state !== 'connected') return false;
-        const raw = JSON.parse(JSON.stringify(data));
-        me.peer.onMessage(raw);
-        return true;
-      },
-      view: () => ({ state: me.state, unheard: false }),
-      gateway: () => undefined,
-      close: () => { me.set('closed'); },
-    };
-    return api;
-  };
-  return {
-    box,
-    wires,
-    make: { createLink, createMailbox: box.create },
-    cut: () => wires.forEach((w) => w.state === 'connected' && w.set('lost')),
-    heal: () => wires.forEach((w) => w.state === 'lost' && w.peer.state !== 'closed' && w.set('connected')),
-  };
-}
 
 async function settle(ms = 0) {
   for (let i = 0; i < 6; i += 1) {

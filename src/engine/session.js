@@ -8,19 +8,21 @@
 // FUNÇÕES
 //   PROTOCOL: a versão das mensagens.
 //   helloOf(character): a apresentação: versão, id, nome, nível e classes.
-//   vitalsOf({ hp, ac, conditions, concentration }): os sinais: PV, máximo, temporário, CA, condições e concentração.
-//   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total } e
-//     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). Dos dois: 'roll' (engine/sessionFeed),
+//   vitalsOf({ hp, ac, conditions, concentration, saves }): os sinais: PV, máximo, temporário, CA, condições, concentração e os seis bônus de salvaguarda.
+//   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total, asked } e
+//     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). 'rolled' { id, total }: o mestre rolou a salvaguarda por ele. Dos dois: 'roll' (engine/sessionFeed),
 //     'face' { key, src }, um retrato pequeno (session/face; do jogador, sem `key`: o dele), 'watch' { id, by, who, ms, end }, um aviso aberto na tela de alguém (session/beats), e 'bye' (do mestre, com `out`: este personagem saiu da campanha).
 //   readHello(raw), readVitals(raw), readTable(raw): cada uma, conferida, ou null.
 //   vitalsView(vitals): { current, max, temp, down }, como a barra de PV e a lista de iniciativa leem.
 //   matchPlayer(party, hello): o jogador do grupo que é este personagem, ou null.
 //   describeHello(hello): "Level 5 Paladin".
-//   Por dentro: text(v, max), int(v, lo, hi), names(v): uma lista de condições. readRow(raw): um lugar da ordem.
+//   Por dentro: text(v, max), int(v, lo, hi), names(v): uma lista de condições. readRow(raw): um lugar da ordem. whenOf(raw): o combate e a rodada em que foi feito.
 //
 // DECISÕES E ARMADILHAS
 //   - O que chega vem de fora: tudo é cortado e preso a limites antes de ir para a tela, e o que não se entende é ignorado,
 //     para um app mais novo não quebrar um mais velho.
+//   - O que é de um combate leva `fight` (e `round`): entregue depois de uma queda, quem recebe sabe que é de outro (DDL-0466). Um app mais velho não os
+//     manda, e aí vale o combate de agora.
 //   - Reconhece pelo id guardado de uma sessão anterior e, sem ele, pelo nome. Um jogador já ligado a OUTRO personagem não
 //     casa pelo nome: dois "Aria" ficariam trocados.
 // -----------------------------------------------------------------------------
@@ -36,6 +38,7 @@ import { CONDITIONS, conditionName } from './playEffects';
 export const PROTOCOL = 2;
 const KEY = /^[\w-]{22}$/;
 const MAX_ROWS = 80;
+const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const ENDS = ['passed', 'reacted', 'undone'];
 const WORDS = ['Unhurt', 'Hurt', 'Bloodied', 'Down'];
 
@@ -62,7 +65,7 @@ export function readHello(raw) {
 }
 
 /** Os sinais do personagem em jogo. */
-export function vitalsOf({ hp, ac, conditions = {}, concentration = null }) {
+export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null }) {
   return {
     t: 'vitals',
     hp: hp.current,
@@ -71,6 +74,7 @@ export function vitalsOf({ hp, ac, conditions = {}, concentration = null }) {
     ac,
     conditions: Object.entries(conditions).filter(([, level]) => level > 0).map(([id, level]) => `${conditionName(id)}${CONDITIONS[id]?.levels ? ` ${level}` : ''}`),
     concentration: concentration?.name ?? null,
+    ...(saves ? { saves } : {}),
   };
 }
 
@@ -86,8 +90,12 @@ export function readVitals(raw) {
     ac: int(raw.ac, 0, 99),
     conditions: names(raw.conditions),
     concentration: text(raw.concentration) || null,
+    ...(raw.saves ? { saves: Object.fromEntries(ABILITIES.map((a) => [a, int(raw.saves[a], -20, 40) ?? 0])) } : {}),
   };
 }
+
+/** O combate e a rodada em que uma mensagem foi feita, se ela diz. */
+const whenOf = (raw) => (raw.fight === undefined ? {} : { fight: text(raw.fight, 64) || null, ...(raw.round === undefined ? {} : { round: int(raw.round, 1, 9999) }) });
 
 /** Um lugar da ordem, conferido, ou null. */
 function readRow(raw) {
@@ -111,7 +119,7 @@ export function readTable(raw) {
   const fight = text(raw.fight, 64) || null;
   const rows = fight && Array.isArray(raw.rows) ? raw.rows.slice(0, MAX_ROWS).map(readRow).filter(Boolean) : [];
   const has = (key) => (rows.some((r) => r.key === key) ? key : null);
-  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), init: int(raw.init, -99, 999), call: raw.call === true, rows };
+  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), init: int(raw.init, -99, 999), call: raw.call === true, ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), rows };
 }
 
 /** Uma mensagem que chegou, conferida, ou null. */
@@ -129,13 +137,17 @@ export function readMessage(raw) {
       return { t: 'welcome', adventure: text(raw.adventure), campaign: text(raw.campaign, 64) || null, pass: KEY.test(raw.pass) ? raw.pass : null, secret: KEY.test(raw.secret) ? raw.secret : null };
     case 'initiative': {
       const total = int(raw.total, -99, 999);
-      return total == null ? null : { t: 'initiative', total };
+      return total == null ? null : { t: 'initiative', total, ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), ...whenOf(raw) };
     }
     case 'endTurn':
       return { t: 'endTurn', fight: text(raw.fight, 64), round: int(raw.round, 1, 9999) };
     case 'ask': {
       const ask = readAsk(raw.ask);
-      return ask && { t: 'ask', ask };
+      return ask && { t: 'ask', ask, ...whenOf(raw) };
+    }
+    case 'rolled': {
+      const total = int(raw.total, -99, 999);
+      return total == null ? null : { t: 'rolled', id: text(raw.id, 64), total };
     }
     case 'takeBack':
       return { t: 'takeBack', id: text(raw.id, 64) };
@@ -143,15 +155,15 @@ export function readMessage(raw) {
       return text(raw.text, 200) ? { t: 'answer', text: text(raw.text, 200), ask: text(raw.ask, 64) || null, total: int(raw.total, -99, 999) } : null;
     case 'act': {
       const act = readAct(raw.act);
-      return act && { t: 'act', act };
+      return act && { t: 'act', act, ...whenOf(raw) };
     }
     case 'unact':
       return { t: 'unact', id: text(raw.id, 64) };
     case 'result':
-      return text(raw.text, 300) ? { t: 'result', text: text(raw.text, 300), hit: readHit(raw.hit) } : null;
+      return text(raw.text, 300) ? { t: 'result', text: text(raw.text, 300), hit: readHit(raw.hit), ...whenOf(raw) } : null;
     case 'struck': {
       const struck = readStruck(raw.struck);
-      return struck && { t: 'struck', struck };
+      return struck && { t: 'struck', struck, ...whenOf(raw) };
     }
     case 'roll': {
       const roll = readRoll(raw.roll);

@@ -9,7 +9,7 @@
 //   createTray({ saved, send, deliver, onSave }): uma caixa. `send(raw)` devolve se saiu; `deliver(msg)` recebe cada mensagem uma vez.
 //     push(msg): numera, guarda e manda. take(raw): trata o que chegou; true se era da caixa.
 //     resend(now): manda de novo tudo o que falta. beat(now): o mesmo, se a mais antiga espera há mais de RETRY_MS.
-//     pending(): quantas faltam confirmar.
+//     pending(): quantas faltam confirmar. waitingIn(box): o mesmo, de uma caixa guardada; as rolagens da mesa não contam.
 //   Por dentro: blank(), a caixa vazia, com um nome novo.
 //
 // DECISÕES E ARMADILHAS
@@ -21,6 +21,9 @@
 // -----------------------------------------------------------------------------
 
 const RETRY_MS = 4000;
+
+/** Quanto espera numa caixa, sem as rolagens da mesa, que só informam. */
+export const waitingIn = (box) => (box?.out ?? []).filter((x) => x.m?.t !== 'roll').length;
 
 /** Uma caixa nova. */
 const blank = () => ({ e: Math.random().toString(36).slice(2, 12), next: 1, out: [], peer: null });
@@ -73,6 +76,6 @@ export function createTray({ saved = null, send, deliver, onSave = () => {} }) {
     beat(now = Date.now()) {
       if (box.out.length && now - sentAt > RETRY_MS) resend(now);
     },
-    pending: () => box.out.length,
+    pending: () => waitingIn(box),
   };
 }

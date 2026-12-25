@@ -100,7 +100,7 @@ import { ask, confirm } from '../components/common/dialog';
 import { ABILITY_NAME } from '../engine/playChecks';
 import useRollDesk from './useRollDesk';
 import useStrikes from './useStrikes';
-import { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
+import useSessionStore, { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
@@ -203,7 +203,9 @@ export default function useSceneActions({ play, cast }) {
   const canPreviousTurn = !!state?.combat.on && !(state.combat.round <= 1 && turnSlotIndex(state, turnSlots(state, order, cast.maxOf), cast.maxOf) <= 0);
 
   const endCombat = async () => {
-    const ok = await confirm({ title: 'End combat', message: 'End the combat? The initiative of everyone is forgotten; hit points and conditions stay.', confirmLabel: 'End combat' });
+    const due = [...new Set((useSessionStore.getState().host?.saves ?? []).map((s) => cast.groups.find((g) => g.characterId === s.to)?.name).filter(Boolean))];
+    const late = due.length ? ` ${due.join(', ')} did not roll a save you asked for: it is dropped.` : '';
+    const ok = await confirm({ title: 'End combat', message: `End the combat? The initiative of everyone is forgotten; hit points and conditions stay.${late}`, confirmLabel: 'End combat' });
     if (!ok) return null;
     callInitiative([]);
     const summary = combatSummary({ doc: play.doc, state, groups: cast.groups });
@@ -503,6 +505,23 @@ export default function useSceneActions({ play, cast }) {
     return group ? cast.memberName(group, member) : member;
   };
 
+  /** O jogador deste personagem: o lugar dele na ordem, ou o do elenco fora de um combate. */
+  const playerOf = (characterId) => order.find((u) => u.characterId === characterId) ?? cast.groups.find((g) => g.characterId === characterId) ?? null;
+  /** A salvaguarda pedida a um jogador que está fora, rolada aqui com o bônus que a ficha dele mandou. */
+  const rollForPlayer = async (unit, save) => {
+    const { ability, dc, from } = save.ask;
+    const bonus = seats[save.to]?.vitals?.saves?.[ability] ?? 0;
+    const label = `${unit.name}: ${ABILITY_NAME[ability]} save`;
+    await rollWith(
+      { dialog: { title: label, kind: 'd20', parts: [{ label: `${ABILITY_NAME[ability]} save`, formula: bonus }], rollData: {}, note: `DC ${dc}${from ? `, from ${from}` : ''}. Their sheet takes the result when they are back` } },
+      (options, how) => {
+        const event = testEvent({ label, bonus, kind: 'save', ability, options, payload: { player: unit.name, playerId: unit.id, rolledFor: { to: save.to, ask: save.ask } } });
+        event.payload.lines = [`${event.rolls.total >= dc ? 'Saved' : 'Failed'} against DC ${dc}. Rolled for them`];
+        return recordRoll(event, how);
+      },
+    );
+  };
+
   const groupOf = (member) => cast.byId.get(String(member).replace(/#\d+$/, ''));
   /** Os alvos do turno de um jogador: os outros jogadores pelo nome, os membros vivos com a CA e o PV. */
   const playerTargets = (player) => targets.filter((t) => t.key !== player.id);
@@ -595,6 +614,7 @@ export default function useSceneActions({ play, cast }) {
   const applyHeal = (player, chosen, item) => {
     const event = healActEvent({ player, act: item.act, state, targets: chosen });
     play.record({ ...event, payload: { ...event.payload, item } });
+    if (chosen.length) sayResult(item.from, `${item.act.name}: ${chosen.map((t) => t.name).join(', ')} healed`);
   };
 
   /** A janela por etapas de uma ação do jogador (DDL-0394): reabre depois de cada escolha no seletor da página. */
@@ -644,6 +664,6 @@ export default function useSceneActions({ play, cast }) {
     onClose: desk.hush,
   };
 
-  const api = { strikes, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endCondition, triggerHazard };
+  const api = { strikes, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endCondition, triggerHazard };
   return api;
 }

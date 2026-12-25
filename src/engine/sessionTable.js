@@ -9,7 +9,7 @@
 //   fightOf(doc): o id do combate em curso (o do evento que o começou), ou null.
 //   tableOf({ doc, state, order, maxOf, seats }): a mesa inteira, sem dono: { fight, round, turn, rows, init }.
 //     Em cada linha, `face` é o nome do retrato (session/face), que vai uma vez só, à parte.
-//   tableFor(table, characterId, call): a mensagem para um jogador, com o lugar dele (`you`) e se a iniciativa dele é pedida.
+//   tableFor(table, characterId, asked): a mensagem para um jogador, com o lugar dele (`you`) e, se a iniciativa dele é pedida, o id do pedido.
 //   woundWord(view): "Unhurt", "Hurt", "Bloodied" ou "Down"; null sem PV conhecidos.
 //   actingRow(table), nextRow(table): quem age agora e quem vem depois; `yourTurn(table)`: é a vez deste jogador?
 //   syncStep({ table, combat, seen }): o que a ficha faz para acompanhar a mesa: { kind: 'start'|'turn'|'end', fight, round, init } ou null.
@@ -66,12 +66,13 @@ export function tableOf({ doc, state, order, maxOf, seats = {} }) {
 }
 
 /** A mensagem da mesa para um jogador. */
-export function tableFor(table, characterId, call = false) {
+export function tableFor(table, characterId, asked = null) {
   const { init, rows, ...rest } = table;
   return {
     t: 'table',
     ...rest,
-    call,
+    call: !!asked,
+    ...(asked ? { asked } : {}),
     you: rows.find((r) => r.who === characterId)?.key ?? null,
     init: init[characterId] ?? null,
     rows: rows.map((row) => {

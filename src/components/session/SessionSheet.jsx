@@ -1,0 +1,60 @@
+// =============================================================================
+// SessionSheet: a ficha de quem está numa sessão, viva em qualquer página
+// =============================================================================
+// O QUE FAZ
+//   Enquanto este aparelho está numa sessão, manda os sinais do personagem ao mestre, faz o que ele manda (dano, cura, condições, efeitos) e
+//   acompanha a rodada do combate dele, com o jogador no Build, na lista de personagens ou em outra ficha (DDL-0466). Não desenha nada.
+//
+// FUNÇÕES
+//   SessionSheet(): a ficha do personagem da sessão, ou nada.
+//   Sheet({ character }): por dentro, a ficha derivada e os três ofícios.
+//
+// DECISÕES E ARMADILHAS
+//   - Carregado só numa sessão (React.lazy): traz o catálogo de jogo, que a tela inicial não precisa.
+//   - A rolagem continua da ficha aberta em jogo (hooks/useTableAsks): o cartão leva até ela.
+//   - Trata um pedido por vez: cada um muda a lista, e a mudança chama o próximo.
+// -----------------------------------------------------------------------------
+
+import { useEffect, useMemo } from 'react';
+import { useData } from '../../data/dataContext';
+import { effectiveAc } from '../../engine/playEffects';
+import { vitals } from '../../engine/playHealth';
+import { deriveFromDb } from '../../engine/resolve';
+import usePlaySheet from '../../hooks/usePlaySheet';
+import useSessionVitals from '../../hooks/useSessionVitals';
+import useTableSync from '../../hooks/useTableSync';
+import useCharacterStore from '../../store/characterStore';
+import useSessionStore, { isOver } from '../../store/sessionStore';
+import useSettingsStore from '../../store/settingsStore';
+import { serveAsk } from '../../store/sheetDesk';
+
+const NO_HP = { current: 0, max: 0 };
+
+function Sheet({ character }) {
+  const { db } = useData();
+  const derived = useMemo(() => deriveFromDb(character, db), [character, db]);
+  const { play, catalog } = usePlaySheet({ character, db, derived });
+  const asks = useSessionStore((s) => s.guest?.asks);
+  const askFirst = useSettingsStore((s) => s.askFirst);
+  const { state, record } = play;
+  const saves = useMemo(() => Object.fromEntries(catalog.checks.abilities.map((a) => [a.ability, a.save])), [catalog]);
+
+  useSessionVitals(character.id, !!state, {
+    hp: state ? vitals(state, catalog) : NO_HP,
+    ac: state ? effectiveAc(catalog, state) : null,
+    conditions: state?.conditions,
+    concentration: state?.concentration,
+    saves,
+  });
+  useTableSync({ characterId: character.id, state, catalog, record });
+  useEffect(() => {
+    if (state && asks?.length) serveAsk({ characterId: character.id, catalog, record, askFirst });
+  }, [asks, askFirst, state, catalog, character.id, record]);
+  return null;
+}
+
+export default function SessionSheet() {
+  const id = useSessionStore((s) => (s.guest && !isOver(s.guest.status) ? s.guest.characterId : null));
+  const character = useCharacterStore((s) => (id ? s.characters.find((c) => c.id === id) : null));
+  return character ? <Sheet key={id} character={character} /> : null;
+}

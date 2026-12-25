@@ -2,15 +2,16 @@
 // SeatLine: um jogador ligado, visto pelo mestre
 // =============================================================================
 // O QUE FAZ
-//   A linha com o ponto da ligação, a barra de PV, os PV e a CA que o celular do jogador mandou; sem ligação, desde quando.
+//   A linha com o ponto da ligação, a barra de PV, os PV e a CA que o celular do jogador mandou; sem ligação, há quanto tempo e o que espera por ele.
 //
 // FUNÇÕES
 //   SeatLine({ seat }): a linha; `seat` undefined é um jogador sem ligação nesta sessão.
-//   sinceText(seen, now): "just now", "1 min ago".
+//   sinceText(seen, now): "Away", "Away 3 min".
 //
 // DECISÕES E ARMADILHAS
 //   - Sem resposta, os últimos PV continuam à vista, apagados: ainda são o melhor que o mestre tem.
-//   - "Not answering", nunca "asleep": deste lado não dá para saber se o celular dorme ou saiu da rede.
+//   - "Away", nunca "asleep": deste lado não dá para saber se o celular dorme ou saiu da rede.
+//   - O que se manda a quem está fora espera por ele, e a linha conta (DDL-0466).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -23,8 +24,8 @@ const TICK_MS = 20000;
 
 /** Há quanto tempo. */
 function sinceText(seen, now) {
-  const min = Math.floor((now - seen) / 60000);
-  return min < 1 ? 'just now' : `${min} min ago`;
+  const min = Math.floor((now - (seen ?? now)) / 60000);
+  return min < 1 ? 'Away' : `Away ${min} min`;
 }
 
 export default function SeatLine({ seat }) {
@@ -50,7 +51,7 @@ export default function SeatLine({ seat }) {
       )}
       {!v && seat.state === 'connected' && <span className={styles.seatText}>Connected</span>}
       {seat.state === 'linking' && <span className={styles.seatText}>Connecting</span>}
-      {lost && <span className={styles.seatText}>Not answering. Last seen {sinceText(seat.seen, Math.max(now, seat.seen))}.</span>}
+      {lost && <span className={styles.seatText}>{sinceText(seat.seen, now)}{seat.queued ? ` · ${seat.queued} waiting` : ''}</span>}
     </span>
   );
 }

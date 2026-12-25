@@ -5,7 +5,7 @@
 //   O play mode (docs/PLAY-MODE-PLAN.md), o modo JOGO da página do personagem
 //   (pages/Character, DDL-0117: o seletor Sheet | Play no topo): lê o mesmo
 //   personagem e a mesma derivação, mais o catálogo de jogo (engine/playCatalog) e
-//   o documento de jogo (usePlayDoc).
+//   o documento de jogo (usePlaySheet).
 //   Fase C2: o topo (retrato, nome, HP, CA, iniciativa, deslocamento, PB), os
 //   testes (atributos, saves, perícias, iniciativa), os ataques com acerto e
 //   dano, o diálogo de rolagem e o histórico com desfazer e refazer.
@@ -263,13 +263,12 @@ import { WIDE_QUERY } from '../breakpoints';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../data/dataContext';
-import usePlayDoc from '../hooks/usePlayDoc';
+import usePlaySheet from '../hooks/usePlaySheet';
 import useTableActs from '../hooks/useTableActs';
 import { askText, skillCode } from '../engine/sessionAsk';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { directionOf, slideClass } from '../motion';
-import { derivePlayCatalog } from '../engine/playCatalog';
 import { transformRuleOf, transformOps, revertOps, formTempHp, formStats, formEligible, wildShapeOf, formEventId } from '../engine/playForms';
 import creatureEntity, { beastFormEntity } from '../selector/entities/creature';
 import {
@@ -279,7 +278,6 @@ import { shortRestEvent, longRestEvent, hitDiceLeft, hitDiceEvent, restProficien
 import { emptyPlayState, makeEvent, hpView, remainingOf } from '../engine/playState';
 import { pactChoices, pactEvent, hasPactOfTheBlade } from '../engine/playPact';
 import { weaponRuleOf, eligibleWeapons, weaponModifier, strikeAttack, strikeFromKey, masteryNote, armorBlessing, itemExtraEffects } from '../engine/playWeapons';
-import { screenCatalog } from '../engine/playView';
 import { activityEvent, featureModifierOps, apotheosisApplies, activityLabel, slotRecoveryEvent, slotRecoveryShort, fontOfMagicEvent, adjustResourceEvent, setResourceEvent, featureLogEvent, resolveCosts, left as leftOf } from '../engine/playUse';
 import { featureCosts } from '../engine/playFeatures';
 import { featureUseOf, riderSpendOps } from '../engine/playFeatureRolls';
@@ -301,8 +299,6 @@ import FeaturesTab from '../components/play/FeaturesTab';
 import SpellsTab from '../components/play/SpellsTab';
 import InventoryTab from '../components/play/InventoryTab';
 import SummonsTab from '../components/play/SummonsTab';
-import useBestiary from '../hooks/useBestiary';
-import useSessionVitals from '../hooks/useSessionVitals';
 import useRollDesk from '../hooks/useRollDesk';
 import { turnList } from '../engine/turnList';
 import card from '../components/builder/ProficienciesCard.module.css';
@@ -310,7 +306,7 @@ import TurnSweep from '../components/play/TurnSweep';
 import RollResult from '../components/play/RollResult';
 import { damageText } from '../components/play/attackText';
 import useTableAsks from '../hooks/useTableAsks';
-import useTableSync from '../hooks/useTableSync';
+import useTableTurn from '../hooks/useTableTurn';
 import { summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
 import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../engine/resolve';
 import { optionEntries } from '../engine/optionTargets';
@@ -451,20 +447,10 @@ const INCAPACITATING = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'u
 
 export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot, compactEnd }) {
   const { db } = useData();
-  const baseCatalog = useMemo(() => derivePlayCatalog(character, db, { derived }), [character, db, derived]);
-  const play = usePlayDoc(character.id);
+  const { play, catalog, baseCatalog, bestiary, formBlock } = usePlaySheet({ character, db, derived });
   const acts = useTableActs(character.id);
   const wide = useMediaQuery(WIDE_QUERY);
   const summonsActive = (play.state?.summons?.length ?? 0) > 0;
-  const form = play.state?.form ?? null;
-  const bestiary = useBestiary(summonsActive || !!form);
-  const formBlock = form ? bestiary.list.find((m) => m.name === form.ref?.name && m.source === form.ref?.source) ?? null : null;
-  const resourceMax = play.state?.resourceMax;
-  const pactWeapon = play.state?.pactWeapon ?? null;
-  const catalog = useMemo(
-    () => screenCatalog(baseCatalog, { form, resourceMax, pactWeapon, modifiers: play.state?.modifiers }, form && formBlock ? formStats(formBlock) : null),
-    [baseCatalog, form, formBlock, resourceMax, pactWeapon, play.state?.modifiers],
-  );
   const beastDb = useMemo(() => ({ ...db, bestiary: { monster: bestiary.list } }), [db, bestiary.list]);
   const [formPick, setFormPick] = useState(null);
   const tabList = summonsActive ? [...TABS.slice(0, 3), 'Summons', ...TABS.slice(3)] : TABS;
@@ -551,8 +537,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const hp = vitalsOf(state, catalog);
   const called = useSessionStore((s) => s.guest?.characterId === character.id && !!s.guest.table?.call);
   const todo = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.todo : null));
-  const session = useTableSync({ characterId: character.id, state: play.state, catalog, record: play.record });
-  useSessionVitals(character.id, !!play.state, { hp, ac: effectiveAc(catalog, state), conditions: state.conditions, concentration: state.concentration });
+  const session = useTableTurn(character.id);
   const hitDice = hitDiceLeft(catalog, state);
 
   /** Pergunta no diálogo (ou não: o atalho, "Roll at once"), rola, grava o evento e mostra o resultado; `after` recebe o evento gravado, e `told` é a que o mestre já recebeu (não se ajusta). */
@@ -1358,7 +1343,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     );
     return total;
   };
-  useTableAsks({ characterId: character.id, doc: play.doc, state: play.state, catalog, record: play.record, rollAsked });
+  useTableAsks({ characterId: character.id, ready: !!play.state, catalog, record: play.record, rollAsked });
 
   /** O teste de uma ferramenta: pergunta o atributo e rola. */
   const rollTool = async (name) => {

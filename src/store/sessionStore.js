@@ -7,15 +7,15 @@
 //
 // FUNÇÕES
 //   useSessionStore: { host, guest, inviting }, com `inviting` enquanto a janela do convite está aberta.
-//     host: { campaignId, link, asks, seats, net, scene, calls, inbox, acts, checks } ou null: `scene` é a cena que a mesa acompanha
-//       ({ id, at }); `calls`, a iniciativa de cada personagem ('asked' ou o total que ele rolou); `inbox`, o que os jogadores
+//     host: { campaignId, link, asks, seats, net, scene, stage, calls, inbox, acts, saves, checks } ou null: `scene` é a cena que a mesa acompanha
+//       ({ id, at }); `stage`, o combate e a rodada dela, depois de lida; `calls`, a iniciativa de cada personagem ('asked' ou o total que ele rolou); `inbox`, o que os jogadores
 //       mandaram e a cena ainda não tratou ({ id, from, msg }); `acts`, o que eles fizeram e o mestre ainda não
-//       aplicou ({ from, act, fight }, engine/sessionAct), que cai com o fim do combate; `checks`, o teste pedido a cada personagem
-//       pela janela aberta ({ ask, total }), só na memória.
-//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said, hits, strucks, picture, feed, faces } ou null: `table` é a mesa
-//       (engine/sessionTable); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
+//       aplicou ({ from, act, fight, round }, engine/sessionAct), que com o fim do combate fica atrasado; `saves`, as salvaguardas pedidas que ninguém rolou
+//       ({ to, ask, fight }); `checks`, o teste pedido a cada personagem pela janela aberta ({ ask, total }), só na memória.
+//     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said, hits, strucks, picture, feed, faces, queued, back } ou null: `table` é a mesa
+//       (engine/sessionTable), a última que se soube; `back`, quando a ligação voltou: o que chega logo depois esperava por ela (`away` no pedido); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
 //       vez já mandados, até a mesa responder; `said`, o último resultado que o mestre mandou; `hits`, os ataques já
-//       julgados que esperam o dano ou o aviso (engine/sessionAct, readHit), só na memória; `strucks`, os
+//       julgados que esperam o dano ou o aviso (engine/sessionAct, readHit); `strucks`, os
 //       ataques que os monstros fizeram nele (engine/strikes, readStruck); `picture`, a
 //       imagem que ele mostra ({ id, src, seen }), e `faces`, os retratos da mesa pelo `face` da linha, só na memória.
 //     Os dois têm `feed`, as últimas rolagens da mesa (engine/sessionFeed), e `watches`, os avisos abertos na tela de quem deve responder a
@@ -26,12 +26,13 @@
 //   Mestre: startHost(campaignId), endHost(), acceptAsk(id), refuseAsk(id), hostCode(), readAnswer(code).
 //     showScene(sceneId, fighting): a cena aberta em jogo. showTable(table): a mesa da cena, para todos. takeInbox(id): a mensagem foi tratada.
 //     callInitiative(ids): pede a iniciativa a estes e só a eles; o total de quem já rolou fica. setCall(id, value): o de um só (null esquece).
-//     hearAct(from, act), hearUnact(from, id): o que um jogador fez ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
+//     hearAct(from, act, when), hearUnact(from, id): o que um jogador fez, com o combate e a rodada dele, ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
+//     hearSave(id): a salvaguarda foi rolada. rollFor(save, total): o mestre a rolou por quem está fora. unrollFor(save): e desfez: ela é pedida de novo.
 //     askChecks(ids, { skill, mode }), hearCheck(from, msg), endChecks(ids): os testes que uma janela do mestre pede às fichas.
 //     ruleAct(item, ruled): o ataque acertou e espera o dano. sayStruck(to, struck): o ataque de um monstro nele. sayResult(to, text, hit): o resultado, para o jogador; `hit`, o de um ataque.
 //   Jogador: joinSession(character, secret), joinByCode(character, code), askAgain(), leaveSession(), publishVitals(characterId, vitals).
-//     sayInitiative(characterId, total), endTurn(), sayAnswer(text): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
-//     sayAct(act), sayUnact(id): o que a ficha rolou, ou desfez. dropHits(gone), dropStrucks(gone): tiram resultados de ataque já tratados. setAim(aim): os últimos alvos, por jeito ('harm' ou 'heal').
+//     sayInitiative(characterId, total), endTurn(), sayAnswer(text, more): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
+//     sayAct(act, when), sayUnact(id): o que a ficha rolou, no combate e na rodada de então, ou desfez. dropHits(gone), dropStrucks(gone): tiram resultados de ataque já tratados. setAim(aim): os últimos alvos, por jeito ('harm' ou 'heal').
 //     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative', { concentration: dc }, 'reaction' ou { damage: evento }), ou null.
 //     setAsk(id, patch): um pedido do mestre à ficha (engine/sessionAsk): `go`, `back` e `done` dizem em que pé está; sem `patch`, some.
 //     sawPicture(): o jogador já viu a imagem.
@@ -44,7 +45,10 @@
 //     se este aparelho já foi aceito nela; devolve o personagem, ou null.
 //   linkNearby(): um endereço da rede desta sessão, para o pedido da permissão.
 //   Por dentro: read(), write(part, value): o que fica no aparelho. keepHost(patch), keepGuest(patch): mudam só uma parte dele.
-//     setHost(patch), setGuest(patch): o que as telas veem. tellTable(): manda a mesa. setCalls(calls): os pedidos de iniciativa.
+//     setHost(patch), setGuest(patch): o que as telas veem. tellTable(): manda a mesa. setCalls(calls, more): os pedidos de iniciativa.
+//     keepSeats(seats): quem está na mesa, guardado. withFight(msg): a mensagem com o combate de agora. setSaves(change), setHits(change), setStrucks(change).
+//     clearOld(): na ficha, o que era de um combate que acabou sai, com uma linha para os dois lados. sheetChanged(): o personagem mudou de nome, de nível
+//     ou de retrato, ou foi apagado. welcomeBack(id): avisa o mestre de quem voltou, já com os PV de agora.
 //     setActs(change): o que os jogadores fizeram. setAsks(change): os pedidos do mestre. hearAsk(msg): o que ele mandou. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
 //     openHost(saved), openGuest(character, saved): abrem um lado. resumeGuest(saved): o do jogador, de novo.
 //     seatPlayer(campaignId, hello): o jogador aceito no grupo. keepFace(campaignId, hello, img): o retrato dele, junto. campaignNow(id): a campanha.
@@ -53,6 +57,11 @@
 //   - Tudo o que é jogo sai por afterDice (session/curtain): com um dado na tela, espera ele parar, e ninguém sabe antes de quem rolou
 //     (DDL-0456). A rolagem de um jogador que o mestre só repassa não espera o dado do mestre.
 //   - Os sinais dos jogadores ficam só na memória: do jogador a campanha guarda o nome, o nível, qual personagem é (DDL-0364) e a miniatura do retrato (DDL-0450).
+//   - Nada some calado (DDL-0466): o que é de um combate leva o id dele. Entregue depois, a ação do jogador vira um cartão atrasado, a iniciativa e o
+//     fim da vez não valem (a mesa já andou), e uma salvaguarda que ninguém rolou sai da ficha com um aviso nos dois lados.
+//   - Quem entrou hoje e os últimos sinais dele ficam no aparelho do mestre até o End session: depois de recarregar, dá para mandar a quem está fora.
+//   - Depois de a ligação voltar, a mesa chega antes do que esperava na caixa; só com ela (`heard`) se sabe o que é velho.
+//   - A rolagem para a mesa é do instante: sem ligação ela nem entra na caixa, e quem está fora não a recebe depois.
 //   - A sessão é da campanha (DDL-0454): trocar de aventura no meio da noite não derruba ninguém. Na mensagem e no lado do jogador, o
 //     nome dela segue no campo `adventure`, que os aparelhos com a versão anterior leem.
 //   - A sessão guardada vale 12 h depois da última coisa gravada. A chave e os passes não: são da campanha (campaignKeys, DDL-0455).
@@ -66,7 +75,7 @@
 
 import { create } from 'zustand';
 import { helloOf, matchPlayer } from '../engine/session';
-import { newAsk } from '../engine/sessionAsk';
+import { askText, newAsk } from '../engine/sessionAsk';
 import { addRoll, rollOf } from '../engine/sessionFeed';
 import { notify } from '../components/common/notify';
 import useSettingsStore from './settingsStore';
@@ -109,6 +118,10 @@ let letGo = null;
 let table = NO_TABLE;
 let hostKept = null;
 let guestKept = null;
+let heard = false;
+const BACK_MS = 2500;
+const SETTLE_MS = 1500;
+const ROLLED = ['save', 'check'];
 
 /** Muda o que as telas veem de um lado, se ele ainda está aberto. */
 const setHost = (patch) => useSessionStore.setState((s) => (s.host ? { host: { ...s.host, ...patch } } : s));
@@ -179,13 +192,14 @@ function freeTab() {
 }
 
 /** O jogador aceito entra no grupo da campanha, ou é reconhecido nele. */
-async function seatPlayer(campaignId, hello) {
+async function seatPlayer(campaignId, hello, before = null) {
   const campaign = await campaignNow(campaignId);
   if (!campaign) return;
   const known = matchPlayer(campaign.party, hello);
-  if (known && known.characterId === hello.id && known.level === hello.level) return;
+  const name = known && known.name === before?.name ? hello.name : known?.name;
+  if (known && known.characterId === hello.id && known.level === hello.level && known.name === name) return;
   const party = known
-    ? campaign.party.map((p) => (p === known ? { ...p, level: hello.level, characterId: hello.id } : p))
+    ? campaign.party.map((p) => (p === known ? { ...p, name, level: hello.level, characterId: hello.id } : p))
     : [...campaign.party, createPlayer({ name: hello.name, level: hello.level, characterId: hello.id })];
   await useAdventureStore.getState().saveCampaign({ ...campaign, party });
 }
@@ -207,7 +221,24 @@ async function campaignNow(id) {
 export const showFaces = (faces) => host?.faces(faces);
 
 /** Manda a mesa a todos os jogadores. */
-const tellTable = () => afterDice(() => host?.table((id) => tableFor(table, id, useSessionStore.getState().host?.calls[id] === 'asked')));
+const tellTable = () => afterDice(() => host?.table((id) => tableFor(table, id, useSessionStore.getState().host?.calls[id] === 'asked' ? useSessionStore.getState().host.called ?? 'now' : null)));
+
+/** Uma mensagem com o combate de agora. */
+const withFight = (msg) => ({ ...msg, fight: table.fight });
+
+/** Guarda quem está na mesa, para seguir nela depois de recarregar. */
+function keepSeats(seats) {
+  const sat = Object.fromEntries(Object.entries(seats).filter(([, s]) => s.hello).map(([id, { hello, vitals, seen }]) => [id, { hello, vitals, seen }]));
+  if (JSON.stringify(sat) !== JSON.stringify(hostKept?.sat)) keepHost({ sat });
+}
+
+/** Avisa que um jogador voltou, depois de a ficha dele tomar o que esperava. */
+function welcomeBack(id) {
+  setTimeout(() => {
+    const seat = useSessionStore.getState().host?.seats[id];
+    if (seat?.state === 'connected') notify(`${seat.hello.name} is back${seat.vitals ? `, ${seat.vitals.hp}/${seat.vitals.max} HP` : ''}`);
+  }, SETTLE_MS);
+}
 
 /** O link do convite. */
 export const linkOf = (secret) => joinLink(window.location.origin, secret);
@@ -234,7 +265,7 @@ globalThis.addEventListener?.('pagehide', () => host?.away());
 globalThis.addEventListener?.('pageshow', (e) => { if (e.persisted) host?.here(); });
 
 /** Abre a sessão do mestre. */
-async function openHost({ campaignId, trays = {}, came = [], scene = null, calls = {}, inbox = [], acts = [], ...before }) {
+async function openHost({ campaignId, trays = {}, came = [], sat = {}, scene = null, calls = {}, called = null, inbox = [], acts = [], saves = [], ...before }) {
   const base = mailboxBase();
   const { secret, passes } = openDoor(campaignId, before);
   let here = came;
@@ -244,10 +275,18 @@ async function openHost({ campaignId, trays = {}, came = [], scene = null, calls
     passes,
     trays,
     came,
+    sat,
     campaign: campaignId,
     adventure: () => useAdventureStore.getState().getCampaign(campaignId)?.name || 'Untitled campaign',
-    onChange: () => host === h && useSessionStore.setState((s) => ({ host: { ...s.host, ...h.view() } })),
-    onSeat: (hello) => { seatPlayer(campaignId, hello); },
+    onChange: () => {
+      if (host !== h) return;
+      const view = h.view();
+      const gone = Object.values(view.seats).filter((s) => s.state === 'lost').map((s) => s.hello.name);
+      useSessionStore.setState((s) => ({ host: { ...s.host, ...view, watches: (s.host.watches ?? []).filter((w) => !gone.includes(w.who)) } }));
+      keepSeats(view.seats);
+    },
+    onSeat: (hello, was) => { seatPlayer(campaignId, hello, was); },
+    onBack: (id) => host === h && welcomeBack(id),
     onFace: (hello, src) => { keepFace(campaignId, hello, src); },
     onCome: (hello, byPass) => {
       if (host !== h) return;
@@ -275,9 +314,9 @@ async function openHost({ campaignId, trays = {}, came = [], scene = null, calls
   });
   host = h;
   table = NO_TABLE;
-  hostKept = { campaignId, came, trays, scene, calls, inbox, acts };
+  hostKept = { campaignId, came, trays, sat, scene, calls, called, inbox, acts, saves };
   write('host', hostKept);
-  useSessionStore.setState({ host: { campaignId, link: base ? linkOf(secret) : null, scene, calls, inbox, acts, checks: {}, feed: [], watches: [], ...h.view() } });
+  useSessionStore.setState({ host: { campaignId, link: base ? linkOf(secret) : null, scene, stage: null, calls, called, inbox, acts, saves, checks: {}, feed: [], watches: [], ...h.view() } });
   await h.open();
 }
 
@@ -293,7 +332,11 @@ export function showScene(sceneId, fighting) {
 /** A mesa da cena, para todos os jogadores. */
 export function showTable(next) {
   table = next;
-  if (useSessionStore.getState().host?.acts.some((a) => a.fight !== next.fight)) setActs((acts) => acts.filter((a) => a.fight === next.fight));
+  const now = useSessionStore.getState().host;
+  const over = (x) => x.fight != null && x.fight !== next.fight;
+  if (now?.acts.some((a) => a.act.ruled && over(a))) setActs((acts) => acts.filter((a) => !a.act.ruled || !over(a)));
+  if (now?.saves.some(over)) setSaves((saves) => saves.filter((s) => !over(s)));
+  setHost({ stage: { fight: next.fight, round: next.round } });
   tellTable();
 }
 
@@ -306,8 +349,33 @@ function setActs(change) {
   keepHost({ acts });
 }
 
-/** Um jogador fez algo neste combate. */
-export const hearAct = (from, act) => table.fight && setActs((acts) => mergeAct(acts, { from, act, fight: table.fight }));
+/** Um jogador fez algo, neste combate ou no de quando ele fez. */
+export const hearAct = (from, act, { fight = table.fight, round = table.round } = {}) => setActs((acts) => mergeAct(acts, { from, act, fight, round }));
+
+/** Troca a lista das salvaguardas pedidas que ninguém rolou. */
+function setSaves(change) {
+  const saves = change(useSessionStore.getState().host?.saves ?? []);
+  setHost({ saves });
+  keepHost({ saves });
+}
+
+/** Uma salvaguarda pedida foi rolada. */
+export const hearSave = (id) => id && useSessionStore.getState().host?.saves.some((s) => s.ask.id === id) && setSaves((saves) => saves.filter((s) => s.ask.id !== id));
+
+/** O mestre rolou a salvaguarda de quem está fora: a ficha dele toma o resultado na volta. */
+export function rollFor({ to, ask }, total) {
+  const same = (s) => s.to === to && (s.ask.id === ask.id || (s.ask.ability === ask.ability && s.ask.dc === ask.dc && s.ask.from === ask.from));
+  const { id } = (useSessionStore.getState().host?.saves.find(same) ?? { ask }).ask;
+  hearSave(id);
+  afterDice(() => host?.say(to, { t: 'rolled', id, total }));
+}
+
+/** O mestre desfez essa rolagem: o que ela fez sai da ficha, e a salvaguarda é pedida de novo. */
+export function unrollFor({ to, ask }) {
+  const { id, what, ...fields } = ask;
+  takeBackAsks([{ to, ask: { id } }]);
+  sendAsks([{ to, ask: newAsk(what, fields) }]);
+}
 
 /** O jogador desfez algo: true se ainda esperava o mestre. */
 export function hearUnact(from, id) {
@@ -326,13 +394,15 @@ export const keepAct = (item) => setActs((acts) => [...acts.filter((a) => a.act.
 export const ruleAct = (item, ruled) => setActs((acts) => acts.map((a) => (a.act.id === item.act.id ? { ...a, act: { ...a.act, ruled } } : a)));
 
 /** O resultado, para o jogador. */
-export const sayStruck = (to, struck) => afterDice(() => host?.say(to, { t: 'struck', struck }));
-export const sayResult = (to, text, hit = null) => text && afterDice(() => host?.say(to, { t: 'result', text, ...(hit ? { hit } : {}) }));
+export const sayStruck = (to, struck) => afterDice(() => host?.say(to, withFight({ t: 'struck', struck })));
+export const sayResult = (to, text, hit = null) => text && afterDice(() => host?.say(to, withFight({ t: 'result', text, ...(hit ? { hit } : {}) })));
 
 /** Muda os pedidos de iniciativa e avisa quem mudou. */
 function setCalls(calls) {
-  setHost({ calls });
-  keepHost({ calls });
+  const first = !Object.keys(useSessionStore.getState().host?.calls ?? {}).length;
+  const next = first ? { calls, called: newSecret() } : { calls };
+  setHost(next);
+  keepHost(next);
   tellTable();
 }
 
@@ -383,7 +453,7 @@ export const hostCode = () => host.showCode();
 export const readAnswer = (code) => host.readAnswer(code);
 
 /** Abre o lado do jogador para um personagem. */
-function openGuest(character, { secret, pass, knock = false, adventure = '', tray = null, seen = null, asks = [], saw = null }) {
+function openGuest(character, { secret, pass, knock = false, adventure = '', tray = null, seen = null, asks = [], hits = [], strucks = [], saw = null, table: last = null }) {
   guest?.leave();
   const hello = helloOf(character);
   const g = createGuest({
@@ -393,7 +463,13 @@ function openGuest(character, { secret, pass, knock = false, adventure = '', tra
     knock,
     tray,
     hello,
-    onTable: (next) => guest === g && setGuest({ table: next, ...(!next.fight && useSessionStore.getState().guest?.table?.fight ? { hits: [], strucks: [] } : {}), ...(next.call ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) }),
+    onTable: (next) => {
+      if (guest !== g) return;
+      heard = true;
+      setGuest({ table: next, ...(next.call ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) });
+      keepGuest({ table: next });
+      clearOld();
+    },
     onSay: (msg) => guest === g && hearAsk(msg),
     onTray: (box) => guest === g && keepGuest({ tray: box }),
     onWatch: (msg) => guest === g && noteWatch('guest', msg),
@@ -406,6 +482,12 @@ function openGuest(character, { secret, pass, knock = false, adventure = '', tra
       if (guest !== g) return;
       const view = g.view();
       const over = isOver(view.status);
+      const was = useSessionStore.getState().guest?.status;
+      if (view.status === 'on' && was !== 'on') {
+        heard = false;
+        setGuest({ back: was === 'lost' ? Date.now() : null });
+      }
+      if (view.status !== 'on' && was === 'on') setGuest({ watches: [] });
       setGuest(over ? { ...view, table: null } : view.status === 'closed' ? { ...view, adventure: view.name } : view);
       if (view.status === 'closed') saveCard(hello.id, { secret: guestKept.secret, pass: guestKept.pass ?? null, name: view.name });
       if (view.status === 'expired' || view.status === 'removed') dropCard(hello.id, guestKept.secret);
@@ -423,10 +505,30 @@ function openGuest(character, { secret, pass, knock = false, adventure = '', tra
   });
   guest = g;
   smallFace(character.meta?.portrait).then((src) => guest === g && src && g.setFace(src));
-  guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, saw, welcomed: !!pass && !knock };
-  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: null, seen, asks, feed: [], watches: [], faces: {}, hits: [], strucks: [], ...g.view() } });
+  heard = false;
+  guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, hits, strucks, saw, table: last, welcomed: !!pass && !knock };
+  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: last, seen, asks, feed: [], watches: [], faces: {}, hits, strucks, back: null, ...g.view() } });
   return g;
 }
+
+/** O personagem em jogo mudou de nome, de nível ou de retrato, ou foi apagado. */
+function sheetChanged({ characters, loaded }, before) {
+  const id = guest && useSessionStore.getState().guest?.characterId;
+  if (!id || !loaded || characters === before.characters) return;
+  const now = characters.find((c) => c.id === id);
+  const was = before.characters.find((c) => c.id === id);
+  if (!now) {
+    if (was) leaveSession();
+    return;
+  }
+  if (now === was) return;
+  const hello = helloOf(now);
+  if (!was || JSON.stringify(hello) !== JSON.stringify(helloOf(was))) guest.setHello(hello);
+  const face = now.meta?.portrait;
+  const g = guest;
+  if (face !== was?.meta?.portrait) smallFace(face).then((src) => guest === g && g.setFace(src ?? null));
+}
+useCharacterStore.subscribe(sheetChanged);
 
 /** Pede para entrar com um personagem; se ele já é da campanha, entra sem novo aceite. */
 export async function joinSession(character, secret) {
@@ -435,10 +537,11 @@ export async function joinSession(character, secret) {
   openGuest(character, { secret, pass: card?.pass ?? null, adventure: card?.name, knock: true }).ask();
 }
 
-/** Entra pelos dois códigos; devolve o código da resposta. */
+/** Entra pelos dois códigos, com o que esperava na caixa se ele já estava na mesa; devolve o código da resposta. */
 export async function joinByCode(character, code) {
   await holdTab(true);
-  return openGuest(character, { secret: null, pass: null }).enterByCode(code);
+  const kept = guestKept ?? read().guest;
+  return openGuest(character, { ...(kept?.characterId === character.id ? kept : {}), secret: null, pass: null }).enterByCode(code);
 }
 
 export const askAgain = () => guest?.ask();
@@ -466,8 +569,9 @@ export function publishVitals(characterId, vitals) {
 /** A iniciativa que o personagem rolou, se é ele que está na sessão. */
 export function sayInitiative(characterId, total) {
   if (!guest || useSessionStore.getState().guest?.characterId !== characterId) return;
+  const { table: now } = useSessionStore.getState().guest;
   setGuest({ answered: true });
-  afterDice(() => guest?.say({ t: 'initiative', total }));
+  afterDice(() => guest?.say({ t: 'initiative', total, fight: now?.fight ?? null, ...(now?.asked ? { asked: now.asked } : {}) }));
 }
 
 /** O jogador terminou a vez dele. */
@@ -490,29 +594,54 @@ function setAsks(change) {
 
 /** Muda um pedido do mestre: `go` (o jogador deixou), `back` (tirar da ficha), `done` (o que ele fez). Sem `patch`, some. */
 export function setAsk(id, patch = null) {
-  setAsks((asks) => asks.flatMap((a) => (a.id === id ? (patch ? [{ ...a, ...patch }] : []) : patch?.done && a.done ? [] : [a])));
+  setAsks((asks) => asks.flatMap((a) => (a.id === id ? (patch ? [{ ...a, ...patch }] : []) : patch?.done && a.done && !a.away && !a.back ? [] : [a])));
 }
 
 /** O que o jogador fez, ou desfez, para o mestre. */
-export function sayAct(act) {
+export function sayAct(act, when = {}) {
   if (act.kind === 'damage') dropHits((h) => h.key === act.key);
-  afterDice(() => guest?.say({ t: 'act', act }));
+  afterDice(() => guest?.say({ t: 'act', act, ...when }));
 }
 export function sayUnact(id) {
   dropHits((h) => h.id === id);
   afterDice(() => guest?.say({ t: 'unact', id }));
 }
 
+/** Muda os resultados de ataque à espera, e os ataques que ele sofreu. */
+function setHits(change) {
+  const hits = change(useSessionStore.getState().guest?.hits ?? []);
+  setGuest({ hits });
+  keepGuest({ hits });
+}
+function setStrucks(change) {
+  const strucks = change(useSessionStore.getState().guest?.strucks ?? []);
+  setGuest({ strucks });
+  keepGuest({ strucks });
+}
+
 /** Tira os resultados de ataque que `gone` aponta: o dano já saiu, ou não vai sair. */
 export function dropHits(gone) {
-  const hits = useSessionStore.getState().guest?.hits ?? [];
-  if (hits.some(gone)) setGuest({ hits: hits.filter((h) => !gone(h)) });
+  if (useSessionStore.getState().guest?.hits.some(gone)) setHits((hits) => hits.filter((h) => !gone(h)));
 }
 
 /** Tira os avisos de ataque que `gone` aponta: vistos, ou o dano deles já chegou. */
 export function dropStrucks(gone) {
-  const strucks = useSessionStore.getState().guest?.strucks ?? [];
-  if (strucks.some(gone)) setGuest({ strucks: strucks.filter((s) => !gone(s)) });
+  if (useSessionStore.getState().guest?.strucks.some(gone)) setStrucks((strucks) => strucks.filter((s) => !gone(s)));
+}
+
+/** O que é de um combate que acabou sai da ficha, com a mesa de agora já conhecida. */
+function clearOld() {
+  const now = useSessionStore.getState().guest;
+  if (!now || !heard) return;
+  const old = (x) => x.fight != null && x.fight !== (now.table?.fight ?? null);
+  for (const h of now.hits.filter(old)) if (now.back) setGuest({ said: { text: `Your ${h.name} ${h.outcome === 'miss' ? 'missed' : 'hit'}. That fight is over` } });
+  dropHits(old);
+  dropStrucks(old);
+  for (const a of now.asks.filter((x) => x.ask && !x.done && !x.back && ROLLED.includes(x.ask.what) && old(x))) {
+    setAsks((asks) => asks.filter((x) => x.id !== a.id));
+    notify(`${askText(a.ask)}: no need to roll, that fight is over`);
+    sayAnswer(`${askText(a.ask)}, not rolled: the fight was over`, { ask: a.id });
+  }
 }
 
 /** Os últimos alvos escolhidos, por jeito ('harm' ou 'heal'). */
@@ -523,17 +652,26 @@ export const sayAnswer = (text, more = {}) => afterDice(() => guest?.say({ t: 'a
 
 /** O que o mestre mandou: um pedido novo, ou tirar um. */
 function hearAsk(msg) {
-  if (msg.t === 'struck') setGuest({ strucks: [...(useSessionStore.getState().guest?.strucks ?? []).filter((s) => s.id !== msg.struck.id), msg.struck] });
+  const { fight = null } = msg;
+  if (msg.t === 'struck') setStrucks((strucks) => [...strucks.filter((s) => s.id !== msg.struck.id), { ...msg.struck, fight }]);
   if (msg.t === 'ask') dropStrucks((s) => s.name === msg.ask.from);
-  if (msg.t === 'ask') setAsks((asks) => [...asks.filter((a) => a.id !== msg.ask.id), { id: msg.ask.id, ask: msg.ask }]);
+  const { back } = useSessionStore.getState().guest;
+  const waited = back && Date.now() - back < BACK_MS ? { away: back } : {};
+  if (msg.t === 'ask') setAsks((asks) => [...asks.filter((a) => a.id !== msg.ask.id), { id: msg.ask.id, ask: msg.ask, fight, ...waited }]);
+  if (msg.t === 'rolled') setAsks((asks) => asks.map((a) => (a.id === msg.id && !a.done ? { ...a, total: msg.total, ...waited } : a)));
   if (msg.t === 'roll') setGuest({ feed: addRoll(useSessionStore.getState().guest?.feed ?? [], msg.roll) });
-  if (msg.t === 'result') setGuest(msg.hit ? { hits: [...(useSessionStore.getState().guest?.hits ?? []).filter((h) => h.id !== msg.hit.id), msg.hit] } : { said: { text: msg.text } });
+  if (msg.t === 'result' && msg.hit) setHits((hits) => [...hits.filter((h) => h.id !== msg.hit.id), { ...msg.hit, fight }]);
+  if (msg.t === 'result' && !msg.hit) setGuest({ said: { text: msg.text } });
   if (msg.t === 'takeBack') setAsks((asks) => [...asks.filter((a) => a.id !== msg.id), { ...asks.find((a) => a.id === msg.id), id: msg.id, back: 'dm' }]);
+  clearOld();
 }
 
 /** Manda pedidos às fichas dos jogadores desta sessão. */
 export function sendAsks(sent = []) {
-  for (const { to, ask } of sent) afterDice(() => useSessionStore.getState().host?.seats[to] && host.say(to, { t: 'ask', ask }));
+  const { host: now } = useSessionStore.getState();
+  const saves = sent.filter(({ to, ask }) => ask.what === 'save' && now?.seats[to]);
+  if (saves.length) setSaves((list) => [...list.filter((s) => !saves.some((x) => x.ask.id === s.ask.id)), ...saves.map(({ to, ask }) => ({ to, ask, fight: table.fight }))]);
+  for (const { to, ask } of sent) afterDice(() => useSessionStore.getState().host?.seats[to] && host.say(to, withFight({ t: 'ask', ask })));
 }
 
 /** Pede um teste a estes personagens; o pedido anterior a cada um deles sai. */
@@ -586,7 +724,7 @@ export function shareRoll(event, { gone = false, characterId = null } = {}) {
     if (dmRolls || gone) spreadRoll({ ...roll, who: 'The DM' });
   } else if (guest && now.guest?.characterId === characterId && (shareRolls || gone)) {
     setGuest({ feed: addRoll(now.guest.feed, { ...roll, who: 'You' }) });
-    afterDice(() => guest?.say({ t: 'roll', roll }));
+    afterDice(() => guest?.view().status === 'on' && guest.say({ t: 'roll', roll }));
   }
 }
 
@@ -618,6 +756,7 @@ export function sawPicture() {
 
 /** Volta atrás em pedidos já mandados. */
 export function takeBackAsks(sent = []) {
+  for (const { ask } of sent) hearSave(ask.id);
   for (const { to, ask } of sent) afterDice(() => useSessionStore.getState().host?.seats[to] && host.say(to, { t: 'takeBack', id: ask.id }));
 }
 
@@ -656,6 +795,6 @@ export async function resumeSession({ asHost }) {
     if (await campaignNow(saved.host.campaignId)) await openHost(saved.host);
     else write('host', null);
   }
-  if (saved.guest?.secret && !guest) await resumeGuest(saved.guest);
+  if (saved.guest && !guest) await resumeGuest(saved.guest);
   freeTab();
 }

@@ -10,8 +10,9 @@
 //   damageLines(event): o dano por tipo, na ordem das partes.
 //   readAct(raw): a mensagem recebida, ou null.
 //   actText(act): "18 to hit", "9 slashing + 4 fire damage, DC 15 Dexterity save", "9 HP healed".
-//   mergeAct(acts, item): a lista do mestre com mais um `{ from, act }`: o dano entra no ataque da mesma arma que o esperava, e uma
-//     rolagem refeita troca a antiga.
+//   mergeAct(acts, item): a lista do mestre com mais um `{ from, act, fight, round }`: o dano entra no ataque da mesma arma que o esperava no
+//     mesmo combate, e uma rolagem refeita troca a antiga; a que já está na lista não entra de novo.
+//   ageOf(item, stage): 'late' (de um combate que acabou, ou de outro), a rodada em que foi feito, se já passou, ou null.
 //   unact(acts, from, id): a lista sem o que o jogador desfez, ou null se não estava nela; o ataque volta quando só o dano saiu.
 //   draftOf(base, act, targets): o rascunho do turno (composerDraft) preenchido, na última etapa.
 //   dropAct(doc, from, id): a cena sem o evento já aplicado, com ele em `dropped`, ou null.
@@ -127,7 +128,8 @@ export function actText(act) {
 /** Os cartões do mestre com mais um. */
 export function mergeAct(acts, item) {
   const { from, act } = item;
-  const mine = (a) => a.from === from;
+  const mine = (a) => a.from === from && a.fight === item.fight;
+  if (acts.some((a) => a.from === from && (a.act.id === act.id || a.act.hit?.id === act.id))) return acts;
   const old = act.of ? acts.findIndex((a) => mine(a) && (a.act.id === act.of || a.act.hit?.id === act.of)) : -1;
   if (old !== -1) {
     const was = acts[old].act;
@@ -138,6 +140,12 @@ export function mergeAct(acts, item) {
   if (at === -1) return [...acts, item];
   const hit = acts[at].act;
   return swap(acts, at, { ...act, hit, targets: act.targets.length ? act.targets : hit.targets, economy: act.economy ?? hit.economy });
+}
+
+/** De quando é uma ação, para o mestre: 'late', a rodada que já passou, ou null. */
+export function ageOf({ fight, round }, stage) {
+  if (!stage.fight || fight !== stage.fight) return 'late';
+  return round && round < stage.round ? round : null;
 }
 
 /** Os cartões sem o que o jogador desfez, ou null. */

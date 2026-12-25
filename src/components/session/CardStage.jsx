@@ -10,7 +10,7 @@
 //   CardStage({ cards, watches }): `watches` são os avisos abertos nos outros aparelhos (session/beats); `cards` é a fila: { id, build } ou o cartão pronto; só o da vez é montado. Um cartão: { id, title, faces
 //     ([{ art, side, name }], quem fez primeiro), word, tone ('good' ou 'bad'), lines, hp ({ from, to, max }), later (com o botão "Later"), buttons
 //     ([{ label, onClick, primary, busy }]), chips ([{ label, on, onClick }]), extra (um botão pequeno no corpo: { label, onClick }), pass (some sozinho:
-//     faz isto depois de `ms`, ou de READ_MS), watch (quem deve saber do prazo: { id, to, by }, store tellWatch), about (o id do aviso de outro aparelho que se
+//     faz isto depois de `ms`, ou de READ_MS), note (uma etiqueta sobre o título: de quando é), items ([{ text, onUndo }], linhas com um Undo cada), watch (quem deve saber do prazo: { id, to, by }, store tellWatch), about (o id do aviso de outro aparelho que se
 //     mostra dentro dele) }. Na fila, `waits` ({ id, to, by }) é quem espera a decisão, enquanto o cartão existir.
 //   Wait({ spec, ms }): conta a quem espera que o aviso está aberto. Watch({ w }): o aviso aberto no outro aparelho, com a mesma contagem.
 //   Watches({ list }): os do canto. Countdown({ ms }): a barra e os segundos que restam. usePageSeen(): se a página está à vista (onSeen avisa).
@@ -174,12 +174,17 @@ function Table({ card, place, onLater, watch }) {
     <Button key={b.label} variant={b.primary ? 'primary' : 'default'} onClick={b.onClick} disabled={b.busy}>{b.label}</Button>
   ));
   return (
-    <PreviewFrame z={1000} fit maxWidth={400} role="alertdialog" title={card.title.replace(/ (?=\d)/g, NBSP)} titleId="table-card" kicker={place} onDismiss={away} footer={footer}>
+    <PreviewFrame z={1000} fit maxWidth={400} role="alertdialog" title={card.title.replace(/ (?=\d)/g, NBSP)} titleId="table-card" kicker={[card.note, place].filter(Boolean).join(' · ') || undefined} onDismiss={away} footer={footer}>
       <div className={styles.body}>
         {card.faces?.length > 0 && <Faces faces={card.faces} />}
         {card.word && <strong className={`${styles.word} ${card.tone ? styles[card.tone] : ''}`}>{card.word}</strong>}
         {(card.lines ?? []).filter(Boolean).map((l) => <span key={l} className={styles.line}>{l}</span>)}
-        {card.hp && <Drop hp={card.hp} />}
+        {card.items?.length > 0 && (
+          <ul className={styles.items}>
+            {card.items.map((x) => <li key={x.key}><span>{x.text}</span><Button size="sm" onClick={x.onUndo}>Undo</Button></li>)}
+          </ul>
+        )}
+        {card.hp && <Drop key={card.hp.to} hp={card.hp} />}
         {card.chips?.length > 0 && (
           <div className={styles.chips} role="group" aria-label="Conditions">
             {card.chips.map((c) => <Chip key={c.label} active={c.on} onClick={c.onClick}>{c.label}</Chip>)}

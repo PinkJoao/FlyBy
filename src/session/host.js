@@ -6,9 +6,11 @@
 //   guarda os sinais que ele manda. Quem já foi aceito e volta com a prova do passe entra sozinho.
 //
 // FUNÇÕES
-//   createHost({ secret, base, passes, trays, campaign, came, adventure, onChange, onSeat, onCome, onPasses, onTrays, onSay, onWatch, deps }): a sessão. `onSay(id, msg)`
+//   createHost({ secret, base, passes, trays, campaign, came, sat, adventure, onChange, onSeat, onCome, onBack, onPasses, onTrays, onSay, onWatch, deps }): a sessão. `sat` é quem
+//     estava na mesa antes de a página recarregar ({ id: { hello, vitals, seen } }): segue nela, como quem caiu. `onSeat(hello, before)`: quem sentou, ou
+//     mudou de nome ou de nível. `onBack(id)`: caiu com esta página aberta e voltou. `onSay(id, msg)`
 //     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray). `onFace(hello, src)`: o retrato de um deles. `onWatch(id, msg)`: um aviso na tela dele.
-//     open(): começa a escutar. view(): { asks, seats, net }.
+//     open(): começa a escutar. view(): { asks, seats, net }; em cada lugar, `queued` é o que ainda não chegou ao jogador.
 //     accept(id), refuse(id): a resposta do mestre a um pedido.
 //     showCode(), readAnswer(code): a entrada pelos dois códigos, sem o serviço.
 //     table(fn): a mesa de cada jogador (`fn(characterId)` devolve a mensagem), mandada a quem mudou e a quem volta.
@@ -50,7 +52,7 @@ import { createLink } from './link';
 import { createMailbox } from './mailbox';
 import { cutPicture } from './picture';
 import { newSecret, openRoom, proofOf } from './room';
-import { createTray } from './tray';
+import { createTray, waitingIn } from './tray';
 
 const BYE_MS = 400;
 const BEAT_MS = 2000;
@@ -98,14 +100,15 @@ export async function lookAt({ base, secret, pass = null, createMailbox: make = 
 
 /**
  * O lado do mestre.
- * @param {{ secret: string, base: string|null, passes?: Record<string, string>, trays?: Record<string, object>, adventure: () => string, campaign?: string|null, came?: string[], onCome?: (hello: object, byPass: boolean) => void,
- *   onChange?: () => void, onSeat?: (hello: object) => void, onPasses?: (passes: object) => void, onTrays?: (trays: object) => void,
+ * @param {{ secret: string, base: string|null, passes?: Record<string, string>, trays?: Record<string, object>, adventure: () => string, campaign?: string|null, came?: string[], sat?: Record<string, object>, onCome?: (hello: object, byPass: boolean) => void, onBack?: (characterId: string) => void,
+ *   onChange?: () => void, onSeat?: (hello: object, before: object|null) => void, onPasses?: (passes: object) => void, onTrays?: (trays: object) => void,
  *   onSay?: (characterId: string, msg: object) => void, onFace?: (hello: object, src: string|null) => void, onWatch?: (characterId: string, msg: object) => void, deps?: object }} opts
  */
-export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, campaign = null, came = [], onCome = () => {}, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, onTrays = () => {}, onSay = () => {}, onFace = () => {}, onWatch = () => {}, deps = {} }) {
+export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, campaign = null, came = [], sat = {}, onCome = () => {}, onBack = () => {}, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, onTrays = () => {}, onSay = () => {}, onFace = () => {}, onWatch = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   const asks = new Map();
-  const seats = new Map();
+  const seats = new Map(Object.entries(sat).map(([id, { hello, vitals = null, seen = null }]) =>
+    [id, { hello, vitals, face: null, faced: {}, state: 'lost', seen, joined: true, waiting: null, byPass: true, link: null }]));
   const kept = { ...passes };
   const keptTrays = { ...savedTrays };
   const trays = new Map();
@@ -135,6 +138,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
         onSave: (box) => {
           keptTrays[id] = box;
           onTrays({ ...keptTrays });
+          if (seats.has(id) && seats.get(id).state !== 'connected') onChange();
         },
       }));
     }
@@ -163,6 +167,8 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     face(seat);
     trayOf(seat.hello.id).resend();
     paint(seat);
+    if (seat.fell) onBack(seat.hello.id);
+    seat.fell = false;
     if (arrived.has(seat.hello.id)) return;
     arrived.add(seat.hello.id);
     onCome(seat.hello, seat.byPass);
@@ -182,6 +188,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       seat.joined = true;
     }
     if (next === seat.state) return;
+    if (next === 'lost') seat.fell = true;
     seat.state = next;
     if (next === 'connected' && seat.hello) greet(seat, link);
     if (next !== 'connected' && seat.waiting) admit(seat.waiting, true).catch(() => {});
@@ -194,12 +201,13 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     seat.hello = hello;
     seat.vitals ??= before?.vitals ?? null;
     seat.face ??= before?.face ?? null;
+    seat.fell ||= !!before?.fell;
     seats.set(hello.id, seat);
     if (!kept[hello.id]) {
       kept[hello.id] = newSecret();
       onPasses({ ...kept });
     }
-    onSeat(hello);
+    onSeat(hello, before?.hello ?? null);
     onChange();
   };
 
@@ -210,6 +218,11 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       if (codeSeat === seat) codeSeat = null;
       sit(msg.hello, seat);
       greet(seat, link);
+    } else if (msg?.t === 'hello' && msg.hello.id === seat.hello.id && JSON.stringify(msg.hello) !== JSON.stringify(seat.hello)) {
+      const before = seat.hello;
+      seat.hello = msg.hello;
+      onSeat(msg.hello, before);
+      onChange();
     }
     if (msg?.t === 'vitals') {
       seat.vitals = msg.vitals;
@@ -378,7 +391,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     readAnswer: (code) => codeSeat.link.accept(code),
     view: () => ({
       asks: [...asks.values()].map(({ id, hello }) => ({ id, hello })),
-      seats: Object.fromEntries([...seats].map(([id, { hello, vitals, face: src, state, seen }]) => [id, { hello, vitals, face: src, state, seen }])),
+      seats: Object.fromEntries([...seats].map(([id, { hello, vitals, face: src, state, seen }]) => [id, { hello, vitals, face: src, state, seen, queued: trays.get(id)?.pending() ?? waitingIn(keptTrays[id]) }])),
       net,
     }),
     table(fn) {

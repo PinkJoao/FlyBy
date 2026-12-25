@@ -10,7 +10,7 @@
 //     load(): carrega as listas (idempotente), dando uma campanha às aventuras que não têm.
 //     create(opts), save(adventure), remove(id): o CRUD da aventura. getById(id): uma aventura da lista.
 //     createCampaign(opts), saveCampaign(campaign), removeCampaign(id), getCampaign(id): o mesmo, da campanha.
-//     move(id, campaignId): passa a aventura para outra campanha.
+//     move(id, campaignId): passa a aventura para outra campanha; a que ficou vazia some, e os jogadores dela entram pela outra.
 //   useCampaignOf(adventureId): a campanha de uma aventura, ou null.
 //
 // DECISÕES E ARMADILHAS
@@ -22,6 +22,7 @@ import { create } from 'zustand';
 import { createAdventure } from '../schema/adventure';
 import { createCampaign } from '../schema/campaign';
 import * as repo from '../data/adventureRepo';
+import { dropDoor, joinDoors } from './campaignKeys';
 
 const useAdventureStore = create((set, get) => ({
   adventures: [],
@@ -71,6 +72,7 @@ const useAdventureStore = create((set, get) => ({
   /** Apaga uma campanha com tudo que é dela. */
   removeCampaign: async (id) => {
     await repo.removeCampaign(id);
+    dropDoor(id);
     set({ campaigns: get().campaigns.filter((c) => c.id !== id), adventures: get().adventures.filter((a) => a.campaignId !== id) });
   },
 
@@ -79,8 +81,10 @@ const useAdventureStore = create((set, get) => ({
 
   /** Passa uma aventura para outra campanha. */
   move: async (id, campaignId) => {
+    const from = get().getById(id)?.campaignId;
     await repo.moveAdventure(id, campaignId);
     await get().load();
+    if (from && !get().getCampaign(from)) joinDoors(from, campaignId);
   },
 }));
 

@@ -38,6 +38,7 @@ import { classNames, totalLevel } from '../schema/character';
 import { InviteError } from '../session/invite';
 import { askNearby, nearbyNeed } from '../session/nearby';
 import { secretFrom } from '../session/room';
+import useCampaignKeys from '../store/campaignKeys';
 import useCharacterStore from '../store/characterStore';
 import useSessionStore, { askAgain, joinByCode, joinSession, leaveSession, linkNearby, rejoin } from '../store/sessionStore';
 import styles from '../components/session/Session.module.css';
@@ -71,12 +72,14 @@ const TITLES = {
   lost: 'Connecting again',
   failed: 'The devices did not find each other',
   offline: 'The request did not go out',
+  closed: 'The DM has not started yet',
+  expired: 'The DM changed this QR code',
   refused: 'The DM refused the request',
   ended: 'This session has ended',
 };
 
 /** Depois do pedido. */
-function Waiting({ status, unheard, answer, onAgain, onCancel }) {
+function Waiting({ status, unheard, answer, campaign, who, onAgain, onCancel, onSheet }) {
   const busy = ['starting', 'waiting', 'linking', 'lost'].includes(status);
   return (
     <section className={styles.card}>
@@ -97,11 +100,14 @@ function Waiting({ status, unheard, answer, onAgain, onCancel }) {
       )}
       {status === 'failed' && !unheard && <p>The DM accepted, but the two devices cannot reach each other. Check that both are on the same Wi-Fi, with any VPN off, and ask again.</p>}
       {status === 'offline' && <p>Check your internet connection and try again. With no internet, ask the DM for the two codes and choose Join a session in the menu.</p>}
+      {status === 'closed' && <p>{campaign} is saved on {who}. Keep this page open to join as soon as the DM starts, or come back later: the sheet will have a Join button.</p>}
+      {status === 'expired' && <p>Ask the DM for the new one.</p>}
       {status === 'refused' && <p>If it was a mistake, ask again.</p>}
       {status === 'ended' && <p>Ask the DM for a new invite.</p>}
       <div className={styles.actions}>
         {['failed', 'offline', 'refused'].includes(status) && <Button variant="primary" onClick={onAgain}>{status === 'offline' ? 'Try again' : 'Ask again'}</Button>}
-        <Button onClick={onCancel}>{status === 'ended' ? 'Close' : 'Cancel'}</Button>
+        {status === 'closed' && <Button variant="primary" onClick={onSheet}>Open the sheet</Button>}
+        <Button onClick={onCancel}>{['ended', 'expired'].includes(status) ? 'Close' : 'Cancel'}</Button>
       </div>
     </section>
   );
@@ -120,7 +126,9 @@ export default function Join() {
   const code = read ?? location.state?.secret ?? fromLink;
   const list = useMemo(() => characters.filter((c) => !c.meta?.creating), [characters]);
   const [picked, setPicked] = useState(null);
-  const chosen = list.find((c) => c.id === picked) ?? (list.length === 1 ? list[0] : null);
+  const cards = useCampaignKeys((s) => s.cards);
+  const passOf = (c) => cards[c.id]?.find((x) => x.secret === code)?.pass;
+  const chosen = list.find((c) => c.id === picked) ?? list.find(passOf) ?? (list.length === 1 ? list[0] : null);
   const [asked, setAsked] = useState(false);
   const [answer, setAnswer] = useState('');
   const [trouble, setTrouble] = useState('');
@@ -215,7 +223,7 @@ export default function Join() {
               {list.length > 0 && <p className={styles.meta}>The DM sees your character&apos;s name, level, class, hit points, AC and conditions. Your sheet stays on this device.</p>}
               <div className={styles.actions}>
                 {list.length > 0
-                  ? <Button variant="primary" disabled={!chosen} onClick={go}>Ask to join</Button>
+                  ? <Button variant="primary" disabled={!chosen} onClick={go}>{chosen && passOf(chosen) ? 'Join' : 'Ask to join'}</Button>
                   : <Button onClick={() => navigate('/')}>Go to characters</Button>}
               </div>
             </>
@@ -225,7 +233,7 @@ export default function Join() {
 
       {trouble && <p className={styles.problem} role="alert">{trouble}</p>}
 
-      {asked && guest && guest.status !== 'on' && <Waiting status={guest.status} unheard={guest.unheard} answer={['starting', 'waiting'].includes(guest.status) ? answer : ''} onAgain={askAgain} onCancel={cancel} />}
+      {asked && guest && guest.status !== 'on' && <Waiting status={guest.status} unheard={guest.unheard} answer={['starting', 'waiting'].includes(guest.status) ? answer : ''} campaign={guest.adventure || 'The campaign'} who={chosen?.meta.name || 'this character'} onAgain={askAgain} onCancel={cancel} onSheet={() => navigate(`/play/${guest.characterId}`, { replace: true })} />}
     </div>
   );
 }

@@ -25,7 +25,8 @@ import roster from '../../pages/Home.module.css';
 import { stamp } from '../../pages/roster';
 import { createPlayer } from '../../schema/adventure';
 import useAdventureStore from '../../store/adventureStore';
-import useSessionStore from '../../store/sessionStore';
+import useCampaignKeys from '../../store/campaignKeys';
+import useSessionStore, { expelPlayer } from '../../store/sessionStore';
 import Button from '../common/Button';
 import Icon from '../common/Icon';
 import MenuButton from '../common/MenuButton';
@@ -146,7 +147,15 @@ export function PartyTab({ campaign, update }) {
   const seats = useSessionStore((s) => (s.host?.campaignId === campaign.id ? s.host.seats : null));
   const set = (id, patch) => update({ party: party.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const add = () => update({ party: [...party, createPlayer({ level: party[party.length - 1]?.level ?? 1 })] });
-  const remove = (id) => update({ party: party.filter((p) => p.id !== id) });
+  const remove = async (p) => {
+    const known = !!p.characterId && !!useCampaignKeys.getState().doors[campaign.id]?.passes[p.characterId];
+    if (known) {
+      const ok = await confirm({ title: `Remove ${p.name || 'this player'}?`, message: 'Their device leaves the campaign. To come back, they scan the QR code and you accept them again.', confirmLabel: 'Remove', danger: true });
+      if (!ok) return;
+      expelPlayer(campaign.id, p.characterId);
+    }
+    update({ party: (useAdventureStore.getState().getCampaign(campaign.id) ?? campaign).party.filter((x) => x.id !== p.id) });
+  };
   const listRef = useRef(null);
   useListMotion(listRef);
 
@@ -166,7 +175,7 @@ export function PartyTab({ campaign, update }) {
               onChange={(e) => set(p.id, { name: e.target.value })}
             />
             <Stepper value={p.level} min={1} max={20} onChange={(level) => set(p.id, { level })} ariaLabel="Level" size="sm" />
-            <Button icon size="sm" title="Remove player" aria-label={`Remove ${p.name || 'player'}`} onClick={() => remove(p.id)}>
+            <Button icon size="sm" title="Remove player" aria-label={`Remove ${p.name || 'player'}`} onClick={() => remove(p)}>
               <Icon name="trash" />
             </Button>
             {seats && <div className={styles.seat}><SeatLine seat={seats[p.characterId]} /></div>}

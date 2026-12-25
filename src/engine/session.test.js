@@ -39,7 +39,7 @@ describe('session', () => {
 
   it('o que não se entende é ignorado', () => {
     for (const raw of [null, 3, 'x', {}, { t: 'dance' }, { t: 'vitals' }, { t: 'hello' }, { t: 'hello', hello: { id: 'a' } }]) expect(readMessage(raw)).toBeNull();
-    expect(readMessage({ t: 'welcome', adventure: 'Mine', pass: 'curto' })).toEqual({ t: 'welcome', adventure: 'Mine', pass: null, secret: null });
+    expect(readMessage({ t: 'welcome', adventure: 'Mine', pass: 'curto' })).toEqual({ t: 'welcome', adventure: 'Mine', campaign: null, pass: null, secret: null });
   });
 
   it('reconhece pelo id e, sem ele, pelo nome livre', () => {

@@ -18,7 +18,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGuest } from './guest';
-import { createHost } from './host';
+import { createHost, forwardRoom, lookAt, shutRoom } from './host';
 import { newSecret } from './room';
 
 const HELLO = { v: 1, id: 'c1', name: 'Brunhilde', level: 5, classes: 'Paladin' };
@@ -36,24 +36,26 @@ function world() {
     down: false,
     docs,
     deaf: () => ears.clear(),
-    create: () => {
+    create: ({ room }) => {
+      const at = (path) => `${room}/${path}`;
       const guard = (fn) => async (...a) => { if (box.down) throw new Error('down'); return fn(...a); };
       return {
-        putAsk: guard((id, t) => put(`asks/${id}`, t)),
-        putReply: guard((id, t) => put(`replies/${id}`, t)),
-        dropAsk: guard(async (id) => { docs.delete(`asks/${id}`); say(`asks/${id}`); }),
-        dropReply: guard(async (id) => { docs.delete(`replies/${id}`); }),
-        clear: guard(async () => docs.clear()),
-        readReply: guard(async (id) => docs.get(`replies/${id}`) ?? null),
+        putAsk: guard((id, t) => put(at(`asks/${id}`), t)),
+        putReply: guard((id, t) => put(at(`replies/${id}`), t)),
+        dropAsk: guard(async (id) => { docs.delete(at(`asks/${id}`)); say(at(`asks/${id}`)); }),
+        dropReply: guard(async (id) => { docs.delete(at(`replies/${id}`)); }),
+        clear: guard(async () => { for (const p of [...docs.keys()]) if (p.startsWith(at(''))) docs.delete(p); }),
+        readReply: guard(async (id) => docs.get(at(`replies/${id}`)) ?? null),
         watchAsks(fn, onNet) {
-          const ear = (p) => p.startsWith('asks/') && fn(p.slice(5), docs.get(p) ?? null);
+          const top = at('asks/');
+          const ear = (p) => p.startsWith(top) && fn(p.slice(top.length), docs.get(p) ?? null);
           ears.add(ear);
           onNet(true);
           for (const p of docs.keys()) ear(p);
           return () => ears.delete(ear);
         },
         watchReply(id, fn) {
-          const ear = (p) => p === `replies/${id}` && docs.has(p) && fn(docs.get(p));
+          const ear = (p) => p === at(`replies/${id}`) && docs.has(p) && fn(docs.get(p));
           ears.add(ear);
           return () => ears.delete(ear);
         },
@@ -110,9 +112,9 @@ async function settle(ms = 0) {
 }
 
 async function table(w, { secret = newSecret(), passes = {}, trays = {}, base = 'x' } = {}) {
-  const t = { secret, passes, trays, seated: [], said: [], faces: [] };
+  const t = { secret, passes, trays, seated: [], said: [], faces: [], came: [] };
   t.host = createHost({
-    secret, base, passes, trays, adventure: () => 'The Drowned Mine', onSeat: (h) => t.seated.push(h.name), onPasses: (p) => { t.passes = p; }, deps: w.make,
+    secret, base, passes, trays, adventure: () => 'The Drowned Mine', campaign: 'camp', onSeat: (h) => t.seated.push(h.name), onCome: (h, byPass) => t.came.push([h.name, byPass]), onPasses: (p) => { t.passes = p; }, deps: w.make,
     onTrays: (x) => { t.trays = JSON.parse(JSON.stringify(x)); },
     onSay: (id, m) => t.said.push([id, m]),
     onFace: (h, src) => t.faces.push([h.name, src]),
@@ -121,9 +123,9 @@ async function table(w, { secret = newSecret(), passes = {}, trays = {}, base = 
   return t;
 }
 
-function player(w, { secret, pass = null, tray = null, base = 'x' }) {
+function player(w, { secret, pass = null, knock = false, tray = null, base = 'x' }) {
   const p = { welcome: null, table: null, tray, faces: [] };
-  p.guest = createGuest({ secret, base, pass, tray, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, onTable: (x) => { p.table = x; }, onFace: (key, src) => p.faces.push([key, src]), onTray: (x) => { p.tray = JSON.parse(JSON.stringify(x)); }, deps: w.make });
+  p.guest = createGuest({ secret, base, pass, knock, tray, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, onTable: (x) => { p.table = x; }, onFace: (key, src) => p.faces.push([key, src]), onTray: (x) => { p.tray = JSON.parse(JSON.stringify(x)); }, deps: w.make });
   p.status = () => p.guest.view().status;
   return p;
 }
@@ -274,13 +276,107 @@ describe('a sessão', () => {
     expect(t.host.view().seats.c1.state).toBe('connected');
   });
 
-  it('o jogador que sai some do lado do mestre e precisa ser aceito de novo', async () => {
+  it('o jogador que sai some do lado do mestre, e volta sem novo aceite', async () => {
     const w = world();
     const { t, p } = await seated(w);
     p.guest.leave();
     await settle();
     expect(t.host.view().seats).toEqual({});
+    const back = player(w, { secret: t.secret, pass: p.welcome.pass, knock: true });
+    back.guest.ask();
+    await settle();
+    expect(back.status()).toBe('on');
+    expect(t.came).toEqual([['Brunhilde', false], ['Brunhilde', true]]);
+  });
+
+  it('antes de o mestre abrir, o jogador sabe qual é a campanha e entra sozinho quando ela abre', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    await t.host.end();
+    await settle(1000);
+    for (const pass of [p.welcome.pass, null]) {
+      const early = player(w, { secret: t.secret, pass, knock: true });
+      early.guest.ask();
+      await settle();
+      expect(early.guest.view()).toMatchObject({ status: 'closed', name: 'The Drowned Mine' });
+      const next = await table(w, { secret: t.secret, passes: t.passes });
+      await settle(10000);
+      await settle();
+      expect(early.status()).toBe(pass ? 'on' : 'waiting');
+      early.guest.leave();
+      await next.host.end();
+      await settle(1000);
+    }
+  });
+
+  it('a página do mestre que fecha não tira ninguém da mesa, mas quem chega vê fechado', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    t.host.away();
+    w.cut();
+    w.box.deaf();
+    await settle(12000);
+    expect(p.status()).toBe('lost');
+    const late = player(w, { secret: t.secret, pass: null, knock: true });
+    late.guest.ask();
+    await settle();
+    expect(late.status()).toBe('closed');
+    late.guest.stop();
+    await table(w, { secret: t.secret, passes: t.passes });
+    await settle();
+    await settle();
+    expect(p.status()).toBe('on');
+  });
+
+  it('tirar da campanha avisa quem está ligado, e o passe deixa de valer', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    t.host.expel('c1');
+    await settle(1000);
+    expect(p.status()).toBe('removed');
     expect(t.passes).toEqual({});
+    const back = player(w, { secret: t.secret, pass: p.welcome.pass, knock: true });
+    back.guest.ask();
+    await settle();
+    expect(back.status()).toBe('waiting');
+  });
+
+  it('a chave nova chega a quem está ligado e a quem tem o passe, e a mais ninguém', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    const old = { secret: t.secret, pass: p.welcome.pass };
+    const next = newSecret();
+    await t.host.rekey(next);
+    await settle();
+    expect(p.status()).toBe('on');
+    expect(p.welcome.secret).toBe(next);
+    w.cut();
+    await settle(12000);
+    await settle();
+    await settle();
+    expect(p.status()).toBe('on');
+    p.guest.leave();
+    await settle();
+    const known = player(w, { ...old, knock: true });
+    known.guest.ask();
+    await settle();
+    expect(known.status()).toBe('on');
+    expect(known.welcome.secret).toBe(next);
+    const photo = player(w, { secret: old.secret, knock: true });
+    photo.guest.ask();
+    await settle();
+    expect(photo.status()).toBe('expired');
+  });
+
+  it('duas trocas de chave seguidas, e o passe novo de quem mudou de campanha', async () => {
+    const w = world();
+    const [a, b, c] = [newSecret(), newSecret(), newSecret()];
+    const [pass, other] = [newSecret(), newSecret()];
+    const { createMailbox } = w.make;
+    await forwardRoom({ base: 'x', from: { secret: a, passes: { c1: pass } }, to: { secret: b, passes: { c1: pass } }, createMailbox });
+    await forwardRoom({ base: 'x', from: { secret: b, passes: { c1: pass } }, to: { secret: c, passes: { c1: other } }, createMailbox });
+    await shutRoom({ base: 'x', secret: c, note: { name: 'Third' }, createMailbox });
+    expect(await lookAt({ base: 'x', secret: a, pass, createMailbox })).toMatchObject({ secret: c, pass: other, mark: { name: 'Third' } });
   });
 
   it('o fim avisa quem está ligado, e quem dormia descobre ao voltar', async () => {

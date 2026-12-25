@@ -96,6 +96,7 @@ import useTutorialStore from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import { guidancePendencies, guidanceActive } from '../components/wizard/guidancePendencies';
 import Icon from '../components/common/Icon';
+import CampaignStrip from '../components/session/CampaignStrip';
 import GuestStrip from '../components/session/GuestStrip';
 import CharacterIdentity from '../components/builder/CharacterIdentity';
 import CharacterMenu from '../components/builder/CharacterMenu';
@@ -343,6 +344,7 @@ export default function Character() {
           </div>
         </div>
         <GuestStrip characterId={character.id} />
+        <CampaignStrip character={character} />
         <div ref={setIdentityEl}>
           <CharacterIdentity character={character} save={save} slotRef={setLevelSlot} />
         </div>

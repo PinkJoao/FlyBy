@@ -55,6 +55,7 @@ import SearchField from '../components/common/SearchField';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { slideClass } from '../motion';
+import useCampaignKeys from '../store/campaignKeys';
 import useCharacterStore from '../store/characterStore';
 import useSettingsStore from '../store/settingsStore';
 import { useData } from '../data/dataContext';
@@ -254,6 +255,7 @@ export default function Home() {
   /** Abre a ficha a partir do card (ou o guia, enquanto a criação não termina). */
   const open = (c) => (c.meta?.creating ? navigate(`/build/${c.id}/wizard`) : navigate(`/build/${c.id}`, { state: TRAVEL }));
 
+  const cards = useCampaignKeys((s) => s.cards);
   const renderCard = (c) => {
     const summary = classNames(c);
     return (
@@ -277,6 +279,7 @@ export default function Home() {
               Level {totalLevel(c)}
               {summary ? ` · ${summary}` : ''}
             </span>
+            {cards[c.id] && <span className={`${styles.sub} ${styles.subPlain}`}>In {cards[c.id].map((x) => x.name).join(', ')}</span>}
           </span>
         </button>
         <div className={styles.cardActions}>

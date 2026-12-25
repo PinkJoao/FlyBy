@@ -11,7 +11,7 @@
 //   vitalsOf({ hp, ac, conditions, concentration }): os sinais: PV, máximo, temporário, CA, condições e concentração.
 //   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total } e
 //     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). Dos dois: 'roll' (engine/sessionFeed),
-//     'face' { key, src }, um retrato pequeno (session/face; do jogador, sem `key`: o dele), e 'bye'.
+//     'face' { key, src }, um retrato pequeno (session/face; do jogador, sem `key`: o dele), e 'bye' (do mestre, com `out`: este personagem saiu da campanha).
 //   readHello(raw), readVitals(raw), readTable(raw): cada uma, conferida, ou null.
 //   vitalsView(vitals): { current, max, temp, down }, como a barra de PV e a lista de iniciativa leem.
 //   matchPlayer(party, hello): o jogador do grupo que é este personagem, ou null.
@@ -125,7 +125,7 @@ export function readMessage(raw) {
       return vitals && { t: 'vitals', vitals };
     }
     case 'welcome':
-      return { t: 'welcome', adventure: text(raw.adventure), pass: KEY.test(raw.pass) ? raw.pass : null, secret: KEY.test(raw.secret) ? raw.secret : null };
+      return { t: 'welcome', adventure: text(raw.adventure), campaign: text(raw.campaign, 64) || null, pass: KEY.test(raw.pass) ? raw.pass : null, secret: KEY.test(raw.secret) ? raw.secret : null };
     case 'initiative': {
       const total = int(raw.total, -99, 999);
       return total == null ? null : { t: 'initiative', total };
@@ -166,7 +166,7 @@ export function readMessage(raw) {
     case 'table':
       return readTable(raw);
     case 'bye':
-      return { t: 'bye' };
+      return { t: 'bye', out: raw.out === true };
     default:
       return null;
   }

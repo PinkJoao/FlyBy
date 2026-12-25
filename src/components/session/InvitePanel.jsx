@@ -6,7 +6,7 @@
 //   que ligam um jogador por vez sem serviço nenhum.
 //
 // FUNÇÕES
-//   InvitePanel(): o conteúdo da janela (aberta pelo inviteDialog). copy(text, what): copia e avisa, ou mostra o texto.
+//   InvitePanel(): o conteúdo da janela (aberta pelo inviteDialog).
 //   TwoCodes({ onDone }): o convite deste aparelho e a leitura da resposta do jogador; `onDone` quando ele entra ou o mestre desiste.
 //   PermissionNote(): o que o Android 17 precisa antes de a ligação funcionar.
 //
@@ -22,20 +22,14 @@ import { askNearby, nearbyNeed } from '../../session/nearby';
 import { sessionProblem } from '../../problems';
 import useSessionStore, { hostCode, readAnswer } from '../../store/sessionStore';
 import Button from '../common/Button';
-import { alert } from '../common/dialog';
-import { copyText, notify } from '../common/notify';
 import AskCards from './AskCards';
+import CampaignCode from './CampaignCode';
+import { copyOut } from './copyOut';
 import NearbySteps from './NearbySteps';
 import PasteCode from './PasteCode';
 import QrCode from './QrCode';
 import QrScanner from './QrScanner';
 import styles from './Session.module.css';
-
-/** Copia um texto, ou o mostra para copiar à mão. */
-async function copy(text, what) {
-  if (await copyText(text)) notify(`${what} copied`);
-  else await alert({ title: `${what} not copied`, message: `Select it here and copy it:\n\n${text}` });
-}
 
 /** O que o Android 17 precisa. */
 function PermissionNote() {
@@ -105,7 +99,7 @@ function TwoCodes({ onDone }) {
       {trouble && <p className={styles.problem} role="alert">{trouble}</p>}
       <div className={styles.actions}>
         {!reading && <Button variant="primary" disabled={!code} onClick={() => setReading(true)}>Read the player&apos;s code</Button>}
-        {!reading && <Button disabled={!code} onClick={() => copy(code, 'Code')}>Copy code</Button>}
+        {!reading && <Button disabled={!code} onClick={() => copyOut(code, 'Code')}>Copy code</Button>}
         <Button onClick={onDone}>Back</Button>
       </div>
     </>
@@ -114,6 +108,7 @@ function TwoCodes({ onDone }) {
 
 export default function InvitePanel() {
   const link = useSessionStore((s) => s.host?.link ?? null);
+  const campaignId = useSessionStore((s) => s.host?.campaignId);
   const seats = useSessionStore((s) => s.host?.seats);
   const net = useSessionStore((s) => s.host?.net);
   const [codes, setCodes] = useState(!link);
@@ -130,15 +125,9 @@ export default function InvitePanel() {
       <PermissionNote />
       {codes ? <TwoCodes key={names.length} onDone={() => setCodes(false)} /> : (
         <>
-          {link ? (
-            <>
-              <QrCode text={link} label="Invite link" />
-              <p>Scan it with the phone camera. The same code works for the whole table, on the same Wi-Fi as this device.</p>
-              {net === false && <p className={styles.problem} role="status">No internet right now: requests cannot arrive. Players can still join with two codes.</p>}
-            </>
-          ) : <p>Players join one at a time, with two codes.</p>}
+          {link ? <CampaignCode campaignId={campaignId} /> : <p>Players join one at a time, with two codes.</p>}
+          {link && net === false && <p className={styles.problem} role="status">No internet right now: requests cannot arrive. Players can still join with two codes.</p>}
           <div className={styles.actions}>
-            {link && <Button variant="primary" onClick={() => copy(link, 'Invite link')}>Copy link</Button>}
             <Button variant={link ? 'link' : 'primary'} onClick={() => setCodes(true)}>{link ? 'No internet? Use two codes' : 'Show a code'}</Button>
           </div>
         </>

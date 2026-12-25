@@ -44,6 +44,7 @@
 
 import { useRef, useState } from 'react';
 import { classSummary } from '../../schema/character';
+import { useCards } from '../../store/campaignKeys';
 import { showImageViewer } from '../../store/imageViewerStore';
 import { fileToPortrait } from '../common/imageFile';
 import { fetchImageBlob } from '../../data/imageProxy';
@@ -61,6 +62,7 @@ import { portraitIcon } from '../common/portraitIcon';
  * @param {{ character: object, save: Function, slotRef: Function }} props
  */
 export default function CharacterIdentity({ character, save, slotRef }) {
+  const cards = useCards(character.id);
   const fileRef = useRef(null);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
 
@@ -136,7 +138,7 @@ export default function CharacterIdentity({ character, save, slotRef }) {
         name={character.meta.name}
         onName={rename}
         placeholder="Character name"
-        sub={classSummary(character) || 'No class set'}
+        sub={[classSummary(character) || 'No class set', ...cards.map((c) => c.name)].join(' · ')}
       >
         <div ref={slotRef} className={styles.levelSlot} data-tour={TUT.SHEET_LEVEL} />
       </IdentityBlock>

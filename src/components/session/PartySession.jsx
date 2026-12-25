@@ -13,11 +13,12 @@
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
+import { mailboxBase } from '../../session/mailbox';
 import useAdventureStore from '../../store/adventureStore';
 import useSessionStore, { endHost, startHost } from '../../store/sessionStore';
 import Button from '../common/Button';
 import { confirm } from '../common/dialog';
-import { showInvite } from './inviteDialog';
+import { showCampaignCode, showInvite } from './inviteDialog';
 import styles from './Session.module.css';
 
 export default function PartySession({ campaign }) {
@@ -33,7 +34,7 @@ export default function PartySession({ campaign }) {
   };
 
   const end = async () => {
-    if (await confirm({ title: 'End the session?', message: 'Every player is disconnected, and the invite stops working. Characters and scenes stay as they are.', confirmLabel: 'End session' })) endHost();
+    if (await confirm({ title: 'End the session?', message: 'Every player is disconnected. The same QR code works next time.', confirmLabel: 'End session' })) endHost();
   };
 
   if (!host) {
@@ -43,7 +44,10 @@ export default function PartySession({ campaign }) {
           <strong className={styles.askName}>Connected session</strong>
           <span className={styles.meta}>Players join from their phones, and their hit points and AC show up here and in the initiative.</span>
         </div>
-        <Button variant="primary" busy={starting} onClick={start}>Start session</Button>
+        <div className={styles.askActions}>
+          {mailboxBase() && <Button onClick={() => showCampaignCode(campaign.id)}>QR code</Button>}
+          <Button variant="primary" busy={starting} onClick={start}>Start session</Button>
+        </div>
       </section>
     );
   }

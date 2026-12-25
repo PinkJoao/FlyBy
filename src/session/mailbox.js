@@ -9,13 +9,13 @@
 // FUNÇÕES
 //   mailboxBase(): o endereço do serviço, ou null se esta publicação não tem um.
 //   createMailbox({ base, room, io }): o correio de uma sala.
-//     putAsk(id, text), putReply(id, text): deixa um pedido ou uma resposta. dropAsk(id), dropReply(id): tira. clear(): esvazia a sala.
+//     putAsk(id, text), putReply(id, text, more): deixa um pedido ou uma resposta (`more`: opções do fetch, para a página que fecha). dropAsk(id), dropReply(id): tira. clear(): esvazia a sala.
 //     readReply(id): a resposta que já está lá, ou null, sem escutar.
-//     watchAsks(fn, onNet): chama fn(id, texto ou null) a cada pedido que entra ou sai; devolve a função que para.
+//     watchAsks(fn, onNet): chama fn(id, texto ou null, hora) a cada pedido que entra ou sai; devolve a função que para.
 //     watchReply(id, fn, onNet): chama fn(texto) quando a resposta chega; devolve a função que para.
 //     onNet(ligado): se o serviço está respondendo.
 //   changesOf(event): o que um aviso do serviço muda, em pares [caminho, valor].
-//   Por dentro: send(method, path, body, query), watch(path, fn, onNet).
+//   Por dentro: send(method, path, body, more), watch(path, fn, onNet).
 //
 // DECISÕES E ARMADILHAS
 //   - Sem biblioteca: o banco aceita PUT e DELETE num endereço `.json` e avisa as mudanças por EventSource.
@@ -58,8 +58,8 @@ export function changesOf(event) {
 export function createMailbox({ base, room, io = { fetch: (...a) => fetch(...a), EventSource: globalThis.EventSource } }) {
   const url = (path, query = '') => `${base}/rooms/${room}${path}.json${query}`;
 
-  const send = async (method, path, body) => {
-    const r = await io.fetch(url(path, '?print=silent'), { method, credentials: 'omit', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const send = async (method, path, body, more = {}) => {
+    const r = await io.fetch(url(path, '?print=silent'), { method, credentials: 'omit', ...more, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     if (!r.ok) throw new Error(`The entry service refused (${r.status})`);
   };
 
@@ -110,7 +110,7 @@ export function createMailbox({ base, room, io = { fetch: (...a) => fetch(...a),
 
   return {
     putAsk: (id, text) => send('PUT', `/asks/${id}`, letter(text)),
-    putReply: (id, text) => send('PUT', `/replies/${id}`, letter(text)),
+    putReply: (id, text, more) => send('PUT', `/replies/${id}`, letter(text), more),
     dropAsk: (id) => send('DELETE', `/asks/${id}`),
     dropReply: (id) => send('DELETE', `/replies/${id}`),
     clear: () => send('DELETE', ''),
@@ -120,8 +120,8 @@ export function createMailbox({ base, room, io = { fetch: (...a) => fetch(...a),
       return (await r.json())?.c ?? null;
     },
     watchAsks: (fn, onNet) => watch('/asks', (at, value) => {
-      if (at.length === 0) for (const [id, v] of Object.entries(value ?? {})) fn(id, v?.c ?? null);
-      if (at.length === 1) fn(at[0], value?.c ?? null);
+      if (at.length === 0) for (const [id, v] of Object.entries(value ?? {})) fn(id, v?.c ?? null, v?.t);
+      if (at.length === 1) fn(at[0], value?.c ?? null, value?.t);
     }, onNet),
     watchReply: (id, fn, onNet) => watch(`/replies/${id}`, (at, value) => {
       if (at.length === 0 && typeof value?.c === 'string') fn(value.c);

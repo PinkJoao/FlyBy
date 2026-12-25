@@ -2,11 +2,12 @@
 // GuestStrip: a sessão no topo da ficha do jogador
 // =============================================================================
 // O QUE FAZ
-//   Uma faixa fina com o nome da aventura e o Leave, enquanto este personagem está numa sessão. No combate do mestre, a rodada, de
+//   Uma faixa fina com o nome da campanha e o Leave, enquanto este personagem está numa sessão. No combate do mestre, a rodada, de
 //   quem é a vez, o "End turn" na do jogador e a ordem. Quando a ligação cai, diz que dá para seguir jogando.
 //
 // FUNÇÕES
 //   GuestStrip({ characterId }): a faixa; nada se este personagem não está numa sessão.
+//   EARLY: a frase de cada estado de quem ainda está entrando pela ficha (CampaignStrip).
 //   turnText(table): "Round 2. Your turn", ou de quem é, com o aviso de que o jogador é o próximo.
 //
 // DECISÕES E ARMADILHAS
@@ -17,11 +18,21 @@
 import { useNavigate } from 'react-router-dom';
 import { actingRow, nextRow, yourTurn } from '../../engine/sessionTable';
 import { showImageViewer } from '../../store/imageViewerStore';
-import useSessionStore, { endTurn, leaveSession } from '../../store/sessionStore';
+import useSessionStore, { askAgain, endTurn, leaveSession } from '../../store/sessionStore';
 import Button from '../common/Button';
 import { confirm } from '../common/dialog';
 import OrderStrip from './OrderStrip';
 import styles from './Session.module.css';
+
+/** O que se diz antes de entrar, por estado. */
+const EARLY = {
+  starting: (name) => `Joining ${name}`,
+  linking: (name) => `Joining ${name}`,
+  waiting: (name) => `Waiting for the DM of ${name}`,
+  closed: (name) => `The DM has not started yet. You join ${name} as soon as they do.`,
+  failed: () => 'The devices did not find each other. Check that both are on the same Wi-Fi.',
+  offline: () => 'The request did not go out. Check your internet connection.',
+};
 
 /** A rodada e de quem é a vez. */
 function turnText(table) {
@@ -37,10 +48,11 @@ export default function GuestStrip({ characterId }) {
   if (guest?.characterId !== characterId || (!guest.adventure && guest.status !== 'on')) return null;
   const { status, adventure, fresh, table, ending } = guest;
   const fight = table?.fight ? table : null;
-  const over = status === 'ended' || status === 'refused';
+  const over = ['ended', 'refused', 'expired', 'removed'].includes(status);
+  const early = EARLY[status]?.(adventure);
 
   const leave = async () => {
-    if (over || (await confirm({ title: 'Leave the session?', message: 'The DM stops seeing your hit points and AC. To come back, ask to join again.', confirmLabel: 'Leave' }))) leaveSession();
+    if (over || early || (await confirm({ title: 'Leave the session?', message: 'The DM stops seeing your hit points and AC. While the session is on, this sheet has a Join button.', confirmLabel: 'Leave' }))) leaveSession();
   };
 
   const items = (fight?.rows ?? []).map((x) => ({
@@ -65,13 +77,17 @@ export default function GuestStrip({ characterId }) {
           {status === 'on' && (fight ? turnText(fight) : `In session: ${adventure}`)}
           {status === 'ended' && 'The DM ended the session.'}
           {status === 'refused' && 'The DM did not let this character back in.'}
-          {!over && status !== 'on' && (fresh ? 'Connection lost. Ask the DM for a new code.' : 'Reconnecting. Keep playing: nothing is lost.')}
+          {status === 'expired' && 'The DM changed the QR code. Ask for the new one.'}
+          {status === 'removed' && 'The DM removed this character from the campaign.'}
+          {early}
+          {!over && !early && status !== 'on' && (fresh ? 'Connection lost. Ask the DM for a new code.' : 'Reconnecting. Keep playing: nothing is lost.')}
         </span>
       </span>
+      {(status === 'failed' || status === 'offline') && <Button size="sm" variant="primary" onClick={askAgain}>Try again</Button>}
       {fresh && <Button size="sm" variant="primary" onClick={() => navigate('/join')}>Read a code</Button>}
       {guest.picture?.seen && <Button size="sm" onClick={() => showImageViewer([{ src: guest.picture.src, alt: 'From the DM' }])}>Picture</Button>}
       {fight && yourTurn(fight) && <Button size="sm" variant="primary" busy={ending} busyLabel="Ending" onClick={endTurn}>End turn</Button>}
-      <Button size="sm" onClick={leave}>{over ? 'Close' : 'Leave'}</Button>
+      <Button size="sm" onClick={leave}>{over ? 'Close' : early ? 'Cancel' : 'Leave'}</Button>
       </div>
       <OrderStrip items={items} label="Initiative order" bars className={status === 'on' ? '' : styles.stale} />
     </section>

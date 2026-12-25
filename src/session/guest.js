@@ -6,7 +6,8 @@
 //   sozinha, pede de novo com a prova de que já foi aceito, sem ninguém tocar em nada.
 //
 // FUNÇÕES
-//   createGuest({ secret, base, pass, tray, hello, onChange, onWelcome, onTable, onSay, onTray, onPicture, deps }): a sessão deste aparelho.
+//   createGuest({ secret, base, pass, knock, tray, hello, onChange, onWelcome, onTable, onSay, onTray, onPicture, deps }): a sessão deste aparelho.
+//     `knock`: chega agora, mesmo com o passe; sem ele, o passe é de quem já está na mesa e só recarregou.
 //     `onTable(table)` é a mesa a cada mudança; `onSay(msg)`, uma vez cada, o que o mestre manda pela caixa numerada (session/tray).
 //     `onPicture({ id, src })`, a imagem que o mestre mostra; a mesma chega de novo a cada volta.
 //     ask(): pede para entrar (ou de novo). enterByCode(code): a entrada pelos dois códigos; devolve o código da resposta.
@@ -14,10 +15,12 @@
 //     setFace(src): o retrato pequeno do personagem (session/face), mandado a cada volta. `onFace(key, src)`: o de alguém da mesa.
 //     leave(): avisa o mestre e sai. stop(): sai sem avisar, para outra aba assumir.
 //     gateway(): um endereço da rede, para o pedido da permissão (session/nearby).
-//     view(): { status, unheard, fresh }: `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
-//       (aceito, mas não se acharam), 'offline' (o serviço não respondeu), 'on', 'lost' (caiu, e tenta voltar) ou 'ended';
+//     view(): { status, unheard, fresh, name }: `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
+//       (aceito, mas não se acharam), 'offline' (o serviço não respondeu), 'on', 'lost' (caiu, e tenta voltar), 'closed' (o mestre ainda não abriu: `name` é a campanha),
+//       'expired' (a chave mudou), 'removed' (o mestre o tirou da campanha) ou 'ended';
 //       `fresh` é só um código novo do mestre resolver.
-//   Por dentro: set(status), newLink(), moved(link), heard(link, raw), flush(), drop(), out(status): fora da sessão, por recusa ou pelo fim, request(again), answer(link, id, text), beat().
+//   isOpen({ base, secret, pass }): se o mestre está com a sessão aberta, sem pedir nada.
+//   Por dentro: set(status), newLink(), moved(link), heard(link, raw), flush(), drop(), out(status): fora da sessão, por recusa ou pelo fim, request(again), answer(link, id, text), look(), beat().
 //
 // DECISÕES E ARMADILHAS
 //   - A ligação que caiu continua tentando enquanto o pedido novo espera: a primeira que abrir fica, a outra fecha.
@@ -25,15 +28,17 @@
 //     e pediria antes de a ligação original ter o segundo que ela leva para voltar.
 //   - O jogador que recarrega a página não tem ligação nenhuma: ele pede na hora (`again` falso) e o mestre atende na hora.
 //   - Os sinais são mandados de novo a cada volta: um canal que já morreu aceita a mensagem sem erro.
-//   - A sala encerrada tem uma marca: sem ela, quem dormiu no fim da sessão tentaria voltar por horas.
+//   - A sala encerrada tem uma marca: sem ela, quem dormiu no fim da sessão tentaria voltar por horas. Para quem está chegando, a mesma
+//     marca é "o mestre ainda não abriu": o aparelho olha de novo a cada 10 s e pede sozinho quando ela sai (DDL-0455).
+//   - A página do mestre que fechou sem encerrar (`away`) não tira da mesa quem está nela: ele pode estar só recarregando.
 // -----------------------------------------------------------------------------
 
 import { readMessage } from '../engine/session';
-import { endedMark } from './host';
+import { lookAt } from './host';
 import { createLink } from './link';
 import { createMailbox } from './mailbox';
 import { createGather } from './picture';
-import { newSecret, openRoom, proofOf } from './room';
+import { newSecret, proofOf } from './room';
 import { createTray } from './tray';
 
 const BEAT_MS = 2000;
@@ -41,21 +46,26 @@ const PATIENCE = 5;
 const RENEW = 60;
 const BYE_MS = 400;
 
+/** Se o mestre está com a sessão aberta. */
+export const isOpen = async (at) => !(await lookAt(at)).mark;
+
 /**
  * O lado do jogador.
- * @param {{ secret: string|null, base: string|null, pass?: string|null, tray?: object|null, hello: object, onChange?: () => void,
- *   onWelcome?: (welcome: { adventure: string, pass: string|null, secret: string|null }) => void, onTable?: (table: object) => void,
+ * @param {{ secret: string|null, base: string|null, pass?: string|null, knock?: boolean, tray?: object|null, hello: object, onChange?: () => void,
+ *   onWelcome?: (welcome: { adventure: string, campaign: string|null, pass: string|null, secret: string|null }) => void, onTable?: (table: object) => void,
  *   onSay?: (msg: object) => void, onTray?: (box: object) => void, onPicture?: (picture: { id: string, src: string }) => void,
  *   onFace?: (key: string, src: string|null) => void, deps?: object }} opts
  */
-export function createGuest({ secret, base, pass = null, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, onFace = () => {}, deps = {} }) {
+export function createGuest({ secret, base, pass = null, knock = false, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, onFace = () => {}, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   let room = null;
   let box = null;
   let link = null;
   let trying = null;
   let status = 'starting';
-  let joined = !!pass;
+  let joined = !!pass && !knock;
+  let name = '';
+  let looking = false;
   let vitals = null;
   let unsent = false;
   let portrait = null;
@@ -98,13 +108,14 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
 
   const out = (next) => {
     if (done) return;
-    done = next === 'ended';
+    done = ['ended', 'expired', 'removed'].includes(next);
     if (done) clearInterval(timer);
     drop();
     link?.close();
     link = null;
-    pass = null;
+    if (next !== 'closed') pass = null;
     joined = false;
+    beats = 0;
     set(next);
   };
 
@@ -113,13 +124,17 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
     const msg = readMessage(raw);
     if (msg?.t === 'welcome') {
       pass = msg.pass ?? pass;
-      secret = msg.secret ?? secret;
-      onWelcome({ adventure: msg.adventure, pass, secret });
+      if (msg.secret && msg.secret !== secret) {
+        secret = msg.secret;
+        room = null;
+        box = null;
+      }
+      onWelcome({ adventure: msg.adventure, campaign: msg.campaign, pass, secret });
     }
     if (msg?.t === 'table' && (from === link || from === trying?.link)) onTable(msg);
     if (msg?.t === 'picture') gather.take(msg);
     if (msg?.t === 'face' && msg.key) onFace(msg.key, msg.src);
-    if (msg?.t === 'bye' && from === link) out('ended');
+    if (msg?.t === 'bye' && from === link) out(msg.out ? 'removed' : 'ended');
   };
 
   const moved = (l) => {
@@ -167,6 +182,12 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
     box.dropReply(id).catch(() => {});
   };
 
+  const look = async () => {
+    const at = await lookAt({ base, secret, pass, createMailbox: make.createMailbox });
+    ({ secret, pass, room, box } = at);
+    return at.mark;
+  };
+
   const request = async (again) => {
     drop();
     const mine = { link: newLink(), id: null, stop: null, answered: false };
@@ -174,12 +195,11 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
     beats = 0;
     set('starting');
     try {
-      room ??= await openRoom(secret);
-      box ??= make.createMailbox({ base, room: room.id });
-      const mark = await box.readReply(endedMark(room.id));
+      const mark = await look();
       if (trying !== mine) return;
-      if (mark && (await room.open('ended', mark))) {
-        out('ended');
+      if (mark && !(mark.away && joined)) {
+        name = mark.name ?? '';
+        out(mark.old ? 'expired' : joined ? 'ended' : 'closed');
         return;
       }
       const code = await mine.link.invite();
@@ -200,6 +220,17 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
   const beat = () => {
     flush();
     if (status === 'on') tray.beat();
+    if (status === 'closed') {
+      beats += 1;
+      if (beats % PATIENCE || looking) return;
+      looking = true;
+      look().then((mark) => {
+        if (status !== 'closed') return;
+        if (!mark) request(false);
+        else if (mark.old) out('expired');
+      }, () => {}).finally(() => { looking = false; });
+      return;
+    }
     if (!joined || status !== 'lost' || !secret || !base) return;
     beats += 1;
     if (!trying && (beats >= PATIENCE || link?.view().state === 'invite')) request(!!link);
@@ -244,6 +275,6 @@ export function createGuest({ secret, base, pass = null, tray: savedTray = null,
       drop();
       setTimeout(() => l?.close(), BYE_MS);
     },
-    view: () => ({ status, unheard: !!trying?.link.view().unheard, fresh: status === 'lost' && !(secret && base) && link?.view().state === 'invite' }),
+    view: () => ({ status, name, unheard: !!trying?.link.view().unheard, fresh: status === 'lost' && !(secret && base) && link?.view().state === 'invite' }),
   };
 }

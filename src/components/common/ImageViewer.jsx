@@ -15,6 +15,7 @@
 //   ActionButton(props): uma ação, de texto ou redonda com ícone.
 //
 // DECISÕES E ARMADILHAS
+//   - Com jogadores na sessão, toda imagem ganha o "Show to the players" (DDL-0448): a da cena, a do mundo, a de um NPC, a de um monstro.
 //   - Uma ação pode ter `when(cur)` (só aparece para certas imagens, como o "View
 //     post" de um retrato com autor) e `keepOpen` (não fecha o visualizador).
 //   - Esc e foco seguem o DialogHost: o overlay se foca e trata as teclas com
@@ -44,15 +45,17 @@ import Button from './Button';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useImageViewerStore from '../../store/imageViewerStore';
+import useSessionStore, { showPicture } from '../../store/sessionStore';
+import { notify } from './notify';
 import styles from './ImageViewer.module.css';
 import { useBackLayer } from '../../hooks/useBack';
 import { useSwipeNav } from '../../hooks/useSwipeNav';
 import Icon from './Icon';
-import { reducedMotion, slideClass } from '../../motion';
+import { DUR, reducedMotion, slideClass } from '../../motion';
 import CloseButton from './CloseButton';
 
 const MAX_DOTS = 12;
-const EXIT_MS = 160;
+const EXIT_MS = DUR.exit;
 
 export default function ImageViewer() {
   const { open, images, index, actions, hide, setIndex } = useImageViewerStore();
@@ -82,6 +85,7 @@ function ViewerBody({ images, index, actions, hide, closing, setIndex }) {
   const overlayRef = useRef(null);
   const stageRef = useRef(null);
   const [dir, setDir] = useState(null);
+  const players = useSessionStore((s) => Object.keys(s.host?.seats ?? {}).length > 0);
   const multi = images.length > 1;
   const cur = images[Math.min(index, images.length - 1)];
 
@@ -138,7 +142,10 @@ function ViewerBody({ images, index, actions, hide, closing, setIndex }) {
     </button>
   );
 
-  const shown = actions.filter((a) => !a.when || a.when(cur));
+  const shown = [
+    ...actions.filter((a) => !a.when || a.when(cur)),
+    ...(players ? [{ label: 'Show to the players', keepOpen: true, onClick: ({ src }) => notify(showPicture(src) ? 'The players can see it' : 'This picture cannot be sent') }] : []),
+  ];
 
   return (
     <div

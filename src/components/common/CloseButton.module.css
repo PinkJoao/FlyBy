@@ -13,6 +13,7 @@
  * -------------------------------------------------------------------------- */
 
 .close {
+  composes: press from './Press.module.css';
   appearance: none;
   flex-shrink: 0;
   display: grid;
@@ -21,7 +22,7 @@
   font: inherit;
   line-height: 0;
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease, border-color 0.12s ease;
+  transition: background-color var(--dur-tap) ease, color var(--dur-tap) ease, opacity var(--dur-tap) ease, border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .close:focus-visible {

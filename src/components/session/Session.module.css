@@ -1,0 +1,347 @@
+/* =============================================================================
+ * Session.module.css: as peças da sessão conectada (o convite, a câmera, os pedidos, os jogadores ligados)
+ * =============================================================================
+ * CLASSES
+ *   .page, .top, .title: a coluna da tela de teste, a barra com o voltar e o título.
+ *   .card, .cardTitle: um passo, num card.
+ *   .qr: o quadro branco do QR. .view: o quadro da câmera. .problem: o que deu errado e o que fazer.
+ *   .steps: os passos numerados do que fazer.
+ *   .actions: os botões de um passo. .paste: o campo do código colado, com o botão ao lado.
+ *   .status, .dot, .on, .off: o estado da ligação, com o ponto na cor dele.
+ *   .panel: o conteúdo da janela do convite. .meta: o texto pequeno e apagado.
+ *   .session: a sessão no topo do Party. .strip, .stripRow, .stripText: a faixa no topo da ficha do jogador, com a linha
+ *     do estado e a ordem do combate (OrderStrip); .stale: a ordem de antes de a ligação cair.
+ *   .ask, .askText, .askName, .askActions: um pedido para entrar. .float: os pedidos por cima de qualquer página.
+ *   .sends: os botões do que o mestre manda à ficha.
+ *   .picks, .picked: a escolha do personagem. .seat, .seatBar, .seatText, .away: um jogador ligado, e o que não responde.
+ *   .shared, .feed, .feedText, .feedTotal: o alternador do histórico, e as rolagens da mesa, uma por linha.
+ *   .log: o que aconteceu, uma linha por vez.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O QR é branco em todo tema: um leitor não lê o claro sobre escuro. No celular ele passa um pouco da margem do
+ *     card: cada pixel a mais ajuda a câmera do outro.
+ *   - .float fica acima das janelas (1000), dos menus (1100) e do visor (1200), e abaixo do aviso curto (1250).
+ *   - A imagem da câmera é ampliada dentro do quadro (`--zoom`, do QrScanner): mostra só a parte que o leitor lê.
+ * -------------------------------------------------------------------------- */
+
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.card {
+  composes: card from '../common/Card.module.css';
+  margin-top: var(--space-4);
+  padding: 18px 22px;
+  line-height: 1.5;
+}
+
+.card p {
+  margin: 0 0 12px;
+}
+
+.cardTitle {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.qr {
+  --qr: min(100% + 28px, 400px);
+  width: var(--qr);
+  aspect-ratio: 1;
+  margin: 0 calc((100% - var(--qr)) / 2) 14px;
+  color-scheme: only light;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.view {
+  width: min(100%, 60svh, 400px);
+  aspect-ratio: 1;
+  margin: 0 auto 14px;
+  overflow: hidden;
+  background: #000;
+  border-radius: 8px;
+}
+
+.view video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(var(--zoom, 1));
+}
+
+.steps {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.problem {
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.paste {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.paste input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.on {
+  background: var(--success);
+}
+
+.off {
+  background: var(--warning);
+}
+
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.log li {
+  padding: 4px 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  line-height: 1.5;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.panel .qr {
+  margin-bottom: 0;
+}
+
+.meta {
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.session,
+.strip,
+.ask {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+}
+
+.session .status {
+  flex: 1 1 200px;
+}
+
+.strip {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.stripRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.stale {
+  opacity: 0.45;
+}
+
+.stripText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-meta);
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.ask {
+  border-color: var(--accent-border);
+  background: var(--bg);
+}
+
+.askText {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.askName {
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.askLine {
+  font-size: var(--fs-small);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.askActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.float {
+  position: fixed;
+  inset: calc(12px + env(safe-area-inset-top)) 0 auto;
+  z-index: 1240;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100% - 24px, 440px);
+  max-height: 70dvh;
+  overflow-y: auto;
+  margin: 0 auto;
+}
+
+.float .ask {
+  box-shadow: var(--shadow);
+}
+
+.sends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.picks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 50dvh;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.picked {
+  border-color: var(--accent);
+}
+
+.seat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+}
+
+.seatBar {
+  flex: 1 1 80px;
+  transition: opacity var(--dur-enter) var(--ease);
+}
+
+.away .seatBar {
+  opacity: 0.45;
+}
+
+.seatText {
+  font-size: var(--fs-meta);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.shared {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.feedText {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.feedTotal {
+  font-weight: 700;
+  white-space: nowrap;
+}

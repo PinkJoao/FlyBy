@@ -8,6 +8,7 @@
  *   .summons, .summonsFloat: a linha "Then: ..." dos summons (DDL-0193).
  *   .pod: o painel flutuante (borda redonda, fundo translúcido, desfoque, sombra),
  *     o MESMO no celular (em coluna) e no desktop (em linha).
+ *   .legendary, .spent, .hud, .count: o quarto botão do monstro, o gasto usado que ainda abre, os botões na cabeça da ficha e o número que resta.
  *   .float, .left, .right: as colunas fixas do celular (os gastos à esquerda, os
  *     comandos e a rodada à direita).
  *   .btn, .sm, .action, .bonus, .reaction, .cmd, .end: os botões redondos de ícone;
@@ -56,7 +57,7 @@
   z-index: 25;
   bottom: calc(84px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
   flex-direction: column;
-  transition: bottom 0.28s var(--ease);
+  transition: bottom var(--dur-slide) var(--ease);
 }
 
 .left {
@@ -68,6 +69,8 @@
 }
 
 .btn {
+  composes: press from '../common/Press.module.css';
+  position: relative;
   --slot: var(--text-muted);
   appearance: none;
   display: grid;
@@ -81,11 +84,7 @@
   color: var(--slot);
   font-size: 20px;
   cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.1s ease;
-}
-
-.btn:active:not(:disabled) {
-  transform: scale(0.92);
+  transition: opacity var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .btn:disabled {
@@ -205,6 +204,7 @@
 }
 
 .backPod {
+  composes: press from '../common/Press.module.css';
   appearance: none;
   font: inherit;
   min-height: 44px;
@@ -216,15 +216,11 @@
   font-weight: 600;
   cursor: pointer;
   pointer-events: auto;
-  transition: transform 0.1s ease, border-color 0.15s ease, bottom 0.28s var(--ease);
+  transition: border-color var(--dur-tap) ease, bottom var(--dur-slide) var(--ease), scale var(--dur-tap) ease;
 }
 
 .backPod:hover {
   border-color: var(--accent-border);
-}
-
-.backPod:active {
-  transform: scale(0.96);
 }
 
 .backPod:focus-visible {
@@ -295,6 +291,37 @@
   align-items: center;
   gap: var(--space-2);
   pointer-events: none;
+}
+
+.legendary {
+  --slot: var(--accent);
+}
+
+.spent {
+  opacity: 0.4;
+  background: transparent;
+}
+
+.hud {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.count {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding-inline: 3px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--slot);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
 }
 
 .podSm {

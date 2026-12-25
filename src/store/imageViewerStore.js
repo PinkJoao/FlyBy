@@ -13,8 +13,8 @@
 //   está na tela.
 //
 // FUNÇÕES
-//   useImageViewerStore: o store: show(images, index, actions), hide() e
-//     setIndex(i), que navega com wrap-around.
+//   useImageViewerStore: o store: show(images, index, actions), hide(),
+//     fill(first, images), que completa a lista aberta com o que chegou depois, e setIndex(i), que navega com wrap-around.
 //   showImageViewer(images, index, actions): abre; aceita uma lista ou uma única
 //     string de src.
 // -----------------------------------------------------------------------------
@@ -35,6 +35,11 @@ const useImageViewerStore = create((set, get) => ({
   },
 
   hide: () => set({ open: false }),
+
+  /** Põe mais imagens na lista aberta, se ela ainda é a que começa por `first`; volta à primeira. */
+  fill: (first, images) => {
+    if (get().open && get().images[0]?.src === first && get().index === 0) set({ images });
+  },
 
   /** Navega com wrap-around (o carrossel é circular). */
   setIndex: (i) => {

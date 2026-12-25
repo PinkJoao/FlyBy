@@ -6,6 +6,8 @@
  *   .icon: o ícone do canto, sem a rotação do chevron da ficha.
  *   .max: o "/38" do HP, menor.
  *   .note: a linha a mais (o HP temporário).
+ *   .hpBar: a barra de PV no pé da cabeça do quadro, fora do fluxo (o número não sai do lugar), a 7 px da borda.
+ *   .tight: a cabeça com a barra E a nota: as linhas se juntam, senão os PV temporários encostavam na barra.
  *   .changed: o número mudado por condição ou efeito.
  *   .acts: a coluna dos botões do tile aberto (HP, movimento), com o mesmo
  *     respiro lateral das linhas do tile (.breakRow), longe das bordas do card.
@@ -41,6 +43,18 @@
   color: var(--accent);
 }
 
+.tight {
+  line-height: 1.25;
+}
+
+.hpBar {
+  --hp-bar-h: 4px;
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 7px;
+}
+
 .changed {
   color: var(--accent);
 }
@@ -53,6 +67,7 @@
 }
 
 .act {
+  composes: press from '../common/Press.module.css';
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -68,16 +83,12 @@
   background: color-mix(in srgb, var(--tone) 9%, var(--bg-soft));
   color: var(--text-h);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  transition: background var(--dur-tap) ease, border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .act:hover:not(:disabled) {
   border-color: var(--tone);
   background: color-mix(in srgb, var(--tone) 18%, var(--bg-soft));
-}
-
-.act:active:not(:disabled) {
-  transform: scale(0.98);
 }
 
 .act:disabled {

@@ -17,8 +17,8 @@
 //   playHistory: a janela do histórico do play mode ({ maxEvents, maxAgeDays },
 //   engine/playState); o que passa dela é dobrado no estado-base (DDL-0108).
 //   experimental: os recursos ainda em desenvolvimento ligados (DDL-0111); o play mode saiu dele no lançamento
-//   (DDL-0283), e hoje mostra os personagens de teste e o lado Adventures da Home (DDL-0358). Desligado por padrão.
-//   homeMode: o lado da tela inicial, 'characters' (o padrão) ou 'adventures' (o FlyBy do mestre, DDL-0358).
+//   (DDL-0283), e hoje mostra os personagens de teste e o lado Campaigns da Home (DDL-0358). Desligado por padrão.
+//   homeMode: o lado da tela inicial, 'characters' (o padrão) ou 'adventures' (o FlyBy do mestre, DDL-0358: hoje as campanhas; o valor guardado ficou).
 //   dmMode: o último modo do mestre numa cena ou criatura, 'build' (o padrão) ou 'play' (DDL-0393): a página
 //   da aventura não tem mais alternador e abre cenas e criaturas nesse modo.
 //   diceAnimation: a animação dos dados do play mode (src/dice3d, DDL-0152): 'all'
@@ -29,6 +29,9 @@
 //   diálogo pede o d20 digitado) ou 'all' (pede todos os dados).
 //   trackAmmo: o ataque do play mode gasta a munição do inventário (DDL-0161);
 //   ligado por padrão.
+//   keepAwake: a tela acesa enquanto uma sessão conectada está aberta (DDL-0444); ligada por padrão.
+//   askFirst: o que o mestre manda espera o jogador aceitar (DDL-0446); desligado por padrão.
+//   shareRolls, dmRolls: a mesa vê o que a ficha rola (ligado) e o que o mestre rola (desligado), DDL-0448.
 //   diceSound: os sons dos dados e dos críticos (src/dice3d/sounds.js, DDL-0157);
 //   ligado por padrão.
 //   selectorView: o modo de exibição escolhido por tipo de seletor ({ class: 'cards',
@@ -45,7 +48,7 @@
 //     histórico do play mode; setExperimental(on) liga ou desliga os recursos em
 //     desenvolvimento; setDiceAnimation(value) muda a animação dos dados;
 //     setDiceSound(on) liga ou desliga os sons deles; setPhysicalDice(value) os
-//     dados da mesa; setTrackAmmo(on) a contagem de munição; setSelectorView(type,
+//     dados da mesa; setTrackAmmo(on) a contagem de munição; setKeepAwake(on) a tela acesa na sessão; setSelectorView(type,
 //     view) lembra o modo de um tipo de seletor; setHomeMode(mode) o lado da Home;
 //     setDmMode(mode) o último modo do mestre.
 // -----------------------------------------------------------------------------
@@ -57,7 +60,7 @@ import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, homeMode: 'characters', dmMode: 'build' };
 
 function load() {
   try {
@@ -76,7 +79,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, homeMode: state.homeMode, dmMode: state.dmMode }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -125,6 +128,30 @@ const useSettingsStore = create((set, get) => ({
   /** Liga ou desliga a contagem de munição do play mode. */
   setTrackAmmo: (on) => {
     set({ trackAmmo: !!on });
+    persist(get());
+  },
+
+  /** Liga ou desliga a tela acesa durante uma sessão conectada. */
+  setKeepAwake: (on) => {
+    set({ keepAwake: !!on });
+    persist(get());
+  },
+
+  /** Liga ou desliga a pergunta antes de o mestre mudar a ficha. */
+  setAskFirst: (on) => {
+    set({ askFirst: !!on });
+    persist(get());
+  },
+
+  /** Liga ou desliga mostrar à mesa o que a ficha rola. */
+  setShareRolls: (on) => {
+    set({ shareRolls: !!on });
+    persist(get());
+  },
+
+  /** Liga ou desliga mostrar aos jogadores o que o mestre rola. */
+  setDmRolls: (on) => {
+    set({ dmRolls: !!on });
     persist(get());
   },
 

@@ -61,6 +61,7 @@
 }
 
 .pick {
+  composes: press from '../common/Press.module.css';
   appearance: none;
   display: flex;
   align-items: center;

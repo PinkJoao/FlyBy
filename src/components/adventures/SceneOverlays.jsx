@@ -26,6 +26,7 @@ import SelectorPanel from '../../selector/SelectorPanel';
 import effectSourceEntity from '../../selector/entities/effectSource';
 import conditionEntity from '../../selector/entities/condition';
 import sourceEntity, { featureSourceEntity, spellSourceEntity } from '../../selector/entities/source';
+import PlayerActs from '../session/PlayerActs';
 import { useData } from '../../data/dataContext';
 
 /** O causador escolhido só com o que o efeito precisa. */
@@ -33,12 +34,13 @@ const sourceOf = (source) => ({ name: source.name, kind: source.kind, categoryLa
 const SOURCE_BY_SCOPE = { spell: spellSourceEntity, feature: featureSourceEntity };
 
 /** Os dados da última rolagem e o seletor de efeitos pedido pelo painel do jogador. */
-export default function SceneOverlays({ actions }) {
+export default function SceneOverlays({ actions, sceneId }) {
   const { db } = useData();
   const r = actions.rollShow;
   const pick = actions.effectPick;
   return (
     <>
+      <PlayerActs actions={actions} sceneId={sceneId} />
       {r && (r.kind === 'd20'
         ? <D20Overlay key={r.event.id} show={r.show} onDone={actions.closeRoll} />
         : <DiceTrayOverlay key={r.event.id} show={r.show} onDone={actions.closeRoll} />)}

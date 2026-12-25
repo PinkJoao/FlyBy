@@ -20,19 +20,24 @@
  *   ::view-transition-*(sel-head, sel-hero, sel-strip): a troca Lista | Cards do
  *     seletor (SelectorPanel.switchView, DDL-0294): o topo fica parado, o card em foco
  *     cresce até o cartão do carrossel (ou encolhe de volta) e a faixa sobe.
+ *   ::view-transition-*(travel-portrait, travel-name): o retrato e o nome que vão do card do personagem ao topo da ficha, e
+ *     de volta (hooks/usePageTravel.js, DDL-0433); com `data-travel-lines` (o nome em duas linhas), um some antes do outro.
  *
  * DECISÕES E ARMADILHAS
  *   - Só ENTRADA, ao montar: as abas, os passos e os números já remontam a
  *     cada troca, então basta a classe, sem biblioteca e sem a View Transitions
  *     API (que ainda falta em parte dos navegadores e congela a tela durante a
- *     troca). A exceção é a troca Lista | Cards do seletor (DDL-0294): um
- *     elemento que MUDA de forma entre dois layouts, que a classe de entrada não
- *     faz; sem a API, a troca só acontece, sem animação.
+ *     troca). As exceções são a troca Lista | Cards do seletor (DDL-0294) e a viagem
+ *     do retrato (DDL-0433): um elemento que MUDA de forma entre dois layouts, que a
+ *     classe de entrada não faz; sem a API, a troca só acontece, sem animação.
  *   - O fundo dessa troca esmaece de uma vez, a velha e a nova juntas (o par do
  *     navegador soma as duas e a tela fica opaca): com a saída mais curta e a entrada
  *     atrasada, as duas ficavam meio transparentes ao mesmo tempo e a tela piscava
  *     (DDL-0300). A saída dos diálogos é do DialogHost, e a dos cards que recolhem,
  *     do Collapse.jsx.
+ *   - O retrato que viaja preenche a caixa que muda de tamanho, cortando a sobra (`cover`): na grade o card mostra uma faixa
+ *     da mesma foto, e esticada ela se deformaria no caminho.
+ *   - Na viagem a página fica fora da foto (`data-travel-page`) e a camada não recebe toques: a tela nova responde na hora.
  *   - `animation-fill-mode: backwards`, nunca `both`: um transform que fica depois
  *     da animação vira o bloco de contenção de todo `position: fixed` dentro dele,
  *     e os painéis de info das abas (fixos) passariam a se posicionar pela aba.
@@ -43,33 +48,33 @@
  * -------------------------------------------------------------------------- */
 
 .motion-next {
-  animation: motion-slide-next 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation: motion-slide-next var(--dur-slide) var(--ease) backwards;
 }
 
 .motion-prev {
-  animation: motion-slide-prev 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation: motion-slide-prev var(--dur-slide) var(--ease) backwards;
 }
 
 .motion-page {
-  animation: motion-fade 0.2s ease-out backwards;
+  animation: motion-fade var(--dur-enter) ease-out backwards;
 }
 
 .motion-pop {
-  animation: motion-pop 0.16s ease-out backwards;
+  animation: motion-pop var(--dur-enter) var(--ease) backwards;
 }
 
 .motion-rise {
-  animation: motion-rise 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation: motion-rise var(--dur-enter) var(--ease) backwards;
 }
 
 .motion-num-up {
   display: inline-block;
-  animation: motion-num-up 0.22s ease-out backwards;
+  animation: motion-num-up var(--dur-enter) ease-out backwards;
 }
 
 .motion-num-down {
   display: inline-block;
-  animation: motion-num-down 0.22s ease-out backwards;
+  animation: motion-num-down var(--dur-enter) ease-out backwards;
 }
 
 @keyframes motion-num-up {
@@ -120,9 +125,15 @@
   }
 }
 
+[data-travel-page] {
+  view-transition-name: none;
+}
+[data-travel-page]::view-transition {
+  pointer-events: none;
+}
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 0.24s;
+  animation-duration: var(--dur-slide);
 }
 ::view-transition-old(sel-head) {
   display: none;
@@ -131,8 +142,8 @@
   animation: none;
 }
 ::view-transition-group(sel-hero) {
-  animation-duration: 0.42s;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation-duration: var(--dur-big);
+  animation-timing-function: var(--ease);
   overflow: clip;
   border-radius: 14px;
 }
@@ -143,16 +154,42 @@
   object-position: 50% 0;
 }
 ::view-transition-old(sel-hero) {
-  animation: motion-vt-out 0.18s ease-out both;
+  animation: motion-vt-out var(--dur-exit) ease-out both;
 }
 ::view-transition-new(sel-hero) {
-  animation: motion-vt-in 0.3s ease-in 0.06s both;
+  animation: motion-vt-in var(--dur-enter) ease-in calc(var(--dur-tap) / 2) both;
 }
 ::view-transition-new(sel-strip) {
-  animation: motion-rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both;
+  animation: motion-rise var(--dur-big) var(--ease) calc(var(--dur-tap) / 2) both;
 }
 ::view-transition-old(sel-strip) {
-  animation: motion-vt-sink 0.2s ease-in both;
+  animation: motion-vt-sink var(--dur-exit) ease-in both;
+}
+
+::view-transition-group(travel-portrait),
+::view-transition-group(travel-name) {
+  animation-duration: var(--dur-big);
+  animation-timing-function: var(--ease);
+}
+::view-transition-group(travel-portrait) {
+  overflow: clip;
+  border-radius: var(--radius-field);
+}
+::view-transition-old(travel-portrait),
+::view-transition-new(travel-portrait) {
+  height: 100%;
+  object-fit: cover;
+  animation-duration: var(--dur-enter);
+}
+::view-transition-old(travel-name),
+::view-transition-new(travel-name) {
+  animation-duration: var(--dur-enter);
+}
+[data-travel-lines]::view-transition-old(travel-name) {
+  animation: motion-vt-out var(--dur-tap) ease-out both;
+}
+[data-travel-lines]::view-transition-new(travel-name) {
+  animation: motion-vt-in var(--dur-enter) ease-out calc(var(--dur-tap) / 2) both;
 }
 
 @keyframes motion-vt-in {

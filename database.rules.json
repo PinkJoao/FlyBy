@@ -1,0 +1,22 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": "$room.length == 22",
+        ".write": "!newData.exists()",
+        "$box": {
+          ".validate": "$box == 'asks' || $box == 'replies'",
+          "$id": {
+            ".write": "$room.length == 22 && $id.length == 22 && ($box == 'asks' || $box == 'replies') && (!data.exists() || !newData.exists())",
+            ".validate": "newData.hasChildren(['c', 't'])",
+            "c": { ".validate": "newData.isString() && newData.val().length <= 3000" },
+            "t": { ".validate": "newData.val() == now" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}

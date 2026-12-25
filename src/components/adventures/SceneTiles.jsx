@@ -93,7 +93,7 @@ function TileRow({ label, sub, done, onClick, title }) {
 function TurnTile({ round, name, onClick }) {
   return (
     <div className={sheet.tile}>
-      <button type="button" className={sheet.tileHead} onClick={onClick} title="Back to the combat">
+      <button type="button" className={sheet.tileHead} data-press onClick={onClick} title="Back to the combat">
         <span className={sheet.tileChevron}><Icon name="hurt" /></span>
         <span className={sheet.value}>{`Round ${round}`}</span>
         <span className={sheet.label}>{name ? `${name}'s turn` : 'Combat'}</span>

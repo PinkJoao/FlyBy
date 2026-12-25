@@ -14,7 +14,7 @@
 
 import { describe, it, expect } from 'vitest';
 import bundle from '../../data/srdBundle.json';
-import creatureEntity, { crValue, acText, hpText, speedText, typeOf, statBlockEntries, pickCreature, traitList } from './creature';
+import creatureEntity, { crValue, acText, hpText, speedText, typeOf, statBlockEntries, pickCreature, traitList, creatureArt, creatureIcon, tokenPath } from './creature';
 import { bestiaryFromDb } from '../../data/bestiary';
 
 describe('creature entity (DDL-0189)', () => {
@@ -64,5 +64,23 @@ describe('o bloco de estatísticas na prévia (DDL-0281)', () => {
     const resist = [{ resist: ['fire'], note: '(Fiend only)', cond: true }, { resist: ['necrotic'], note: '(Undead only)', cond: true }];
     expect(traitList(resist, 'resist')).toBe('Fire (Fiend only); Necrotic (Undead only)');
     expect(traitList(['charmed', 'prone'], 'conditionImmune')).toBe('Charmed; Prone');
+  });
+});
+
+describe('o retrato (DDL-0450)', () => {
+  it('o token sai do nome e da fonte, sem acentos nem aspas', () => {
+    expect(tokenPath({ name: 'Rothé', source: 'MM', hasToken: true })).toBe('bestiary/tokens/MM/Rothe.webp');
+    expect(tokenPath({ name: 'Bob "the Axe"', source: 'X', hasToken: true })).toBe('bestiary/tokens/X/Bob the Axe.webp');
+    expect(tokenPath({ name: 'Ogre', source: 'XMM', token: { name: 'Ogre Chief', source: 'MM' } })).toBe('bestiary/tokens/MM/Ogre Chief.webp');
+    expect(tokenPath({ name: 'Ogre', source: 'XMM' })).toBeNull();
+    expect(tokenPath(null)).toBeNull();
+  });
+  it('sem token fica o ícone do tipo; a imagem do mestre vem antes de tudo', () => {
+    const ogre = { name: 'Ogre', source: 'XMM', type: 'giant', hasToken: true };
+    expect(creatureArt(ogre)).toEqual({ src: 'https://5e.tools/img/bestiary/tokens/XMM/Ogre.webp', icon: 'creatureGiant' });
+    expect(creatureArt(ogre, 'data:x').src).toBe('data:x');
+    expect(creatureArt(null)).toEqual({ src: null, icon: 'creatureMonstrosity' });
+    const types = new Set(creatureEntity.list(bundle).map(creatureIcon));
+    expect(types.size).toBe(14);
   });
 });

@@ -20,8 +20,8 @@
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows 0.22s ease,
-    opacity 0.22s ease;
+    grid-template-rows var(--dur-slide) var(--ease),
+    opacity var(--dur-slide) var(--ease);
 }
 
 .expanded {

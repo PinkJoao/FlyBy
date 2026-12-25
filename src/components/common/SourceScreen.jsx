@@ -92,8 +92,8 @@ function FirstVisit({ onChoose }) {
           {problem?.base ? (
             <Button onPage onClick={() => onChoose({ kind: 'url', base: problem.base })}>Use anyway</Button>
           ) : null}
-          <Button type="submit" variant="primary" onPage disabled={checking}>
-            {checking ? 'Checking...' : 'Continue'}
+          <Button type="submit" variant="primary" onPage busy={checking} busyLabel="Checking…">
+            Continue
           </Button>
         </div>
       </form>

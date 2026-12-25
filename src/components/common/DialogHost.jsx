@@ -21,6 +21,7 @@
 //   DialogCard(props): uma janela; foca o botão autoFocus (ou a janela) e devolve
 //     o foco ao fechar. Enter escolhe a ação principal fora de um botão ou de um
 //     texto longo.
+//   Detail({ text }): o texto técnico de um problema, recolhido (src/problems.js, DDL-0430).
 //   Fields(props): os campos de uma pergunta (escolha em ChoiceChips, texto,
 //     sim ou não no Toggle).
 //
@@ -34,6 +35,8 @@
 //     (`fit`, entre um mínimo legível e `maxWidth`); o preview tem largura fixa.
 //   - A profundidade conta também as janelas vivas abertas antes (PreviewLayer, `live` do store,
 //     DDL-0313): um diálogo por cima de uma delas ganha o voltar e entra pela direita.
+//   - `waiting` (DDL-0429, components/common/waiting.js) é a janela de um trabalho em curso: só o título e o anel, sem
+//     botão e sem como fechar; quem a abriu a fecha no fim.
 //   - As props de tema antigas (accent, bg, radius...) saíram: nenhuma chamada
 //     as usava.
 // -----------------------------------------------------------------------------
@@ -42,15 +45,17 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useDialogStore from '../../store/dialogStore';
 import { DialogCloseContext } from './dialogContext';
-import { reducedMotion } from '../../motion';
+import { DUR, reducedMotion } from '../../motion';
 import { useBackLayer } from '../../hooks/useBack';
 import styles from './DialogHost.module.css';
 import Toggle from './Toggle';
 import Button from './Button';
 import ChoiceChips from './ChoiceChips';
 import { PreviewFrame } from './PreviewLayer';
+import Spinner from './Spinner';
+import Collapse from './Collapse';
 
-const EXIT_MS = 160;
+const EXIT_MS = DUR.exit;
 
 export default function DialogHost() {
   const dialogs = useDialogStore((s) => s.dialogs);
@@ -85,6 +90,8 @@ function DialogCard({ dialog, depth, buried, onResolve }) {
     dismissable = true,
     dismissValue,
     maxWidth,
+    waiting = false,
+    detail,
   } = dialog;
 
   const [values, setValues] = useState(() =>
@@ -177,9 +184,22 @@ function DialogCard({ dialog, depth, buried, onResolve }) {
       <DialogCloseContext.Provider value={finish}>
         {message != null &&
           (preview || variant === 'menu' ? message : <div className={styles.message}>{message}</div>)}
+        {detail && <Detail text={detail} />}
+        {waiting && <div className={styles.waiting}><Spinner /></div>}
         {fields.length > 0 && <Fields fields={fields} values={values} setValues={setValues} />}
       </DialogCloseContext.Provider>
     </PreviewFrame>
+  );
+}
+
+/** O texto técnico de um problema, recolhido. */
+function Detail({ text }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={styles.detail}>
+      <Button variant="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide technical details' : 'Technical details'}</Button>
+      <Collapse open={open}><p className={styles.technical}>{text}</p></Collapse>
+    </div>
   );
 }
 

@@ -16,8 +16,8 @@
 //
 // FUNÇÕES
 //   StartCombatPanel(props), PlayerPanel(props), ApplyPanel(props), CombatSummaryPanel(props): os painéis.
+//   AimPanel({ note, aim }): em quem pega uma ação que só pede salvaguarda (DDL-0452).
 //   SummaryRow(props): uma linha do resumo, o nome e o valor.
-//   TargetChips(props): os alvos em chips (os membros vivos, e os jogadores quando `players`).
 //
 // DECISÕES E ARMADILHAS
 //   - Do jogador nada é guardado além da iniciativa durante o combate (DDL-0364): o que ele fez vira
@@ -36,29 +36,24 @@ import { useDialogClose } from '../common/dialogContext';
 import AmountStepper from '../play/AmountStepper';
 import EconomyButtons from './EconomyButtons';
 import DamageTypePicker from '../play/DamageTypePicker';
+import AimField from '../play/AimField';
+import TargetChips from '../play/TargetChips';
+import useSessionStore from '../../store/sessionStore';
+import Toggle from '../common/Toggle';
+import { SaveFields, SendButtons } from '../session/SendPanels';
 import panel from '../play/PlayPanels.module.css';
 
+const NO_CALLS = {};
 const SAVES = [['none', 'No save'], ['saved', 'Saved'], ['failed', 'Failed']];
-
-/** Os alvos em chips: cada um liga e desliga. */
-function TargetChips({ targets, chosen, onToggle }) {
-  return (
-    <div className={panel.chips}>
-      {targets.map((t) => (
-        <Chip key={t.key} active={chosen.includes(t.key)} onClick={() => onToggle(t.key)}>
-          {t.name}{t.hp ? ` · ${t.hp}` : ''}
-        </Chip>
-      ))}
-    </div>
-  );
-}
 
 /**
  * A iniciativa dos jogadores antes do combate.
- * @param {{ players: { id: string, name: string }[] }} props
+ * @param {{ players: { id: string, name: string, characterId?: string|null }[] }} props `characterId` só de quem está ligado
  */
 export function StartCombatPanel({ players, creatures = [] }) {
   const close = useDialogClose();
+  const calls = useSessionStore((s) => s.host?.calls) ?? NO_CALLS;
+  const rolled = (p) => (Number.isFinite(calls[p.characterId]) ? String(calls[p.characterId]) : '');
   const [values, setValues] = useState(() => Object.fromEntries(players.map((p) => [p.id, ''])));
   const [waiting, setWaiting] = useState([]);
   const hold = (id) => setWaiting((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -68,17 +63,18 @@ export function StartCombatPanel({ players, creatures = [] }) {
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        close({ players: Object.fromEntries(Object.entries(values).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])), waiting });
+        close({ players: Object.fromEntries(players.map((p) => [p.id, values[p.id] || rolled(p)]).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])), waiting });
       }}
     >
       <p className={panel.note}>Monsters and NPCs roll their own, one roll per group. Leave a player empty to roll a d20 for them.</p>
       {players.map((p) => (
         <div key={p.id} className={panel.field}>
           <span className={panel.label}>{p.name}</span>
-          <AmountStepper value={values[p.id]} onChange={(v) => set(p.id, v)} label={`${p.name} initiative`} min={null} autoFocus={false} />
+          {p.characterId && <span className={panel.note} role="status">{rolled(p) ? `Rolled ${rolled(p)} on their device.` : 'Asked on their device. If you start first, a d20 stands in until they roll.'}</span>}
+          <AmountStepper value={values[p.id] || rolled(p)} onChange={(v) => set(p.id, v)} label={`${p.name} initiative`} min={null} autoFocus={false} />
         </div>
       ))}
-      {!players.length && <p className={panel.note}>No players in the Party tab: only the creatures roll.</p>}
+      {!players.length && <p className={panel.note}>No players in the Party of the campaign: only the creatures roll.</p>}
       {creatures.length > 1 && (
         <div className={panel.field}>
           <span className={panel.label}>Not in the fight yet</span>
@@ -99,7 +95,7 @@ export function StartCombatPanel({ players, creatures = [] }) {
  * O painel do jogador: a iniciativa (durante o combate) e os botões do turno, que abrem a janela por etapas (DDL-0403).
  * @param {{ player: object, combat: boolean, initiative: number|null }} props
  */
-export function PlayerPanel({ player, combat, initiative }) {
+export function PlayerPanel({ player, combat, initiative, linked = false }) {
   const close = useDialogClose();
   const [init, setInit] = useState(initiative == null ? '' : String(initiative));
   const initChanged = combat && init !== '' && Math.trunc(Number(init)) !== initiative;
@@ -116,6 +112,7 @@ export function PlayerPanel({ player, combat, initiative }) {
         <span className={panel.label}>What did they do?</span>
         <EconomyButtons onPick={(economy) => withInit({ economy })} />
       </div>
+      {linked && <SendButtons onPick={(send) => withInit({ send })} />}
       {initChanged && (
         <PanelFoot>
           <Button variant="primary" onClick={() => withInit({})}>Save the initiative</Button>
@@ -127,39 +124,73 @@ export function PlayerPanel({ player, combat, initiative }) {
 
 /**
  * O "Apply to" do dano de um monstro.
- * @param {{ amount: number, types: string[], targets: object[] }} props
+ * @param {{ amount: number, types: string[], targets: object[], dcSave?: { ability: string, dc: number, onSave: string }|null }} props
  */
-export function ApplyPanel({ amount, types, targets }) {
+export function ApplyPanel({ amount, types, targets, dcSave = null }) {
   const close = useDialogClose();
   const [chosen, setChosen] = useState([]);
   const [value, setValue] = useState(String(amount ?? ''));
   const [type, setType] = useState(types[0] ?? '');
   const [save, setSave] = useState('none');
+  const [asks, setAsks] = useState(!!dcSave);
+  const [their, setTheir] = useState(dcSave ? { ...dcSave, dc: String(dcSave.dc) } : { ability: 'dex', dc: '13', onSave: 'half' });
   const n = Math.max(0, Math.trunc(Number(value) || 0));
+  const picked = chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean);
+  const linked = picked.filter((t) => t.linked);
+  const dc = Math.trunc(Number(their.dc) || 0);
+  const asking = asks && linked.length > 0 && dc > 0;
   const toggle = (key) => setChosen((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   return (
     <form
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        if (chosen.length && n > 0) close({ targets: chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean), amount: n, type, save: save === 'none' ? null : save });
+        if (chosen.length && n > 0) close({ targets: picked, amount: n, type, save: save === 'none' ? null : save, ask: asking ? { ...their, dc } : null });
       }}
     >
       <div className={panel.field}>
         <span className={panel.label}>Targets</span>
         <TargetChips targets={targets} chosen={chosen} onToggle={toggle} />
-        <span className={panel.note}>A player only goes into the log: they take the damage on their own sheet.</span>
+        {linked.length > 0 && <span className={panel.note}>A connected player takes it on their own sheet, with their resistances.</span>}
+        {picked.some((t) => !t.member && !t.linked) && <span className={panel.note}>A player who is not connected only goes into the log: they take the damage on their own sheet.</span>}
       </div>
       <AmountStepper value={value} onChange={setValue} jumps={[5, 10]} label="Damage" autoFocus={false} />
       {types.length > 1 && <DamageTypePicker types={types} value={type} onChange={setType} />}
-      <div className={panel.field}>
-        <span className={panel.label}>Save for half damage</span>
-        <SegmentedControl block ariaLabel="Save for half damage" value={save} onChange={setSave} options={SAVES} />
-      </div>
+      {linked.length > 0 && (
+        <div className={panel.field}>
+          <Toggle checked={asks} onChange={setAsks} label="Connected players roll the save" size="sm" />
+          {asks && <SaveFields value={their} onChange={setTheir} />}
+        </div>
+      )}
+      {!(asking && linked.length === picked.length) && (
+        <div className={panel.field}>
+          <span className={panel.label}>{asking ? 'Save of the others' : 'Save for half damage'}</span>
+          <SegmentedControl block ariaLabel="Save for half damage" value={save} onChange={setSave} options={SAVES} />
+        </div>
+      )}
       <PanelFoot>
         <Button type="submit" variant="danger" disabled={!chosen.length || n <= 0}>Apply</Button>
       </PanelFoot>
     </form>
+  );
+}
+
+/**
+ * Em quem uma ação pega (uma salvaguarda sem dano).
+ * @param {{ note: string, aim: object }} props
+ */
+export function AimPanel({ note, aim }) {
+  const close = useDialogClose();
+  const [at, setAt] = useState(aim.picked);
+  return (
+    <div className={panel.form}>
+      <p className={panel.note}>{note}</p>
+      <AimField aim={aim} value={at} onChange={setAt} />
+      <PanelFoot>
+        <Button onClick={() => close([])}>No target</Button>
+        <Button variant="primary" disabled={!at.length} onClick={() => close(at)}>Next</Button>
+      </PanelFoot>
+    </div>
   );
 }
 

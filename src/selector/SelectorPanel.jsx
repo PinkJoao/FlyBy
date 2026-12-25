@@ -12,7 +12,7 @@
 //   uma barra inferior fixa (o carrinho, que recebe `setPreview`);
 //   `initialFilterState` pré-marca filtros (senão vale o da própria entity, como
 //   as variantes de cenário da espécie); `noPreview` faz a lista navegável do
-//   glossário (o toque no card já é a seleção); `title` e `hint` no cabeçalho;
+//   glossário (o toque no card já é a seleção); `title` e `hint` no cabeçalho; `loading` desenha os cards enquanto a lista não chega;
 //   `defaultView` ('list' ou 'cards') é o modo de quem abre, quando a pessoa ainda
 //   não escolheu um para o tipo.
 //
@@ -20,7 +20,6 @@
 //   cardOf(item, entity, db): os dados de card (com a miniatura e as linhas extras,
 //     quando a entity as tem), com cache.
 //   warnOverflow(entity, card, shape): o aviso em dev de peça sem lugar na forma.
-//   imagesReady(roots, ms): espera as imagens visíveis carregarem, até `ms`.
 //   SelectorPanel(props): o painel.
 //
 // DECISÕES E ARMADILHAS
@@ -144,6 +143,7 @@ import { PHONE_QUERY } from '../breakpoints';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { reducedMotion } from '../motion';
+import { imagesReady } from '../components/common/imagesReady';
 import { applyFilters, deriveOptions, cycleOption, facetCounts } from './filterModel';
 import DetailView from '../components/common/DetailView';
 import PreviewShell from '../components/common/PreviewShell';
@@ -152,6 +152,8 @@ import useTutorialStore, { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import styles from './SelectorPanel.module.css';
 import { useBackLayer } from '../hooks/useBack';
+import useWaiting from '../hooks/useWaiting';
+import PageLoading from '../components/common/PageLoading';
 import Icon from '../components/common/Icon';
 import SortButton from '../components/common/SortButton';
 import { NAME_SORT, sortList } from '../sorting';
@@ -182,21 +184,6 @@ function cardOf(item, entity, db) {
   return c;
 }
 
-/** Espera as imagens visíveis dentro de `roots` terminarem de carregar (ou `ms`, o que vier antes). */
-function imagesReady(roots, ms = 350) {
-  const pending = roots
-    .filter(Boolean)
-    .flatMap((r) => [...r.querySelectorAll('img')])
-    .filter((img) => !img.complete && img.getBoundingClientRect().width > 0)
-    .map((img) => new Promise((res) => {
-      img.loading = 'eager';
-      img.addEventListener('load', res, { once: true });
-      img.addEventListener('error', res, { once: true });
-    }));
-  if (!pending.length) return Promise.resolve();
-  return Promise.race([Promise.all(pending), new Promise((res) => setTimeout(res, ms))]);
-}
-
 const warned = new Set();
 /** Em dev, avisa uma vez por entity quando um card preenche uma peça que a forma não reserva. */
 function warnOverflow(entity, card, shape) {
@@ -221,10 +208,12 @@ export default function SelectorPanel({
   noPreview,
   heading,
   hint,
+  loading = false,
   multi,
   defaultView = 'list',
   choiceId,
 }) {
+  const wait = useWaiting(loading);
   const [query, setQuery] = useState('');
   const [filterState, setFilterState] = useState(
     initialFilterState ?? entity?.initialFilterState ?? {},
@@ -241,6 +230,7 @@ export default function SelectorPanel({
   useBackLayer(showFilters, () => setShowFilters(false));
   useBackLayer(!!detailItem, () => setDetailItem(null));
   const dragStart = useRef(null);
+  const dragBy = useRef(0);
   const dragged = useRef(false);
 
   const phone = useMediaQuery(PHONE_QUERY);
@@ -263,20 +253,21 @@ export default function SelectorPanel({
 
   const onGrabStart = (e) => {
     dragStart.current = e.clientY;
+    dragBy.current = 0;
     dragged.current = false;
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onGrabMove = (e) => {
     if (dragStart.current == null) return;
     const dy = Math.max(0, e.clientY - dragStart.current);
+    dragBy.current = dy;
     if (dy > 4) dragged.current = true;
     setDragY(dy);
   };
   const onGrabEnd = () => {
     if (dragStart.current == null) return;
-    const dy = dragY;
     dragStart.current = null;
-    if (dy > DRAWER_CLOSE_PX) closeFilters();
+    if (dragBy.current > DRAWER_CLOSE_PX) closeFilters();
     else setDragY(0);
   };
   const onGrabClick = () => {
@@ -752,7 +743,7 @@ export default function SelectorPanel({
           </aside>
 
           <main className={cards ? `${styles.results} ${styles.resultsCards} fade-scroll` : `${styles.results} fade-scroll`} ref={resultsRef} data-tour={TUT.SELECTOR_RESULTS} data-choice={choiceId} data-total={results.length}>
-            {cards && (
+            {cards && !wait.on && (
               <SelectorCarousel
                 entity={entity}
                 db={db}
@@ -768,7 +759,7 @@ export default function SelectorPanel({
                 )}
               />
             )}
-            {!cards && <ul className={styles.cards}>
+            {wait.on ? <PageLoading wait={wait} shape="picker" label="Loading the list…" /> : !cards && <ul className={styles.cards}>
               {shown.map((item) => {
                 const card = cardOf(item, entity, db);
                 const selected = item.id === currentId;
@@ -828,7 +819,7 @@ export default function SelectorPanel({
                   <li key={item.id} data-item-id={item.id}>
                     {renderCardActions ? (
                       <div className={`${styles.card} ${styles.cardBox} ${showThumb ? styles.cardWithThumb : ''} ${stateCls}`} style={cardVars(shape)}>
-                        <button type="button" className={styles.cardInfo} {...info}>
+                        <button type="button" className={styles.cardInfo} {...info} data-press>
                           {body}
                         </button>
                         <div className={styles.cardActions}>{renderCardActions(item.raw)}</div>
@@ -851,7 +842,7 @@ export default function SelectorPanel({
                 <PreviewShell source={preview.source} title={preview.name} footer={footerFor(preview)}>
                   <DetailView entity={entity} raw={preview} db={db} capImage hideHeader />
                 </PreviewShell>
-              ) : (
+              ) : !wait.on && (
                 <p className={styles.muted}>Nothing to show.</p>
               )}
             </aside>

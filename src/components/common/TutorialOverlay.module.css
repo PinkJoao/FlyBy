@@ -90,7 +90,7 @@
 .counter {
   margin-left: auto;
   font-size: var(--fs-small);
-  opacity: 0.6;
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 

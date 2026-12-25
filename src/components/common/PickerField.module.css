@@ -27,6 +27,7 @@
 }
 
 .trigger {
+  composes: press from './Press.module.css';
   flex: 1;
   min-width: 0;
   font: inherit;
@@ -65,7 +66,7 @@
 }
 
 .ph {
-  opacity: 0.6;
+  color: var(--text-dim);
 }
 
 .infoMuted {

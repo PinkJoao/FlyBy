@@ -73,7 +73,7 @@
 
 .counter {
   font-size: var(--fs-small);
-  opacity: 0.55;
+  color: var(--text-dim);
 }
 
 .counterOver {
@@ -132,6 +132,7 @@
 }
 
 .optionCard {
+  composes: press from '../common/Press.module.css';
   width: 100%;
   text-align: left;
   font: inherit;

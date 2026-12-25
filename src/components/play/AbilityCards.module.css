@@ -18,6 +18,7 @@
 }
 
 .act {
+  composes: press from '../common/Press.module.css';
   display: flex;
   align-items: center;
   justify-content: space-between;

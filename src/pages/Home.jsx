@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   A marca e o menu sanduíche no topo; abaixo, centralizados, o título (ou, com os
-//   recursos em desenvolvimento ligados, o alternador Characters | Adventures), a barra
+//   recursos em desenvolvimento ligados, o alternador Characters | Campaigns), a barra
 //   de busca, agrupamento e ordenação (como no Inventário e nas Magias) com o botão
 //   "Add", e a lista (só ela rola; a página cabe na tela). O menu tem o
 //   glossário, importar, o submenu Settings em janelinha (AppMenus: a fonte de dados,
@@ -11,24 +11,28 @@
 //   pelo Chrome (installHint, DDL-0095).
 //
 // FUNÇÕES
-//   Home(): a página. Por dentro: startNew, createNew, openSettings (o submenu), switchSide (o lado) e as
-//     ações por card (abrir, jogar, duplicar,
+//   Home(): a página. Por dentro: startNew, createNew, openSettings (o submenu), switchSide (o lado), open (a ficha ou o guia) e as
+//     ações por card (jogar, duplicar,
 //     exportar Foundry e PDF, apagar).
 //
 // DECISÕES E ARMADILHAS
-//   - Characters | Adventures (DDL-0356, DDL-0358): o mesmo SegmentedControl do Build | Play no
-//     lugar do título, lembrado no settingsStore (`homeMode`); o lado Adventures é a
-//     AdventureRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
+//   - Characters | Campaigns (DDL-0356, DDL-0358): o mesmo SegmentedControl do Build | Play no
+//     lugar do título, lembrado no settingsStore (`homeMode`); o lado Campaigns é a
+//     CampaignRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
 //     recursos em desenvolvimento ligados; sem eles, a Home é sempre a de personagens. No lado
-//     Adventures o menu troca "Import character" por "Import adventure" (useAdventureImport). No toque, arrastar a
+//     Campaigns o menu troca "Import character" por "Import campaign or adventure" (useAdventureImport). No toque, arrastar a
 //     lista para o lado troca também (useSwipeNav no <main>, switchSide; DDL-0418), como as abas da ficha.
-//     Trocar de lado desliza o conteúdo do lado dele (Adventures entra da direita; `sideDir`, slideClass, DDL-0413).
+//     Trocar de lado desliza o conteúdo do lado dele (Campaigns entra da direita; `sideDir`, slideClass, DDL-0413).
 //   - A lista tem três jeitos de ver (DDL-0308, fase U6 do docs/UI-STUDY.md): Lista,
 //     Grade (no desktop a página alarga até 1240 px) e Carrossel (um card grande por
 //     vez, deslizando de lado), lembrados no settingsStore como o modo dos seletores
 //     (`selectorView.roster`). O "New Character" é o PRIMEIRO card em todos, e some
 //     durante uma busca. Cada card tem os dois caminhos lado a lado, só com ícone: Build
 //     (o martelo) e Play (o play), DDL-0309; a atribuição fica presa ao pé da página.
+//   - Duplicar, apagar e ordenar movem só os cards que mudam (useListMotion, DDL-0432); buscar e trocar de vista trocam a
+//     lista de uma vez.
+//   - Abrir pelo card leva o retrato e o nome (`data-travel`) até o topo da ficha, e voltar os traz (usePageTravel, DDL-0433):
+//     por isso o `state: TRAVEL` na navegação.
 //   - Criar respeita a Character Guidance: 'ask' pergunta, com "remember my
 //     answer". O guiado vai para a rota do wizard, marca `meta.creating` e usa
 //     Standard Array; "just the sheet" grava `guided: false`.
@@ -51,6 +55,7 @@ import SearchField from '../components/common/SearchField';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { slideClass } from '../motion';
+import useCampaignKeys from '../store/campaignKeys';
 import useCharacterStore from '../store/characterStore';
 import useSettingsStore from '../store/settingsStore';
 import { useData } from '../data/dataContext';
@@ -64,7 +69,7 @@ import MenuButton from '../components/common/MenuButton';
 import { openGlossary } from '../store/glossaryStore';
 import { FEEDBACK_URL } from '../feedback';
 import useTutorialStore, { seedTutorials } from '../store/tutorialStore';
-import { confirm, ask, menu } from '../components/common/dialog';
+import { confirm, ask, menu, problem } from '../components/common/dialog';
 import { isSamsungInternet, isStandalone, chromeIntentUrl } from '../installHint';
 import { SettingsMenu } from '../components/common/AppMenus';
 import styles from './Home.module.css';
@@ -73,9 +78,16 @@ import { showPdfExport } from '../components/common/pdfExportDialog';
 import SortButton from '../components/common/SortButton';
 import { NAME_SORT } from '../sorting';
 import { buttonClass } from '../components/common/buttonClass';
-import AdventureRoster from '../components/adventures/AdventureRoster';
+import CampaignRoster from '../components/adventures/CampaignRoster';
 import useAdventureImport from '../hooks/useAdventureImport';
 import { useSwipeNav } from '../hooks/useSwipeNav';
+import PageLoading from '../components/common/PageLoading';
+import useWaiting from '../hooks/useWaiting';
+import useListMotion from '../hooks/useListMotion';
+import { TRAVEL } from '../hooks/usePageTravel';
+import { foundryProblem } from '../problems';
+import { withWaiting } from '../components/common/waiting';
+import { portraitIcon } from '../components/common/portraitIcon';
 
 const VIEWS = [
   { id: 'list', label: 'List', icon: 'viewList' },
@@ -159,8 +171,17 @@ export default function Home() {
 
 
   const handleExport = async (character) => {
-    await loadFoundryMechanics();
-    const actor = assembleFoundryActor(character, db);
+    let actor;
+    try {
+      actor = await withWaiting('Exporting character', async () => {
+        await loadFoundryMechanics();
+        return assembleFoundryActor(character, db);
+      });
+    } catch (e) {
+      console.error('Failed to export the character', e);
+      await problem(foundryProblem(e));
+      return;
+    }
     const blob = new Blob([JSON.stringify(actor, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -196,6 +217,7 @@ export default function Home() {
   );
 
   const total = characters.length;
+  const wait = useWaiting(!loaded);
 
   const view = useSettingsStore((s) => s.selectorView?.roster ?? 'list');
   const setView = useSettingsStore((s) => s.setSelectorView);
@@ -205,7 +227,9 @@ export default function Home() {
   const side = experimental ? homeMode : 'characters';
   const [sideDir, setSideDir] = useState(null);
   const mainRef = useRef(null);
-  /** Troca o lado (Characters | Adventures), deslizando do lado dele. */
+  const listRef = useRef(null);
+  useListMotion(listRef, `${view}|${query}`);
+  /** Troca o lado (Characters | Campaigns), deslizando do lado dele. */
   const switchSide = (v) => {
     setSideDir(v === 'adventures' ? 'next' : 'prev');
     setHomeMode(v);
@@ -221,43 +245,49 @@ export default function Home() {
     <SegmentedControl
       size="row"
       className={styles.viewToggle}
-      ariaLabel={side === 'adventures' ? 'How to show the adventures' : 'How to show the characters'}
+      ariaLabel={side === 'adventures' ? 'How to show the campaigns' : 'How to show the characters'}
       value={view}
       onChange={(v) => setView('roster', v)}
       options={VIEWS.map((v) => [v.id, <span key={v.id} className={styles.viewOpt} title={v.label}><Icon name={v.icon} /><span className={styles.srOnly}>{v.label}</span></span>])}
     />
   );
 
+  /** Abre a ficha a partir do card (ou o guia, enquanto a criação não termina). */
+  const open = (c) => (c.meta?.creating ? navigate(`/build/${c.id}/wizard`) : navigate(`/build/${c.id}`, { state: TRAVEL }));
+
+  const cards = useCampaignKeys((s) => s.cards);
   const renderCard = (c) => {
     const summary = classNames(c);
     return (
-      <li key={c.id} className={styles.card}>
+      <li key={c.id} data-motion-key={c.id} className={styles.card}>
         <button
           type="button"
           className={styles.cardMain}
-          onClick={() => navigate(c.meta?.creating ? `/build/${c.id}/wizard` : `/build/${c.id}`)}
+          data-press
+          onClick={() => open(c)}
         >
           {c.meta.portrait ? (
-            <img className={styles.avatarImg} src={c.meta.portrait} alt="" aria-hidden="true" />
+            <img className={styles.avatarImg} src={c.meta.portrait} alt="" aria-hidden="true" data-travel="portrait" />
           ) : (
-            <span className={styles.avatar} aria-hidden="true">
-              {(c.meta.name || '?').charAt(0).toUpperCase()}
+            <span className={styles.avatar} aria-hidden="true" data-travel="portrait">
+              <Icon name={portraitIcon(c)} />
             </span>
           )}
           <span className={styles.info}>
-            <span className={styles.name}>{c.meta.name || 'Unnamed'}</span>
+            <span className={styles.name} data-travel="name">{c.meta.name || 'Unnamed'}</span>
             <span className={styles.sub}>
               Level {totalLevel(c)}
               {summary ? ` · ${summary}` : ''}
             </span>
+            {cards[c.id] && <span className={`${styles.sub} ${styles.subPlain}`}>In {cards[c.id].map((x) => x.name).join(', ')}</span>}
           </span>
         </button>
         <div className={styles.cardActions}>
-          <Button icon size="sm" title="Build" aria-label={`Build ${c.meta.name || 'character'}`} onClick={() => navigate(c.meta?.creating ? `/build/${c.id}/wizard` : `/build/${c.id}`)}>
+          <Button icon size="sm" title="Build" aria-label={`Build ${c.meta.name || 'character'}`} onClick={() => open(c)}>
             <Icon name="build" />
           </Button>
           {!c.meta?.creating && (
-            <Button icon size="sm" title="Play" aria-label={`Play ${c.meta.name || 'character'}`} onClick={() => navigate(`/play/${c.id}`)}>
+            <Button icon size="sm" title="Play" aria-label={`Play ${c.meta.name || 'character'}`} onClick={() => navigate(`/play/${c.id}`, { state: TRAVEL })}>
               <Icon name="play" />
             </Button>
           )}
@@ -313,8 +343,9 @@ export default function Home() {
           items={[
             { label: 'Glossary', sub: 'Search every rule, spell, item and feature', onClick: openGlossary },
             side === 'adventures'
-              ? { label: 'Import adventure', sub: 'FlyBy adventure file', onClick: pickAdventureFile }
+              ? { label: 'Import campaign or adventure', sub: 'FlyBy file', onClick: pickAdventureFile }
               : { label: 'Import character', sub: 'Foundry actor JSON', onClick: pickFile },
+            ...(side !== 'adventures' ? [{ label: 'Join a session', sub: 'Read the DM\'s code and play connected', onClick: () => navigate('/join') }] : []),
             { label: 'Settings', sub: 'Game data, theme, creation guide and tutorials', onClick: openSettings },
             { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
             { label: 'Feedback / report a bug', sub: 'Sends an e-mail', href: FEEDBACK_URL },
@@ -344,10 +375,10 @@ export default function Home() {
         {experimental ? (
           <SegmentedControl
             className={styles.sideToggle}
-            ariaLabel="Characters or adventures"
+            ariaLabel="Characters or campaigns"
             value={side}
             onChange={switchSide}
-            options={[['characters', 'Characters'], ['adventures', 'Adventures']]}
+            options={[['characters', 'Characters'], ['adventures', 'Campaigns']]}
           />
         ) : (
           <h2 className={`${styles.rosterTitle} ornate-rule ornate-rule-center`}>Characters</h2>
@@ -355,9 +386,9 @@ export default function Home() {
 
         <div key={side} className={`${styles.side} ${slideClass(sideDir)}`}>
         {side === 'adventures' ? (
-          <AdventureRoster view={view} viewToggle={viewToggle} />
-        ) : !loaded ? (
-          <p className={styles.muted}>Loading…</p>
+          <CampaignRoster view={view} viewToggle={viewToggle} />
+        ) : wait.on ? (
+          <PageLoading wait={wait} shape="roster" view={view} label="Loading your characters…" />
         ) : total === 0 ? (
           <div className={styles.empty}>
             <p>No characters yet.</p>
@@ -382,10 +413,10 @@ export default function Home() {
             </div>
 
             <div className={`${styles.listScroll} fade-scroll`}>
-              <ul className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
+              <ul ref={listRef} className={`${styles.list} ${styles[view] ?? ''}`} data-wheel-x={view === 'carousel' ? '' : undefined}>
                 {!query && (
                   <li className={`${styles.card} ${styles.newCard}`}>
-                    <button type="button" className={styles.cardMain} onClick={createNew}>
+                    <button type="button" className={styles.cardMain} data-press onClick={createNew}>
                       <span className={`${styles.avatar} ${styles.newIcon}`} aria-hidden="true">
                         <Icon name="plus" />
                       </span>

@@ -30,7 +30,8 @@
 //     que vier PRIMEIRO; o padrão do plano é 500 ações ou 30 dias (DDL-0108).
 //   - "Features in development" liga o que ainda não foi publicado; o play mode saiu dele no lançamento
 //     (DDL-0283) e as opções do jogo (dados, sons, munição, histórico) ficam sempre. Com ele ligado aparecem
-//     "Load test characters" e "Remove test characters" (DDL-0218, src/dev).
+//     "Load test characters" e "Remove test characters" (DDL-0218, src/dev) e "Session test" (a tela da fase R0 da sessão
+//     conectada, DDL-0423).
 //   - Update e o link da mesa só existem com fonte por URL: o SRD embutido não tem
 //     o que re-baixar nem endereço a passar.
 //   - A Character Guidance aparece duas vezes, de propósito: em Settings é o
@@ -38,15 +39,20 @@
 //     personagem aberto (`meta.guided`). Os subtítulos dizem qual é qual.
 // -----------------------------------------------------------------------------
 
+import { useNavigate } from 'react-router-dom';
 import MenuList from './MenuList';
 import useSettingsStore from '../../store/settingsStore';
+import useSessionStore from '../../store/sessionStore';
 import useTutorialStore from '../../store/tutorialStore';
 import useCharacterStore from '../../store/characterStore';
 import { guidanceActive } from '../wizard/guidancePendencies';
 import { describeSource } from '../../data/dataSource';
 import useGameData from '../../hooks/useGameData';
 import { THEME_CHOICES } from '../../theme';
-import { confirm, alert } from './dialog';
+import { confirm, problem } from './dialog';
+import { foundryProblem } from '../../problems';
+import { notify } from './notify';
+import { withWaiting } from './waiting';
 import { loadTestCharacters, removeTestCharacters } from '../../dev/testCharacters';
 
 const GUIDANCE_CHOICES = [
@@ -62,18 +68,19 @@ const HISTORY_DAY_CHOICES = [7, 30, 90];
 /** Grava os personagens modelo, perguntando antes. */
 async function onLoadTestCharacters() {
   if (!(await confirm({ title: 'Load test characters', message: 'Adds the SRD model characters (every class at levels 3, 11 and 20) to this device. Loading again replaces them.', confirmLabel: 'Load' }))) return;
-  const n = await loadTestCharacters();
-  await alert({ title: 'Test characters', message: `${n} model characters are on your list.` });
+  const n = await withWaiting('Adding the model characters', loadTestCharacters);
+  notify(`${n} model characters added`);
 }
 
 /** Tira os personagens modelo, perguntando antes. */
 async function onRemoveTestCharacters() {
   if (!(await confirm({ title: 'Remove test characters', message: 'Deletes the model characters and their play history from this device. Your own characters stay.', confirmLabel: 'Remove', danger: true }))) return;
   const n = await removeTestCharacters();
-  await alert({ title: 'Test characters', message: n ? `${n} model characters removed.` : 'No model characters were on this device.' });
+  notify(n ? `${n} model characters removed` : 'There were no model characters here');
 }
 
 export function SettingsMenu({ onReplayTutorials }) {
+  const navigate = useNavigate();
   const theme = useSettingsStore((s) => s.theme);
   const setTheme = useSettingsStore((s) => s.setTheme);
   const { source, chooseSource, updateData, copySetupLink } = useGameData();
@@ -93,6 +100,15 @@ export function SettingsMenu({ onReplayTutorials }) {
   const setPhysicalDice = useSettingsStore((s) => s.setPhysicalDice);
   const trackAmmo = useSettingsStore((s) => s.trackAmmo);
   const setTrackAmmo = useSettingsStore((s) => s.setTrackAmmo);
+  const keepAwake = useSettingsStore((s) => s.keepAwake);
+  const setKeepAwake = useSettingsStore((s) => s.setKeepAwake);
+  const askFirst = useSettingsStore((s) => s.askFirst);
+  const setAskFirst = useSettingsStore((s) => s.setAskFirst);
+  const shareRolls = useSettingsStore((s) => s.shareRolls);
+  const setShareRolls = useSettingsStore((s) => s.setShareRolls);
+  const dmRolls = useSettingsStore((s) => s.dmRolls);
+  const setDmRolls = useSettingsStore((s) => s.setDmRolls);
+  const inSession = useSessionStore((s) => !!(s.host || s.guest));
 
   return (
     <MenuList
@@ -102,7 +118,7 @@ export function SettingsMenu({ onReplayTutorials }) {
         ...(source?.kind === 'url'
           ? [
               { label: 'Update game data', sub: 'Re-download from the data source', onClick: updateData },
-              { label: 'Copy setup link', sub: 'A link that sets up the same data for your players', onClick: copySetupLink },
+              { label: 'Copy setup link', sub: 'Players who open it get this game data. They can keep it as their link to FlyBy', onClick: copySetupLink },
             ]
           : []),
         { heading: 'Theme' },
@@ -142,6 +158,15 @@ export function SettingsMenu({ onReplayTutorials }) {
         { label: 'Track ammunition', sub: 'Each shot spends an arrow, bolt or bullet from the inventory', checked: trackAmmo !== false, toggle: true, keepOpen: true, onClick: () => setTrackAmmo(trackAmmo === false) },
         { heading: 'Sound' },
         { label: 'Dice sounds', sub: 'Rolling, landing, bonuses, natural 20 and natural 1', checked: diceSound !== false, toggle: true, keepOpen: true, onClick: () => setDiceSound(diceSound === false) },
+        ...(experimental || inSession
+          ? [
+              { heading: 'Connected session' },
+              { label: 'Keep the screen on', sub: 'While this device is in a session. Off saves battery, and the connection returns when you unlock', checked: keepAwake, toggle: true, keepOpen: true, onClick: () => setKeepAwake(!keepAwake) },
+              { label: 'Ask me first', sub: 'Damage, healing and conditions from the DM wait for your OK', checked: askFirst, toggle: true, keepOpen: true, onClick: () => setAskFirst(!askFirst) },
+              { label: 'Share my rolls', sub: 'The table sees what your character rolls', checked: shareRolls, toggle: true, keepOpen: true, onClick: () => setShareRolls(!shareRolls) },
+              ...(experimental ? [{ label: 'Show the DM rolls', sub: 'The players see what you roll as the DM', checked: dmRolls, toggle: true, keepOpen: true, onClick: () => setDmRolls(!dmRolls) }] : []),
+            ]
+          : []),
         { heading: 'Play history' },
         ...HISTORY_EVENT_CHOICES.map((n) => ({
           label: `Last ${n} actions`,
@@ -159,7 +184,7 @@ export function SettingsMenu({ onReplayTutorials }) {
         { heading: 'Experimental' },
         {
           label: 'Features in development',
-          sub: 'Tools that are still being built; today, the SRD test characters and Adventures (the game master side)',
+          sub: 'Tools that are still being built; today, the SRD test characters, Adventures (the game master side) and connected sessions',
           checked: experimental,
           toggle: true,
           keepOpen: true,
@@ -169,6 +194,7 @@ export function SettingsMenu({ onReplayTutorials }) {
           ? [
               { label: 'Load test characters', sub: 'The SRD model characters of every class, at levels 3, 11 and 20', onClick: onLoadTestCharacters },
               { label: 'Remove test characters', sub: 'Deletes only the model characters from this device', onClick: onRemoveTestCharacters },
+              { label: 'Session test', sub: 'Connect two devices on the same Wi-Fi and measure the connection', onClick: () => navigate('/session-test') },
             ]
           : []),
       ]}
@@ -181,7 +207,7 @@ export function SheetFilesMenu({ onExportFoundry, onExportPdf, onImport }) {
   return (
     <MenuList
       items={[
-        { label: 'Export to Foundry VTT', sub: 'Foundry actor JSON', onClick: onExportFoundry },
+        { label: 'Export to Foundry VTT', sub: 'Foundry actor JSON', busyLabel: 'Creating the file…', onClick: onExportFoundry, onProblem: (e) => problem(foundryProblem(e)) },
         { label: 'Export PDF', sub: 'Printable character sheet', onClick: onExportPdf },
         { label: 'Import character', sub: 'Opens a new character from a Foundry file', onClick: onImport },
       ]}

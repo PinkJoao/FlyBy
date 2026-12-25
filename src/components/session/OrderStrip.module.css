@@ -1,0 +1,108 @@
+/* =============================================================================
+ * OrderStrip.module.css: a faixa de iniciativa em pílulas
+ * =============================================================================
+ * CLASSES
+ *   .strip: a faixa, que rola para o lado. .stripItem: um lugar; .stripTap, o que se toca.
+ *   .stripTurn: a vez. .stripSelected: o que está em foco. .stripDown: o caído. .stripYou: o do dono da ficha.
+ *   .stripHp, .stripBar, .stripDot: com a barra de PV (o HpBar comum) e o ponto de condição.
+ *   .stripLine, .stripInit, .stripName, .stripWord: a linha, o número, o nome e como ele está numa palavra.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Nasceu na página de combate do mestre (DDL-0388, DDL-0407); veio para cá quando o jogador ganhou a mesma (DDL-0445).
+ * -------------------------------------------------------------------------- */
+
+.strip {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+
+.stripItem {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-meta);
+  transition: background-color var(--dur-enter) var(--ease), border-color var(--dur-enter) var(--ease), box-shadow var(--dur-enter) var(--ease), opacity var(--dur-enter) var(--ease), scale var(--dur-tap) ease;
+}
+
+.stripTap {
+  composes: press from '../common/Press.module.css';
+  cursor: pointer;
+}
+.stripTap:hover {
+  border-color: var(--accent-border);
+}
+
+.stripTurn {
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  border-color: var(--accent-border);
+}
+
+.stripSelected {
+  box-shadow: 0 0 0 2px var(--accent-border);
+}
+
+.stripDown {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.stripHp {
+  height: auto;
+  min-height: var(--control-h-sm);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px var(--space-3);
+  border-radius: var(--radius-control);
+}
+
+.stripLine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stripDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.stripBar {
+  --hp-bar-h: 4px;
+}
+
+.stripInit {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.stripName {
+  white-space: nowrap;
+}
+
+.stripYou {
+  font-weight: 700;
+}
+
+.stripWord {
+  font-size: var(--fs-label);
+  color: var(--text-dim);
+}

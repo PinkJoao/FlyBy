@@ -1,0 +1,53 @@
+/* =============================================================================
+ * ContinueCard.module.css: a última cena jogada, a um toque
+ * =============================================================================
+ * CLASSES
+ *   .card: o cartão inteiro, que é o botão. .text: as linhas. .label, .name, .sub: o "Continue", a cena e os detalhes. .icon: a seta.
+ * -------------------------------------------------------------------------- */
+
+.card {
+  composes: press from '../common/Press.module.css';
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-card);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--fs-meta);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.name {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.icon {
+  flex: none;
+  font-size: 22px;
+  color: var(--accent);
+}

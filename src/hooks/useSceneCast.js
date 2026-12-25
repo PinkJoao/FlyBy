@@ -9,9 +9,9 @@
 // FUNÇÕES
 //   useSceneCast(scene, adventure, npcs): { loading, groups, byId, statsOf(group), maxOf(group),
 //     bonus, memberName(group, member), target(group, member) }.
-//   groupOf(base, raw): um grupo com o bloco lido (stats, max, ac, bonus, defenses, xp).
+//   groupOf(base, raw): um grupo com o bloco lido (stats, max, ac, bonus, defenses, xp) e a imagem pequena (`art`, { src, icon }).
 //   castOf(groups, loading): o objeto do elenco sobre uma lista de grupos.
-//   soloCast(raw, name): o elenco de uma criatura só, para a ficha aberta fora de uma cena.
+//   soloCast(raw, name, img): o elenco de uma criatura só, para a ficha aberta fora de uma cena.
 //
 // DECISÕES E ARMADILHAS
 //   - Um grupo cujo bloco a fonte atual não tem fica com `raw` null: aparece com o nome, sem PV,
@@ -24,7 +24,7 @@
 
 import { useMemo } from 'react';
 import useBestiary from './useBestiary';
-import { pickCreature } from '../selector/entities/creature';
+import { creatureArt, pickCreature } from '../selector/entities/creature';
 import { creatureStats } from '../engine/creature';
 import { creatureXp } from '../engine/encounterXp';
 import { defensesOf, sceneGroups } from '../engine/sceneState';
@@ -35,6 +35,7 @@ export function groupOf(base, raw) {
   const stats = raw ? creatureStats(raw) : null;
   return {
     ...base,
+    art: creatureArt(raw, base.img),
     raw,
     stats,
     max: stats?.hp.value ?? 0,
@@ -63,8 +64,8 @@ export function castOf(groups, loading = false) {
 }
 
 /** O elenco de uma criatura só (a ficha aberta pelas abas NPCs e Monsters, fora de uma cena). */
-export function soloCast(raw, name) {
-  return castOf(raw ? [groupOf({ id: 'solo', kind: 'monster', name: name || raw.name, members: ['solo#1'] }, raw)] : []);
+export function soloCast(raw, name, img = null) {
+  return castOf(raw ? [groupOf({ id: 'solo', kind: 'monster', img, name: name || raw.name, members: ['solo#1'] }, raw)] : []);
 }
 
 /**
@@ -78,7 +79,8 @@ export default function useSceneCast(scene, adventure, npcs) {
   const groups = useMemo(() => {
     if (!scene || !adventure) return [];
     return sceneGroups(scene, adventure, npcs).map((g) => {
-      if (g.kind === 'player' || bestiary.loading) return { ...g, raw: null, stats: null };
+      if (g.kind === 'player') return { ...g, art: { src: g.img, icon: 'portrait' }, raw: null, stats: null };
+      if (bestiary.loading) return { ...g, art: creatureArt(null, g.img), raw: null, stats: null };
       const raw = g.block ? { ...g.block, name: g.name } : g.ref ? pickCreature(bestiary.list, g.ref.name, g.ref.source) : null;
       return groupOf(g, raw ? applyCreaturePatch(raw, patchFor(g, adventure, npcs)) : null);
     });

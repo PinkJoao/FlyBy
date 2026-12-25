@@ -24,7 +24,7 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: border-color 0.12s ease;
+  transition: border-color var(--dur-tap) ease;
 }
 
 .adjust:hover:not(:disabled),

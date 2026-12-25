@@ -1,0 +1,54 @@
+/* =============================================================================
+ * HpBar.module.css: a barra fina de pontos de vida
+ * =============================================================================
+ * CLASSES
+ *   .bar: o trilho; a altura é --hp-bar-h (5px se ninguém disser).
+ *   .trail: o pedaço perdido, aceso por --dur-big e depois escoando.
+ *   .fill, .ok, .mid, .low: o que sobra e a cor do corte.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As duas camadas dividem a mesma célula do grid, sem position: quem usa a barra pode pô-la absoluta num quadro.
+ *   - Com "reduzir movimento" o rastro some: a regra geral do motion.css zera a duração, não o atraso.
+ * -------------------------------------------------------------------------- */
+
+.bar {
+  display: grid;
+  height: var(--hp-bar-h, 5px);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.trail,
+.fill {
+  grid-area: 1 / 1;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.trail {
+  background: color-mix(in srgb, var(--danger) 55%, var(--text-h));
+  transition: width var(--dur-big) var(--ease) var(--dur-big);
+}
+
+.fill {
+  transition: width var(--dur-slide) var(--ease), background-color var(--dur-enter) var(--ease);
+}
+
+.ok {
+  background: var(--success);
+}
+
+.mid {
+  background: var(--warning);
+}
+
+.low {
+  background: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trail {
+    display: none;
+  }
+}

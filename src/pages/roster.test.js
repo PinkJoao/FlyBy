@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import { orderRoster, orderAdventures, primaryClass, stamp } from './roster';
+import { orderRoster, orderCampaigns, primaryClass, stamp } from './roster';
 
 const mk = (name, opts = {}) => ({
   id: name,
@@ -104,7 +104,7 @@ describe('orderRoster - robustez', () => {
   });
 });
 
-describe('dates and adventures', () => {
+describe('dates and campaigns', () => {
   it('sorts by recent with the ISO dates the app saves', () => {
     const old = mk('Old', { createdAt: '2026-01-01T00:00:00.000Z' });
     const neu = mk('New', { createdAt: '2026-11-01T00:00:00.000Z' });
@@ -118,12 +118,12 @@ describe('dates and adventures', () => {
     expect(stamp(5)).toBe(5);
   });
 
-  it('orders adventures by recent first and filters by name', () => {
+  it('orders campaigns by recent first and filters by name', () => {
     const a = { name: 'Alpha', updatedAt: '2026-01-01T00:00:00.000Z' };
     const b = { name: 'Beta', updatedAt: '2026-06-01T00:00:00.000Z' };
     const u = { name: '', updatedAt: '2026-03-01T00:00:00.000Z' };
-    expect(orderAdventures([a, b, u]).map((x) => x.name)).toEqual(['Beta', '', 'Alpha']);
-    expect(orderAdventures([a, b], { sortBy: 'name', reverse: true }).map((x) => x.name)).toEqual(['Beta', 'Alpha']);
-    expect(orderAdventures([a, b, u], { query: 'untitled' })).toEqual([u]);
+    expect(orderCampaigns([a, b, u]).map((x) => x.name)).toEqual(['Beta', '', 'Alpha']);
+    expect(orderCampaigns([a, b], { sortBy: 'name', reverse: true }).map((x) => x.name)).toEqual(['Beta', 'Alpha']);
+    expect(orderCampaigns([a, b, u], { query: 'untitled' })).toEqual([u]);
   });
 });

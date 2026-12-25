@@ -80,6 +80,7 @@
 }
 
 .option {
+  composes: press from '../common/Press.module.css';
   display: flex;
   align-items: center;
   gap: 10px;

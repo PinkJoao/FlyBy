@@ -67,6 +67,7 @@
 }
 
 .restBtn {
+  composes: press from '../components/common/Press.module.css';
   flex: none;
   height: 31px;
   padding: 0 var(--space-3);
@@ -172,7 +173,6 @@
   padding-top: 6px;
   background: color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 .historyHead {
@@ -198,6 +198,7 @@
 }
 
 .rollBtn {
+  composes: press from '../components/common/Press.module.css';
   appearance: none;
   display: inline-flex;
   flex-direction: column;
@@ -212,7 +213,6 @@
   font: inherit;
   line-height: 1.15;
   user-select: none;
-  -webkit-user-select: none;
   touch-action: manipulation;
 }
 
@@ -223,10 +223,6 @@
 .rollBtn:hover {
   border-color: var(--accent-border);
   color: var(--accent);
-}
-
-.rollBtn:active {
-  background: var(--accent-bg);
 }
 
 .rollLabel {

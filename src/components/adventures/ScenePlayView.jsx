@@ -56,6 +56,8 @@ import { useEffect, useRef, useState } from 'react';
 import Button from '../common/Button';
 import TabBar from '../common/TabBar';
 import Tag from '../common/Tag';
+import SeatLine from '../session/SeatLine';
+import { useSeats } from '../../store/sessionStore';
 import { CombatReturn } from '../play/CombatControls';
 import SceneTiles, { SceneCards } from './SceneTiles';
 import SceneLog from './SceneLog';
@@ -93,6 +95,8 @@ import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
 import styles from './ScenePlay.module.css';
 import page from '../../pages/Adventure.module.css';
+import PageLoading from '../common/PageLoading';
+import useWaiting from '../../hooks/useWaiting';
 
 /**
  * A cena em Play.
@@ -102,9 +106,11 @@ import page from '../../pages/Adventure.module.css';
 export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFocus, onCombat, onAddHazard, initialTab = null }) {
   const wide = useMediaQuery(WIDE_QUERY);
   const { db } = useData();
+  const seats = useSeats();
   const [tab, setTab] = useState(initialTab);
   const [picker, setPicker] = useState(null);
   const { state } = play;
+  const wait = useWaiting(!state);
   const carry = useNpcCarry({ scene, groups: cast.groups });
   const ready = !!state && !cast.loading;
   useEffect(() => {
@@ -118,7 +124,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(tabs, shown, setTab);
   const listRef = useRef(null);
   useListMotion(listRef);
-  if (!state) return <p className={styles.muted}>Loading…</p>;
+  if (wait.on) return <PageLoading wait={wait} shape="tiles" n={2} label="Loading the scene…" />;
 
   const creatures = cast.groups.filter((g) => g.kind !== 'player');
   const foes = creatures.filter((g) => isFoe(state, g));
@@ -299,7 +305,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
                         {g.id === state.combat.turn && <Tag tone="accent">Turn</Tag>}
                       </span>
                       {g.kind === 'player'
-                        ? <span className={styles.muted}>Tap to log what they did{combat ? ' or set the initiative' : ''}</span>
+                        ? seats[g.characterId] ? <SeatLine seat={seats[g.characterId]} /> : <span className={styles.muted}>Tap to log what they did{combat ? ' or set the initiative' : ''}</span>
                         : <HpLine group={g} state={state} />}
                     </span>
                     {g.ac != null && <span className={styles.ac}>AC {g.ac}</span>}
@@ -322,7 +328,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
                 </li>
               ))}
             </ul>
-          ) : <p className={styles.muted}>Nobody in this scene yet. Add players in the Party tab and creatures in the Cast of the scene (Build).</p>
+          ) : <p className={styles.muted}>Nobody in this scene yet. Add players in the Party of the campaign and creatures in the Cast of the scene (Build).</p>
         )}
         {shown === 'History' && <SceneLog play={play} actions={actions} />}
         {shown === 'Setting' && <SettingTab scene={scene} play />}

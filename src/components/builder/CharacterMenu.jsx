@@ -20,12 +20,16 @@
 //   - O que não mexe na jogatina não muda de um modo para o outro: o menu é um só,
 //     e o único detalhe do modo é QUAL tour o "replay" abre (o da tela aberta).
 //   - setGuided lê o personagem do store: o submenu fica aberto e ele muda embaixo.
+//   - "Join a session" é de todos (N13): o interruptor "Features in development" é de quem conduz a mesa, e a página de
+//     entrada manda usar este item quando o link abre no navegador errado.
 //   - Foundry é o ÚNICO formato de export e import (DDL-0005). O PDF é importado
 //     dinamicamente, fora do bundle principal.
 // -----------------------------------------------------------------------------
 
 import { useNavigate } from 'react-router-dom';
+import { useCards } from '../../store/campaignKeys';
 import useCharacterStore from '../../store/characterStore';
+import CharacterCampaigns from '../session/CharacterCampaigns';
 import useCharacterImport from '../../hooks/useCharacterImport';
 import { assembleFoundryActor } from '../../engine/foundryActor';
 import { loadFoundryMechanics } from '../../engine/foundryMechanicsData';
@@ -46,6 +50,7 @@ import { buttonClass } from '../common/buttonClass';
  */
 export default function CharacterMenu({ character, db, derived, save, mode, tour = true }) {
   const navigate = useNavigate();
+  const cards = useCards(character.id);
   const { inputRef, onFileChange, pickFile } = useCharacterImport();
   const setTutEnabled = useTutorialStore((s) => s.setEnabled);
   const resetTutorials = useTutorialStore((s) => s.resetSeen);
@@ -111,6 +116,8 @@ export default function CharacterMenu({ character, db, derived, save, mode, tour
           { label: 'Glossary', sub: 'Search every rule, spell, item and feature', onClick: openGlossary },
           { label: 'Export & import', sub: 'Foundry VTT, PDF, or open another character', onClick: openFiles },
           { label: 'Character guide', sub: 'Re-run the creation guide, guide on or off', onClick: openGuideMenu },
+          ...(cards.length ? [{ label: 'Campaigns', sub: cards.map((c) => c.name).join(', '), onClick: () => menu({ title: 'Campaigns', content: <CharacterCampaigns character={character} /> }) }] : []),
+          { label: 'Join a session', sub: 'Read the DM\'s code and play connected', onClick: () => navigate('/join') },
           { label: 'Settings', sub: 'Game data, theme, creation guide, tutorials and play history', onClick: openSettings },
           { label: 'About FlyBy', sub: 'Version, credits and licenses', onClick: () => navigate('/about') },
           { label: 'Feedback / report a bug', sub: 'Sends an e-mail', href: FEEDBACK_URL },

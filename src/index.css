@@ -42,13 +42,17 @@
  *     do sistema.
  *   - --ornament é a cor dos cantos e filetes decorativos (src/decor.css); no
  *     papel é um marrom dourado mais forte, nos outros o accent bem suave.
+ *   - --text-dim (DDL-0428): o texto secundário apagado (rótulo de quadro, subtítulo de card, contador), 4,5:1 ou mais nos três
+ *     temas. Texto apagado usa ESTA cor, nunca `opacity`: a transparência sobre o --text-muted dava de 2,1 a 3,9:1. A
+ *     opacidade fica para um estado (gasto, desligado) e para ícone.
  *   - A escala de forma (DDL-0303, fase U1 do docs/UI-STUDY.md): --space-1 a 6
  *     (4, 8, 12, 16, 24, 32), --radius-control/field/card/layer, --control-h (40 px, um
  *     controle de linha numa página: busca, botão de ícone) --control-h-sm (34 px, nas
  *     barras densas do seletor), --control-h-xs (30 px, dentro de uma linha de lista) e
  *     --control-h-lg (46 px, o rodapé do guia), --fs-*
- *     (rótulo 11 a título de página 26) e o movimento (--dur-enter, --dur-exit,
- *     --dur-slide, --dur-morph, --ease). Fica no :root e não muda por tema. Todo
+ *     (rótulo 11 a título de página 26) e o movimento, um tempo por USO (DDL-0431): --dur-tap (toque, hover, cor),
+ *     --dur-enter (algo surge ou muda de estado), --dur-exit (algo some), --dur-slide (algo muda de lugar ou de tamanho),
+ *     --dur-big (uma mudança grande) e --ease. O src/motion.js repete os mesmos números em DUR e EASE. Fica no :root e não muda por tema. Todo
  *     CSS de componente usa a escala onde o valor é dela (DDL-0313: 673 trocas exatas
  *     de tamanho de letra, espaço e raio; o raio de 10 px foi para --radius-field, 9);
  *     o valor fora da escala (6 px, 10 px de espaço, raio 12) fica escrito, de propósito.
@@ -67,7 +71,7 @@
  *   - Borda dura x esmaecido (DDL-0419): a linha fica onde DELIMITA (a moldura de um card, a borda de uma janela, a
  *     divisória entre zonas lado a lado); onde o conteúdo só PASSA por baixo de um topo ou some no fim de uma caixa que
  *     rola, o corte vira esmaecido (.fade-scroll na caixa). Sem linha do tempo de rolagem (Firefox) a caixa só não
- *     esmaece. A U1 acusa a caixa que rola sem máscara ("caixa sem esmaecido", testing/ui/lint.js).
+ *     esmaece: por isso a animação fica no @supports; solta, ela parava no fim e o topo ficava sempre apagado (DDL-0425). A U1 acusa a caixa que rola sem máscara ("caixa sem esmaecido", testing/ui/lint.js).
  *   - A máscara não vai numa caixa com algo preso (sticky) dentro dela: ele esmaeceria junto. O topo que precisa ficar
  *     à vista sai da caixa que rola (o cabeçalho dos filtros do seletor, o do histórico do mestre) e só a lista rola;
  *     a barra do combate presa ao pé do histórico do jogador fica, e a caixa dele usa só o -top.
@@ -76,7 +80,8 @@
 :root {
   --text: #6b6375;
   --text-h: #08060d;
-  --text-muted: #8a8494;
+  --text-muted: #6e6879;
+  --text-dim: var(--text-muted);
   --bg: #fff;
   --bg-soft: #f7f6f9;
   --border: #e5e4e7;
@@ -142,10 +147,11 @@
   --fs-lead: 17px;
   --fs-title: 19px;
   --fs-page: 26px;
+  --dur-tap: 120ms;
   --dur-enter: 240ms;
   --dur-exit: 160ms;
   --dur-slide: 240ms;
-  --dur-morph: 400ms;
+  --dur-big: 400ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -173,6 +179,7 @@
   --text: #9ca3af;
   --text-h: #f3f4f6;
   --text-muted: #9aa0a6;
+  --text-dim: #878e99;
   --bg: #16171d;
   --bg-soft: #1c1d25;
   --border: #2e303a;
@@ -219,7 +226,7 @@
 :root[data-theme='paper'] {
   --text: #5b4636;
   --text-h: #2a1a0e;
-  --text-muted: #8a7560;
+  --text-muted: #6a5744;
   --bg: #f3e8d0;
   --bg-soft: #eadcbd;
   --border: #cdb98f;
@@ -368,15 +375,20 @@ svg.icon {
 .fade-scroll-top {
   -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
   mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
-  animation: fade-scroll-in linear both, fade-scroll-out linear both;
-  animation-timeline: scroll(self), scroll(self);
-  animation-range: 0px 24px, calc(100% - 24px) 100%;
 }
 
-.fade-scroll-top {
-  animation: fade-scroll-in linear both;
-  animation-timeline: scroll(self);
-  animation-range: 0px 24px;
+@supports (animation-timeline: scroll()) {
+  .fade-scroll {
+    animation: fade-scroll-in linear both, fade-scroll-out linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0px 24px, calc(100% - 24px) 100%;
+  }
+
+  .fade-scroll-top {
+    animation: fade-scroll-in linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0px 24px;
+  }
 }
 
 @property --fade-top {

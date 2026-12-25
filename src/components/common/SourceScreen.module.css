@@ -20,6 +20,7 @@
 }
 
 .option {
+  composes: press from './Press.module.css';
   appearance: none;
   display: grid;
   gap: var(--space-1);
@@ -32,7 +33,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .option:hover,

@@ -31,6 +31,7 @@ import PanelFoot from '../common/PanelFoot';
 import { useState } from 'react';
 import { rollHitDie, hitDiceLeft } from '../../engine/playRest';
 import { sequenceRng } from '../../engine/dice';
+import { dieRange, technical } from '../../problems';
 import { hpView } from '../../engine/playState';
 import { healDiceMaxed } from '../../engine/playEffects';
 import { useDialogClose } from '../common/dialogContext';
@@ -61,7 +62,7 @@ export default function ShortRestPanel({ catalog, state }) {
       setTyped({ ...typed, [faces]: '' });
       setError(null);
     } catch (e) {
-      setError({ faces, message: String(e?.message ?? e) });
+      setError({ faces, message: dieRange(e) ?? technical(e) });
     }
   };
 

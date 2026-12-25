@@ -15,9 +15,12 @@
 //
 // FUNÇÕES
 //   SlotButton(props), RoundBadge(props), CombatFloat(props), CombatDock(props).
+//   TurnHud({ slots, onPick, float }): os mesmos botões na ficha do monstro do mestre, e um quarto, Legendary, com o número que resta
+//     (DDL-0453): `float` no celular, fixos à esquerda; senão na cabeça da ficha. O gasto usado apaga, mas ainda abre: só avisa.
 //   CombatReturn(props): fora da página de combate (a cena, a aventura, a ficha da criatura), o pod com a rodada e "Back to
 //     combat", que leva de volta a ela (DDL-0388, DDL-0407).
-//   TurnButtons(props): Next turn e End combat, nos dois lugares. (Os comandos de turno da cena do mestre, TurnFloat e
+//   TurnButtons(props): Next turn e End combat, nos dois lugares. Numa sessão (`session`, useTableSync), só o "End turn", aceso na
+//     vez do jogador: quem passa a vez e encerra é o mestre (DDL-0445). (Os comandos de turno da cena do mestre, TurnFloat e
 //     TurnDock, saíram com a página de combate, DDL-0407: lá eles moram na linha de cima.)
 //   CombatBar(props): no celular, a barra do pé da página de combate do mestre (DDL-0411): à esquerda o histórico (a lista
 //     de iniciativa foi para a faixa do topo, DDL-0418); à direita End combat, voltar uma vez e Next turn, com o
@@ -66,6 +69,8 @@ const SLOTS = [
   { slot: 'reaction', label: 'Reaction', icon: 'econReaction' },
 ];
 
+const HUD = { ...Object.fromEntries(SLOTS.map((s) => [s.slot, s])), legendary: { label: 'Legendary Actions', icon: 'sparkles' } };
+
 /** Um gasto do turno: botão e indicador. */
 export function SlotButton({ slot, label, icon, available, onPick, size = 'md' }) {
   return (
@@ -82,6 +87,33 @@ export function SlotButton({ slot, label, icon, available, onPick, size = 'md' }
   );
 }
 
+/**
+ * Os botões do turno de um monstro: o que resta, e o toque abre a lista.
+ * @param {{ slots: { slot: string, used: boolean, none: boolean, left?: number }[], onPick: (slot: string) => void, float?: boolean }} props
+ */
+export function TurnHud({ slots, onPick, float = false }) {
+  const buttons = slots.map(({ slot, used, none, left }) => {
+    const { label, icon } = HUD[slot];
+    const now = none ? 'nothing to use' : left != null ? `${left} left` : used ? 'used' : 'available';
+    return (
+      <button
+        key={slot}
+        type="button"
+        className={[styles.btn, styles[slot], float ? null : styles.sm, used ? styles.spent : null].filter(Boolean).join(' ')}
+        onClick={() => onPick(slot)}
+        disabled={none}
+        aria-label={`${label}: ${now}`}
+        title={`${label} (${now})`}
+      >
+        <Icon name={icon} />
+        {left != null && <span className={styles.count}>{left}</span>}
+      </button>
+    );
+  });
+  if (!float) return <span className={styles.hud} role="group" aria-label="Turn">{buttons}</span>;
+  return createPortal(<div className={`${styles.pod} ${styles.float} ${styles.left} motion-page`} role="group" aria-label="Turn">{buttons}</div>, document.body);
+}
+
 /** A rodada atual (`className` acerta a altura onde ela fica numa linha de controles). */
 export function RoundBadge({ round, compact = false, className = '' }) {
   return (
@@ -92,9 +124,16 @@ export function RoundBadge({ round, compact = false, className = '' }) {
   );
 }
 
-/** Os comandos de turno: próxima vez e encerrar. */
-function TurnButtons({ onNextTurn, onEndCombat, size }) {
+/** Os comandos de turno: próxima vez e encerrar; numa sessão, o fim da vez. */
+function TurnButtons({ onNextTurn, onEndCombat, session = null, size }) {
   const cls = size === 'sm' ? `${styles.btn} ${styles.cmd} ${styles.sm}` : `${styles.btn} ${styles.cmd}`;
+  if (session) {
+    return (
+      <button type="button" className={session.mine ? `${styles.btn} ${size === 'sm' ? styles.sm : ''} ${styles.next}` : cls} onClick={session.end} disabled={!session.mine || session.ending} aria-label="End turn" title={session.mine ? 'End your turn' : 'Not your turn'}>
+        <Icon name="nextTurn" />
+      </button>
+    );
+  }
   return (
     <>
       <button type="button" className={cls} onClick={onNextTurn} aria-label="Next turn" title="Next turn">
@@ -111,7 +150,7 @@ function TurnButtons({ onNextTurn, onEndCombat, size }) {
  * No celular: os gastos à esquerda e os comandos e a rodada à direita, fixos na tela.
  * @param {{ round: number, available: object, onPick: Function, onNextTurn: Function, onEndCombat: Function, dataTour?: string }} props
  */
-export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat, dataTour, summons = [] }) {
+export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat, session = null, dataTour, summons = [] }) {
   return createPortal(
     <>
       <div className={`${styles.pod} ${styles.float} ${styles.left} motion-page`} data-tour={dataTour}>
@@ -121,7 +160,7 @@ export function CombatFloat({ round, available, onPick, onNextTurn, onEndCombat,
       </div>
       <div className={`${styles.pod} ${styles.float} ${styles.right} motion-page`}>
         <RoundBadge round={round} compact />
-        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
+        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} session={session} />
       </div>
       {summons.length > 0 && <SummonsLine summons={summons} className={`${styles.float} ${styles.summonsFloat} motion-page`} />}
     </>,
@@ -214,7 +253,7 @@ export function CombatReturn({ round, label, onClick }) {
  * No desktop: a barra na base da coluna do histórico.
  * @param {{ available: object, onPick: Function, onNextTurn: Function, onEndCombat: Function, dataTour?: string }} props
  */
-export function CombatDock({ available, onPick, onNextTurn, onEndCombat, dataTour, summons = [] }) {
+export function CombatDock({ available, onPick, onNextTurn, onEndCombat, session = null, dataTour, summons = [] }) {
   return (
     <div className={styles.dock} data-tour={dataTour}>
       <span className={styles.pod}>
@@ -223,7 +262,7 @@ export function CombatDock({ available, onPick, onNextTurn, onEndCombat, dataTou
         ))}
       </span>
       <span className={styles.pod}>
-        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} />
+        <TurnButtons onNextTurn={onNextTurn} onEndCombat={onEndCombat} session={session} />
       </span>
       {summons.length > 0 && <SummonsLine summons={summons} />}
     </div>

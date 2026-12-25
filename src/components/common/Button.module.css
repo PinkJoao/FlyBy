@@ -7,6 +7,7 @@
  *   .default, .primary, .danger, .link: as variantes.
  *   .sm, .xs, .lg: --control-h-sm, --control-h-xs e --control-h-lg.
  *   .block, .onPage: de linha inteira; solto na página (fundo --bg-soft).
+ *   .stack, .label, .away: os dois rótulos de um botão que pode trabalhar, um sobre o outro; o de fora escondido.
  *   .icon: o botão só de ícone, um quadrado da altura do tamanho.
  *
  * DECISÕES E ARMADILHAS
@@ -18,6 +19,7 @@
  * -------------------------------------------------------------------------- */
 
 .btn {
+  composes: press from './Press.module.css';
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -34,7 +36,7 @@
   background: var(--bg);
   color: var(--text-h);
   cursor: pointer;
-  transition: border-color 0.12s ease, filter 0.12s ease, background-color 0.12s ease;
+  transition: border-color var(--dur-tap) ease, filter var(--dur-tap) ease, background-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .btn:focus-visible {
@@ -45,6 +47,27 @@
 .btn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+.stack {
+  display: grid;
+}
+
+.label,
+.away {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.away {
+  visibility: hidden;
 }
 
 .default:hover:not(:disabled) {
@@ -79,6 +102,10 @@
   font-size: var(--fs-meta);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.btn.link:active:not(:disabled) {
+  scale: none;
 }
 
 .link:hover:not(:disabled) {

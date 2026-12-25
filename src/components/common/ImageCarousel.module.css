@@ -98,7 +98,7 @@
 @media (hover: hover) {
   .arrow {
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition: opacity var(--dur-tap) ease;
   }
   .frame:hover .arrow,
   .arrow:focus-visible {

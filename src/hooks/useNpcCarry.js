@@ -2,9 +2,9 @@
 // useNpcCarry: o estado de um NPC deixado em outra cena da aventura (o FlyBy do mestre, DDL-0384)
 // =============================================================================
 // O QUE FAZ
-//   O estado de jogo é por cena (cada cena tem o seu documento), mas um NPC é da aventura: o Caetano derrotado
+//   O estado de jogo é por cena (cada cena tem o seu documento), mas um NPC é da aventura ou da campanha: o Caetano derrotado
 //   na mina não deve voltar com o PV cheio na câmara seguinte. Este hook lê os documentos de jogo das OUTRAS
-//   cenas da aventura que têm o NPC no elenco e devolve, por membro, o estado mais recente que não é o
+//   cenas da campanha que têm o NPC no elenco e devolve, por membro, o estado mais recente que não é o
 //   descansado (a cena e o membro), para a lista de combatentes oferecer "Carry over".
 //
 // FUNÇÕES
@@ -22,7 +22,7 @@
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
-import { getScenePlay, listScenes } from '../data/adventureRepo';
+import { campaignScenes, getScenePlay } from '../data/adventureRepo';
 import { currentSceneState, isFresh, memberOf } from '../engine/sceneState';
 
 /** A hora do último evento valendo de um documento ('' sem evento). */
@@ -45,7 +45,7 @@ export default function useNpcCarry({ scene, groups }) {
     (async () => {
       const wanted = key.split(',');
       const out = {};
-      const others = (await listScenes(scene.adventureId)).filter((s) => s.id !== scene.id);
+      const others = (await campaignScenes(scene.adventureId)).filter((s) => s.id !== scene.id);
       for (const other of others) {
         const doc = await getScenePlay(other.id);
         if (!doc?.events?.length) continue;

@@ -1,0 +1,62 @@
+/* =============================================================================
+ * TargetChips.module.css: os alvos em blocos
+ * =============================================================================
+ * CLASSES
+ *   .grid: os blocos em colunas; .small: menores, quando são muitos. .block: um alvo; escolhido, com a borda e o fundo de destaque.
+ *   .text, .name, .hp: o nome e a linha de baixo.
+ * -------------------------------------------------------------------------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 6px;
+}
+
+.small {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+
+.block {
+  composes: press from '../common/Press.module.css';
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 6px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.block:hover {
+  border-color: var(--accent-border);
+}
+
+.block[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.hp {
+  font-size: var(--fs-meta);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}

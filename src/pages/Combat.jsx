@@ -29,8 +29,8 @@
 //   - O histórico leva o alternador "All | <ator>" (a CP3, DDL-0409): ligado, só os cards em que o ator em foco age ou é
 //     alvo (eventActors e eventAbout do motor); o membro escolhido de um grupo filtra só ele, o grupo inteiro filtra todos.
 //   - O marcador de gasto (DDL-0413): o que cada um ainda tem desta rodada (ação, ação bônus, reação; o turnEconomy do
-//     motor sobre o histórico) em pontos acesos e apagados nas linhas da lista e da faixa do celular, e nos ícones do play
-//     mode ao lado do nome na ficha em foco (o `badge` da CreatureSheet e do cartão do jogador; DDL-0415, DDL-0416).
+//     motor sobre o histórico) em pontos acesos e apagados nas linhas da lista e da faixa do celular, e nos
+//     botões do turno da ficha em foco (`used`, da CreatureSheet e do cartão do jogador; DDL-0453).
 //   - Trocar de ator desliza a ficha do lado dele na ordem (o seguinte entra da direita; o Next turn do último para o
 //     primeiro também), e no toque arrastar a ficha para o lado passa ao ator seguinte ou ao anterior, dando a volta na
 //     ordem (DDL-0413).
@@ -40,8 +40,7 @@
 //     lugar seguinte ou o anterior), list(inDrawer) (a lista, na zona ou na gaveta), endCombat() (o resumo e a volta à cena,
 //     na aba Treasure quando o mestre pede), isDown(unit).
 //   placeKey(place): a chave "unidade|membro" de um lugar da vez.
-//   PlayerFocus(props): o cartão do jogador no centro: a iniciativa (o toque abre o painel dele), o `badge` (o marcador de
-//     gasto) ao lado do nome e o `menu` à direita (fora do celular), a concentração em Chip
+//   PlayerFocus(props): o cartão do jogador no centro: a iniciativa (o toque abre o painel dele), o `menu` à direita (fora do celular), a concentração em Chip
 //     (o X acaba com ela e com o que ela sustentava), os quatro botões do turno (EconomyButtons grandes, a janela por
 //     etapas, DDL-0416) e a seção In combat com o Leave combat (CombatSection, a mesma da ficha do monstro).
 //   SwipeCenter({ onPrev, onNext, can, ...props }): a zona do centro com o arrastar para o lado (useSwipeNav); fica montada
@@ -84,11 +83,12 @@ import Chip from '../components/common/Chip';
 import Icon from '../components/common/Icon';
 import PreviewLayer from '../components/common/PreviewLayer';
 import Tag from '../components/common/Tag';
+import Token from '../components/common/Token';
+import { showImageViewer } from '../store/imageViewerStore';
 import AdventureMenu from '../components/adventures/AdventureMenu';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import CombatSection from '../components/adventures/CombatSection';
 import EconomyButtons from '../components/adventures/EconomyButtons';
-import EconomyPips from '../components/adventures/EconomyPips';
 import { usedOf } from '../components/adventures/economyOf';
 import InitiativeList from '../components/adventures/InitiativeList';
 import InitiativeStrip from '../components/adventures/InitiativeStrip';
@@ -99,6 +99,7 @@ import { getScene, listNpcs } from '../data/adventureRepo';
 import { concentrationEvent, eventAbout, eventActors, memberOf, memberView, orderPlaces, slotName, turnEconomy } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { useSwipeNav } from '../hooks/useSwipeNav';
+import useHostScene from '../hooks/useHostScene';
 import useSceneActions from '../hooks/useSceneActions';
 import useSceneCast from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
@@ -109,24 +110,39 @@ import useSettingsStore from '../store/settingsStore';
 import { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import styles from './Combat.module.css';
+import PageLoading from '../components/common/PageLoading';
+import SeatLine from '../components/session/SeatLine';
+import { SendButtons } from '../components/session/SendPanels';
+import { useSeats } from '../store/sessionStore';
+import useWaiting from '../hooks/useWaiting';
 
 /** A chave de um lugar da vez ("unidade|membro"; null sem lugar). */
 const placeKey = (x) => (x ? `${x.unit.id}|${x.member ?? ''}` : null);
 
 /** O cartão do jogador no centro. */
-function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) {
+function PlayerFocus({ unit, state, play, actions, used = null, menu = null }) {
   const conc = memberOf(state, unit.id).concentration;
+  const seat = useSeats()[unit.characterId];
+  const theirs = seat?.vitals?.conditions ?? [];
+  const theirConc = seat?.vitals?.concentration === conc?.name ? null : seat?.vitals?.concentration;
   return (
     <div className={styles.player}>
       <div className={styles.playerHead}>
         <button type="button" className={styles.ini} onClick={() => actions.openPlayer(unit)} title="Change the initiative" aria-label={`Initiative ${state.initiative[unit.id] ?? 'not set'}: change`}>
           {state.initiative[unit.id] ?? '-'}
         </button>
+        <Token art={unit.art} size={48} side="ally" onClick={unit.art?.src ? () => showImageViewer([{ src: unit.art.src, alt: unit.name }]) : null} label={`View ${unit.name}`} />
         <h2 className={styles.playerName}>{unit.name}</h2>
         <Tag>Player</Tag>
-        {badge}
         {menu && <span className={styles.headMenu}>{menu}</span>}
       </div>
+      {seat && <SeatLine seat={seat} />}
+      {(theirConc || theirs.length > 0) && (
+        <div className={styles.theirs}>
+          {theirConc && <Tag>{`Concentrating: ${theirConc}`}</Tag>}
+          {theirs.map((t) => <Chip key={t} size="sm" active onRemove={() => actions.endCondition(unit, t)} removeLabel={`End ${t} on ${unit.name}`}>{t}</Chip>)}
+        </div>
+      )}
       {conc && (
         <div>
           <Chip active onRemove={() => play.record(concentrationEvent({ state, member: unit.id, name: unit.name }))} removeLabel={`End ${unit.name}'s concentration`}>
@@ -134,7 +150,8 @@ function PlayerFocus({ unit, state, play, actions, badge = null, menu = null }) 
           </Chip>
         </div>
       )}
-      <EconomyButtons size="lg" onPick={(e) => actions.logPlayerAction(unit, e)} />
+      {seat && <SendButtons onPick={(what) => actions.sendTo(unit, what)} />}
+      <EconomyButtons size="lg" used={used} onPick={(e) => actions.logPlayerAction(unit, e)} />
       <p className={styles.muted}>Each button opens the step window: what they did, the targets with their AC and hit points, the hit or the save, the damage and the effects.</p>
       <CombatSection name={unit.name} onLeave={() => actions.leaveCombat(unit)} />
     </div>
@@ -193,10 +210,12 @@ export default function Combat() {
   const doc = useScenePlay(sid);
   const cast = useSceneCast(scene ?? null, adventure, npcs);
   const actions = useSceneActions({ play: doc, cast });
+  useHostScene(sid, doc.state, adventure?.campaignId);
   const wide = useMediaQuery(WIDE_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
   const state = doc.state;
   const combatOn = !!state?.combat.on;
+  const wait = useWaiting(!loaded || scene === undefined || !state || cast.loading);
   const ready = combatOn && !cast.loading;
 
   useEffect(() => {
@@ -206,7 +225,7 @@ export default function Combat() {
   }, [ready]);
 
   if (!experimental) return <Navigate to="/" replace />;
-  if (!loaded || scene === undefined || !state) return <div className={styles.page}><p className={styles.muted}>Loading…</p></div>;
+  if (wait.on) return <div className={styles.page}><PageLoading wait={wait} shape="combat" label="Loading the combat…" /></div>;
   if (!adventure || !scene || scene.adventureId !== id) return <Navigate to={`/adventure/${id}`} replace />;
   const scenePath = `/adventure/${id}/play/scene/${sid}`;
   if (!combatOn) return ending ? <div className={styles.page}><p className={styles.muted}>The combat is over.</p></div> : <Navigate to={scenePath} replace />;
@@ -267,12 +286,12 @@ export default function Combat() {
 
   const group = unit && unit.kind !== 'player' ? cast.byId.get(unit.groupId ?? unit.id) ?? null : null;
   const at = group ? Math.max(0, group.members.indexOf(member ?? unit.members[0])) : 0;
-  const pips = focusActor ? <EconomyPips icons used={usedOf(economy, state, focusActor)} /> : null;
+  const used = focusActor ? usedOf(economy, state, focusActor) : null;
   const menuItems = [{ label: 'End combat', sub: 'A summary of the fight, then back to the scene', onClick: endCombat }];
   const menu = phone ? null : <AdventureMenu items={menuItems} />;
   const center = !unit ? <p className={styles.muted}>Nobody in the initiative order.</p>
-    : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} badge={pips} menu={menu} />
-      : group?.stats ? <CreatureSheet key={showKey} layout="turn" group={group} initialMember={at} play={doc} actions={actions} badge={pips} menu={menu} />
+    : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} used={used} menu={menu} />
+      : group?.stats ? <CreatureSheet key={showKey} layout="turn" group={group} initialMember={at} play={doc} actions={actions} used={used} menu={menu} />
         : <p className={styles.muted}>{unit.name} is not in the current game data.</p>;
   const chips = reminders.map((r) => <Chip key={r.key} className="motion-pop" size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
   const logFilter = unit ? {
@@ -388,7 +407,7 @@ export default function Combat() {
           turnTour={TUT.SCENE_TURN_POD}
         />
       )}
-      <SceneOverlays actions={actions} />
+      <SceneOverlays actions={actions} sceneId={sid} />
     </div>
   );
 }

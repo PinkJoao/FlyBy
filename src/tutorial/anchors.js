@@ -76,6 +76,7 @@ export const TUT = {
   PLAY_SPELLS_SLOTS: 'play-spells-slots',
   PLAY_SPELLS_TOGGLE: 'play-spells-toggle',
   PLAY_INV_GROUPS: 'play-inv-groups',
+  CAMP_TABS: 'camp-tabs',
   ADV_TABS: 'adv-tabs',
   SCENE_TABS: 'scene-tabs',
   SCENE_XP: 'scene-xp',

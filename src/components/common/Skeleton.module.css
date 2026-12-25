@@ -1,0 +1,330 @@
+/* =============================================================================
+ * Skeleton.module.css: os blocos do desenho de uma página que carrega
+ * =============================================================================
+ * CLASSES
+ *   .skeleton: o conjunto, que pulsa inteiro; .tall ocupa a altura da área (o guia).
+ *   .bone: um bloco; .slot: o invólucro de um bloco repetido (não entra no layout).
+ *   .lines: o título e o subtítulo; .fill, .grow: o que ocupa o resto da linha ou da coluna.
+ *   .bar, .top: a linha da busca; a linha do topo, com o que há nas pontas.
+ *   .rows, .row: as linhas de uma lista.
+ *   .tiles, .tile: os quadros do topo (dividem a linha; dois por linha no celular).
+ *   .stats, .stat: os seis atributos (três por linha no celular); .cards: os cards fechados; .tabs: as abas.
+ *   .main, .columns: a coluna da ficha; ela e o histórico ao lado.
+ *   .list, .grid, .carousel: os três jeitos da Home; .card, .cardTall o card deitado e em pé, .face o retrato.
+ *   .identity: o retrato e o nome; em coluna no celular, como a ficha. .withLevel: com o nível do personagem; .bare: sem
+ *     retrato (a criatura).
+ *   .guide, .guideHead: o guia; .picker: os cards de um seletor.
+ *   .strip, .zones, .zoneSide, .zoneMain, .zoneLog: o combate, com as zonas que a largura mostra.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - No celular o vão entre o nome e o subtítulo é o do enfeite (IdentityBlock .nameRule), que a ficha só mostra ali.
+ *   - A cor sai de --text por color-mix, sobre o fundo de cada tema, sem token novo.
+ *   - Com "reduzir movimento" o pulso para (a regra do motion.css) e os blocos ficam parados.
+ *   - Os cortes de largura são os das páginas: 560 (identidade), 760 (quadros), 761 e 1140 (combate).
+ * -------------------------------------------------------------------------- */
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.tall {
+  height: 100%;
+}
+
+.bone {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text) 16%, var(--bg));
+}
+
+.slot {
+  display: contents;
+}
+
+.lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fill {
+  flex: 1;
+  min-width: 0;
+}
+
+.grow {
+  flex: 1;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  composes: card from './Card.module.css';
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 66px;
+  padding: 0 var(--space-4);
+  box-sizing: border-box;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  composes: card from './Card.module.css';
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 90px;
+  padding: 0 14px;
+  box-sizing: border-box;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stat {
+  composes: card from './Card.module.css';
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 91px;
+  box-sizing: border-box;
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  height: 44px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) minmax(300px, 380px);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.carousel {
+  display: flex;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.card {
+  composes: card from './Card.module.css';
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 74px;
+  padding: 0 var(--space-4);
+  box-sizing: border-box;
+}
+
+.card .face {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.cardTall {
+  composes: card from './Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px;
+}
+
+.cardTall .face {
+  height: 120px;
+}
+
+.cardTall .lines {
+  align-items: center;
+}
+
+.carousel .cardTall {
+  flex: 0 0 min(78%, 300px);
+  box-sizing: border-box;
+}
+
+.carousel .cardTall .face {
+  height: 220px;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.withLevel {
+  margin-bottom: 4px;
+}
+
+.bare {
+  padding: 10px 0;
+}
+
+.guide {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.guideHead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.zones {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.zoneSide,
+.zoneLog {
+  display: none;
+}
+
+.zoneMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .identity {
+    flex-direction: column;
+  }
+
+  .bare {
+    padding: 4px 0;
+  }
+
+  .identity .lines {
+    width: 100%;
+    align-items: center;
+    gap: 32px;
+    padding: 4px 0 6px;
+  }
+}
+
+@media (min-width: 761px) {
+  .strip {
+    display: none;
+  }
+
+  .zones {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .zoneSide {
+    display: block;
+  }
+}
+
+@media (min-width: 1140px) {
+  .zones {
+    grid-template-columns: 280px minmax(0, 1fr) 340px;
+  }
+
+  .zoneLog {
+    display: block;
+  }
+}

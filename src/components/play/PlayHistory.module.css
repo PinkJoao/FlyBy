@@ -25,6 +25,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  position: relative;
 }
 
 .day {
@@ -54,7 +55,7 @@
 
 .cardClickable {
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--dur-tap) ease, background-color var(--dur-tap) ease;
 }
 
 .cardClickable:hover {

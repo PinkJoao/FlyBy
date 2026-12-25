@@ -29,6 +29,9 @@
 //     do topo que aparecia depois de rolar (DDL-0297).
 //   - Quem fecha anima a saída (o DialogHost e o SelectorPanel); a gaveta só
 //     desloca durante o arrasto e devolve o lugar se não passou de CLOSE_PX.
+//   - Ao soltar vale a posição do DEDO (guardada no ref), não a última desenhada: num puxão rápido o soltar chega antes do
+//     desenho e a gaveta voltava em vez de fechar (DDL-0426). O mesmo na gaveta de filtros do seletor. E o topo não se
+//     seleciona (CSS): com o mouse, o navegador arrastava o texto do título e o soltar nunca chegava.
 //   - O arrasto desloca o PAI da moldura (o cartão da gaveta, com o fundo e a borda), nunca a moldura sozinha: só o
 //     conteúdo descia e o cartão ficava parado com o vão em cima (o print do dono, a lista de iniciativa, DDL-0420).
 // -----------------------------------------------------------------------------
@@ -50,18 +53,19 @@ export default function PreviewShell({ kicker, source, title, titleId, onClose, 
     const frame = sheet ? root.current?.parentElement : null;
     if (!frame || (!dragY && !frame.style.transform)) return;
     frame.style.transform = dragY ? `translateY(${dragY}px)` : '';
-    frame.style.transition = dragY ? 'none' : 'transform 0.2s ease';
+    frame.style.transition = dragY ? 'none' : 'transform var(--dur-slide) var(--ease)';
     if (!dragY) frame.addEventListener('transitionend', () => { frame.style.transition = ''; }, { once: true });
   }, [dragY, sheet]);
 
   const onDown = (e) => {
     if (!sheet || !onClose) return;
-    drag.current = { y: e.clientY, id: e.pointerId, on: false };
+    drag.current = { y: e.clientY, id: e.pointerId, on: false, dy: 0 };
   };
   const onMove = (e) => {
     const d = drag.current;
     if (!d) return;
     const dy = Math.max(0, e.clientY - d.y);
+    d.dy = dy;
     if (!d.on && dy > 6) {
       d.on = true;
       e.currentTarget.setPointerCapture?.(d.id);
@@ -72,7 +76,7 @@ export default function PreviewShell({ kicker, source, title, titleId, onClose, 
     const d = drag.current;
     drag.current = null;
     if (!d?.on) return;
-    if (dragY > CLOSE_PX) onClose();
+    if (d.dy > CLOSE_PX) onClose();
     else setDragY(0);
   };
 

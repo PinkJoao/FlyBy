@@ -40,11 +40,11 @@ import { createPortal } from 'react-dom';
 import PreviewShell from './PreviewShell';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { useBackLayer } from '../../hooks/useBack';
-import { reducedMotion } from '../../motion';
+import { DUR, reducedMotion } from '../../motion';
 import useDialogStore from '../../store/dialogStore';
 import styles from './PreviewShell.module.css';
 
-const EXIT_MS = 160;
+const EXIT_MS = DUR.exit;
 
 /** O véu, a janela (ou a gaveta) e a moldura. */
 export function PreviewFrame({
@@ -91,6 +91,7 @@ export function PreviewFrame({
         className={cardCls}
         role={role}
         aria-modal="true"
+        aria-labelledby={shell.titleId}
         ref={ref}
         tabIndex={-1}
         style={{ ...style, '--preview-max': `${maxWidth}px` }}

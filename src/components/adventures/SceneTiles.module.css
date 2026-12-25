@@ -31,6 +31,7 @@
 }
 
 .focusBtn {
+  composes: press from '../common/Press.module.css';
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -46,7 +47,7 @@
   border-style: solid;
   border-radius: var(--radius-field);
   cursor: pointer;
-  transition: background-color 0.24s var(--ease), border-color 0.24s var(--ease), color 0.24s var(--ease), filter 0.15s ease;
+  transition: background-color var(--dur-enter) var(--ease), border-color var(--dur-enter) var(--ease), color var(--dur-enter) var(--ease), filter var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .focusBtn:hover {
@@ -137,7 +138,7 @@
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+  transition: border-color var(--dur-tap) ease, background-color var(--dur-tap) ease;
 }
 
 .cardRow:hover {

@@ -8,6 +8,8 @@
 //
 // FUNÇÕES
 //   useBackLayer(open, onClose): enquanto `open`, o voltar chama onClose.
+//     `card`: é o cartão da mesa, que não conta como camada aberta.
+//   useLayersOpen(): quantas camadas (janelas, seletores, menus, o visor, os dados na tela) cobrem a página agora.
 //   useBackDepth(depth, onBack): mantém `depth` entradas; cada voltar chama
 //     onBack uma vez (no guia, `depth` é o índice do passo e onBack volta um).
 //   useLeaveTo(): a função que sai da página atual para `to` desempilhando
@@ -28,12 +30,12 @@
 //     mais; a pilha pula entradas gastas, então não há efeito visível.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { backStack } from '../backStack';
 
 /** Enquanto `open`, o voltar do aparelho chama onClose. */
-export function useBackLayer(open, onClose) {
+export function useBackLayer(open, onClose, { card = false } = {}) {
   const [gen, setGen] = useState(0);
   const onBack = useEffectEvent(() => {
     const result = onClose?.();
@@ -43,10 +45,13 @@ export function useBackLayer(open, onClose) {
 
   useEffect(() => {
     if (!open || !backStack) return undefined;
-    const id = backStack.push(onBack);
+    const id = backStack.push(onBack, { card });
     return () => backStack.release(id);
-  }, [open, gen]);
+  }, [open, gen, card]);
 }
+
+/** Quantas camadas cobrem a página agora. */
+export const useLayersOpen = () => useSyncExternalStore(backStack?.watch ?? (() => () => {}), () => backStack?.coverCount() ?? 0);
 
 /** Mantém `depth` entradas; cada voltar chama onBack uma vez. */
 export function useBackDepth(depth, onBack) {

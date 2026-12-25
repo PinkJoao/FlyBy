@@ -1,0 +1,32 @@
+/* =============================================================================
+ * Press.module.css: o afundar do toque
+ * =============================================================================
+ * O QUE FAZ
+ *   A receita única do que se aperta (DDL-0431): botão, chip e card afundam a 97% sob o dedo e voltam em --dur-tap. Cada peça faz
+ *   `composes: press from '.../common/Press.module.css'`.
+ *
+ * CLASSES
+ *   .press: a peça que afunda. Se ela mesma é o controle (button, a, label), afunda ao ser tocada; se é uma caixa com vários
+ *     controles (o card da Home, o chip com X), só quando o toque é no filho marcado com `data-press`.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - `scale`, a propriedade própria, e não `transform`: ela soma ao transform que a peça já tem (centralizar, girar).
+ *   - `:where` no estado de repouso, como o Card: a transição própria da peça vence, e por isso ela precisa listar
+ *     `scale var(--dur-tap) ease` (o src/motion.test.js confere).
+ *   - Um texto, uma linha de lista, uma aba e o cabeçalho de um card que abre NÃO compõem: afundar uma faixa colada nas vizinhas
+ *     parece defeito.
+ *   - A regra do `:has` é separada: num navegador sem ele, só ela é descartada.
+ * -------------------------------------------------------------------------- */
+
+:where(.press) {
+  transition: scale var(--dur-tap) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.press:where(button, a, label):active:not(:disabled, [aria-disabled='true']) {
+  scale: 0.97;
+}
+
+.press:has([data-press]:active:not(:disabled)) {
+  scale: 0.97;
+}

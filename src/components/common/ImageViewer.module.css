@@ -192,6 +192,7 @@
 }
 
 .roundBtn {
+  composes: press from './Press.module.css';
   width: 58px;
   height: 58px;
   border-radius: 50%;
@@ -202,15 +203,11 @@
   display: grid;
   place-items: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-  transition: transform 0.12s ease, filter 0.12s ease;
+  transition: filter var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .roundBtn:hover {
   filter: brightness(1.1);
-}
-
-.roundBtn:active {
-  transform: scale(0.94);
 }
 
 .roundSuccess {

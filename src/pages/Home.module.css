@@ -105,7 +105,7 @@
 }
 
 .muted {
-  opacity: 0.6;
+  color: var(--text-dim);
   text-align: center;
 }
 
@@ -118,10 +118,11 @@
 }
 .empty p {
   margin: 0 0 var(--space-4);
-  opacity: 0.7;
+  color: var(--text-dim);
 }
 
 .list {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -131,11 +132,12 @@
 }
 
 .card {
+  composes: press from '../components/common/Press.module.css';
   composes: card from '../components/common/Card.module.css';
   display: flex;
   align-items: stretch;
   overflow: hidden;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 .card:hover {
   border-color: var(--accent-border);
@@ -165,7 +167,7 @@
   display: grid;
   place-items: center;
   font-weight: 700;
-  font-size: 20px;
+  font-size: 26px;
   color: var(--accent);
   background: var(--accent-bg);
 }
@@ -202,7 +204,7 @@
 
 .sub {
   font-size: var(--fs-meta);
-  opacity: 0.7;
+  color: var(--text-dim);
   text-transform: capitalize;
   white-space: nowrap;
   overflow: hidden;
@@ -224,8 +226,7 @@
   text-align: center;
   font-size: var(--fs-label);
   line-height: 1.45;
-  opacity: 0.55;
-  color: var(--text);
+  color: var(--text-dim);
 }
 .attribution a {
   color: inherit;

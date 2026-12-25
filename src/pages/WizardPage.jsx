@@ -47,6 +47,9 @@ import CantripsStep from '../components/wizard/steps/CantripsStep';
 import SpellsStep from '../components/wizard/steps/SpellsStep';
 import BackButton from '../components/common/BackButton';
 import { ask } from '../components/common/dialog';
+import PageLoading from '../components/common/PageLoading';
+import useWaiting from '../hooks/useWaiting';
+import wizard from '../components/wizard/Wizard.module.css';
 
 const STEP_SCREENS = {
   intro: IntroStep,
@@ -74,11 +77,12 @@ export default function WizardPage() {
   const load = useCharacterStore((s) => s.load);
   const character = useCharacterStore((s) => s.getById(id));
 
+  const wait = useWaiting(!loaded);
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
 
-  if (!loaded) return <div style={{ padding: 24 }}>Loading…</div>;
+  if (wait.on) return <div className={wizard.wizard}><PageLoading wait={wait} shape="guide" label="Loading the character…" /></div>;
   if (!character) {
     return (
       <div style={{ padding: 24 }}>

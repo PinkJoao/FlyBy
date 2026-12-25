@@ -81,13 +81,13 @@
 
 .subLabel {
   font-size: var(--fs-meta);
-  opacity: 0.75;
+  color: var(--text-dim);
   margin-bottom: 6px;
   display: block;
 }
 
 .summary {
   font-size: var(--fs-meta);
-  opacity: 0.6;
+  color: var(--text-dim);
 }
 

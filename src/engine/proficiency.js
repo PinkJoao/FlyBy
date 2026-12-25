@@ -68,6 +68,27 @@ export const SKILL_ABILITY = {
   sur: 'wis',
 };
 
+export const SKILL_NAME = {
+  acr: 'Acrobatics',
+  ani: 'Animal Handling',
+  arc: 'Arcana',
+  ath: 'Athletics',
+  dec: 'Deception',
+  his: 'History',
+  ins: 'Insight',
+  itm: 'Intimidation',
+  inv: 'Investigation',
+  med: 'Medicine',
+  nat: 'Nature',
+  prc: 'Perception',
+  prf: 'Performance',
+  per: 'Persuasion',
+  rel: 'Religion',
+  slt: 'Sleight of Hand',
+  ste: 'Stealth',
+  sur: 'Survival',
+};
+
 /**
  * O bônus total pelo mod, pelo bônus de proficiência e pelo nível (0, 1, 2).
  * @param {number} mod

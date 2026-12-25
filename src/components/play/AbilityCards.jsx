@@ -37,7 +37,7 @@ function AbilityCard({ ability, onCheck, onSave }) {
   const name = ABILITY_FULL[ability.ability];
   return (
     <div className={open ? `${sheet.ability} ${sheet.open}` : sheet.ability} data-flip={`ability-${ability.ability}`}>
-      <button type="button" className={sheet.abilityHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className={sheet.abilityHead} data-press onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={sheet.chevron}><Icon name="chevron" /></span>
         <span className={sheet.name}>{name}</span>
         <span className={sheet.total}>{ability.score}</span>

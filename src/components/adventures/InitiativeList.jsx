@@ -15,7 +15,6 @@
 //     `onPick(unit, member)`, `waiting` (os grupos fora da ordem), `onJoin(group)`, `nameOf(member)`, `isDown(unit)`, `tour`,
 //     `label` (o nome da navegação: "Initiative list" na gaveta do celular, DDL-0408), `economy` (o turnEconomy do motor).
 //   scrollToRow(row): rola só a coluna que rola (a zona da lista, a gaveta) até a linha, sem mexer na página.
-//   HpBar({ v }): a barra de PV de um membro, com a cor do corte do Bloodied (hpTone).
 //   Marks({ unit, state }): o ponto de condição e "Conc" de uma unidade.
 //
 // DECISÕES E ARMADILHAS
@@ -23,13 +22,15 @@
 //     dois respondem do mesmo jeito (o teste de interface toca o nome nos dois).
 //   - Tocar um membro escolhe a unidade E o membro (a ficha abre nele, `initialMember`); tocar a linha do grupo, a unidade
 //     (a página abre o membro da vez, ou o primeiro de pé). A linha do grupo não leva a vez nem o foco: eles são do membro.
-//   - O jogador não tem barra nem CA (o mestre não guarda a vida dele, DDL-0364).
+//   - O jogador só tem barra e CA ligado numa sessão (DDL-0444): elas vêm do celular dele, e a cena não as guarda. Sem resposta, a
+//     linha diz "Away" e fica com os últimos valores.
+//   - O retrato (Token, DDL-0450) fica na linha do lugar e ocupa as duas alturas dela; os membros de um grupo não o repetem.
 //   - Quem caiu fica riscado e apagado, sem sumir (o Next turn já pula o grupo todo caído).
 //   - O marcador fica na linha de quem age sozinho (o jogador, a criatura de um membro) e em cada membro de um grupo, não
 //     na linha do grupo: cada membro tem o próprio gasto. Com barra de PV ele vai para o fim da linha do PV (DDL-0415): na
 //     primeira linha, com a CA, ele apertava o nome ("Captain Mira of the Silver Watch" em três linhas).
 //   - A linha da vez e a do foco mudam de fundo e de borda por transição (o fundo desliza de uma linha à outra no Next
-//     turn), e a barra de PV encolhe e cresce no lugar (DDL-0413); a vez rola para a vista quando a lista passa da altura
+//     turn), e a barra de PV mostra o golpe no lugar (o HpBar comum, DDL-0432); a vez rola para a vista quando a lista passa da altura
 //     (scrollToRow, nunca scrollIntoView: ele rolaria a página também, como diz o useActiveInView). Um lugar que muda na
 //     ordem (iniciativa nova, um grupo que entra ou se separa) desliza até o lugar novo (useListMotion).
 // -----------------------------------------------------------------------------
@@ -37,24 +38,17 @@
 import { useEffect, useRef } from 'react';
 import useListMotion from '../../hooks/useListMotion';
 import AnimatedNumber from '../common/AnimatedNumber';
+import HpBar from '../common/HpBar';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
-import { memberOf, memberView } from '../../engine/sceneState';
+import Token from '../common/Token';
+import { memberOf, memberView, sideOf } from '../../engine/sceneState';
+import { vitalsView } from '../../engine/session';
+import { useSeats } from '../../store/sessionStore';
 import EconomyPips from './EconomyPips';
 import { usedOf } from './economyOf';
-import { hpTone } from './hpTone';
 import { reducedMotion } from '../../motion';
 import styles from './InitiativeList.module.css';
-
-/** A barra de PV de um membro. */
-function HpBar({ v }) {
-  const pct = v.max ? Math.max(0, Math.min(100, (v.current / v.max) * 100)) : 0;
-  return (
-    <span className={styles.bar} aria-hidden="true">
-      <span className={hpTone(v)} style={{ width: `${pct}%` }} />
-    </span>
-  );
-}
 
 /** Rola só a coluna que rola até a linha, sem mexer na página. */
 function scrollToRow(row) {
@@ -68,10 +62,10 @@ function scrollToRow(row) {
 }
 
 /** O ponto de condição e a concentração de uma unidade. */
-function Marks({ unit, state }) {
+function Marks({ unit, state, vitals }) {
   const ms = unit.members.map((m) => memberOf(state, m));
-  const cond = unit.kind !== 'player' && unit.members.some((m) => memberView(state, m, unit.max).conditions.length);
-  const conc = ms.some((m) => m.concentration) || (unit.kind === 'player' && !!memberOf(state, unit.id).concentration);
+  const cond = vitals?.conditions.length > 0 || unit.kind !== 'player' && unit.members.some((m) => memberView(state, m, unit.max).conditions.length);
+  const conc = ms.some((m) => m.concentration) || !!vitals?.concentration || (unit.kind === 'player' && !!memberOf(state, unit.id).concentration);
   return (
     <span className={styles.marks}>
       {cond && <span className={styles.dot} title="Has a condition" />}
@@ -88,6 +82,7 @@ function Marks({ unit, state }) {
  */
 export default function InitiativeList({ order, state, turn, turnMember = null, focus, onPick, waiting, onJoin, nameOf, isDown, tour, label = 'Initiative order', economy = {} }) {
   const ref = useRef(null);
+  const seats = useSeats();
   useListMotion(ref);
   useEffect(() => {
     scrollToRow(ref.current?.querySelector('[aria-current="true"]'));
@@ -95,7 +90,10 @@ export default function InitiativeList({ order, state, turn, turnMember = null, 
   return (
     <nav ref={ref} className={styles.list} aria-label={label} data-tour={tour}>
       {order.map((u) => {
-        const single = u.kind !== 'player' && u.members.length === 1 ? memberView(state, u.members[0], u.max) : null;
+        const seat = u.kind === 'player' ? seats[u.characterId] : null;
+        const one = u.kind !== 'player' && u.members.length === 1 && u.max != null ? memberView(state, u.members[0], u.max) : null;
+        const single = seat?.vitals ? vitalsView(seat.vitals) : one;
+        const ac = u.ac ?? seat?.vitals?.ac;
         const group = u.kind !== 'player' && u.members.length > 1;
         const actor = u.kind === 'player' ? u.id : u.members.length === 1 ? u.members[0] : null;
         const acting = u.id === turn && !group;
@@ -109,17 +107,19 @@ export default function InitiativeList({ order, state, turn, turnMember = null, 
           <div key={u.id} data-motion-key={u.id} className={styles.unit}>
             <button type="button" className={cls} onClick={() => onPick(u, null)} aria-current={acting ? 'true' : undefined}>
               <span className={styles.ini}>{state.initiative[u.id] ?? '-'}</span>
+              <Token art={u.art} size={34} side={sideOf(state, u)} className={styles.face} />
               <span className={styles.name}>
                 {u.name}{group ? ` x${u.members.length}` : ''}
                 {u.kind === 'player' ? <Tag>Player</Tag> : u.kind === 'npc' ? <Tag>NPC</Tag> : null}
+                {seat?.state === 'lost' && <Tag title="This player's device is not answering">Away</Tag>}
                 {acting && <Tag tone="accent" className="motion-pop">Turn</Tag>}
               </span>
-              <Marks unit={u} state={state} />
-              {actor && !(single && u.max != null) && <EconomyPips className={styles.econ} used={usedOf(economy, state, actor)} />}
-              {u.ac != null && <span className={styles.ac}>AC {u.ac}</span>}
-              {single && u.max != null && (
+              <Marks unit={u} state={state} vitals={seat?.vitals} />
+              {actor && !single && <EconomyPips className={styles.econ} used={usedOf(economy, state, actor)} />}
+              {ac != null && <span className={styles.ac}>AC {ac}</span>}
+              {single && (
                 <span className={styles.hpLine}>
-                  <HpBar v={single} />
+                  <HpBar v={single} className={styles.bar} />
                   <span className={styles.hpText}>{single.down ? 'down' : <><AnimatedNumber value={single.current} />/{single.max}</>}</span>
                   <EconomyPips used={usedOf(economy, state, actor)} />
                 </span>
@@ -140,7 +140,7 @@ export default function InitiativeList({ order, state, turn, turnMember = null, 
                   {u.max == null && <EconomyPips className={styles.econ} used={usedOf(economy, state, m)} />}
                   {u.max != null && (
                     <span className={styles.hpLine}>
-                      <HpBar v={v} />
+                      <HpBar v={v} className={styles.bar} />
                       <span className={styles.hpText}>{v.down ? 'down' : <><AnimatedNumber value={v.current} />/{v.max}</>}</span>
                       <EconomyPips used={usedOf(economy, state, m)} />
                     </span>

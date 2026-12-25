@@ -30,6 +30,7 @@ import Button from '../common/Button';
 import Icon from '../common/Icon';
 import SegmentedControl from '../common/SegmentedControl';
 import PlayHistory from '../play/PlayHistory';
+import SharedHistory from '../session/SharedHistory';
 import styles from '../../pages/Play.module.css';
 import scene from './ScenePlay.module.css';
 
@@ -69,13 +70,14 @@ export default function SceneLog({ play, actions, title = 'History', focus = nul
       </span>
     </div>
   );
-  const body = none ? (
+  const list = none ? (
     <p className={scene.muted}>{`Nothing about ${focus.name} yet.`}</p>
   ) : doc.events.length ? (
-    <PlayHistory doc={doc} onDamage={actions.onDamage} live={{ actionsOf: actions.actionsOf }} show={filtered} />
+    <PlayHistory doc={doc} onDamage={actions.onDamage} live={{ actionsOf: actions.actionsOf }} show={filtered} filterKey={filtered ? focus.name : 'all'} />
   ) : (
     <p className={scene.muted}>Nothing happened yet. The rolls of the creatures and what you log of the players show here, and you can undo them.</p>
   );
+  const body = <SharedHistory mine="Scene" host>{list}</SharedHistory>;
   if (boxed) {
     return (
       <section className={`${scene.log} ${scene.logBox}`}>

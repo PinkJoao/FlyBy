@@ -59,7 +59,7 @@
   overflow: hidden;
   opacity: 0.45;
   transform: scale(0.95);
-  transition: opacity 0.32s ease, transform 0.32s ease, border-color 0.2s ease;
+  transition: opacity var(--dur-slide) var(--ease), transform var(--dur-slide) var(--ease), border-color var(--dur-tap) ease;
 }
 .cardActive {
   opacity: 1;
@@ -164,6 +164,7 @@ button.more {
   display: none;
 }
 .stripItem {
+  composes: press from '../components/common/Press.module.css';
   appearance: none;
   flex: none;
   width: 64px;

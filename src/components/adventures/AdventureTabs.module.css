@@ -9,7 +9,7 @@
  *   .played, .next: a cena jogada (apagada) e a próxima (com a borda do accent).
  *   .chips: as imagens do mundo em Chips, com "+ Image".
  *   .field, .label, .text, .reading: um campo de texto, ou o texto lido (a cena em Play, SceneTabs).
- *   .party, .player, .input: a lista do grupo (nome e nível).
+ *   .party, .player, .input: a lista do grupo (nome e nível). .seat: os sinais do jogador ligado, numa linha abaixo.
  *   .start: o que fica no começo da linha numa coluna esticada (o botão Wants, knows, offers do Cast, DDL-0398).
  *
  * DECISÕES E ARMADILHAS
@@ -30,8 +30,7 @@
 .muted {
   margin: 0;
   font-size: var(--fs-meta);
-  color: var(--text);
-  opacity: 0.75;
+  color: var(--text-dim);
 }
 
 .titleRow {
@@ -75,6 +74,7 @@
 }
 
 .party {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -85,6 +85,7 @@
 
 .player {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control-h);
@@ -94,6 +95,11 @@
   composes: input from '../builder/BiographyTab.module.css';
   flex: 1;
   min-width: 0;
+}
+
+.seat {
+  flex: 1 0 100%;
+  margin-bottom: var(--space-2);
 }
 
 .buttons {

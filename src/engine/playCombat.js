@@ -13,8 +13,9 @@
 //   roundsOf(duration): uma duração do 5etools em rodadas (1 minuto são 10).
 //   costOfActivation(type): o custo do turno de uma ativação ('action', 'bonus',
 //     'reaction') ou null.
-//   startCombatEvent(args): rola a iniciativa e abre a rodada 1.
-//   nextTurnEvent(args): a rodada seguinte, com a economia de volta e o que expirou.
+//   startCombatEvent(args): rola a iniciativa e abre a rodada 1. joinFightEvent(args): entra no combate do mestre, na rodada em
+//     que ele está (a sessão, DDL-0445). firstDamageOps(catalog, now): a redução do primeiro dano, que os dois ligam.
+//   nextTurnEvent(args): a rodada seguinte (ou `round`), com a economia de volta e o que expirou.
 //   endCombatEvent(args): fecha o combate.
 //   economyOp(state, cost, used): marca ou desmarca um custo do turno.
 //   economyEvent(args): marcar ou desmarcar um custo à mão, como evento.
@@ -75,6 +76,23 @@ export function costOfActivation(type) {
   return ECONOMY.includes(type) ? type : null;
 }
 
+/** A feature que reduz o primeiro dano do combate, ligada quando ele começa. */
+function firstDamageOps(catalog, now) {
+  const nose = (catalog.featureList ?? []).find((f) => FIRST_DAMAGE.test(plainText(f.entries ?? [])));
+  const level = Number(catalog.rollData?.details?.level) || 0;
+  if (!nose || !level) return [];
+  return [{ op: 'modifier', add: { id: `first-damage:${now.getTime?.() ?? Date.now()}`, label: nose.name, source: 'feature', duration: 'manual', reduceNext: level, notes: [`The first damage you take this combat is reduced by ${level}`], effects: [] } }];
+}
+
+/** Entra no combate do mestre com a iniciativa que ele já tem, na rodada em que está. */
+export function joinFightEvent({ catalog, round = 1, initiative = null, now = new Date() }) {
+  return makeEvent('combat', {
+    label: 'Combat started',
+    ops: [{ op: 'combat', value: { round, initiative, used: {} } }, ...firstDamageOps(catalog, now)],
+    payload: { started: true, session: true, effects: [] },
+  }, now);
+}
+
 /** Rola a iniciativa (com os efeitos) e abre a rodada 1. */
 export function startCombatEvent({ catalog, options = {}, rng, now = new Date() }) {
   const rolls = d20Test({
@@ -83,24 +101,19 @@ export function startCombatEvent({ catalog, options = {}, rng, now = new Date() 
     data: catalog.rollData,
     rng: rngFor(options, rng),
   });
-  const nose = (catalog.featureList ?? []).find((f) => FIRST_DAMAGE.test(plainText(f.entries ?? [])));
-  const level = Number(catalog.rollData?.details?.level) || 0;
   return makeEvent('combat', {
     label: 'Combat started',
-    ops: [
-      { op: 'combat', value: { round: 1, initiative: rolls.total, used: {} } },
-      ...(nose && level ? [{ op: 'modifier', add: { id: `first-damage:${now.getTime?.() ?? Date.now()}`, label: nose.name, source: 'feature', duration: 'manual', reduceNext: level, notes: [`The first damage you take this combat is reduced by ${level}`], effects: [] } }] : []),
-    ],
+    ops: [{ op: 'combat', value: { round: 1, initiative: rolls.total, used: {} } }, ...firstDamageOps(catalog, now)],
     payload: { started: true, effects: options.applied?.labels ?? [] },
     rolls,
   }, now);
 }
 
-/** A rodada seguinte: a economia volta e o que expirou por rodada sai. */
-export function nextTurnEvent({ state, now = new Date() }) {
+/** A rodada seguinte (ou `round`, a do mestre): a economia volta e o que expirou por rodada sai. */
+export function nextTurnEvent({ state, round: to = null, now = new Date() }) {
   const c = state.combat;
   if (!c) return null;
-  const round = c.round + 1;
+  const round = to ?? c.round + 1;
   const ops = [{ op: 'combat', value: { ...c, round, used: {} } }];
   const ended = [];
   for (const m of state.modifiers ?? []) {

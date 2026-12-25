@@ -1,0 +1,102 @@
+// =============================================================================
+// useStrikes: em quem os monstros acertam (o FlyBy do mestre)
+// =============================================================================
+// O QUE FAZ
+//   Dá às rolagens de um monstro os alvos (jogadores, NPCs e outros monstros), compara o ataque com a CA, avisa o jogador ligado na hora e
+//   aplica o dano, as condições e as salvaguardas no fim.
+//
+// FUNÇÕES
+//   useStrikes({ play, state, cast, targets }): { strikes, aimAt(member, opts), mark(event, keys, more), sent(event), rule(strike, outcome), drop(strike),
+//     pendingOf(attackKey), actionOf(attackKey), unitOf(member), finish(strike, event, log) }.
+//     strikes: os golpes à espera (engine/strikes). aimAt: o campo de alvos do diálogo; `many` para vários, `steps` (os nomes) para um alvo por
+//       ataque, `fixed` para já marcados. mark: o evento com os alvos e o resultado contra a CA. sent: o golpe gravado vira cartão, e o jogador
+//       ligado é avisado (tell). rule: o mestre trocou o resultado. finish: o turno aplicado, como card do monstro.
+//   groupIdOf(member): o grupo de uma chave de membro.
+//
+// DECISÕES E ARMADILHAS
+//   - O alvo é opcional: sem ele a rolagem é a de sempre, e o "Apply to" do histórico continua (DDL-0452).
+//   - O atacante fica de fora; ninguém mais é escondido, e os hostis a ele vêm primeiro.
+//   - O gasto do turno é do ataque ou do dano, nunca do card aplicado: por isso ele não leva `logged`.
+// -----------------------------------------------------------------------------
+
+import { attackOutcome, hostileFirst, outcomeLine, strikesOf } from '../engine/strikes';
+import { creatureSpells } from '../engine/creatureSpells';
+import { sideOf } from '../engine/sceneState';
+import { sentOf } from '../engine/sessionAct';
+import { useData } from '../data/dataContext';
+import { sayStruck } from '../store/sessionStore';
+import useStrikeStore, { addStrike, aimLast, closeStrike, ruleStrike } from '../store/strikeStore';
+
+const groupIdOf = (member) => String(member).replace(/#\d+$/, '');
+
+export default function useStrikes({ play, state, cast, targets }) {
+  const { db } = useData();
+  const { ids, ruled, closed, last } = useStrikeStore();
+  const strikes = strikesOf(play.doc, { ids, ruled, closed });
+  const nameOf = (member) => {
+    const group = cast.byId.get(groupIdOf(member));
+    return group ? cast.memberName(group, member) : member;
+  };
+  const targetOf = (key) => targets.find((t) => t.key === key);
+
+  /** Avisa o jogador ligado que foi alvo. */
+  const tell = (act, member, outcome) => {
+    for (const t of act.targets.map(targetOf)) {
+      if (t?.linked && outcome) sayStruck(t.characterId, { id: act.id, key: member, name: nameOf(member), attack: act.name, total: act.total, ac: t.ac ?? null, outcome });
+    }
+  };
+
+  return {
+    strikes,
+    aimAt: (member, { many = false, steps = null, fixed = null } = {}) => {
+      const group = cast.byId.get(groupIdOf(member));
+      const list = hostileFirst(targets.filter((t) => t.key !== member), sideOf(state, group))
+        .map((t) => ({ ...t, hp: [t.ac != null && `AC ${t.ac}`, t.hp].filter(Boolean).join(', ') }));
+      if (!list.length) return null;
+      const known = (fixed ?? last[member] ?? []).filter((k) => list.some((t) => t.key === k));
+      const picked = many ? known : known.slice(0, 1);
+      return { targets: list, single: !many, steps, picked: steps ? steps.map(() => picked[0] ?? null) : picked };
+    },
+    mark: (event, keys, more = {}) => {
+      const at = (keys ?? []).filter(Boolean);
+      if (!at.length) return event;
+      const on = at.map(targetOf).filter(Boolean);
+      const lines = event.kind === 'attack' ? on.map((t) => outcomeLine(t.name, t.ac, attackOutcome(event.rolls, t.ac))) : [`Against ${on.map((t) => t.name).join(', ')}`];
+      const p = event.payload;
+      return {
+        ...event,
+        payload: { ...p, ...more, aims: at, lines: [...(p.lines ?? []), ...lines], targets: on.filter((t) => t.member).map((t) => t.key), players: on.filter((t) => !t.member).map((t) => t.key) },
+      };
+    },
+    sent: (event) => {
+      const { aims: at, member, name } = event.payload;
+      if (!at?.length) return;
+      aimLast(member, at);
+      addStrike(event.id);
+      if (event.kind === 'attack') tell({ id: event.id, name, total: event.rolls.total, targets: at }, member, attackOutcome(event.rolls, targetOf(at[0])?.ac));
+    },
+    rule: ({ act, member }, outcome) => {
+      ruleStrike(act.id, outcome);
+      tell(act, member, outcome);
+    },
+    drop: ({ act }) => closeStrike(act.id),
+    pendingOf: (attackKey) => strikes.find((s) => s.act.kind === 'attack' && s.act.key === attackKey && s.act.ruled !== 'miss') ?? null,
+    actionOf: (attackKey) => {
+      const at = String(attackKey).lastIndexOf('|');
+      const [section, index] = attackKey.slice(at + 1).split(':');
+      const stats = cast.byId.get(groupIdOf(attackKey.slice(0, at)))?.stats;
+      const spells = section.match(/^spell-(\d+)$/);
+      return spells ? creatureSpells(stats, db)[spells[1]]?.rows[index]?.action : stats?.[section]?.[index];
+    },
+    unitOf: (member) => {
+      const group = cast.byId.get(groupIdOf(member));
+      return group && { id: member, name: nameOf(member), art: group.art, side: sideOf(state, group) };
+    },
+    finish: ({ act, member }, event, log) => {
+      const { lines, mode, save, targets: hurt, players, concentration } = event.payload;
+      const p = { lines, mode, save, targets: hurt, players, concentration };
+      const sent = sentOf({ name: nameOf(member) }, log);
+      play.record({ ...event, payload: { ...p, source: member, strike: act.id, ...(sent.length ? { sent, lines: [...p.lines, 'Sent to their sheet'] } : {}) } });
+    },
+  };
+}

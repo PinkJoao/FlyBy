@@ -31,6 +31,7 @@
 }
 
 .btn {
+  composes: press from '../common/Press.module.css';
   flex: none;
   width: 30px;
   height: 30px;
@@ -80,6 +81,6 @@
   font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.6px;
-  opacity: 0.5;
+  color: var(--text-dim);
   line-height: 1;
 }

@@ -12,13 +12,14 @@
  *   .waiting, .waitTitle, .waitRow: "Not in the fight yet" com o "Join combat".
  *
  * DECISÕES E ARMADILHAS
- *   - As cores da barra são as da faixa (.barOk, .barMid, .barLow do ScenePlay.module.css, pelo hpTone).
+ *   - A barra é o HpBar comum (DDL-0432); a .bar só a estica na linha.
  *   - A borda do foco é a da esquerda, inteira na altura da linha, para não brigar com o fundo da vez.
  *   - O fundo da vez, a borda do foco e a barra de PV mudam por transição (DDL-0413): no Next turn o fundo apaga numa
  *     linha e acende na seguinte, e o dano encolhe a barra no lugar.
  * -------------------------------------------------------------------------- */
 
 .list {
+  position: relative;
   display: flex;
   flex-direction: column;
 }
@@ -28,8 +29,9 @@
 }
 
 .row {
+  composes: press from '../common/Press.module.css';
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 28px auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   column-gap: var(--space-2);
   row-gap: 4px;
@@ -42,7 +44,7 @@
   border: none;
   border-left: 3px solid transparent;
   cursor: pointer;
-  transition: background-color 0.28s var(--ease), border-color 0.2s var(--ease), opacity 0.2s var(--ease);
+  transition: background-color var(--dur-enter) var(--ease), border-color var(--dur-enter) var(--ease), opacity var(--dur-enter) var(--ease), scale var(--dur-tap) ease;
 }
 
 .row:hover {
@@ -81,8 +83,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.name {
+.face {
   grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.name {
+  grid-column: 3;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -93,21 +100,21 @@
 }
 
 .ac {
-  grid-column: 5;
+  grid-column: 6;
   font-size: var(--fs-meta);
   color: var(--text);
   white-space: nowrap;
 }
 
 .marks {
-  grid-column: 3;
+  grid-column: 4;
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
 .econ {
-  grid-column: 4;
+  grid-column: 5;
 }
 
 .dot {
@@ -118,7 +125,7 @@
 }
 
 .hpLine {
-  grid-column: 2 / -1;
+  grid-column: 3 / -1;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -126,10 +133,6 @@
 
 .bar {
   flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  overflow: hidden;
-  background: var(--border);
 }
 
 .hpText {

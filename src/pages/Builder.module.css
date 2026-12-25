@@ -90,6 +90,7 @@ button.guideBtnAlert {
 }
 
 .portrait {
+  composes: press from '../components/common/Press.module.css';
   width: 88px;
   height: 88px;
   flex: none;
@@ -143,7 +144,7 @@ button.guideBtnAlert {
 
 .sub {
   margin: 2px 0 0;
-  opacity: 0.7;
+  color: var(--text-dim);
   font-size: var(--fs-field);
 }
 

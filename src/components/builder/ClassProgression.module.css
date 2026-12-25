@@ -52,14 +52,13 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  opacity: 0.65;
   margin-top: 6px;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   background: transparent;
   border: none;
-  color: inherit;
+  color: var(--text-dim);
   cursor: pointer;
   text-align: left;
   padding: 2px 0;
@@ -72,7 +71,7 @@
 .levelChevron {
   font-size: 10px;
   opacity: 0.7;
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .levelChevronClosed {
@@ -122,7 +121,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  opacity: 0.7;
+  color: var(--text-dim);
   white-space: nowrap;
 }
 
@@ -130,7 +129,7 @@
   margin-left: auto;
   font-size: var(--fs-label);
   opacity: 0.5;
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .chevronOpen {
@@ -144,6 +143,6 @@
 }
 
 .empty {
-  opacity: 0.55;
+  color: var(--text-dim);
   font-size: var(--fs-body);
 }

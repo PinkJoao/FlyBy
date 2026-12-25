@@ -20,9 +20,10 @@
 import Button from '../common/Button';
 import Tag from '../common/Tag';
 import AttitudeSwitch from './AttitudeSwitch';
-import { groupAttitude, memberView } from '../../engine/sceneState';
+import { groupAttitude, memberView, sideOf } from '../../engine/sceneState';
 import { TALK_FIELDS } from '../../schema/adventure';
 import { TUT } from '../../tutorial/anchors';
+import Token from '../common/Token';
 import styles from './ScenePeople.module.css';
 import play from './ScenePlay.module.css';
 
@@ -62,6 +63,7 @@ export default function ScenePeople({ people, state, combat, onAttitude, onOpen,
           return (
             <li key={g.id} className={attitude === 'hostile' ? `${styles.person} ${styles.hostile}` : styles.person}>
               <div className={styles.head}>
+                <Token art={g.art} size={36} side={sideOf(state, g)} />
                 <button type="button" className={styles.name} onClick={() => onOpen(g)}>
                   {g.name}{g.members.length > 1 ? ` x${g.members.length}` : ''}
                 </button>

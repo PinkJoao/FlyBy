@@ -122,7 +122,7 @@ function ExpandableTile({ label, value, children, flip }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={open ? `${styles.tile} ${styles.open}` : styles.tile} data-flip={flip} data-flip-scale="">
-      <button type="button" className={styles.tileHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className={styles.tileHead} data-press onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={styles.tileChevron}><Icon name="chevron" /></span>
         <AnimatedNumber value={value} className={styles.value} />
         <span className={styles.label}>{label}</span>
@@ -229,7 +229,7 @@ function AlignmentTile({ current, onSelect }) {
   const value = ALIGNMENT_LABEL[current] || 'Unaligned';
   return (
     <div className={open ? `${styles.tile} ${styles.open}` : styles.tile} data-flip="tile-align" data-flip-scale="">
-      <button type="button" className={styles.tileHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className={styles.tileHead} data-press onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={styles.tileChevron}><Icon name="chevron" /></span>
         <span className={`${styles.value} ${styles.small}`}>{value}</span>
         <span className={styles.label}>Alignment</span>
@@ -270,7 +270,7 @@ function AbilityCard({ ability, total, base, mod, onStep }) {
 
   return (
     <div className={open ? `${styles.ability} ${styles.open}` : styles.ability} data-flip={`ability-${ability}`}>
-      <button type="button" className={styles.abilityHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className={styles.abilityHead} data-press onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={styles.chevron}><Icon name="chevron" /></span>
         <span className={styles.name}>{ABILITY_FULL[ability]}</span>
         <AnimatedNumber value={total} className={styles.total} />

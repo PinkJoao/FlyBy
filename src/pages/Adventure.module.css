@@ -9,7 +9,7 @@
  *   (A identidade é o IdentityBlock da ficha, DDL-0372.)
  *   .imageCount: o número de imagens no canto da imagem da cena (Scene.jsx usa este CSS, DDL-0395).
  *   .panel: o conteúdo da aba aberta.
- *   .muted: o "Loading…".
+ *   .muted: os textos de apoio (vazio, sem dados).
  *   .tabBar: a barra de abas do mestre de borda a borda (a aventura, a cena, a criatura), como a da ficha do jogador
  *     (Builder.module.css .tabBar): o transbordo é o respiro lateral da .page (`--bar-bleed`, 24 px), e as pontas esmaecem
  *     nele a partir de 761 px (DDL-0416).
@@ -53,8 +53,7 @@
 .muted {
   margin: 0;
   font-size: var(--fs-meta);
-  color: var(--text);
-  opacity: 0.7;
+  color: var(--text-dim);
 }
 
 .imageCount {

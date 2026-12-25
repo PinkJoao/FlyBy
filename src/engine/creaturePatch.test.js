@@ -16,8 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CR_STEPS, addLine, dropLine, lineEntries, applyCreaturePatch, averageOf, bonusListText, crOf, defenseNames, isEmptyPatch, parseBonusList, parseList, patchFor,
-  patchSet, slotsOf, tagValue, withMonsterPatch,
-} from './creaturePatch';
+  patchSet, slotsOf, tagValue, withMonsterPatch, withMonsterFields } from './creaturePatch';
 import { creatureStats } from './creature';
 
 const ogre = {
@@ -192,5 +191,15 @@ describe('a line made in the editor (DDL-0378)', () => {
     patch = patchSet(patch, ['duplicate', id], 1);
     patch = patchSet(patch, ['remove'], [`${id}+1`, 'action:Greatclub']);
     expect(dropLine(patch, id)).toEqual({ remove: ['action:Greatclub'] });
+  });
+});
+
+describe('os campos de um monstro na aventura (DDL-0450)', () => {
+  const ref = { name: 'Ogre', source: 'XMM' };
+  it('mudar o bloco guarda a imagem, e um monstro só da cena entra na lista', () => {
+    const adventure = { monsters: withMonsterFields({ monsters: [] }, ref, { img: 'data:x' }) };
+    expect(adventure.monsters).toEqual([{ ...ref, img: 'data:x' }]);
+    expect(withMonsterPatch(adventure, ref, { ac: 14 })).toEqual([{ ...ref, img: 'data:x', patch: { ac: 14 } }]);
+    expect(withMonsterFields(adventure, ref, { img: null, hideArt: true })).toEqual([{ ...ref, hideArt: true }]);
   });
 });

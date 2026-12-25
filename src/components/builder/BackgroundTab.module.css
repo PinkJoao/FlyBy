@@ -61,7 +61,7 @@
 
 .sectionHint {
   font-size: var(--fs-meta);
-  opacity: 0.6;
+  color: var(--text-dim);
 }
 
 .modeRow {

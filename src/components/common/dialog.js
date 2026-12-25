@@ -21,6 +21,7 @@
 // FUNÇÕES
 //   open(config), norm(o): abrir (uma string é atalho para { message }).
 //   alert(opts): aviso com OK.
+//   problem({ title, message, detail }): algo não deu certo (src/problems.js); `detail` é o texto técnico, a um toque.
 //   confirm(opts): Cancelar ou Confirmar (confirmLabel, cancelLabel, danger).
 //   ask(opts): opções e campos; resolve { action, values }.
 //   menu({ content, ...opts }): um submenu numa janelinha (o corpo é um
@@ -51,6 +52,15 @@ export function alert(opts) {
     actions: [{ label: 'OK', value: true, tone: 'primary', autoFocus: true }],
     ...norm(opts),
   }).then(() => undefined);
+}
+
+/**
+ * O que não deu certo: o texto de src/problems.js, com o técnico recolhido.
+ * @param {{ title: string, message: string, detail?: string }} what
+ * @returns {Promise<void>}
+ */
+export function problem(what) {
+  return alert(what);
 }
 
 /**
@@ -106,5 +116,5 @@ export function menu({ content, ...opts }) {
   }).then(() => undefined);
 }
 
-const dialog = { alert, confirm, ask, menu };
+const dialog = { alert, problem, confirm, ask, menu };
 export default dialog;

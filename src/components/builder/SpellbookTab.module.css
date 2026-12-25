@@ -106,7 +106,7 @@
 
 .empty {
   font-size: var(--fs-body);
-  opacity: 0.6;
+  color: var(--text-dim);
   padding: 20px 0;
 }
 
@@ -157,7 +157,7 @@
 .panelChevron {
   margin-left: auto;
   font-size: var(--fs-small);
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-slide) var(--ease);
 }
 
 .panelChevronClosed {
@@ -253,7 +253,7 @@
 
 .rowMetaLine {
   font-size: var(--fs-label);
-  opacity: 0.6;
+  color: var(--text-dim);
 }
 
 .metaDot {
@@ -270,7 +270,7 @@
 
 .rowLevel {
   font-size: var(--fs-small);
-  opacity: 0.6;
+  color: var(--text-dim);
   min-width: 46px;
   text-align: right;
   font-variant-numeric: tabular-nums;

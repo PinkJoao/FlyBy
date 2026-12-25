@@ -13,6 +13,7 @@
 // DECISÕES E ARMADILHAS
 //   - O jogador rola do lado dele (DDL-0364): o app não rola nada aqui. Com o total, o botão certo vem como principal
 //     (o total contra a CD); sem ele, o mestre toca o que aconteceu.
+//   - Numa sessão, a janela pede a rolagem à ficha de quem tenta, já com a vantagem ou desvantagem (DDL-0448).
 //   - Uma abordagem que falhou continua escolhível, com o aviso das 24 horas: o XPHB deixa o tempo com o mestre.
 //   - Sem jogador no grupo, a escolha de quem some e o card sai só com "Influence <nome>".
 // -----------------------------------------------------------------------------
@@ -22,6 +23,8 @@ import Button from '../common/Button';
 import ChoiceChips from '../common/ChoiceChips';
 import PanelFoot from '../common/PanelFoot';
 import { useDialogClose } from '../common/dialogContext';
+import useAskedChecks from '../../hooks/useAskedChecks';
+import AskRoll from '../session/AskRoll';
 import AmountStepper from '../play/AmountStepper';
 import { INFLUENCE_CHECKS, influenceMode } from '../../engine/sceneState';
 import panel from '../play/PlayPanels.module.css';
@@ -40,8 +43,12 @@ export default function InfluencePanel({ group, attitude, players, dc: defaultDc
   const [player, setPlayer] = useState(players[0]?.name ?? '');
   const [skill, setSkill] = useState(INFLUENCE_CHECKS[0].skill);
   const [dc, setDc] = useState(String(defaultDc));
-  const [total, setTotal] = useState('');
+  const [typed, setTyped] = useState(null);
   const mode = influenceMode(attitude);
+  const asked = useAskedChecks(players, skill);
+  const who = players.find((p) => p.name === player) ?? null;
+  const heard = asked.stateOf(who);
+  const total = typed ?? (Number.isFinite(heard) ? String(heard) : '');
   const dcValue = Math.trunc(Number(dc) || 0);
   const said = String(total).trim() === '' ? null : Math.trunc(Number(total) || 0);
   const passes = said == null ? null : said >= dcValue;
@@ -73,8 +80,9 @@ export default function InfluencePanel({ group, attitude, players, dc: defaultDc
       </div>
       <div className={panel.field}>
         <span className={panel.label}>The player's total (optional)</span>
-        <AmountStepper value={total} onChange={setTotal} label="Influence total" min={null} autoFocus={false} />
+        <AmountStepper value={total} onChange={setTyped} label="Influence total" min={null} autoFocus={false} />
         {passes != null && <span className={panel.note}>{`${said} vs DC ${dcValue}: ${passes ? 'success' : 'failure'}.`}</span>}
+        {asked.canAsk(who) && <AskRoll name={player} state={heard} onAsk={() => { setTyped(null); asked.ask([who], mode ?? 'normal'); }} />}
       </div>
       <PanelFoot>
         <Button variant={passes === false ? 'primary' : 'default'} onClick={() => finish(false)}>Failed</Button>

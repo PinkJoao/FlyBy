@@ -9,7 +9,7 @@
 // FUNÇÕES
 //   safeName(character): o nome de arquivo.
 //   pdfPortrait(src): o retrato convertido para PNG pelo canvas, quando preciso.
-//   creaturesFor(db): o bestiário da fonte ativa, para a seção Summons & forms
+//   creaturesOrNone(db): o bestiário da fonte ativa, para a seção Summons & forms
 //     (DDL-0196); só carrega com a seção ligada, e a falha deixa a seção vazia.
 //   exportCharacterPdf(character, derived, db, options): registra as fontes, gera
 //     a ficha com as opções do jogador (DDL-0105) e baixa.
@@ -30,9 +30,8 @@ import { buildSheetModel } from './sheetModel';
 import { registerPdfFonts } from './fonts';
 import { loadCorsImage } from '../data/imageProxy';
 import { normalizePdfOptions } from './pdfOptions';
-import { loadBestiary } from '../data/bestiary';
+import { creaturesFor } from '../data/creatures';
 import { readSource } from '../data/dataSource';
-import { resolveCopies } from '../selector/copy';
 
 /** Um nome de arquivo seguro. */
 const safeName = (character) => (character.meta?.name || 'character').replace(/[^\w.-]+/g, '_');
@@ -57,9 +56,9 @@ async function pdfPortrait(src) {
 }
 
 /** O bestiário da fonte ativa para a seção Summons & forms; sem ele a seção sai vazia. */
-async function creaturesFor(db) {
+async function creaturesOrNone(db) {
   try {
-    return resolveCopies(await loadBestiary({ db, source: await readSource() }));
+    return await creaturesFor(db, await readSource());
   } catch {
     return [];
   }
@@ -75,7 +74,7 @@ async function creaturesFor(db) {
 export async function exportCharacterPdf(character, derived, db, options) {
   registerPdfFonts();
   const portrait = await pdfPortrait(character.meta?.portrait);
-  const bestiary = normalizePdfOptions(options).sections.creatures ? await creaturesFor(db) : [];
+  const bestiary = normalizePdfOptions(options).sections.creatures ? await creaturesOrNone(db) : [];
   const model = buildSheetModel({ ...character, meta: { ...character.meta, portrait } }, derived, db, options, { bestiary });
   const blob = await pdf(<CharacterSheet model={model} />).toBlob();
   const url = URL.createObjectURL(blob);

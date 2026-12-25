@@ -66,7 +66,8 @@ import { hurtEvent as playerHurt, deathSaveEvent, concentrationCheckEvent, healE
 import { shortRestEvent, rollHitDie, hitDiceLeft } from '../src/engine/playRest.js';
 import { effectiveAc } from '../src/engine/playEffects.js';
 import { stateProblems } from './lib/sessionInvariants.js';
-import { adventureFile, migrateAdventure, migrateNpc, migrateScene } from '../src/schema/adventure.js';
+import { migrateAdventure, migrateNpc, migrateScene } from '../src/schema/adventure.js';
+import { adventureFile } from '../src/schema/dmFiles.js';
 import { applyCreaturePatch, patchFor } from '../src/engine/creaturePatch.js';
 import { creatureStats } from '../src/engine/creature.js';
 import { creatureSpells } from '../src/engine/creatureSpells.js';

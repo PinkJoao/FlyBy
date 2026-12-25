@@ -16,15 +16,11 @@
 //     dito por uma pessoa da cena (DDL-0399); o válido, ou null.
 //   createHazard(opts), hazardOf(h): uma armadilha ou um perigo da cena (DDL-0400); o válido, ou null. checkOf(c),
 //     saveOf(s), damageOf(d): as peças dele (`{ skill, dc }`, `{ ability, dc }`, `{ formula, type }`), ou null.
-//   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, o mundo e as imagens dele, as
-//     notas do mestre, o grupo, os monstros separados, datas).
+//   createAdventure(opts), migrateAdventure(raw): a aventura (nome, capa, a história e as imagens dela, as notas do mestre, os monstros
+//     separados, datas, e a campanha dela, DDL-0454).
 //   createPlayer(opts), playerOf(p): um jogador do grupo, só nome e nível (DDL-0364), e o `characterId`
 //     de quem já entrou por ele numa sessão conectada, para ser reconhecido na próxima (DDL-0444).
 //   partyLevels(party): "level 5" ou "levels 4-6", a linha da identidade; vazio sem grupo.
-//   adventureFile(adventure, scenes, npcs, plays): o arquivo da aventura (A5, DDL-0366), com o histórico das cenas
-//     (DDL-0380); remapPlay(doc, sceneId, npcIds): o histórico de uma cena com os ids novos.
-//   copyAdventureFile(file): a cópia que o import grava, com ids novos e as referências aos NPCs
-//     trocadas; lança erro se não for um arquivo de aventura do FlyBy.
 //   createNpc(adventureId, opts), migrateNpc(raw): um NPC da aventura (bloco do
 //     bestiário com patch, um bloco próprio feito em branco, ou um personagem do lado Characters).
 //   blankNpcBlock(name): o bloco de partida de um NPC em branco (DDL-0377).
@@ -33,14 +29,15 @@
 //   SCENE_FOCUS: os focos de uma cena, os três pilares do XPHB (combate, interação social, exploração; DDL-0405).
 //
 // CAMPOS (as regras que o tipo sozinho não diz)
-//   - Adventure.notes são as DM notes, mostradas dentro da aba World (E1, DDL-0362); Adventure.world é o
-//     texto do cenário da campanha e Adventure.images as imagens dele.
-//   - Adventure.party: do jogador só o nome, o nível (DDL-0364) e a miniatura do retrato que a ficha dele manda (`img`, DDL-0450); a iniciativa vive no combate da cena.
+//   - Adventure.story é o texto da história, Adventure.images as imagens dela e Adventure.notes as DM notes (a aba Notes). O `world` de
+//     antes das campanhas vira a história quando a aventura não se separa (schema/campaign.js).
+//   - Adventure.party é o grupo da CAMPANHA, posto na leitura (adventureRepo) e nunca gravado na aventura. Do jogador só o nome, o nível (DDL-0364) e a miniatura do retrato que a ficha dele manda (`img`, DDL-0450); a iniciativa vive no combate da cena.
 //   - Adventure.monsters: `{ name, source, patch? }` dos monstros que o mestre separou antes de pôr nas cenas;
 //     o `patch` (engine/creaturePatch, M5, DDL-0370) vale para esse monstro em toda cena da aventura, como o `img` (a imagem que o
 //     mestre pôs no lugar do token) e o `hideArt` (os jogadores não veem a imagem; também no Npc) (DDL-0450).
 //   - Sem personagens de jogador do aparelho (DDL-0363): o import de fichas na aventura saiu até o
 //     multiplayer (o código guardado em `parked/`); um `characterIds` antigo é descartado no migrate.
+//   - Npc.campaignId: o NPC é da campanha (e o `adventureId` fica vazio): entra nas cenas de todas as aventuras dela.
 //   - Npc.creature: `{ name, source }` de uma criatura do bestiário; Npc.patch: as
 //     mudanças pontuais sobre ela (engine/creaturePatch, DDL-0370), nunca a cópia do bloco. Npc.characterId:
 //     um personagem do builder como NPC (A2); os dois são exclusivos. Npc.block: o bloco de um NPC feito em
@@ -65,9 +62,6 @@
 //     pôr na cena (`hazardRules`) e o mestre os edita; notado, desarmado e disparado é do documento de jogo.
 //
 // DECISÕES E ARMADILHAS
-//   - O arquivo pode levar o histórico das cenas (`plays`, DDL-0380): a cópia troca o id da cena e as chaves dos NPCs
-//     ("n:<id>") pelos ids novos no documento inteiro; o histórico de uma cena que não veio fica de fora. O `from` de um
-//     segredo troca do mesmo jeito, e o de um NPC que não veio fica vazio.
 //   - Datas em ISO (como o personagem): ordenar compara pelo Date.parse, nunca pela
 //     subtração das strings (pages/roster.js).
 //   - O migrate coage cada campo: um arquivo de aventura de outro aparelho (A5) pode
@@ -76,7 +70,7 @@
 
 import { makeId } from './character';
 
-export const ADVENTURE_SCHEMA_VERSION = 1;
+export const ADVENTURE_SCHEMA_VERSION = 2;
 
 /** O patch de uma criatura (um objeto), ou null. */
 const patchOf = (p) => (p && typeof p === 'object' && !Array.isArray(p) ? p : null);
@@ -87,17 +81,18 @@ const clampLevel = (n) => Math.min(20, Math.max(1, Math.floor(Number(n) || 1)));
 
 /**
  * Uma aventura nova.
- * @param {{ name?: string }} [opts]
+ * @param {{ name?: string, campaignId?: string }} [opts]
  */
-export function createAdventure({ name = '' } = {}) {
+export function createAdventure({ name = '', campaignId = '' } = {}) {
   const at = now();
   return {
     schemaVersion: ADVENTURE_SCHEMA_VERSION,
     id: makeId(),
+    campaignId,
     name,
+    story: '',
     notes: '',
     cover: null,
-    world: '',
     images: [],
     party: [],
     monsters: [],
@@ -112,15 +107,17 @@ export function migrateAdventure(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const rest = { ...src };
   delete rest.characterIds;
+  delete rest.world;
   return {
     ...base,
     ...rest,
     schemaVersion: ADVENTURE_SCHEMA_VERSION,
     id: str(src.id) || base.id,
+    campaignId: str(src.campaignId),
     name: str(src.name),
+    story: str(src.story) || str(src.world),
     notes: str(src.notes),
     cover: str(src.cover) || null,
-    world: str(src.world),
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
     party: arr(src.party).map(playerOf).filter(Boolean),
     monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source), ...(patchOf(m.patch) ? { patch: m.patch } : {}), ...(str(m.img) ? { img: m.img } : {}), ...(m.hideArt === true ? { hideArt: true } : {}) })),
@@ -161,6 +158,7 @@ export function createNpc(adventureId, { name = '', creature = null, block = nul
   return {
     id: makeId(),
     adventureId,
+    campaignId: null,
     name,
     img: null,
     notes: '',
@@ -207,6 +205,7 @@ export function migrateNpc(raw) {
     ...base,
     ...src,
     id: str(src.id) || base.id,
+    campaignId: str(src.campaignId) || null,
     name: str(src.name),
     img: str(src.img) || null,
     hideArt: src.hideArt === true,
@@ -388,52 +387,4 @@ export function migrateScene(raw) {
     hazards: arr(src.hazards).map(hazardOf).filter(Boolean),
     focus: SCENE_FOCUS.includes(src.focus) ? src.focus : '',
   };
-}
-
-export const ADVENTURE_FILE = 'flyby-adventure';
-
-/** O arquivo da aventura: ela, as cenas, os NPCs e, se vier, o histórico de cada cena (as imagens já vão dentro, como texto). */
-export function adventureFile(adventure, scenes, npcs, plays = []) {
-  return { kind: ADVENTURE_FILE, version: 1, adventure, scenes, npcs, ...(plays.length ? { plays } : {}) };
-}
-
-/** O histórico de uma cena com o id novo dela e os NPCs trocados pelos ids novos (as chaves "n:<id>" do documento). */
-function remapPlay(doc, sceneId, npcIds) {
-  let text = JSON.stringify(doc);
-  for (const [from, to] of npcIds) text = text.split(`n:${from}`).join(`n:${to}`);
-  return { ...JSON.parse(text), sceneId };
-}
-
-/** A cópia do arquivo com ids novos, pronta para gravar. */
-export function copyAdventureFile(file) {
-  if (!file || file.kind !== ADVENTURE_FILE || !file.adventure) throw new Error('Not a FlyBy adventure file.');
-  const base = migrateAdventure(file.adventure);
-  const at = now();
-  const adventure = { ...base, id: makeId(), createdAt: at, updatedAt: at };
-  const npcIds = new Map();
-  const npcs = arr(file.npcs).map((raw) => {
-    const n = migrateNpc(raw);
-    const id = makeId();
-    npcIds.set(n.id, id);
-    return { ...n, id, adventureId: adventure.id };
-  });
-  const sceneIds = new Map();
-  const scenes = arr(file.scenes).map((raw) => {
-    const sc = migrateScene(raw);
-    const participants = sc.participants
-      .map((p) => (p.kind === 'npc' ? (npcIds.has(p.ref) ? { ...p, ref: npcIds.get(p.ref) } : null) : p))
-      .filter(Boolean);
-    const secrets = sc.secrets.map((x) => {
-      if (!x.from?.startsWith('n:')) return x;
-      const npc = npcIds.get(x.from.slice(2));
-      return { ...x, from: npc ? `n:${npc}` : null };
-    });
-    const id = makeId();
-    sceneIds.set(sc.id, id);
-    return { ...sc, id, adventureId: adventure.id, participants, secrets };
-  });
-  const plays = arr(file.plays)
-    .filter((p) => p && typeof p === 'object' && sceneIds.has(p.sceneId) && Array.isArray(p.events))
-    .map((p) => remapPlay(p, sceneIds.get(p.sceneId), npcIds));
-  return { adventure, scenes, npcs, plays };
 }

@@ -33,7 +33,7 @@ export default function SessionHost() {
   const keepAwake = useSettingsStore((s) => s.keepAwake);
   const asking = useSessionStore((s) => !!s.host?.asks.length && !s.inviting);
   const inSession = useSessionStore((s) => !!s.host || (!!s.guest && !['ended', 'refused'].includes(s.guest.status)));
-  const adventureId = useSessionStore((s) => s.host?.adventureId);
+  const campaignId = useSessionStore((s) => s.host?.campaignId);
   const scene = useSessionStore((s) => s.host?.scene);
   const turn = useSessionStore((s) => (yourTurn(s.guest?.table) ? `${s.guest.table.fight}|${s.guest.table.round}` : null));
   const said = useSessionStore((s) => s.guest?.said);
@@ -59,7 +59,7 @@ export default function SessionHost() {
 
   return (
     <>
-      {experimental && scene && <SessionTable adventureId={adventureId} scene={scene} />}
+      {experimental && scene && <SessionTable campaignId={campaignId} scene={scene} />}
       {asking && createPortal(<div className={styles.float}><AskCards /></div>, document.body)}
       <PlayerCalls />
     </>

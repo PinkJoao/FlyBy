@@ -12,7 +12,7 @@
 //   rollProblem(error, title?): uma rolagem ou um uso que não saiu.
 //   dieRange(error): "A d20 goes from 1 to 20..." quando o valor digitado não cabe no dado, ou null.
 //   pdfProblem(error), foundryProblem(error): os exports. sessionProblem(error): a sessão conectada que não abriu.
-//   fileKindOf(raw): o que um JSON escolhido é (`character`, `adventure`, `creature` ou null).
+//   fileKindOf(raw): o que um JSON escolhido é (`character`, `campaign`, `adventure`, `creature` ou null).
 //   importProblem(raw, wanted, error): um arquivo que não entrou.
 //   missingCreature(list): por que uma criatura não abriu.
 //
@@ -23,7 +23,7 @@
 //   - A lista de criaturas nunca vem vazia de uma fonte que carregou: vazia é falha de leitura, não criatura que falta.
 // -----------------------------------------------------------------------------
 
-import { ADVENTURE_FILE } from './schema/adventure';
+import { ADVENTURE_FILE, CAMPAIGN_FILE } from './schema/dmFiles';
 import { isFoundryActor } from './engine/foundryImport';
 
 const LOAD = /dynamically imported module|importing a module script|failed to fetch|networkerror|load failed|unable to preload/i;
@@ -87,22 +87,23 @@ export function sessionProblem(error) {
 export function fileKindOf(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   if (raw.kind === ADVENTURE_FILE) return 'adventure';
+  if (raw.kind === CAMPAIGN_FILE) return 'campaign';
   if (isFoundryActor(raw) || Array.isArray(raw.classes) || Number.isFinite(raw.schemaVersion)) return 'character';
   if (raw.type === 'npc' && raw.system) return 'creature';
   return null;
 }
 
-/** Um arquivo que não entrou como `wanted` ("character" ou "adventure"). */
+/** Um arquivo que não entrou como `wanted` ("character" ou "adventure", que vale também para uma campanha). */
 export function importProblem(raw, wanted, error) {
   const title = 'Nothing was imported';
   const kind = fileKindOf(raw);
-  if (kind === wanted) {
-    return { title, message: `FlyBy read this ${wanted} but could not bring it in, and could not tell why. Report it from the menu and attach the file.`, detail: technical(error) };
+  if (kind === wanted || (wanted === 'adventure' && kind === 'campaign')) {
+    return { title, message: `FlyBy read this ${kind} but could not bring it in, and could not tell why. Report it from the menu and attach the file.`, detail: technical(error) };
   }
-  if (kind === 'adventure') return { title, message: 'This file is an adventure. Import it from the menu of the Adventures list.' };
+  if (kind === 'adventure' || kind === 'campaign') return { title, message: `This file is ${kind === 'campaign' ? 'a campaign' : 'an adventure'}. Import it from the menu of the Campaigns list.` };
   if (kind === 'character') return { title, message: 'This file is a character. Import it from the menu of the Characters list.' };
   if (kind === 'creature') return { title, message: 'This file is a Foundry creature, not a player character. Export the character itself from Foundry and choose that file.' };
-  if (wanted === 'adventure') return { title, message: 'This file is not an adventure. Choose a .json file made with Export in FlyBy\'s Adventures list.' };
+  if (wanted === 'adventure') return { title, message: 'This file is not a campaign or an adventure. Choose a .json file made with Export in FlyBy.' };
   return { title, message: 'This file is not a character. Choose a .json file exported from Foundry VTT or from FlyBy.' };
 }
 

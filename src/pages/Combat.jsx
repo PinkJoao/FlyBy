@@ -210,7 +210,7 @@ export default function Combat() {
   const doc = useScenePlay(sid);
   const cast = useSceneCast(scene ?? null, adventure, npcs);
   const actions = useSceneActions({ play: doc, cast });
-  useHostScene(sid, doc.state);
+  useHostScene(sid, doc.state, adventure?.campaignId);
   const wide = useMediaQuery(WIDE_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
   const state = doc.state;

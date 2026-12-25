@@ -7,7 +7,7 @@
 //
 // FUNÇÕES
 //   useSessionStore: { host, guest, inviting }, com `inviting` enquanto a janela do convite está aberta.
-//     host: { adventureId, link, asks, seats, net, scene, calls, inbox, acts, checks } ou null: `scene` é a cena que a mesa acompanha
+//     host: { campaignId, link, asks, seats, net, scene, calls, inbox, acts, checks } ou null: `scene` é a cena que a mesa acompanha
 //       ({ id, at }); `calls`, a iniciativa de cada personagem ('asked' ou o total que ele rolou); `inbox`, o que os jogadores
 //       mandaram e a cena ainda não tratou ({ id, from, msg }); `acts`, o que eles fizeram e o mestre ainda não
 //       aplicou ({ from, act, fight }, engine/sessionAct), que cai com o fim do combate; `checks`, o teste pedido a cada personagem
@@ -20,7 +20,7 @@
 //       imagem que ele mostra ({ id, src, seen }), e `faces`, os retratos da mesa pelo `face` da linha, só na memória.
 //     Os dois têm `feed`, as últimas rolagens da mesa (engine/sessionFeed), só na memória.
 //   useSeats(): os jogadores ligados, por personagem.
-//   Mestre: startHost(adventureId), endHost(), acceptAsk(id), refuseAsk(id), hostCode(), readAnswer(code).
+//   Mestre: startHost(campaignId), endHost(), acceptAsk(id), refuseAsk(id), hostCode(), readAnswer(code).
 //     showScene(sceneId, fighting): a cena aberta em jogo. showTable(table): a mesa da cena, para todos. takeInbox(id): a mensagem foi tratada.
 //     callInitiative(ids): pede a iniciativa a estes e só a eles; o total de quem já rolou fica. setCall(id, value): o de um só (null esquece).
 //     hearAct(from, act), hearUnact(from, id): o que um jogador fez ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
@@ -42,10 +42,12 @@
 //     setHost(patch), setGuest(patch): o que as telas veem. tellTable(): manda a mesa. setCalls(calls): os pedidos de iniciativa.
 //     setActs(change): o que os jogadores fizeram. setAsks(change): os pedidos do mestre. hearAsk(msg): o que ele mandou. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
 //     openHost(saved), openGuest(character, saved): abrem um lado. resumeGuest(saved): o do jogador, de novo.
-//     seatPlayer(adventureId, hello): o jogador aceito no grupo. keepFace(adventureId, hello, img): o retrato dele, junto.
+//     seatPlayer(campaignId, hello): o jogador aceito no grupo. keepFace(campaignId, hello, img): o retrato dele, junto. campaignNow(id): a campanha.
 //
 // DECISÕES E ARMADILHAS
-//   - Os sinais dos jogadores ficam só na memória: do jogador a aventura guarda o nome, o nível, qual personagem é (DDL-0364) e a miniatura do retrato (DDL-0450).
+//   - Os sinais dos jogadores ficam só na memória: do jogador a campanha guarda o nome, o nível, qual personagem é (DDL-0364) e a miniatura do retrato (DDL-0450).
+//   - A sessão é da campanha (DDL-0454): trocar de aventura no meio da noite não derruba ninguém. Na mensagem e no lado do jogador, o
+//     nome dela segue no campo `adventure`, que os aparelhos com a versão anterior leem.
 //   - A sessão guardada vale 12 h depois da última coisa gravada: depois disso o convite antigo não abre mais nada.
 //   - A cena que a mesa acompanha é a aberta em jogo; espiar outra durante um combate não a troca.
 //   - O que o jogador manda espera em `inbox`, guardado: chega com o mestre em qualquer página, e só a cena sabe tratar.
@@ -99,7 +101,8 @@ function read() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) ?? {};
     const live = (s) => (s && Date.now() - s.at < LIFE_MS ? s : null);
-    return { host: live(saved.host), guest: live(saved.guest) };
+    const kept = live(saved.host);
+    return { host: kept && { ...kept, campaignId: kept.campaignId ?? kept.adventureId }, guest: live(saved.guest) };
   } catch {
     return { host: null, guest: null };
   }
@@ -157,27 +160,29 @@ function freeTab() {
   letGo = null;
 }
 
-/** Põe o jogador aceito no grupo da aventura, ou reconhece o que já está lá. */
-async function seatPlayer(adventureId, hello) {
-  const store = useAdventureStore.getState();
-  if (!store.loaded) await store.load();
-  const adventure = useAdventureStore.getState().getById(adventureId);
-  if (!adventure) return;
-  const known = matchPlayer(adventure.party, hello);
+/** O jogador aceito entra no grupo da campanha, ou é reconhecido nele. */
+async function seatPlayer(campaignId, hello) {
+  const campaign = await campaignNow(campaignId);
+  if (!campaign) return;
+  const known = matchPlayer(campaign.party, hello);
   if (known && known.characterId === hello.id && known.level === hello.level) return;
   const party = known
-    ? adventure.party.map((p) => (p === known ? { ...p, level: hello.level, characterId: hello.id } : p))
-    : [...adventure.party, createPlayer({ name: hello.name, level: hello.level, characterId: hello.id })];
-  await store.save({ ...adventure, party });
+    ? campaign.party.map((p) => (p === known ? { ...p, level: hello.level, characterId: hello.id } : p))
+    : [...campaign.party, createPlayer({ name: hello.name, level: hello.level, characterId: hello.id })];
+  await useAdventureStore.getState().saveCampaign({ ...campaign, party });
 }
 
 /** Guarda no grupo o retrato que a ficha de um jogador mandou. */
-async function keepFace(adventureId, hello, img) {
-  const store = useAdventureStore.getState();
-  if (!store.loaded) await store.load();
-  const adventure = useAdventureStore.getState().getById(adventureId);
-  const known = adventure && matchPlayer(adventure.party, hello);
-  if (known && (known.img ?? null) !== img) await store.save({ ...adventure, party: adventure.party.map((p) => (p === known ? { ...p, img } : p)) });
+async function keepFace(campaignId, hello, img) {
+  const campaign = await campaignNow(campaignId);
+  const known = campaign && matchPlayer(campaign.party, hello);
+  if (known && (known.img ?? null) !== img) await useAdventureStore.getState().saveCampaign({ ...campaign, party: campaign.party.map((p) => (p === known ? { ...p, img } : p)) });
+}
+
+/** Uma campanha do store, carregado antes se preciso. */
+async function campaignNow(id) {
+  if (!useAdventureStore.getState().loaded) await useAdventureStore.getState().load();
+  return useAdventureStore.getState().getCampaign(id);
 }
 
 /** Os retratos de quem está na mesa, para os jogadores. */
@@ -187,17 +192,17 @@ export const showFaces = (faces) => host?.faces(faces);
 const tellTable = () => host?.table((id) => tableFor(table, id, useSessionStore.getState().host?.calls[id] === 'asked'));
 
 /** Abre a sessão do mestre com um segredo. */
-async function openHost({ adventureId, secret, passes, trays = {}, scene = null, calls = {}, inbox = [], acts = [] }) {
+async function openHost({ campaignId, secret, passes, trays = {}, scene = null, calls = {}, inbox = [], acts = [] }) {
   const base = mailboxBase();
   const h = createHost({
     secret,
     base,
     passes,
     trays,
-    adventure: () => useAdventureStore.getState().getById(adventureId)?.name || 'Untitled adventure',
+    adventure: () => useAdventureStore.getState().getCampaign(campaignId)?.name || 'Untitled campaign',
     onChange: () => host === h && useSessionStore.setState((s) => ({ host: { ...s.host, ...h.view() } })),
-    onSeat: (hello) => { seatPlayer(adventureId, hello); },
-    onFace: (hello, src) => { keepFace(adventureId, hello, src); },
+    onSeat: (hello) => { seatPlayer(campaignId, hello); },
+    onFace: (hello, src) => { keepFace(campaignId, hello, src); },
     onPasses: (next) => host === h && keepHost({ passes: next }),
     onTrays: (next) => host === h && keepHost({ trays: next }),
     onSay: (from, msg) => {
@@ -212,9 +217,9 @@ async function openHost({ adventureId, secret, passes, trays = {}, scene = null,
   });
   host = h;
   table = NO_TABLE;
-  hostKept = { adventureId, secret, passes, trays, scene, calls, inbox, acts };
+  hostKept = { campaignId, secret, passes, trays, scene, calls, inbox, acts };
   write('host', hostKept);
-  useSessionStore.setState({ host: { adventureId, link: base ? joinLink(window.location.origin, secret) : null, scene, calls, inbox, acts, checks: {}, feed: [], ...h.view() } });
+  useSessionStore.setState({ host: { campaignId, link: base ? joinLink(window.location.origin, secret) : null, scene, calls, inbox, acts, checks: {}, feed: [], ...h.view() } });
   await h.open();
 }
 
@@ -294,12 +299,12 @@ export function takeInbox(id) {
   keepHost({ inbox });
 }
 
-/** Começa uma sessão nesta aventura, ou assume a que outra aba conduz nela. */
-export async function startHost(adventureId) {
+/** Começa uma sessão nesta campanha, ou assume a que outra aba conduz nela. */
+export async function startHost(campaignId) {
   if (host) return;
   const { host: saved } = read();
   await holdTab(true);
-  await openHost(saved?.adventureId === adventureId ? saved : { adventureId, secret: newSecret(), passes: {} });
+  await openHost(saved?.campaignId === campaignId ? saved : { campaignId, secret: newSecret(), passes: {} });
 }
 
 /** Encerra a sessão do mestre para todos. */
@@ -561,8 +566,7 @@ export async function resumeSession({ asHost }) {
   if (!(saved.host && asHost) && !saved.guest) return;
   if (host || guest || !(await holdTab())) return;
   if (saved.host && asHost && !host) {
-    if (!useAdventureStore.getState().loaded) await useAdventureStore.getState().load();
-    if (useAdventureStore.getState().getById(saved.host.adventureId)) await openHost(saved.host);
+    if (await campaignNow(saved.host.campaignId)) await openHost(saved.host);
     else write('host', null);
   }
   if (saved.guest?.secret && !guest) await resumeGuest(saved.guest);

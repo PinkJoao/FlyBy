@@ -92,7 +92,7 @@ export function XpStrip({ total, budget, hasTable }) {
       <div data-tour={TUT.SCENE_XP}><StatStrip cells={cells} /></div>
       {!budget && (
         <p className={tabs.muted}>
-          {hasTable ? 'Add players with their levels in the Party tab to see the budget.' : 'The XP budget per character comes from the DMG data; with the built-in SRD only the total shows.'}
+          {hasTable ? 'Add players with their levels in the Party of the campaign to see the budget.' : 'The XP budget per character comes from the DMG data; with the built-in SRD only the total shows.'}
         </p>
       )}
     </div>
@@ -255,7 +255,7 @@ export function CastTab({ scene, adventure, npcs, play, update, saveNow }) {
           {adventure.party.map((p) => <Chip key={p.id}>{p.name || 'Unnamed player'} · {p.level}</Chip>)}
         </div>
       ) : (
-        <p className={tabs.muted}>No players in the Party tab yet.</p>
+        <p className={tabs.muted}>No players in the Party of the campaign yet.</p>
       )}
 
       <span className={tabs.label}>NPCs</span>

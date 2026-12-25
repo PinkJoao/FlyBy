@@ -74,7 +74,7 @@ export function StartCombatPanel({ players, creatures = [] }) {
           <AmountStepper value={values[p.id] || rolled(p)} onChange={(v) => set(p.id, v)} label={`${p.name} initiative`} min={null} autoFocus={false} />
         </div>
       ))}
-      {!players.length && <p className={panel.note}>No players in the Party tab: only the creatures roll.</p>}
+      {!players.length && <p className={panel.note}>No players in the Party of the campaign: only the creatures roll.</p>}
       {creatures.length > 1 && (
         <div className={panel.field}>
           <span className={panel.label}>Not in the fight yet</span>

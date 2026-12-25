@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   A marca e o menu sanduíche no topo; abaixo, centralizados, o título (ou, com os
-//   recursos em desenvolvimento ligados, o alternador Characters | Adventures), a barra
+//   recursos em desenvolvimento ligados, o alternador Characters | Campaigns), a barra
 //   de busca, agrupamento e ordenação (como no Inventário e nas Magias) com o botão
 //   "Add", e a lista (só ela rola; a página cabe na tela). O menu tem o
 //   glossário, importar, o submenu Settings em janelinha (AppMenus: a fonte de dados,
@@ -16,13 +16,13 @@
 //     exportar Foundry e PDF, apagar).
 //
 // DECISÕES E ARMADILHAS
-//   - Characters | Adventures (DDL-0356, DDL-0358): o mesmo SegmentedControl do Build | Play no
-//     lugar do título, lembrado no settingsStore (`homeMode`); o lado Adventures é a
-//     AdventureRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
+//   - Characters | Campaigns (DDL-0356, DDL-0358): o mesmo SegmentedControl do Build | Play no
+//     lugar do título, lembrado no settingsStore (`homeMode`); o lado Campaigns é a
+//     CampaignRoster, com os mesmos controles e o mesmo alternador de vista. Só aparece com os
 //     recursos em desenvolvimento ligados; sem eles, a Home é sempre a de personagens. No lado
-//     Adventures o menu troca "Import character" por "Import adventure" (useAdventureImport). No toque, arrastar a
+//     Campaigns o menu troca "Import character" por "Import campaign or adventure" (useAdventureImport). No toque, arrastar a
 //     lista para o lado troca também (useSwipeNav no <main>, switchSide; DDL-0418), como as abas da ficha.
-//     Trocar de lado desliza o conteúdo do lado dele (Adventures entra da direita; `sideDir`, slideClass, DDL-0413).
+//     Trocar de lado desliza o conteúdo do lado dele (Campaigns entra da direita; `sideDir`, slideClass, DDL-0413).
 //   - A lista tem três jeitos de ver (DDL-0308, fase U6 do docs/UI-STUDY.md): Lista,
 //     Grade (no desktop a página alarga até 1240 px) e Carrossel (um card grande por
 //     vez, deslizando de lado), lembrados no settingsStore como o modo dos seletores
@@ -77,7 +77,7 @@ import { showPdfExport } from '../components/common/pdfExportDialog';
 import SortButton from '../components/common/SortButton';
 import { NAME_SORT } from '../sorting';
 import { buttonClass } from '../components/common/buttonClass';
-import AdventureRoster from '../components/adventures/AdventureRoster';
+import CampaignRoster from '../components/adventures/CampaignRoster';
 import useAdventureImport from '../hooks/useAdventureImport';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import PageLoading from '../components/common/PageLoading';
@@ -228,7 +228,7 @@ export default function Home() {
   const mainRef = useRef(null);
   const listRef = useRef(null);
   useListMotion(listRef, `${view}|${query}`);
-  /** Troca o lado (Characters | Adventures), deslizando do lado dele. */
+  /** Troca o lado (Characters | Campaigns), deslizando do lado dele. */
   const switchSide = (v) => {
     setSideDir(v === 'adventures' ? 'next' : 'prev');
     setHomeMode(v);
@@ -244,7 +244,7 @@ export default function Home() {
     <SegmentedControl
       size="row"
       className={styles.viewToggle}
-      ariaLabel={side === 'adventures' ? 'How to show the adventures' : 'How to show the characters'}
+      ariaLabel={side === 'adventures' ? 'How to show the campaigns' : 'How to show the characters'}
       value={view}
       onChange={(v) => setView('roster', v)}
       options={VIEWS.map((v) => [v.id, <span key={v.id} className={styles.viewOpt} title={v.label}><Icon name={v.icon} /><span className={styles.srOnly}>{v.label}</span></span>])}
@@ -340,7 +340,7 @@ export default function Home() {
           items={[
             { label: 'Glossary', sub: 'Search every rule, spell, item and feature', onClick: openGlossary },
             side === 'adventures'
-              ? { label: 'Import adventure', sub: 'FlyBy adventure file', onClick: pickAdventureFile }
+              ? { label: 'Import campaign or adventure', sub: 'FlyBy file', onClick: pickAdventureFile }
               : { label: 'Import character', sub: 'Foundry actor JSON', onClick: pickFile },
             ...(side !== 'adventures' ? [{ label: 'Join a session', sub: 'Read the DM\'s code and play connected', onClick: () => navigate('/join') }] : []),
             { label: 'Settings', sub: 'Game data, theme, creation guide and tutorials', onClick: openSettings },
@@ -372,10 +372,10 @@ export default function Home() {
         {experimental ? (
           <SegmentedControl
             className={styles.sideToggle}
-            ariaLabel="Characters or adventures"
+            ariaLabel="Characters or campaigns"
             value={side}
             onChange={switchSide}
-            options={[['characters', 'Characters'], ['adventures', 'Adventures']]}
+            options={[['characters', 'Characters'], ['adventures', 'Campaigns']]}
           />
         ) : (
           <h2 className={`${styles.rosterTitle} ornate-rule ornate-rule-center`}>Characters</h2>
@@ -383,7 +383,7 @@ export default function Home() {
 
         <div key={side} className={`${styles.side} ${slideClass(sideDir)}`}>
         {side === 'adventures' ? (
-          <AdventureRoster view={view} viewToggle={viewToggle} />
+          <CampaignRoster view={view} viewToggle={viewToggle} />
         ) : wait.on ? (
           <PageLoading wait={wait} shape="roster" view={view} label="Loading your characters…" />
         ) : total === 0 ? (

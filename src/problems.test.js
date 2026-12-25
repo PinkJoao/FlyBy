@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { rollFormula, sequenceRng } from './engine/dice';
-import { ADVENTURE_FILE } from './schema/adventure';
+import { ADVENTURE_FILE } from './schema/dmFiles';
 import { createCharacter } from './schema/character';
 import { dieRange, fileKindOf, foundryProblem, importProblem, isLoadProblem, missingCreature, pdfProblem, rollProblem } from './problems';
 
@@ -71,7 +71,7 @@ describe('o que um arquivo é', () => {
   });
 
   it('diz onde importar o arquivo certo no lugar errado', () => {
-    expect(importProblem({ kind: ADVENTURE_FILE }, 'character').message).toContain('Adventures list');
+    expect(importProblem({ kind: ADVENTURE_FILE }, 'character').message).toContain('Campaigns list');
     expect(importProblem(actor, 'adventure').message).toContain('Characters list');
     expect(importProblem(null, 'character').message).toContain('exported from Foundry VTT or from FlyBy');
     expect(importProblem(actor, 'character', new Error('x')).detail).toBe('x');

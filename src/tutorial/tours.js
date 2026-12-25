@@ -25,7 +25,7 @@
 //     DDL-0282, para quem já o viu ver o novo), um por aba como na ficha (`play-tab-actions`, `play-tab-features`,
 //     `play-tab-spells`, `play-tab-inventory`, na 1a abertura de cada aba), `play-combat` (no 1o combate, sobre a
 //     barra que só existe então), `play-summons` (na 1a abertura da aba Summons) e `play-form` (na 1a forma), DDL-0196.
-//   - O FlyBy do mestre (DDL-0371): `adventure` (na 1a aventura aberta), `scene-build` e `scene-play` (na 1a cena em
+//   - O FlyBy do mestre (DDL-0371): `campaign` (na 1a campanha aberta), `adventure` (na 1a aventura aberta), `scene-build` e `scene-play` (na 1a cena em
 //     cada modo), `scene-combat` (na 1a abertura da página de combate, DDL-0407), `creature-play` e `creature-edit` (na 1a ficha de criatura
 //     em cada modo). Ficam atrás de "Features in development" com o módulo.
 //   - No mobile o tour do seletor ABRE a gaveta e a tela de detalhe
@@ -510,17 +510,29 @@ const playForm = {
   ],
 };
 
+const campaign = {
+  id: 'campaign',
+  steps: [
+    {
+      title: 'Your campaign',
+      body: 'This is the DM side of FlyBy: a screen for running the game at the table. Each player keeps their own sheet; here you keep the world, the adventures, the monsters and NPCs, and what happened.',
+    },
+    {
+      anchor: TUT.CAMP_TABS,
+      title: 'What the whole table shares',
+      body: 'The Adventures, each with its own scenes; the Party, only names and levels, and the connected session; the NPCs who keep coming back; and the World, with your DM notes.',
+      placement: 'top',
+    },
+  ],
+};
+
 const adventure = {
   id: 'adventure',
   steps: [
     {
-      title: 'Your adventure',
-      body: 'This is the DM side of FlyBy: a screen for running the game at the table. Each player keeps their own sheet; here you keep the world, the scenes, the monsters and NPCs, and what happened.',
-    },
-    {
       anchor: TUT.ADV_TABS,
       title: 'The parts of the adventure',
-      body: 'Scenes in the order you plan to play them; the Monsters and NPCs of the adventure; the Party, only names and levels for the XP budget; and the World, with your DM notes. A scene or a creature has Build, to prepare it, and Play, for the table; the next one you open keeps the last mode you used.',
+      body: 'Scenes in the order you plan to play them; the Monsters and NPCs of this story, next to the NPCs of the campaign; and the Notes. A scene or a creature has Build, to prepare it, and Play, for the table; the next one you open keeps the last mode you used.',
       placement: 'top',
     },
   ],
@@ -538,7 +550,7 @@ const sceneBuild = {
     {
       anchor: TUT.SCENE_XP,
       title: 'How hard it is',
-      body: 'The XP of the monsters and NPCs against the budget of your party, from the levels in the Party tab.',
+      body: 'The XP of the monsters and NPCs against the budget of your party, from the levels in the Party of the campaign.',
       placement: 'bottom',
       optional: true,
     },
@@ -677,6 +689,7 @@ export const TOURS = {
   'play-combat': playCombat,
   'play-summons': playSummons,
   'play-form': playForm,
+  campaign,
   adventure,
   'scene-build': sceneBuild,
   'scene-play': scenePlay,

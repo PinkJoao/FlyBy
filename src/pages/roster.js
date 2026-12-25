@@ -13,7 +13,7 @@
 //   orderRoster(characters, opts): os grupos; `reverse` inverte a ordenação
 //     escolhida (cada uma tem a sua direção natural: nível e criação, do maior e
 //     do mais recente).
-//   orderAdventures(adventures, opts): a lista do lado Adventures, pela busca no nome
+//   orderCampaigns(campaigns, opts): a lista do lado Campaigns, pela busca no nome
 //     e pela ordem (nome, ou o mais recente mexido primeiro).
 //
 // DECISÕES E ARMADILHAS
@@ -74,20 +74,20 @@ export function orderRoster(characters, { query = '', sortBy = 'name', reverse =
     .map(([key, items]) => ({ key, items }));
 }
 
-const ADVENTURE_SORTERS = {
+const CAMPAIGN_SORTERS = {
   name: (a, b) => (a?.name || '').localeCompare(b?.name || ''),
   recent: (a, b) => stamp(b?.updatedAt) - stamp(a?.updatedAt),
 };
 
 /**
- * As aventuras filtradas pela busca e ordenadas.
- * @param {object[]} adventures
+ * As campanhas filtradas pela busca e ordenadas.
+ * @param {object[]} campaigns
  * @param {{ query?: string, sortBy?: string, reverse?: boolean }} opts
  */
-export function orderAdventures(adventures, { query = '', sortBy = 'recent', reverse = false } = {}) {
+export function orderCampaigns(campaigns, { query = '', sortBy = 'recent', reverse = false } = {}) {
   const q = query.trim().toLowerCase();
-  let list = adventures ?? [];
-  if (q) list = list.filter((a) => (a?.name || 'untitled adventure').toLowerCase().includes(q));
-  const sorter = ADVENTURE_SORTERS[sortBy] ?? ADVENTURE_SORTERS.recent;
+  let list = campaigns ?? [];
+  if (q) list = list.filter((a) => (a?.name || 'untitled campaign').toLowerCase().includes(q));
+  const sorter = CAMPAIGN_SORTERS[sortBy] ?? CAMPAIGN_SORTERS.recent;
   return [...list].sort(reverse ? (a, b) => sorter(b, a) : sorter);
 }

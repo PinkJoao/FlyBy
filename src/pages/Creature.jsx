@@ -7,6 +7,7 @@
 //     (Play), abertas pelas abas NPCs e Monsters. `kind` é `npc` (o `ref` é o id do NPC) ou `monster`
 //     (o `ref` é "Nome|Fonte"). Em Build (M5), as abas Edit (CreatureEditor: o patch do bloco) e Stat block
 //     (o bloco já mudado) e, no NPC, o nome; em Play, a ficha com o log só na memória (o mestre testa).
+//     Um NPC da campanha abre também por `/campaign/:id/creature/npc/:ref` (e `/play/`), sem aventura (DDL-0454).
 //   - DENTRO de uma cena (M4): `/adventure/:id/play/scene/:sid/c/:gid`, aberta pelos combatentes da cena.
 //     O grupo `gid` (engine/sceneState) com o estado salvo da cena; durante o combate, o pod "Back to combat" leva à
 //     página de combate (DDL-0407); o Build leva ao bloco da criatura.
@@ -49,7 +50,7 @@ import TabBar from '../components/common/TabBar';
 import SceneLog from '../components/adventures/SceneLog';
 import { CombatReturn } from '../components/play/CombatControls';
 import { creatureArt, pickCreature, statBlockEntries } from '../selector/entities/creature';
-import { getScene, listNpcs, saveNpc } from '../data/adventureRepo';
+import { getScene, listCampaignNpcs, listNpcs, saveNpc } from '../data/adventureRepo';
 import { applyCreaturePatch, patchFor, withMonsterFields, withMonsterPatch } from '../engine/creaturePatch';
 import useBestiary from '../hooks/useBestiary';
 import useArtViewer from '../hooks/useArtViewer';
@@ -76,6 +77,8 @@ export default function Creature() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const inScene = !!sid;
+  const inCampaign = pathname.startsWith('/campaign/');
+  const root = `/${inCampaign ? 'campaign' : 'adventure'}/${id}`;
   const play = inScene || pathname.includes('/play/');
   const experimental = useSettingsStore((s) => s.experimental);
   const setDmMode = useSettingsStore((s) => s.setDmMode);
@@ -108,12 +111,12 @@ export default function Creature() {
 
   useEffect(() => {
     let live = true;
-    listNpcs(id).then((list) => live && setNpcs(list));
+    (inCampaign ? listCampaignNpcs(id) : listNpcs(id)).then((list) => live && setNpcs(list));
     if (sid) getScene(sid).then((s) => live && setScene(s));
     return () => {
       live = false;
     };
-  }, [id, sid]);
+  }, [id, sid, inCampaign]);
 
   const npc = kind === 'npc' && npcs ? npcs.find((n) => n.id === ref) ?? null : undefined;
   const target = kind === 'npc' ? npc?.creature : kind === 'monster' ? (() => {
@@ -137,8 +140,8 @@ export default function Creature() {
   const wait = useWaiting(bestiary.loading || npcs === undefined || (inScene && (scene === undefined || !loaded || !doc.state)));
 
   if (!experimental) return <Navigate to="/" replace />;
-  if (kind === 'npc' && npc === null) return <Navigate to={`/adventure/${id}`} replace />;
-  if (inScene && scene === null) return <Navigate to={`/adventure/${id}`} replace />;
+  if (kind === 'npc' && npc === null) return <Navigate to={root} replace />;
+  if (inScene && scene === null) return <Navigate to={root} replace />;
 
   const unitId = inScene ? decodeURIComponent(gid ?? '') : 'solo';
   const groupId = cast.byId.has(unitId) ? unitId : unitId.replace(/#\d+$/, '');
@@ -219,15 +222,15 @@ export default function Creature() {
   };
 
   const buildPath = () => {
-    if (!inScene) return `/adventure/${id}/creature/${kind}/${ref}`;
-    if (group?.kind === 'npc') return `/adventure/${id}/creature/npc/${group.npcId}`;
-    return `/adventure/${id}/creature/monster/${encodeURIComponent(`${group?.ref?.name}|${group?.ref?.source}`)}`;
+    if (!inScene) return `${root}/creature/${kind}/${ref}`;
+    if (group?.kind === 'npc') return `${root}/creature/npc/${group.npcId}`;
+    return `${root}/creature/monster/${encodeURIComponent(`${group?.ref?.name}|${group?.ref?.source}`)}`;
   };
   const switchMode = (next) => {
-    if (next === 'play' && !inScene) navigate(`/adventure/${id}/play/creature/${kind}/${ref}`, { replace: true });
+    if (next === 'play' && !inScene) navigate(`${root}/play/creature/${kind}/${ref}`, { replace: true });
     if (next !== 'play') navigate(buildPath(), { replace: !inScene });
   };
-  const back = inScene ? `/adventure/${id}/play/scene/${sid}` : `/adventure/${id}`;
+  const back = inScene ? `${root}/play/scene/${sid}` : root;
 
   const state = doc.state;
   const combat = inScene && state?.combat.on;
@@ -246,7 +249,7 @@ export default function Creature() {
   return (
     <div className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`}>
       <header className={styles.top}>
-        <BackButton to={back} label={inScene ? 'scene' : 'adventure'} />
+        <BackButton to={back} label={inScene ? 'scene' : inCampaign ? 'campaign' : 'adventure'} />
         <div className={styles.mode}>
           <ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />
         </div>
@@ -266,7 +269,7 @@ export default function Creature() {
           </aside>
         </div>
       ) : sheet)}
-      {combat && <CombatReturn round={state.combat.round} label="Back to the combat" onClick={() => navigate(`/adventure/${id}/play/scene/${sid}/combat`)} />}
+      {combat && <CombatReturn round={state.combat.round} label="Back to the combat" onClick={() => navigate(`${root}/play/scene/${sid}/combat`)} />}
 
       <input
         ref={fileRef}

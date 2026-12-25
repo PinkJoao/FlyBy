@@ -38,6 +38,7 @@ import Home from './pages/Home';
 import Character from './pages/Character';
 import WizardPage from './pages/WizardPage';
 import About from './pages/About';
+import Campaign from './pages/Campaign';
 import Adventure from './pages/Adventure';
 import Scene from './pages/Scene';
 import Creature from './pages/Creature';
@@ -57,6 +58,9 @@ function Pages() {
       <Route path="/build/:id/wizard" element={<WizardPage />} />
       <Route path="/play/:id" element={<Character />} />
       <Route path="/about" element={<About />} />
+      <Route path="/campaign/:id" element={<Campaign />} />
+      <Route path="/campaign/:id/creature/:kind/:ref" element={<Creature />} />
+      <Route path="/campaign/:id/play/creature/:kind/:ref" element={<Creature />} />
       <Route path="/adventure/:id" element={<Adventure />} />
       <Route path="/adventure/:id/play" element={<Adventure />} />
       <Route path="/adventure/:id/scene/:sid" element={<Scene />} />

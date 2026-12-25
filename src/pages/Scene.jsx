@@ -120,7 +120,7 @@ export default function Scene() {
   const doc = useScenePlay(sid);
   const cast = useSceneCast(scene ?? null, adventure, npcs);
   const actions = useSceneActions({ play: doc, cast });
-  useHostScene(sid, play ? doc.state : null);
+  useHostScene(sid, play ? doc.state : null, adventure?.campaignId);
   const wide = useMediaQuery(WIDE_QUERY);
 
   if (!experimental) return <Navigate to="/" replace />;

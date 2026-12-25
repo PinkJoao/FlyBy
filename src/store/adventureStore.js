@@ -1,42 +1,47 @@
 // =============================================================================
-// adventureStore: o estado das aventuras (Zustand)
+// adventureStore: o estado das campanhas e das aventuras (Zustand)
 // =============================================================================
 // O QUE FAZ
-//   A lista de aventuras em memória para a UI, sincronizada com o IndexedDB pelo
-//   adventureRepo, como o characterStore para os personagens. O lado Adventures da
-//   Home e a página da aventura leem daqui.
+//   As campanhas e as aventuras em memória para a UI, sincronizadas com o IndexedDB pelo adventureRepo, como o characterStore para os
+//   personagens. O lado Campaigns da Home e as páginas da campanha e da aventura leem daqui.
 //
 // FUNÇÕES
 //   useAdventureStore: o store. Ações:
-//     load(): carrega a lista (idempotente).
-//     create(opts), save(adventure), remove(id): o CRUD.
-//     getById(id): uma aventura da lista.
+//     load(): carrega as listas (idempotente), dando uma campanha às aventuras que não têm.
+//     create(opts), save(adventure), remove(id): o CRUD da aventura. getById(id): uma aventura da lista.
+//     createCampaign(opts), saveCampaign(campaign), removeCampaign(id), getCampaign(id): o mesmo, da campanha.
+//     move(id, campaignId): passa a aventura para outra campanha.
+//   useCampaignOf(adventureId): a campanha de uma aventura, ou null.
+//
+// DECISÕES E ARMADILHAS
+//   - Cada aventura traz o `party` da campanha dela, posto aqui e na leitura: as cenas e o combate leem o grupo sem saber da campanha.
+//     Mudar o grupo é gravar a campanha; o `party` de uma aventura gravada é ignorado.
 // -----------------------------------------------------------------------------
 
 import { create } from 'zustand';
 import { createAdventure } from '../schema/adventure';
+import { createCampaign } from '../schema/campaign';
 import * as repo from '../data/adventureRepo';
 
 const useAdventureStore = create((set, get) => ({
   adventures: [],
+  campaigns: [],
   loaded: false,
 
-  /** Carrega a lista do IndexedDB. */
+  /** Carrega as listas do IndexedDB. */
   load: async () => {
-    const adventures = await repo.listAdventures();
-    set({ adventures, loaded: true });
+    await repo.settleCampaigns();
+    const [adventures, campaigns] = await Promise.all([repo.listAdventures(), repo.listCampaigns()]);
+    set({ adventures, campaigns, loaded: true });
   },
 
   /** Cria, grava e devolve uma aventura nova. */
-  create: async (opts) => {
-    const saved = await repo.saveAdventure(createAdventure(opts));
-    set({ adventures: [saved, ...get().adventures] });
-    return saved;
-  },
+  create: async (opts) => get().save(createAdventure(opts)),
 
   /** Grava uma aventura já modificada. */
   save: async (adventure) => {
-    const saved = await repo.saveAdventure(adventure);
+    const row = await repo.saveAdventure(adventure);
+    const saved = { ...row, party: get().getCampaign(row.campaignId)?.party ?? [] };
     set({ adventures: [saved, ...get().adventures.filter((a) => a.id !== saved.id)] });
     return saved;
   },
@@ -49,6 +54,40 @@ const useAdventureStore = create((set, get) => ({
 
   /** Uma aventura pelo id. */
   getById: (id) => get().adventures.find((a) => a.id === id) ?? null,
+
+  /** Cria, grava e devolve uma campanha nova. */
+  createCampaign: async (opts) => get().saveCampaign(createCampaign(opts)),
+
+  /** Grava uma campanha já modificada, e o grupo novo dela nas aventuras. */
+  saveCampaign: async (campaign) => {
+    const saved = await repo.saveCampaign(campaign);
+    set({
+      campaigns: [saved, ...get().campaigns.filter((c) => c.id !== saved.id)],
+      adventures: get().adventures.map((a) => (a.campaignId === saved.id ? { ...a, party: saved.party } : a)),
+    });
+    return saved;
+  },
+
+  /** Apaga uma campanha com tudo que é dela. */
+  removeCampaign: async (id) => {
+    await repo.removeCampaign(id);
+    set({ campaigns: get().campaigns.filter((c) => c.id !== id), adventures: get().adventures.filter((a) => a.campaignId !== id) });
+  },
+
+  /** Uma campanha pelo id. */
+  getCampaign: (id) => get().campaigns.find((c) => c.id === id) ?? null,
+
+  /** Passa uma aventura para outra campanha. */
+  move: async (id, campaignId) => {
+    await repo.moveAdventure(id, campaignId);
+    await get().load();
+  },
 }));
 
 export default useAdventureStore;
+
+/** A campanha de uma aventura, ou null. */
+export const useCampaignOf = (adventureId) => useAdventureStore((s) => {
+  const id = s.adventures.find((a) => a.id === adventureId)?.campaignId;
+  return s.campaigns.find((c) => c.id === id) ?? null;
+});

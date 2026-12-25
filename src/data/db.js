@@ -13,13 +13,14 @@
 //     adventures, npcs, scenes, scenePlay: o lado do mestre (schema/adventure.js,
 //       DDL-0358); NPCs e cenas pela aventura (índice adventureId), o estado de jogo
 //       de uma cena pela chave sceneId; desde a versão 3.
+//     campaigns: as campanhas, acima das aventuras (schema/campaign.js, DDL-0454); desde a versão 4.
 //
 // DECISÕES E ARMADILHAS
 //   - O estado de jogo mora FORA do personagem (docs/PLAY-MODE-PLAN.md 3.3): o
 //     personagem segue só com decisões, o builder não regrava o log a cada
 //     edição e o export não precisa filtrar nada.
-//   - As versões 2 e 3 só DECLARAM as tabelas novas; o Dexie mantém as da versão 1, e um
-//     banco antigo sobe sem migração de dados.
+//   - As versões 2, 3 e 4 só DECLARAM tabelas e índices; o Dexie mantém o resto, e um banco antigo sobe sem migração de dados. As
+//     aventuras de antes das campanhas são separadas na leitura (adventureRepo.settleCampaigns), com uma cópia guardada.
 //   - Dexie, e não localforage, pela robustez e compatibilidade mobile de longo
 //     prazo: queries indexadas e leitura seletiva.
 //   - O nome do banco é próprio ('builder5e') para não colidir com bancos antigos
@@ -46,6 +47,12 @@ db.version(3).stores({
   npcs: 'id, adventureId',
   scenes: 'id, adventureId',
   scenePlay: 'sceneId',
+});
+
+db.version(4).stores({
+  adventures: 'id, updatedAt, campaignId',
+  npcs: 'id, adventureId, campaignId',
+  campaigns: 'id, updatedAt',
 });
 
 export default db;

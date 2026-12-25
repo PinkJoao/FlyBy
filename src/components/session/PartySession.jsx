@@ -5,11 +5,11 @@
 //   Antes, o convite para abrir uma sessão; com ela aberta, quantos do grupo estão ligados, o Invite e o End session.
 //
 // FUNÇÕES
-//   PartySession({ adventure }): o card ou a faixa.
+//   PartySession({ campaign }): o card ou a faixa.
 //     start(): abre a sessão e a janela do convite. end(): encerra, perguntando antes.
 //
 // DECISÕES E ARMADILHAS
-//   - Uma sessão por aparelho: aberta em outra aventura, esta diz qual e só deixa encerrar.
+//   - Uma sessão por aparelho: aberta em outra campanha, esta diz qual e só deixa encerrar.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -20,14 +20,14 @@ import { confirm } from '../common/dialog';
 import { showInvite } from './inviteDialog';
 import styles from './Session.module.css';
 
-export default function PartySession({ adventure }) {
+export default function PartySession({ campaign }) {
   const host = useSessionStore((s) => s.host);
-  const other = useAdventureStore((s) => (host && host.adventureId !== adventure.id ? s.adventures.find((a) => a.id === host.adventureId) : null));
+  const other = useAdventureStore((s) => (host && host.campaignId !== campaign.id ? s.campaigns.find((c) => c.id === host.campaignId) : null));
   const [starting, setStarting] = useState(false);
 
   const start = async () => {
     setStarting(true);
-    await startHost(adventure.id);
+    await startHost(campaign.id);
     setStarting(false);
     showInvite();
   };
@@ -52,7 +52,7 @@ export default function PartySession({ adventure }) {
     <section className={styles.session} aria-label="Connected session">
       <span className={styles.status} role="status">
         <span className={`${styles.dot} ${styles.on}`} aria-hidden="true" />
-        {other ? `A session is on in ${other.name || 'another adventure'}` : `Session on. ${on} of ${Math.max(adventure.party.length, on)} connected`}
+        {other ? `A session is on in ${other.name || 'another campaign'}` : `Session on. ${on} of ${Math.max(campaign.party.length, on)} connected`}
       </span>
       <div className={styles.askActions}>
         {!other && <Button size="sm" variant="primary" onClick={showInvite}>Invite</Button>}

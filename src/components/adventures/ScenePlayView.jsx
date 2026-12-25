@@ -328,7 +328,7 @@ export default function ScenePlayView({ scene, play, cast, actions, onOpen, onFo
                 </li>
               ))}
             </ul>
-          ) : <p className={styles.muted}>Nobody in this scene yet. Add players in the Party tab and creatures in the Cast of the scene (Build).</p>
+          ) : <p className={styles.muted}>Nobody in this scene yet. Add players in the Party of the campaign and creatures in the Cast of the scene (Build).</p>
         )}
         {shown === 'History' && <SceneLog play={play} actions={actions} />}
         {shown === 'Setting' && <SettingTab scene={scene} play />}

@@ -17,8 +17,8 @@
 //   playHistory: a janela do histórico do play mode ({ maxEvents, maxAgeDays },
 //   engine/playState); o que passa dela é dobrado no estado-base (DDL-0108).
 //   experimental: os recursos ainda em desenvolvimento ligados (DDL-0111); o play mode saiu dele no lançamento
-//   (DDL-0283), e hoje mostra os personagens de teste e o lado Adventures da Home (DDL-0358). Desligado por padrão.
-//   homeMode: o lado da tela inicial, 'characters' (o padrão) ou 'adventures' (o FlyBy do mestre, DDL-0358).
+//   (DDL-0283), e hoje mostra os personagens de teste e o lado Campaigns da Home (DDL-0358). Desligado por padrão.
+//   homeMode: o lado da tela inicial, 'characters' (o padrão) ou 'adventures' (o FlyBy do mestre, DDL-0358: hoje as campanhas; o valor guardado ficou).
 //   dmMode: o último modo do mestre numa cena ou criatura, 'build' (o padrão) ou 'play' (DDL-0393): a página
 //   da aventura não tem mais alternador e abre cenas e criaturas nesse modo.
 //   diceAnimation: a animação dos dados do play mode (src/dice3d, DDL-0152): 'all'

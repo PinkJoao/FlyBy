@@ -2,7 +2,7 @@
 // AskCards: quem está pedindo para entrar, com Accept e Refuse
 // =============================================================================
 // O QUE FAZ
-//   Um card por pedido: o nome do personagem, o nível e a classe, e se ele já é alguém do grupo da aventura.
+//   Um card por pedido: o nome do personagem, o nível e a classe, e se ele já é alguém do grupo da campanha.
 //
 // FUNÇÕES
 //   AskCards(): os pedidos da sessão aberta neste aparelho; nada sem pedidos. reply(e, act): a resposta a um deles.
@@ -26,7 +26,7 @@ export default function AskCards() {
     act()?.catch((err) => problem(sessionProblem(err)));
   };
   const host = useSessionStore((s) => s.host);
-  const party = useAdventureStore((s) => s.adventures.find((a) => a.id === host?.adventureId)?.party) ?? [];
+  const party = useAdventureStore((s) => s.campaigns.find((c) => c.id === host?.campaignId)?.party) ?? [];
   if (!host?.asks.length) return null;
   return host.asks.map(({ id, hello }) => {
     const known = matchPlayer(party, hello);

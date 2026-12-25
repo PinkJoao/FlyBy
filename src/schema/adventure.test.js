@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels, adventureFile, copyAdventureFile,
+  createAdventure, migrateAdventure, createNpc, migrateNpc, createScene, migrateScene, createPlayer, partyLevels,
   blankNpcBlock, attitudeOf, withAttitude, talkOf, createSecret, secretOf, createHazard, hazardOf,
 } from './adventure';
 import { creatureStats } from '../engine/creature';
@@ -143,7 +143,8 @@ describe('adventure schema', () => {
 
   it('keeps the world, images and chosen monsters', () => {
     const a = migrateAdventure({ world: 'A coast', images: ['u', 3], monsters: [{ name: 'Ogre', source: 'XMM' }, { source: 'X' }] });
-    expect(a.world).toBe('A coast');
+    expect(a.story).toBe('A coast');
+    expect(a.world).toBeUndefined();
     expect(a.images).toEqual(['u']);
     expect(a.monsters).toEqual([{ name: 'Ogre', source: 'XMM' }]);
   });
@@ -151,47 +152,5 @@ describe('adventure schema', () => {
   it('marks a scene as played only with true', () => {
     expect(migrateScene({ played: 'yes' }).played).toBe(false);
     expect(migrateScene({ played: true }).played).toBe(true);
-  });
-
-  it('copies an adventure file with new ids and remapped NPCs', () => {
-    const adv = createAdventure({ name: 'Keep' });
-    const npc = createNpc(adv.id, { name: 'Sildar' });
-    const scene = { ...createScene(adv.id, { name: 'Cave' }), participants: [{ kind: 'npc', ref: npc.id }, { kind: 'npc', ref: 'gone' }, { kind: 'monster', ref: { name: 'Ogre', source: 'XMM' }, count: 2 }] };
-    const copy = copyAdventureFile(adventureFile(adv, [scene], [npc]));
-    expect(copy.adventure.id).not.toBe(adv.id);
-    expect(copy.adventure.name).toBe('Keep');
-    expect(copy.npcs[0].adventureId).toBe(copy.adventure.id);
-    expect(copy.scenes[0].adventureId).toBe(copy.adventure.id);
-    expect(copy.scenes[0].participants).toEqual([{ kind: 'npc', ref: copy.npcs[0].id }, { kind: 'monster', ref: { name: 'Ogre', source: 'XMM' }, count: 2 }]);
-  });
-
-  it('remaps who tells a secret, and drops an NPC that did not come (DDL-0399)', () => {
-    const adv = createAdventure({ name: 'Keep' });
-    const npc = createNpc(adv.id, { name: 'Sildar' });
-    const secrets = [`n:${npc.id}`, 'n:gone', 'm:Ogre|XMM'].map((from) => ({ ...createSecret({ way: 'person' }), from }));
-    const copy = copyAdventureFile(adventureFile(adv, [{ ...createScene(adv.id), secrets }], [npc]));
-    expect(copy.scenes[0].secrets.map((x) => x.from)).toEqual([`n:${copy.npcs[0].id}`, null, 'm:Ogre|XMM']);
-  });
-
-  it('carries the history of the scenes with the new scene and NPC ids (DDL-0380)', () => {
-    const adv = createAdventure({ name: 'Keep' });
-    const npc = createNpc(adv.id, { name: 'Sildar' });
-    const scene = { ...createScene(adv.id, { name: 'Cave' }), participants: [{ kind: 'npc', ref: npc.id }] };
-    const key = `n:${npc.id}#1`;
-    const play = { sceneId: scene.id, version: 1, baseline: { members: {}, initiative: {}, combat: { on: false } }, cursor: 1,
-      events: [{ id: 'e1', kind: 'damage', label: 'Sildar takes damage', ops: [{ op: 'hp', member: key, damage: 3 }], payload: { targets: [key] } }] };
-    const orphan = { ...play, sceneId: 'gone' };
-    const copy = copyAdventureFile(adventureFile(adv, [scene], [npc], [play, orphan]));
-    expect(copy.plays).toHaveLength(1);
-    const moved = `n:${copy.npcs[0].id}#1`;
-    expect(copy.plays[0].sceneId).toBe(copy.scenes[0].id);
-    expect(copy.plays[0].events[0].ops[0].member).toBe(moved);
-    expect(copy.plays[0].events[0].payload.targets).toEqual([moved]);
-    expect(adventureFile(adv, [scene], [npc]).plays).toBeUndefined();
-    expect(copyAdventureFile(adventureFile(adv, [scene], [npc])).plays).toEqual([]);
-  });
-
-  it('refuses a file that is not an adventure', () => {
-    expect(() => copyAdventureFile({ type: 'character' })).toThrow();
   });
 });

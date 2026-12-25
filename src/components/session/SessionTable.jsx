@@ -6,7 +6,7 @@
 //   mandam: a iniciativa que rolaram, o fim da vez deles e o resultado de uma salvaguarda. Não desenha nada.
 //
 // FUNÇÕES
-//   SessionTable({ adventureId, scene }): `scene` é { id, at }: a cena em jogo e quando foi aberta (relida a cada abertura).
+//   SessionTable({ campaignId, scene }): `scene` é { id, at }: a cena em jogo e quando foi aberta (relida a cada abertura).
 //
 // DECISÕES E ARMADILHAS
 //   - Os retratos vão reduzidos (session/face), à parte da mesa: ela muda a cada golpe, e eles não. Um escondido vai como nada.
@@ -34,19 +34,22 @@ import { sceneDocs } from '../../store/liveDocs';
 import useSessionStore, { hearAct, hearCheck, hearUnact, keepAct, setCall, showFaces, showTable, takeBackAsks, takeInbox, useSeats } from '../../store/sessionStore';
 import { notify } from '../common/notify';
 
-export default function SessionTable({ adventureId, scene: open }) {
-  const adventure = useAdventureStore((s) => s.adventures.find((a) => a.id === adventureId) ?? null);
+export default function SessionTable({ campaignId, scene: open }) {
   const inbox = useSessionStore((s) => s.host?.inbox);
   const seats = useSeats();
   const [read, setRead] = useState(null);
+  const adventure = useAdventureStore((s) => s.adventures.find((a) => a.id === read?.scene?.adventureId && a.campaignId === campaignId) ?? null);
 
   useEffect(() => {
     let live = true;
-    Promise.all([getScene(open.id), listNpcs(adventureId)]).then(([scene, npcs]) => live && setRead({ scene, npcs }));
+    getScene(open.id).then(async (scene) => {
+      const npcs = scene ? await listNpcs(scene.adventureId) : [];
+      if (live) setRead({ scene, npcs });
+    });
     return () => {
       live = false;
     };
-  }, [adventureId, open.id, open.at]);
+  }, [open.id, open.at]);
 
   const play = useScenePlay(open.id);
   const cast = useSceneCast(read?.scene ?? null, adventure, read?.npcs);

@@ -16,7 +16,7 @@
 //     setHello(hello): o nome, o nível ou as classes mudaram. setFace(src): o retrato pequeno do personagem (session/face), mandado a cada volta. `onFace(key, src)`: o de alguém da mesa.
 //     leave(): avisa o mestre e sai. stop(): sai sem avisar, para outra aba assumir.
 //     gateway(): um endereço da rede, para o pedido da permissão (session/nearby).
-//     view(): { status, unheard, fresh, name, queued }: `queued` é o que o mestre ainda não recebeu; `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
+//     view(): { status, unheard, fresh, name, queued, gap }: `gap`, os ms de silêncio antes da última volta (Infinity depois de recarregar); `queued` é o que o mestre ainda não recebeu; `status` é 'starting', 'waiting' (o mestre decide), 'refused', 'linking', 'failed'
 //       (aceito, mas não se acharam), 'offline' (o serviço não respondeu), 'on', 'lost' (caiu, e tenta voltar), 'closed' (o mestre ainda não abriu: `name` é a campanha),
 //       'expired' (a chave mudou), 'removed' (o mestre o tirou da campanha) ou 'ended';
 //       `fresh` é só um código novo do mestre resolver, ou o serviço de entrada não responder (DDL-0467).
@@ -65,6 +65,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
   let link = null;
   let trying = null;
   let status = 'starting';
+  let gap = Infinity;
   let joined = !!pass && !knock;
   let name = '';
   let looking = false;
@@ -149,10 +150,12 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
     const { state } = l.view();
     if (state === 'connected') {
       const back = l !== link || status !== 'on';
+      const { seen = 0 } = link?.view() ?? {};
       if (l !== link) {
+        gap = seen ? Date.now() - seen : Infinity;
         link?.close();
         link = l;
-      }
+      } else if (back) gap = l.view().gap;
       if (back) {
         drop();
         beats = 0;
@@ -292,6 +295,6 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
       drop();
       setTimeout(() => l?.close(), BYE_MS);
     },
-    view: () => ({ status, name, unheard: !!trying?.link.view().unheard, fresh: (unreachable && ['lost', 'offline'].includes(status)) || (status === 'lost' && !(secret && base) && (!link || link.view().state === 'invite')), queued: tray.pending() }),
+    view: () => ({ status, name, gap, unheard: !!trying?.link.view().unheard, fresh: (unreachable && ['lost', 'offline'].includes(status)) || (status === 'lost' && !(secret && base) && (!link || link.view().state === 'invite')), queued: tray.pending() }),
   };
 }

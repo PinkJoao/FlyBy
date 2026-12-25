@@ -52,7 +52,7 @@ export function fakeNet() {
     },
   };
   const createLink = ({ role, onChange, onMessage }) => {
-    const me = { role, state: 'idle', peer: null, onMessage, set(s) { if (me.state !== s && me.state !== 'closed') { me.state = s; onChange(); } } };
+    const me = { role, state: 'idle', peer: null, onMessage, seen: 0, gap: 0, set(s) { if (me.state !== s && me.state !== 'closed') { if (s === 'lost') me.seen = Date.now(); if (s === 'connected') { me.gap = me.seen ? Date.now() - me.seen : 0; me.seen = Date.now(); } me.state = s; onChange(); } } };
     return {
       invite: async () => { n += 1; me.code = `offer${n}`; wires.push(me); me.set('waiting'); return me.code; },
       join: async (code) => {
@@ -78,7 +78,7 @@ export function fakeNet() {
         if (!me.mute && !['closed', 'lost'].includes(me.peer.state)) me.peer.onMessage(raw);
         return true;
       },
-      view: () => ({ state: me.state, unheard: false }),
+      view: () => ({ state: me.state, unheard: false, seen: me.seen, gap: me.gap }),
       gateway: () => undefined,
       close: () => { me.set('closed'); },
     };

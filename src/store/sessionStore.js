@@ -13,7 +13,7 @@
 //       aplicou ({ from, act, fight, round }, engine/sessionAct), que com o fim do combate fica atrasado; `saves`, as salvaguardas pedidas que ninguém rolou
 //       ({ to, ask, fight }); `checks`, o teste pedido a cada personagem pela janela aberta ({ ask, total }), só na memória.
 //     guest: { characterId, adventure, status, unheard, fresh, table, seen, answered, ending, todo, asks, aim, said, hits, strucks, picture, feed, faces, queued, back } ou null: `table` é a mesa
-//       (engine/sessionTable), a última que se soube; `back`, quando a ligação voltou: o que chega logo depois esperava por ela (`away` no pedido); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
+//       (engine/sessionTable), a última que se soube; `back`, quando a ligação voltou: o que chega logo depois esperava por ela (`away` no pedido, se o silêncio, `gap`, passou de AWAY_MS: numa piscada ninguém esteve fora); `seen`, o combate e a rodada que a ficha já acompanhou; `answered` e `ending`, a iniciativa e o fim da
 //       vez já mandados, até a mesa responder; `said`, o último resultado que o mestre mandou; `hits`, os ataques já
 //       julgados que esperam o dano ou o aviso (engine/sessionAct, readHit); `strucks`, os
 //       ataques que os monstros fizeram nele (engine/strikes, readStruck); `picture`, a
@@ -120,6 +120,7 @@ let hostKept = null;
 let guestKept = null;
 let heard = false;
 const BACK_MS = 2500;
+const AWAY_MS = 10_000;
 const SETTLE_MS = 1500;
 const ROLLED = ['save', 'check'];
 
@@ -655,8 +656,8 @@ function hearAsk(msg) {
   const { fight = null } = msg;
   if (msg.t === 'struck') setStrucks((strucks) => [...strucks.filter((s) => s.id !== msg.struck.id), { ...msg.struck, fight }]);
   if (msg.t === 'ask') dropStrucks((s) => s.name === msg.ask.from);
-  const { back } = useSessionStore.getState().guest;
-  const waited = back && Date.now() - back < BACK_MS ? { away: back } : {};
+  const { back, gap } = useSessionStore.getState().guest;
+  const waited = back && gap >= AWAY_MS && Date.now() - back < BACK_MS ? { away: back } : {};
   if (msg.t === 'ask') setAsks((asks) => [...asks.filter((a) => a.id !== msg.ask.id), { id: msg.ask.id, ask: msg.ask, fight, ...waited }]);
   if (msg.t === 'rolled') setAsks((asks) => asks.map((a) => (a.id === msg.id && !a.done ? { ...a, total: msg.total, ...waited } : a)));
   if (msg.t === 'roll') setGuest({ feed: addRoll(useSessionStore.getState().guest?.feed ?? [], msg.roll) });

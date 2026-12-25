@@ -140,6 +140,27 @@ describe('a sessão', () => {
     expect(w.wires).toHaveLength(2);
   });
 
+  it('quanto durou o silêncio: uma piscada, uma ausência e uma página recarregada', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    w.cut();
+    await settle(1500);
+    w.heal();
+    await settle();
+    expect(p.guest.view().gap).toBe(1500);
+    w.cut();
+    await settle(60_000);
+    expect(p.status()).toBe('on');
+    expect(p.guest.view().gap).toBeGreaterThan(5000);
+    p.guest.stop();
+    const back = player(w, { ...p.welcome, tray: p.tray });
+    back.guest.ask();
+    await settle();
+    expect(back.status()).toBe('on');
+    expect(back.guest.view().gap).toBe(Infinity);
+    t.host.close?.();
+  });
+
   it('a que não volta é refeita sem o mestre tocar em nada', async () => {
     const w = world();
     const { t, p } = await seated(w);

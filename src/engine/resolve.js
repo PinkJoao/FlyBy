@@ -473,14 +473,14 @@ function inheritFromFeat(origins) {
 }
 
 /** Uma origem racial ou de talento, ou null sem concessão no nível. */
-function grantedOrigin({ key, kind, label, entity, additionalSpells, level, db, profBonus, modifiers, chosenAbility, bag }) {
+function grantedOrigin({ key, kind, label, entity, additionalSpells, level, db, profBonus, modifiers, chosenAbility, bag, maxSlotLevel = 0 }) {
   const { spells, ability: fixedAbility, abilityChoices, pendingChoices } = resolveGranted(
     additionalSpells,
     level,
     db,
     { profBonus, modifiers },
     entity,
-    { bag },
+    { bag, maxSlotLevel },
   );
   if (spells.length === 0) return null;
   const ability = (fixedAbility === 'inherit' ? increasedAbility(bag) : fixedAbility) ?? chosenAbility ?? null;
@@ -701,6 +701,10 @@ export function deriveSpellcasting(character, db, { profBonus, modifiers, level 
   const bagsOf = new Map();
   for (const [id, bag] of featBags) bagsOf.set(id, [...(bagsOf.get(id) ?? []), bag]);
   const featIds = collectFeatIds(character);
+  const casterLevel = leveledCasterLevel(leveledCasters);
+  const slots = spellSlots(casterLevel);
+  const pact = pactSlots(warlockLevel);
+  const maxSlotLevel = Math.max(0, ...Object.keys(slots).map(Number), pact?.level ?? 0);
   const seen = new Map();
   for (const id of featIds) {
     const featObj = resolveFeat(db, id);
@@ -722,14 +726,11 @@ export function deriveSpellcasting(character, db, { profBonus, modifiers, level 
       modifiers,
       chosenAbility: spellAbilityPick(bag),
       bag,
+      maxSlotLevel,
     });
     if (origin) origins.push(origin);
   }
   inheritFromFeat(origins);
-
-  const casterLevel = leveledCasterLevel(leveledCasters);
-  const slots = spellSlots(casterLevel);
-  const pact = pactSlots(warlockLevel);
 
   for (const o of origins) {
     if (o.kind !== 'class') continue;

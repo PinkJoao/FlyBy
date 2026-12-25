@@ -89,12 +89,11 @@ export default function CharacterCard({ character: c, view, seen, cards, live, i
           <span className={styles.stage} aria-hidden="true" />
           {about}
           <div className={styles.pair}>
-            {join || (
-              <Button variant="primary" size="lg" onPage onClick={onPlay} aria-label={creating ? `Continue creating ${name}` : `Play ${name}`}>
-                <Icon name="play" />
-                {creating ? 'Continue' : 'Play'}
-              </Button>
-            )}
+            {join}
+            <Button variant={join ? undefined : 'primary'} size="lg" onPage onClick={onPlay} aria-label={creating ? `Continue creating ${name}` : `Play ${name}`}>
+              <Icon name="play" />
+              {creating ? 'Continue' : 'Play'}
+            </Button>
             <Button size="lg" onPage onClick={onBuild} aria-label={`Build ${name}`}>
               <Icon name="build" />
               Build

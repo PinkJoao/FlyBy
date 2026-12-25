@@ -12,7 +12,8 @@
 //   Position({ root, count }): "2 of 8" e as setas; marca o cartão do meio com `data-active`.
 //
 // DECISÕES E ARMADILHAS
-//   - Com um item só não há o que buscar nem ordenar, e a linha some; o jeito de ver volta com o segundo.
+//   - Com um item só não há o que buscar nem ordenar, e a linha some; o "View" só fica se a vista não é a List, para
+//     ninguém ficar preso no Carousel.
 //   - O `data-active` é posto no elemento pela rolagem, e não pelo React: a cada quadro de um arrastar, a lista inteira seria refeita.
 //   - O cartão do meio é medido pelo offsetLeft: na troca de vista os cartões ainda estão voando (useListMotion), e o retângulo na tela mentia. O ResizeObserver
 //     pega o recuo da lista, que só vale um quadro depois (cqw).
@@ -83,9 +84,9 @@ export default function RosterShell({ side, view, sorts, query, onQuery, total, 
   const reel = view === 'carousel';
   return (
     <div className={`${styles.scroll} fade-scroll`} data-keep-scroll="roster">
-      {total > 1 && (
+      {(total > 1 || view !== 'list') && (
         <div className={styles.tools}>
-          <SearchField placeholder="Search…" ariaLabel={`Search ${side}`} value={query} onChange={onQuery} count={query ? count : null} className={styles.search} />
+          {total > 1 && <SearchField placeholder="Search…" ariaLabel={`Search ${side}`} value={query} onChange={onQuery} count={query ? count : null} className={styles.search} />}
           <ViewButton side={side} sorts={sorts} />
         </div>
       )}

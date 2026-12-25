@@ -11,6 +11,7 @@
  * DECISÕES E ARMADILHAS
  *   - Como o fundo do tema (decor.css), é um desenho com as cores dele: a única outra exceção à cor só por token.
  *   - No pergaminho tudo é traço: o fundo do papel aparece por dentro.
+ *   - As faíscas têm a mesma duração e só o atraso muda: com durações diferentes, em algum segundo todas se alinhavam numa fileira.
  * -------------------------------------------------------------------------- */
 
 .camp {
@@ -136,7 +137,7 @@
   border-radius: 50%;
   background: #ffb347;
   opacity: 0;
-  animation: spark calc(2.6s + var(--i) * 0.37s) ease-out calc(var(--i) * -0.9s) infinite;
+  animation: spark 3.4s ease-out calc(var(--i) * -1.3s) infinite;
 }
 
 .flare .spark {

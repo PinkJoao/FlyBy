@@ -242,6 +242,7 @@
 }
 
 .toast {
+  composes: ride from '../components/common/DockRide.module.css';
   position: fixed;
   left: 50%;
   bottom: calc(18px + env(safe-area-inset-bottom) + var(--dock-h, 0px) + var(--foot-h, 0px));

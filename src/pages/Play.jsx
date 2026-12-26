@@ -259,6 +259,7 @@
 
 import { CompactStat } from '../components/builder/CompactBar';
 import TabBar from '../components/common/TabBar';
+import { rideRef } from '../components/common/dockRiders';
 import { WIDE_QUERY } from '../breakpoints';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -2066,7 +2067,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         />
       )}
       {toast && !dialogOpen && !noticed && (
-        <button key={toast.id} type="button" className={`${styles.toast} motion-pop`} onClick={() => { setToast(null); if (!wide) setHistoryOpen(true); }}>
+        <button key={toast.id} ref={rideRef} data-note="" type="button" className={`${styles.toast} motion-pop`} onClick={() => { setToast(null); if (!wide) setHistoryOpen(true); }}>
           <span className={styles.toastLabel}>{toast.label}</span>
           <span className={styles.toastTotal}>{toastNumber(toast)}</span>
           {(toast.rolls?.isCritical || toast.payload?.critical) && (

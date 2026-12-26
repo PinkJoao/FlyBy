@@ -11,13 +11,16 @@
 //   watchDock(nav, root): liga a barra de abas (com `dock`) que passa por elas; devolve a limpeza.
 //   placeFor(box, bar, floor): quanto subir (negativo: descer) para sair de cima da barra, ou 0 se ela não encosta. `floor` é o fundo da tela.
 //   homeOf(el): o lugar dela, sem o desvio. put(el, state, lift): põe o desvio. place(resting): some ou volta com a rolagem.
-//   settle(): refaz a conta com a página parada.
+//   beside(a, b): se um está na mesma coluna do outro. ladder(seats, el, nav): o que o aviso respeita. settle(): refaz a conta com a página parada.
 //
 // DECISÕES E ARMADILHAS
 //   - Nada desliza à vista: o lugar só muda com o elemento apagado (DockRide.module.css). Antes eles subiam junto com a barra, e pareciam
 //     grudar nela por um momento (o relato do dono, com fotos).
 //   - O lugar de cada um vem do offsetTop, que ignora transform e translate: a conta não se engana com a entrada animada nem com o desvio.
 //   - Quem desviou some no primeiro passo da rolagem seguinte, e só volta depois que o apagar terminou (FADE).
+//   - Quem nasce com a página parada já nasce fora da barra; no meio da rolagem, espera ela parar.
+//   - `data-note` marca o que vai embora sozinho (o aviso da última ação, no Play): ele é o último a achar lugar, e por isso nem ao entrar
+//     nem ao sair ele empurra um botão.
 //   - ATENÇÃO: o que mede são os retângulos de duas ou três caixas por quadro de rolagem, e só nas páginas com barra presa.
 // -----------------------------------------------------------------------------
 
@@ -42,6 +45,15 @@ export function placeFor(box, nav, floor) {
 /** O lugar de um elemento, sem o desvio. */
 const homeOf = (el) => ({ top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight });
 
+/** Se dois elementos dividem alguma coluna da tela. */
+const beside = (a, b) => {
+  const [x, y] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+  return x.right > y.left - GAP && x.left < y.right + GAP;
+};
+
+/** O que o aviso precisa respeitar, de baixo para cima: os botões da coluna dele e a barra. */
+const ladder = (seats, el, nav) => [...seats.filter((s) => beside(s.el, el)), nav].sort((a, b) => b.bottom - a.bottom);
+
 /** Muda o estado de um elemento e o desvio dele. */
 function put(el, state, lift = 0) {
   if (el.dataset.ride !== state) {
@@ -56,7 +68,8 @@ function place(resting) {
   if (!bar) return;
   const nav = bar.getBoundingClientRect();
   const taken = [];
-  for (const el of [...riders].sort((a, b) => homeOf(b).bottom - homeOf(a).bottom)) {
+  const seats = [];
+  for (const el of [...riders].sort((a, b) => ('note' in a.dataset) - ('note' in b.dataset) || homeOf(b).bottom - homeOf(a).bottom)) {
     const box = homeOf(el);
     let lift = placeFor(box, nav, window.innerHeight);
     if (!resting) {
@@ -64,10 +77,11 @@ function place(resting) {
       put(el, lift || waiting || el.dataset.ride === 'aside' ? 'away' : 'home');
       continue;
     }
-    for (const other of taken) {
+    for (const other of 'note' in el.dataset ? ladder(seats, el, nav) : taken) {
       if (box.bottom - lift > other.top - GAP && box.top - lift < other.bottom + GAP) lift = box.bottom - other.top + GAP;
     }
     if (lift) taken.push({ top: Math.min(nav.top, box.top - lift), bottom: Math.max(nav.bottom, box.bottom - lift) });
+    seats.push({ el, top: box.top - lift, bottom: box.bottom - lift });
     put(el, lift ? 'aside' : 'home', lift);
   }
 }
@@ -75,7 +89,10 @@ function place(resting) {
 /** Refaz a conta com a página parada. */
 export function settle() {
   clearTimeout(timer);
-  timer = setTimeout(() => place(true), REST);
+  timer = setTimeout(() => {
+    timer = 0;
+    place(true);
+  }, REST);
 }
 
 /** O `ref` do que flutua no pé. */
@@ -83,7 +100,8 @@ export function rideRef(el) {
   if (!el) return undefined;
   riders.add(el);
   el.dataset.ride = 'home';
-  settle();
+  if (timer) settle();
+  else place(true);
   return () => riders.delete(el);
 }
 

@@ -13,6 +13,7 @@
 //   cycleOption(current): off, include, exclude, off.
 //   splitState(optionState): as listas de include e exclude.
 //   passesFilter(itemValues, active): um item passa por um filtro?
+//   matches(item, q, textOf): o item casa com a busca, no nome ou no texto da regra?
 //   applyFilters(items, opts): busca e filtros.
 //   facetCounts(items, opts): quantos restariam se cada opção fosse marcada.
 //   deriveOptions(items, filterId): as opções vindas dos dados.
@@ -31,6 +32,11 @@ export function cycleOption(current) {
   if (current === 'include') return 'exclude';
   if (current === 'exclude') return undefined;
   return 'include';
+}
+
+/** O item casa com a busca, no que se busca ou no texto da regra? */
+function matches(item, q, textOf) {
+  return !q || item.searchText.includes(q) || !!textOf?.(item.raw)?.includes(q);
 }
 
 /** As opções ativas de um filtro em include e exclude. */
@@ -65,9 +71,10 @@ export function passesFilter(itemValues, active) {
  * @param {Array<{id:string, searchText:string, filterValues:Record<string,string[]>}>} items
  * @param {Object} opts
  * @param {string} [opts.query]
+ * @param {(raw: object) => string} [opts.textOf] o texto da regra, para a busca chegar nele
  * @param {Record<string, Record<string,'include'|'exclude'>>} [opts.filterState]
  */
-export function applyFilters(items, { query = '', filterState = {} } = {}) {
+export function applyFilters(items, { query = '', filterState = {}, textOf } = {}) {
   const q = query.trim().toLowerCase();
 
   const active = {};
@@ -81,7 +88,7 @@ export function applyFilters(items, { query = '', filterState = {} } = {}) {
   }
 
   return items.filter((item) => {
-    if (q && !item.searchText.includes(q)) return false;
+    if (!matches(item, q, textOf)) return false;
     if (!anyActive) return true;
     for (const [filterId, split] of Object.entries(active)) {
       if (!passesFilter(item.filterValues[filterId], split)) return false;
@@ -95,11 +102,12 @@ export function applyFilters(items, { query = '', filterState = {} } = {}) {
  * @param {Array} items
  * @param {Object} opts
  * @param {string} [opts.query]
+ * @param {(raw: object) => string} [opts.textOf] o texto da regra, para a busca chegar nele
  * @param {Record<string, Record<string,'include'|'exclude'>>} [opts.filterState]
  * @param {string[]} [opts.filterIds]
  * @returns {Record<string, Record<string, number>>}
  */
-export function facetCounts(items, { query = '', filterState = {}, filterIds = [] } = {}) {
+export function facetCounts(items, { query = '', filterState = {}, filterIds = [], textOf } = {}) {
   const q = query.trim().toLowerCase();
 
   const active = [];
@@ -112,7 +120,7 @@ export function facetCounts(items, { query = '', filterState = {}, filterIds = [
   for (const id of filterIds) counts[id] = {};
 
   for (const item of items) {
-    if (q && !item.searchText.includes(q)) continue;
+    if (!matches(item, q, textOf)) continue;
 
     let failedId = null;
     let failed = 0;

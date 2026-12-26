@@ -7,9 +7,11 @@
 //
 // FUNÇÕES
 //   derivedOf(character, db): deriveFromDb com memória; sem ficha ou sem compêndio, null.
+//   changeLines(character, next, db): o que muda na ficha se o personagem virar `next` (nulo, nada), para o encaixe `change` do SelectorPanel.
 // -----------------------------------------------------------------------------
 
 import { deriveFromDb } from '../../engine/resolve';
+import { choiceChanges } from '../../engine/whatIf';
 
 const cache = new WeakMap();
 
@@ -21,4 +23,9 @@ export function derivedOf(character, db) {
   const value = deriveFromDb(character, db);
   cache.set(character, { db, value });
   return value;
+}
+
+/** As linhas do que um personagem mudado traz à ficha. */
+export function changeLines(character, next, db) {
+  return next ? choiceChanges(derivedOf(character, db), derivedOf(next, db)) : [];
 }

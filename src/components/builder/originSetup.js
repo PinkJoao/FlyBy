@@ -10,6 +10,7 @@
 //   boostMode(boosts): o modo pelo array salvo.
 //   classIdOf(character): a classe original, para a recomendação dos bônus.
 //   isBoostFixed(origin, db): o +1/+1/+1 de um background pronto (nada a escolher)?
+//   originWith(character, db, raw): a origem com este background, sem perguntar.
 //   originFeatSetup(character, db): a entity do talento, o filtro inicial, se está
 //     travado e os ids das sub-escolhas que o background já decide.
 //   originFeatChoices(character, db): as sub-escolhas do talento que o jogador faz.
@@ -62,6 +63,7 @@ export function originFeatSetup(character, db) {
   const ctx = prereqContext(character, { db });
   if (!bg) {
     return {
+      ctx,
       entity: makeFeatEntity(ORIGIN_FEAT_CATEGORIES, 'Origin Feat', ctx, null, { categoryFilter: true }),
       filters: { category: { O: 'include' } },
       locked: false,
@@ -71,14 +73,14 @@ export function originFeatSetup(character, db) {
   const feat = backgroundFeat(db, bg);
   if (feat.fixed) {
     const preset = presetFeatChoices(db, feat.fixed, feat.fixed.preset);
-    return { entity: makeFeatEntity(ORIGIN_FEAT_CATEGORIES, 'Origin Feat', ctx), filters: {}, locked: true, presetIds: preset.locked };
+    return { ctx, entity: makeFeatEntity(ORIGIN_FEAT_CATEGORIES, 'Origin Feat', ctx), filters: {}, locked: true, presetIds: preset.locked };
   }
   const names = new Set([
     ...feat.options.map((o) => o.id),
     ...(db?.feats?.feat ?? []).filter((f) => feat.categories.includes(f.category)).map((f) => f.name),
   ]);
   const cats = [...new Set([...feat.options.map(() => 'O'), ...feat.categories])];
-  return { entity: makeFeatEntity(cats, 'Origin Feat', ctx, names), filters: {}, locked: false, presetIds: [] };
+  return { ctx, entity: makeFeatEntity(cats, 'Origin Feat', ctx, names), filters: {}, locked: false, presetIds: [] };
 }
 
 /** As sub-escolhas do talento que o jogador faz (sem as que o background decide). */
@@ -101,11 +103,17 @@ export function pickedLine(choices, bag) {
   })).join(', ');
 }
 
+/** A origem com este background, sem perguntar nada. */
+export function originWith(character, db, raw) {
+  const origin = character.origin ?? {};
+  return raw.custom ? toCustomOrigin(origin) : applyBackground(origin, raw, db, { classId: classIdOf(character) });
+}
+
 /** A origem com o background escolhido, ou null se o jogador cancelou o aviso. */
 export async function chooseBackground(character, db, raw) {
   const origin = character.origin ?? {};
-  if (raw.custom) return toCustomOrigin(origin);
-  const next = applyBackground(origin, raw, db, { classId: classIdOf(character) });
+  const next = originWith(character, db, raw);
+  if (raw.custom) return next;
   const losses = backgroundSwitchLosses(origin, next);
   if (losses.length) {
     const ok = await confirm({

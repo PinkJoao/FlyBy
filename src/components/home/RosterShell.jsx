@@ -28,8 +28,11 @@ import Button from '../common/Button';
 import Icon from '../common/Icon';
 import SearchField from '../common/SearchField';
 import CampScene from './CampScene';
-import ViewButton from './ViewButton';
+import useSettingsStore from '../../store/settingsStore';
+import ViewButton from '../common/ViewButton';
 import styles from './Roster.module.css';
+
+const SHAPES = [{ id: 'list', label: 'List', shape: 'list' }, { id: 'grid', label: 'Grid', shape: 'grid' }, { id: 'carousel', label: 'Carousel', shape: 'carousel' }];
 
 /** "2 of 8" e as setas do Carousel. */
 function Position({ root, count }) {
@@ -82,12 +85,16 @@ export default function RosterShell({ side, view, sorts, query, onQuery, total, 
   useListMotion(listRef, `${view}|${query}`);
   useCardTilt(listRef, view !== 'list');
   const reel = view === 'carousel';
+  const setSelectorView = useSettingsStore((s) => s.setSelectorView);
+  const setRosterSort = useSettingsStore((s) => s.setRosterSort);
+  const saved = useSettingsStore((s) => s.rosterSort?.[side]);
+  const sort = saved ?? { value: sorts[0].value, dir: sorts[0].defaultDir ?? 'asc' };
   return (
     <div className={`${styles.scroll} fade-scroll`} data-keep-scroll="roster">
       {(total > 1 || view !== 'list') && (
         <div className={styles.tools}>
           {total > 1 && <SearchField placeholder="Search…" ariaLabel={`Search ${side}`} value={query} onChange={onQuery} count={query ? count : null} className={styles.search} />}
-          <ViewButton side={side} sorts={sorts} />
+          <ViewButton shapes={SHAPES} view={view} onView={(v) => setSelectorView('roster', v)} sorts={sorts} sort={sort} onSort={(next) => setRosterSort(side, next)} />
         </div>
       )}
       <ul ref={listRef} className={`${styles.list} ${styles[view === 'list' ? 'rows' : view] ?? styles.rows}`} data-wheel-x={reel ? '' : undefined}>

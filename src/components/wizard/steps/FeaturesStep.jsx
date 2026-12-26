@@ -85,7 +85,6 @@ export default function FeaturesStep({ character, db, onChange, classUid, onlyLe
           db={db}
           owned={owned}
           character={character}
-          guided
         />
       )}
     </div>

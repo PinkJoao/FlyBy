@@ -24,6 +24,7 @@
 //   weaponDamage(raw): "1d8 Slashing (1d10 two-handed)".
 //   formatCopper(v), formatPrice(raw, db): o preço (derivado com "~").
 //   weightText(raw), typeLabel(raw): peso e tipo em texto simples.
+//   itemLine(raw, db): a frase da linha: a arma e a armadura em números, o começo do texto no resto; typeText(raw, db): o texto do tipo, quando não há outro.
 //   artIndex(db): as artes do fluff por "nome|fonte" e por nome, memoizado.
 //   itemThumb(raw, db): a miniatura do item ({ src, icon, tint }): a arte própria,
 //     a do item base, senão o ícone do grupo.
@@ -58,15 +59,15 @@
 //     "Adamantine Battleaxe"): só 14% dos itens da loja têm arte própria. A arte do
 //     MODELO da variante saiu (DDL-0287, pedido do dono): o mesmo desenho de espada em
 //     todo "Adamantine ..." escondia que um era machado e outro flecha. Sem arte, o ícone
-//     do grupo tingido pela raridade. O card a pede em `cardShape.thumb` (o SelectorPanel só a desenha no
-//     celular).
+//     do grupo tingido pela raridade. A linha do painel a mostra (`thumb`, DDL-0495).
 //   - O card mostra tipo e preço, sem peso nem fonte (ocupam espaço e importam
 //     pouco); a raridade é um badge pequeno e colorido. O detalhe traz as
 //     descrições resolvidas das propriedades e maestrias.
 // -----------------------------------------------------------------------------
 
 import { latestOnly } from '../reprints';
-import { itemTypeInfo, attunementInfo } from '../../engine/items';
+import { GROUP_ORDER, attunementInfo, groupLabelOf, itemTypeInfo } from '../../engine/items';
+import { blurbOf } from '../blurb';
 import { itemValue, isValueDerived } from '../../engine/magicItemPrice';
 import { specificVariants } from '../../engine/magicVariants';
 import { imgUrl } from '../../components/common/media';
@@ -158,6 +159,21 @@ export function itemCardExtra(raw, db) {
   if (weight) out.push(weight);
   if (attunementInfo(raw).required) out.push('Requires attunement');
   return out;
+}
+
+/** A frase da linha: o que a arma e a armadura fazem em números, e o começo do texto no resto. */
+export function itemLine(raw, db) {
+  const text = blurbOf(raw.entries, 170);
+  const { group } = itemTypeInfo(raw);
+  if (text && raw.rarity && raw.rarity !== 'none') return text;
+  if (group !== 'weapon' && group !== 'armor') return text || typeText(raw, db);
+  const own = new Set([weightText(raw), 'Requires attunement']);
+  return itemCardExtra(raw, db).filter((x) => !own.has(x)).join('. ');
+}
+
+/** O que o tipo do item diz dele, quando ele não tem texto próprio. */
+function typeText(raw, db) {
+  return blurbOf(itemRuleEntries(raw, db), 170);
 }
 
 /** A miniatura do item: a arte própria, a do item base, senão o ícone do grupo. */
@@ -325,7 +341,7 @@ function weaponDamage(raw) {
 }
 
 /** Um valor em cobre na maior denominação sensata. */
-function formatCopper(v) {
+export function formatCopper(v) {
   if (v >= 100) return `${(v / 100).toLocaleString()}gp`;
   if (v >= 10) return `${v / 10}sp`;
   return `${v}cp`;
@@ -387,6 +403,12 @@ const itemEntity = {
       },
     };
   },
+
+  shelf: { of: (r) => itemTypeInfo(r).groupLabel, order: GROUP_ORDER.map(groupLabelOf) },
+
+  quick: [['type', 'Weapons'], ['type', 'Armor'], ['type', 'Adventuring Gear'], ['type', 'Potions'], ['type', 'Scrolls'], ['type', 'Wondrous Items']],
+
+  line: itemLine,
 
   naturalSort: {
     value: 'rarity',
@@ -455,14 +477,12 @@ const itemEntity = {
     return list.find((f) => f.name === r.name && f.source === r.source) ?? null;
   },
 
-  cardShape: { meta: 2, tags: 1, thumb: true },
-
   thumb: itemThumb,
 
   cardExtra: itemCardExtra,
   card: (r, db) => {
     const rarity = RARITY_TIERS.has(r.rarity) ? r.rarity : null;
-    const bits = [typeLabel(r), formatPrice(r, db)].filter(Boolean);
+    const bits = [typeLabel(r), formatPrice(r, db), weightText(r)].filter(Boolean);
     return {
       title: r.name,
       meta: bits.join(' · '),

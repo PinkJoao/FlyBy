@@ -39,14 +39,15 @@ import backgroundEntity, { backgroundIdOf } from '../../selector/entities/backgr
 import skillEntity from '../../selector/entities/skill';
 import toolEntity from '../../selector/entities/tool';
 import { choicesComplete } from '../wizard/createGuideContext';
-import { boostMode, chooseBackground, classIdOf, clearBackground, isBoostFixed, originFeatChoices, originFeatSetup, pickedLine } from './originSetup';
+import { boostMode, chooseBackground, classIdOf, clearBackground, isBoostFixed, originFeatChoices, originFeatSetup, originWith, pickedLine } from './originSetup';
 import SegmentedControl from '../common/SegmentedControl';
 import ChoiceChips from '../common/ChoiceChips';
 import { showDetailPopup } from '../common/detailPopup';
 import ChoiceList from './ChoiceList';
 import Hero from './Hero';
 import PickSet, { PickToken } from './PickSet';
-import { derivedOf } from './derivedOf';
+import { changeLines, derivedOf } from './derivedOf';
+import { prereqStatus } from '../../engine/prereq';
 import { pickFace } from './pickFace';
 import { ABILITY_FULL, SKILL_LABEL } from './labels';
 import styles from './OriginParts.module.css';
@@ -82,7 +83,7 @@ export function BackgroundHero({ character, db, onChangeOrigin }) {
       />
       {gone && <p className={styles.grantedLabel}>{gone} is not in your content source, so what it gives cannot be shown.</p>}
       {open && (
-        <SelectorPanel entity={backgroundEntity} db={db} currentId={backgroundIdOf(origin)} onSelect={pick} onClose={() => setOpen(false)} />
+        <SelectorPanel entity={backgroundEntity} db={db} currentId={backgroundIdOf(origin)} onSelect={pick} onClose={() => setOpen(false)} change={(raw) => changeLines(character, { ...character, origin: originWith(character, db, raw) }, db)} />
       )}
     </>
   );
@@ -205,13 +206,15 @@ export function OriginFeatPicker({ character, db, onChangeOrigin, guided = false
           key: 'feat',
           label: 'Choose an origin feat',
           entity: setup.entity,
-          initialFilterState: guided ? { prereq: { ok: 'include' }, ...setup.filters } : setup.filters,
+          initialFilterState: setup.filters,
+          locked: (raw) => prereqStatus(raw, setup.ctx) === 'bad',
           exclude: (raw) => {
             const rid = `${raw.name}|${raw.source}`;
             return !raw.repeatable && rid !== id && owned.feats.has(rid);
           },
         }]}
         onPick={setFeat}
+        change={(raw) => changeLines(character, { ...character, origin: { ...origin, originFeat: { id: raw.name, source: raw.source, subtype: 'origin', choices: {} } } }, db)}
         onRemove={() => onChangeOrigin({ ...origin, originFeat: null })}
       />
       {preview}

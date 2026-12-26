@@ -11,6 +11,7 @@
 //   itemTypeInfo(raw): grupo e sub-tipo (melee ou ranged, simples ou marcial,
 //     armadura leve, média, pesada ou escudo).
 //   attunementInfo(raw): exige atunamento? (com o pré-requisito em prosa)
+//   groupLabelOf(group): o nome de um grupo de itens.
 //   customTypeInfo(custom): o mesmo para um item custom, pelo snapshot Foundry.
 //   resolveItemObj(db, itemId, source): o item, nos itens base, no catálogo e nas
 //     variantes geradas.
@@ -94,6 +95,11 @@ export const GROUP_ORDER = [
   'weapon', 'armor', 'spellcastingFocus', 'ammunition', 'tool', 'instrument',
   'gear', 'food', 'wondrous', 'ring', 'wand', 'rod', 'potion', 'scroll', 'treasure', 'other',
 ];
+
+/** O nome de um grupo. */
+export function groupLabelOf(group) {
+  return GROUPS[group]?.label ?? 'Other';
+}
 
 /** O item exige atunamento? */
 export function attunementInfo(raw) {

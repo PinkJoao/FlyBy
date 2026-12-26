@@ -32,6 +32,8 @@ import { sourceModifier } from '../../engine/playEffects';
 
 const CATEGORIES = ['Spell', 'Class Feature', 'Subclass Feature', 'Feature Option', 'Feat', 'Item'];
 
+const PLURAL = { Automatic: 'Applied by FlyBy', Spell: 'Spells', 'Class Feature': 'Class features', 'Subclass Feature': 'Subclass features', 'Feature Option': 'Feature options', Feat: 'Feats', Item: 'Items' };
+
 const CATEGORY_SET = new Set(CATEGORIES);
 
 /** Se a entrada tem efeito curado: escolhida, entra sozinha. */
@@ -66,6 +68,12 @@ const effectSourceEntity = {
     { value: 'level', label: 'Spell level', defaultDir: 'asc', keyOf: (e) => (e.categoryLabel === 'Spell' ? (e.raw?.level ?? null) : null) },
   ],
 
+  shelf: { of: (e) => (isAutomatic(e) ? 'Automatic' : e.categoryLabel), label: (key) => PLURAL[key] ?? key, order: ['Automatic', ...CATEGORIES], sort: 'automatic' },
+
+  icon: (e, db) => e.entity?.icon?.(e.raw, db) ?? e.entity?.thumb?.(e.raw, db)?.icon ?? null,
+
+  tint: (e, db) => e.entity?.tint?.(e.raw, db) ?? null,
+
   idOf: (e) => e.id,
 
   precompute: (e) => ({
@@ -84,7 +92,6 @@ const effectSourceEntity = {
 
   fluff: (e, db) => (e.kind === 'entity' ? (e.entity.fluff?.(e.raw, db) ?? null) : null),
 
-  cardShape: { subtitle: true, tags: 1 },
   card: (e) => ({
     title: e.name,
     subtitle: e.subtitle || e.source,

@@ -22,6 +22,7 @@
 //     a CA, os PV e o deslocamento, que o cartão do seletor já mostra (a criatura em Build e o Lore, DDL-0370).
 //   creatureIcon(m): o ícone do tipo. tokenPath(m): o caminho do token (o retrato redondo) nos dados, ou null.
 //   creatureArt(m, img): { src, icon }: a imagem do mestre, senão o token, senão só o ícone (DDL-0450).
+//   creatureLine(m): a frase da linha: o que ela faz no turno.
 //   pickCreature(list, name, source): a criatura de uma menção `{@creature Nome|Fonte}`, ou null.
 //   creatureCard(m, opts): o cartão (fonte abaixo do nome, linha de CA, PV e passo,
 //     etiquetas de ND, tamanho, tipo e deslocamentos extras); `beastFormEntity` é a
@@ -45,6 +46,7 @@
 
 import { latestOnly } from '../reprints';
 import { resolveCopies } from '../copy';
+import { plainTags } from '../blurb';
 import { sourceName } from '../../engine/sourceNames';
 import { imgUrl } from '../../components/common/media';
 import { isOwn, sourceLabel } from '../../schema/ownCreature';
@@ -156,6 +158,12 @@ export function creatureCard(m, { showType = true } = {}) {
   };
 }
 
+/** A frase da linha: o que a criatura faz no turno. */
+function creatureLine(m) {
+  const names = (list) => (list ?? []).map((a) => plainTags(a?.name).replace(/ \((?:Recharge|Costs)[^)]*\)/i, '')).filter(Boolean);
+  return [...names(m.action), ...names(m.trait)].slice(0, 7).join(', ');
+}
+
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 const SKILL_NAME = (k) => k.replace(/(^|\s)\w/g, (c) => c.toUpperCase());
@@ -247,6 +255,8 @@ const creatureEntity = {
     dirLabels: ['Lowest first', 'Highest first'],
     keyOf: (m) => crValue(m.cr) ?? -1,
   },
+  shelf: { of: (m) => crText(m.cr) || 'Any', label: (key) => (key === 'Any' ? 'No challenge rating' : `Challenge ${key}`), order: null, sort: 'cr' },
+  line: creatureLine,
   sorts: [
     { value: 'size', label: 'Size', defaultDir: 'asc', keyOf: (m) => SIZE_RANK[sizeOf(m)[0]] ?? -1 },
   ],
@@ -279,7 +289,6 @@ const creatureEntity = {
     const path = tokenPath(m);
     return path ? { images: [{ type: 'image', href: { type: 'internal', path: encodeURI(path) } }] } : null;
   },
-  cardShape: { subtitle: true, meta: 1, tags: 2, thumb: true },
   card: (m) => creatureCard(m),
 };
 

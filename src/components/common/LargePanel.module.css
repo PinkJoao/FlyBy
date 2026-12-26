@@ -5,6 +5,7 @@
  *   .overlay, .closing: o véu (com 24 px de respiro) e a saída animada.
  *   .panel: o painel (--bg, raio 16, sombra), com a largura e a altura máximas por uso
  *     (--panel-max-w, --panel-max-h), TELA CHEIA a 760 px ou menos.
+ *   .fit: a janela da altura do que tem dentro, no centro também no celular.
  *
  * DECISÕES E ARMADILHAS
  *   - As medidas são as do "Large panel" do docs/UI-PATTERNS.md (o SelectorPanel);
@@ -67,5 +68,20 @@
     height: 100svh;
     border: none;
     border-radius: 0;
+  }
+}
+
+.fit .panel {
+  height: auto;
+  max-height: min(90svh, var(--panel-max-h, 800px));
+}
+
+@media (max-width: 760px) {
+  .fit {
+    padding: 14px;
+  }
+  .fit .panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-layer);
   }
 }

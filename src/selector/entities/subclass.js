@@ -83,7 +83,6 @@ export function makeSubclassEntity(classId, title = 'Subclass') {
 
     filters: [{ id: 'source', header: 'Source', derive: true }],
 
-    cardShape: { subtitle: true },
     card: (s) => ({ title: s.name, subtitle: s.source, badges: [] }),
 
     carousel: true,

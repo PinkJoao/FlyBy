@@ -87,7 +87,6 @@ export function makeOptionalFeatureEntity(featureTypes, title = 'Option', ctx = 
       return pre.entries.map((e) => ({ label: 'Prerequisite', value: e.text, status: ctx ? e.status : undefined }));
     },
 
-    cardShape: { title: 1, subtitle: true, text: 3, tags: 1, wide: true },
     card: (f) => {
       const pre = prereqOf(f);
       return {

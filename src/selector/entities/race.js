@@ -228,6 +228,14 @@ const raceEntity = {
     };
   },
 
+  quick: [['trait', 'darkvision'], ['trait', 'spellcasting'], ['speed', 'fly'], ['trait', 'damage-resistance']],
+
+  line: (race) => {
+    const tagged = (raceEntity.card(race).badges ?? []).map((b) => String(b.text ?? b).toLowerCase());
+    const names = traitNames(race).filter((n) => !tagged.some((t) => t.endsWith(n.toLowerCase())));
+    return names.length ? `Traits: ${names.join(', ')}.` : '';
+  },
+
   sorts: [
     { value: 'speed', label: 'Speed', defaultDir: 'desc', dirLabels: ['Slowest first', 'Fastest first'], keyOf: (r) => speedObj(r.speed).walk ?? null },
   ],
@@ -255,7 +263,6 @@ const raceEntity = {
     ];
   },
 
-  cardShape: { subtitle: true, meta: 2, tags: 2 },
   card: (race) => ({
     title: race.name,
     subtitle: race.source,

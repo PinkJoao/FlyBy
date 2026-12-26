@@ -1,0 +1,84 @@
+/* =============================================================================
+ * SelectorList.module.css: as prateleiras do painel
+ * =============================================================================
+ * CLASSES
+ *   .list: todas; .shelf, .head, .title: uma, com o título preso no alto; .rows: as linhas; .note: o que a prateleira do cadeado explica.
+ *   .sentinel: o fim da leva.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - .list[data-view='compact'] é lido pelo SelectorRow.module.css.
+ * -------------------------------------------------------------------------- */
+
+.list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.shelf:first-child > .rows:first-child {
+  padding-top: 10px;
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  background: var(--bg);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  text-align: left;
+  color: var(--text-h);
+}
+
+button.title {
+  cursor: pointer;
+}
+
+.title small {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.title > :global(.icon) {
+  color: var(--text-muted);
+  transition: rotate var(--dur-slide) var(--ease);
+}
+
+.title[aria-expanded='false'] > :global(.icon) {
+  rotate: -90deg;
+}
+
+.note {
+  margin: 0 2px var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.rows {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+}
+
+.list[data-view='compact'] .rows {
+  gap: 5px;
+}
+
+.sentinel {
+  height: 1px;
+}

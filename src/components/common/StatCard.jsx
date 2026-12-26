@@ -11,14 +11,14 @@
 //   StatCard(props): um número. `value`, `label`, `small` (depois do número), `note` (uma linha a mais), `changed` (a cor do que um efeito
 //     mudou), `mark` (o ícone), `fill` (o fundo: os PV líquidos), `foot` (o que vai no pé), `text` (o valor é um texto), `body` (o que
 //     aparece ao crescer), e o que o ExpandCard aceita.
-//   AbilityCard(props): um atributo: `ability` ({ ability, score, mod, note }), e o que o FlipCard aceita. O modificador leva o nome dele embaixo.
+//   AbilityCard(props): um atributo: `ability` ({ ability, score, mod, note }), e o que o FlipCard aceita. O modificador leva "Mod" ao lado.
 //   CardRows({ rows, empty }): as linhas do corpo, [nome, valor, mudado, nota]. CardButtons({ children }), CardButton(props): os botões; `roll` rola.
 //   CardStepper(props): o contador padrão, na largura do cartão. CardFoot({ children }): a linha miúda embaixo dele; CardLink(props): a que abre a janela.
 //   MoveTrack({ left, speed }): os passos do turno no pé do cartão: o que já andou, e uma pegada onde está.
 //
 // DECISÕES E ARMADILHAS
 //   - A grade se mede pelo lugar que tem (@container), não pela tela: o centro da página de combate é estreito num computador.
-//   - "Modifier", por extenso (DDL-0490), diz que o número de baixo é tirado do valor, e não uma soma a ele. O verso, em Build, tem a base e o bônus; o total já está na frente.
+//   - "Mod +3" numa linha só, a exceção ao nome por extenso (DDL-0495): o "Modifier" embaixo do número deixava o cartão mais alto. O verso, em Build, tem a base e o bônus; o total já está na frente.
 //   - O nome inteiro do atributo cabe em três por linha a 375 px; mais estreito que isso ele encolhe com reticências.
 // -----------------------------------------------------------------------------
 
@@ -71,8 +71,7 @@ export function AbilityCard({ ability, ...card }) {
     <>
       <span className={styles.name}>{name}</span>
       <AnimatedNumber value={ability.score} className={styles.score} />
-      <AnimatedNumber value={ability.mod} className={styles.mod}>{formatBonus(ability.mod)}</AnimatedNumber>
-      <span className={styles.modWord}>Modifier</span>
+      <span className={styles.mod}><span className={styles.modWord}>Mod</span> <AnimatedNumber value={ability.mod}>{formatBonus(ability.mod)}</AnimatedNumber></span>
       {ability.note && <span className={styles.label}>{ability.note}</span>}
     </>
   );

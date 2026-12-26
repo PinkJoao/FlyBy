@@ -61,6 +61,8 @@ const trapHazardEntity = {
     filterValues: { kind: [c.__kind], source: [c.source].filter(Boolean) },
   }),
 
+  shelf: { of: (c) => c.__kind, order: KINDS, sort: 'type' },
+
   filters: [
     { id: 'kind', header: 'Type', derive: true },
     { id: 'source', header: 'Source', derive: true },
@@ -68,7 +70,6 @@ const trapHazardEntity = {
 
   meta,
 
-  cardShape: { subtitle: true, tags: 1 },
   card: (c) => ({
     title: c.name,
     subtitle: c.source,

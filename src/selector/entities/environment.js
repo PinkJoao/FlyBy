@@ -72,6 +72,8 @@ const environmentEntity = {
     filterValues: { kind: [c.__kind], source: [c.source].filter(Boolean) },
   }),
 
+  shelf: { of: (c) => c.__kind, sort: 'type' },
+
   filters: [
     { id: 'kind', header: 'Type', derive: true },
     { id: 'source', header: 'Source', derive: true },
@@ -79,7 +81,6 @@ const environmentEntity = {
 
   meta: (c) => [{ label: 'Type', value: c.__kind }],
 
-  cardShape: { subtitle: true, tags: 1 },
   card: (c) => ({
     title: c.name,
     subtitle: c.source,

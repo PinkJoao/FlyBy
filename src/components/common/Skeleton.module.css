@@ -13,7 +13,7 @@
  *   .list, .grid, .carousel: os três jeitos da Home; .card, .cardTall o card deitado e em pé, .face o retrato.
  *   .identity: o retrato e o nome; em coluna no celular, como a ficha. .withLevel: com o nível do personagem; .bare: sem
  *     retrato (a criatura).
- *   .guide, .guideHead: o guia; .picker: os cards de um seletor.
+ *   .guide, .guideHead: o guia; .picker: as linhas de um seletor.
  *   .strip, .zones, .zoneSide, .zoneMain, .zoneLog: o combate, com as zonas que a largura mostra.
  *
  * DECISÕES E ARMADILHAS
@@ -253,8 +253,7 @@
 
 .picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
+  gap: 7px;
 }
 
 .zones {

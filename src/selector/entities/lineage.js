@@ -82,7 +82,6 @@ export function makeLineageEntity(baseRace, db = null) {
       return out;
     },
 
-    cardShape: { title: 1, subtitle: true, text: 3, wide: true },
     card: (v) => ({ title: lineageShort(v), subtitle: v.source, text: lines.get(v.name) ?? '', badges: [] }),
 
     entries: (v) => lineageEntries(v, baseRace),

@@ -29,7 +29,7 @@
 //     (o texto da classe vem numa seção "Fighter"; `trimEntries`, DDL-0300).
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import EntryContent from './EntryContent';
 import SourceTag from './SourceTag';
 import ImageCarousel from './ImageCarousel';
@@ -43,6 +43,7 @@ import Collapse from './Collapse';
 import { metaChip } from './metaChip';
 import { metaRuleEntry } from './metaRule';
 import { showRulePopup } from './RulePopup';
+import { ReadContext } from './readContext';
 import { trimEntries } from '../../selector/teaser';
 
 
@@ -76,6 +77,7 @@ export default function DetailView({
   skip = null,
   foil = null,
 }) {
+  const read = useContext(ReadContext);
   const fluff = raw ? (entity?.fluff?.(raw, db) ?? null) : null;
   const image = fluff?.images?.find((i) => i.href);
   const fluffSrc = image ? imgUrl(image.href) : null;
@@ -145,7 +147,7 @@ export default function DetailView({
           {meta.map((m, i) => {
             const rule = metaRuleEntry(db, m);
             return (
-              <Chip key={`${m.label ?? m.value}-${i}`} onCard wrap link={!!rule} onClick={rule ? () => showRulePopup(rule) : undefined} {...metaChip(m)}>
+              <Chip key={`${m.label ?? m.value}-${i}`} onCard wrap link={!!rule} onClick={rule ? () => (read ? read({ rule }) : showRulePopup(rule)) : undefined} {...metaChip(m)}>
                 {m.label ? <b>{m.label}</b> : null} {m.value}
               </Chip>
             );

@@ -1,19 +1,18 @@
 // =============================================================================
-// EquipmentShop: a loja de itens, com carrinho (Fase B1)
+// EquipmentShop: a loja de itens: a lista, a quantidade, a bolsa e o carrinho
 // =============================================================================
 // O QUE FAZ
-//   Abre o SelectorPanel DIRETO (o PickerField fecharia ao selecionar). A compra
-//   vive nas props opcionais do painel:
-//     renderCardActions: o stepper de quantidade do card (0 por padrão; mexer nele
-//       é mexer no carrinho).
-//     renderFooter: no preview, contador, total e "Buy now", que compra direto,
-//       tira o item do carrinho e fecha; as peças do rodapé comum de preview
-//       (FootStepper, FootValue, Button; o mesmo do inventário, DDL-0299).
-//     renderBottomBar: o total e o Checkout, com a gaveta do carrinho (ajustar,
-//       remover, ver o preview, esvaziar, comprar tudo).
+//   Abre o SelectorPanel com a entity da loja (selector/shopEntity.js) e preenche os encaixes dele (DDL-0495):
+//     renderRowEnd: o "+" da linha, que vira a quantidade (0 a tira do carrinho). Numa linha de variantes juntas ele abre o detalhe.
+//     renderExtra: qual das variantes ("+1 Weapon": a espada, a adaga...), quando a linha junta várias.
+//     change: o que muda ao usar o item (CA, ataque, dano, carga).
+//     renderFooter: no detalhe, o contador, o total e "Buy", que compra direto e fecha.
+//     renderBottomBar: a bolsa e o que sobra, sempre à vista, e o carrinho (ajustar, remover, ver, esvaziar, comprar tudo).
 //
 // FUNÇÕES
 //   idOf(raw), gpText(copper): id e "15 gp".
+//   KindPicker({ raw, picked, onPick, derived }): as variantes de uma linha juntada.
+//   Purse({ balance, cost, units, open, onToggle }): a barra do pé.
 //   EquipmentShop(props): a loja.
 //
 // DECISÕES E ARMADILHAS
@@ -24,12 +23,18 @@
 //   - Aberta de DENTRO de um contêiner (`containerUid`), o comprado nasce guardado
 //     nele; vai na própria entrada para o merge comparar o destino (senão a corda
 //     comprada com a mochila aberta empilharia na corda solta).
+//   - A entity é a mesma enquanto a loja está aberta: refazê-la a cada ajuste do carrinho voltaria a lista ao começo.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import SelectorPanel from '../../selector/SelectorPanel';
 import Stepper from '../common/Stepper';
-import itemEntity from '../../selector/entities/item';
+import { AddButton } from '../../selector/SelectorRow';
+import { variantsOf } from '../../selector/entities/joinedItem';
+import { makeShopEntity } from '../../selector/shopEntity';
+import { isTrained, itemChanges } from '../../engine/whatIf';
+import Chip from '../common/Chip';
+import { derivedOf } from './derivedOf';
 import { createInventoryItem } from '../../schema/character';
 import { toCopper, toGp, fromCopper } from '../../engine/currency';
 import { itemValue } from '../../engine/magicItemPrice';
@@ -47,6 +52,47 @@ function gpText(copper) {
   return `${(copper / 100).toLocaleString()} gp`;
 }
 
+/** Qual das variantes: as que se sabe usar primeiro. */
+function KindPicker({ raw, picked, onPick, derived }) {
+  const all = variantsOf(raw);
+  const known = all.filter((v) => isTrained(derived, v));
+  const rest = all.filter((v) => !known.includes(v));
+  const chips = (list) => (
+    <div className={styles.kinds}>
+      {list.map((v) => <Chip key={v.name} active={picked?.name === v.name} onClick={() => onPick(v)}>{v._baseName ?? v.name}</Chip>)}
+    </div>
+  );
+  return (
+    <section className={styles.kindBox}>
+      <h3>Which one?</h3>
+      {chips(known.length ? known : rest)}
+      {known.length > 0 && rest.length > 0 && <><h4>Not trained</h4>{chips(rest)}</>}
+    </section>
+  );
+}
+
+/** A bolsa e o carrinho, no pé. */
+function Purse({ balance, cost, units, open, onToggle }) {
+  const left = balance - cost;
+  return (
+    <div data-purse="" className={styles.purse}>
+      <span className={styles.purseIcon} aria-hidden="true"><Icon name="itemTreasure" /></span>
+      <span className={styles.purseText}>
+        <b>{gpText(balance)}</b>
+        <small className={left < 0 ? styles.short : undefined}>
+          {units ? (left < 0 ? `${gpText(-left)} short` : `${gpText(left)} left after this`) : 'in your purse'}
+        </small>
+      </span>
+      {units > 0 && (
+        <Button variant="primary" aria-expanded={open} aria-label={`Cart: ${units} for ${gpText(cost)}`} onClick={onToggle}>
+          <Icon name="cart" /> {units} for {gpText(cost)}
+          <span className={open ? `${styles.cartChevron} ${styles.cartChevronUp}` : styles.cartChevron} aria-hidden="true"><Icon name="chevronUp" /></span>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /**
  * A loja (o comprado nasce no contêiner, se houver).
  * @param {object} props
@@ -57,9 +103,15 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
   const valueOf = (raw) => itemValue(raw, db);
   const costCopper = (raw, qty) => (valueOf(raw) ?? 0) * qty;
   const [open, setOpen] = useState(false);
+  const [kinds, setKinds] = useState({});
   const [cart, setCart] = useState({});
   const [cartOpen, setCartOpen] = useState(false);
   useBackLayer(cartOpen, () => setCartOpen(false));
+
+  const derived = derivedOf(character, db);
+  // ATENÇÃO: refeita só ao abrir ou ao mudar a ficha; ela é a identidade da lista.
+  const entity = useMemo(() => (open ? makeShopEntity(db, { character, derived }) : null), [open, db, character, derived]);
+  const pickOf = (raw) => (variantsOf(raw) ? kinds[idOf(raw)] ?? null : raw);
 
   const cartQty = (raw) => cart[idOf(raw)]?.qty ?? 0;
   const setCartQty = (raw, n) => {
@@ -81,9 +133,9 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
     setCartOpen(false);
   };
 
+  const balance = toCopper(character.currency);
   const purchase = async (entries, verb) => {
     const cost = entries.reduce((n, e) => n + costCopper(e.raw, e.qty), 0);
-    const balance = toCopper(character.currency);
     const unpriced = entries.filter((e) => valueOf(e.raw) == null);
     if (unpriced.length) {
       const ok = await confirm({
@@ -130,7 +182,9 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
   };
 
   const renderFooter = (raw) => {
-    const qty = cartQty(raw);
+    const item = pickOf(raw);
+    if (!item) return <Button disabled>Choose which one first</Button>;
+    const qty = cartQty(item);
     const buyQty = Math.max(1, qty);
     return (
       <>
@@ -138,34 +192,42 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
           value={qty}
           min={0}
           maxDigits={4}
-          onChange={(n) => setCartQty(raw, n)}
-          ariaLabel={`Quantity of ${raw.name}`}
+          onChange={(n) => setCartQty(item, n)}
+          ariaLabel={`Quantity of ${item.name}`}
         />
-        <FootValue label="Total" value={valueOf(raw) != null ? gpText(costCopper(raw, buyQty)) : '-'} />
-        <Button variant="primary" onClick={() => buyNow(raw)}>
+        <FootValue label="Total" value={valueOf(item) != null ? gpText(costCopper(item, buyQty)) : '-'} />
+        <Button variant="primary" onClick={() => buyNow(item)}>
           Buy
         </Button>
       </>
     );
   };
 
-  const renderCardActions = (raw) => (
-    <div className={styles.cardBuy}>
-      <Stepper
-        value={cartQty(raw)}
-        min={0}
-        maxDigits={4}
-        onChange={(n) => setCartQty(raw, n)}
-        ariaLabel={`Quantity of ${raw.name}`}
-      />
-    </div>
+  const renderRowEnd = (raw, { open: look }) => {
+    if (variantsOf(raw)) {
+      const units = variantsOf(raw).reduce((n, v) => n + cartQty(v), 0);
+      return (
+        <>
+          {units > 0 && <span className={styles.inCart}>{units}</span>}
+          <AddButton label={`a kind of ${raw.name}`} onClick={() => look(raw)} />
+        </>
+      );
+    }
+    const qty = cartQty(raw);
+    return qty > 0
+      ? <Stepper value={qty} min={0} maxDigits={4} onChange={(n) => setCartQty(raw, n)} ariaLabel={`Quantity of ${raw.name}`} />
+      : <AddButton label={raw.name} onClick={() => setCartQty(raw, 1)} />;
+  };
+
+  const renderExtra = (raw) => variantsOf(raw) && (
+    <KindPicker raw={raw} derived={derived} picked={kinds[idOf(raw)]} onPick={(v) => setKinds((prev) => ({ ...prev, [idOf(raw)]: v }))} />
   );
+  const change = (raw) => (pickOf(raw) ? itemChanges(character, db, pickOf(raw), derived) : []);
 
   const renderBottomBar = ({ setPreview }) => {
-    if (cartUnits === 0) return null;
     return (
       <div className={styles.cartWrap}>
-        {cartOpen && (
+        {cartOpen && cartUnits > 0 && (
           <>
             <div className={styles.cartBackdrop} onClick={() => setCartOpen(false)} />
             <div className={styles.cartSheet} role="dialog" aria-label="Shopping cart">
@@ -203,21 +265,7 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
             </div>
           </>
         )}
-        <button
-          type="button"
-          className={styles.cartBar}
-          onClick={() => setCartOpen((o) => !o)}
-          aria-expanded={cartOpen}
-        >
-          <span className={styles.cartBarIcon} aria-hidden="true"><Icon name="cart" /></span>
-          <span className={styles.cartBarCount}>
-            {cartUnits} item{cartUnits > 1 ? 's' : ''}
-          </span>
-          <span className={styles.cartBarTotal}>{gpText(cartTotalCopper)}</span>
-          <span className={styles.cartBarCta}>
-            Checkout <span className={cartOpen ? `${styles.cartChevron} ${styles.cartChevronUp}` : styles.cartChevron} aria-hidden="true"><Icon name="chevronUp" /></span>
-          </span>
-        </button>
+        <Purse balance={balance} cost={cartTotalCopper} units={cartUnits} open={cartOpen} onToggle={() => setCartOpen((o) => !o)} />
       </div>
     );
   };
@@ -227,14 +275,17 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
       <Button variant="primary" onPage className={styles.shopBtn} onClick={() => setOpen(true)}>
         <Icon name="cart" /> {label}
       </Button>
-      {open && (
+      {entity && (
         <SelectorPanel
-          entity={itemEntity}
+          entity={entity}
+          heading="Shop"
           db={db}
           currentId={null}
           onClose={() => setOpen(false)}
           renderFooter={renderFooter}
-          renderCardActions={renderCardActions}
+          renderRowEnd={renderRowEnd}
+          renderExtra={renderExtra}
+          change={change}
           renderBottomBar={renderBottomBar}
         />
       )}

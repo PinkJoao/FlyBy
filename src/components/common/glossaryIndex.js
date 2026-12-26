@@ -25,6 +25,7 @@
 //     alfabéticos e vêm das filterCategories (sem "Variant Optional Rule").
 //   - Classe no glossário traz a PROGRESSÃO completa (glossaryClassEntity): no
 //     seletor seria ruído, aqui é o que se veio procurar.
+//   - As variantes mágicas de um mesmo item são uma entrada só (entities/joinedItem.js, DDL-0495); o nome inteiro de uma delas ainda a encontra.
 //   - Background abre no popup de regra. A subclasse usa a entity do seletor.
 //   - Features não carregam reprintedAs (PHB e XPHB coexistem): colapsam por nome,
 //     classe e subclasse, preferindo 2024.
@@ -34,6 +35,7 @@ import { CLASS_NAMES } from '../../data/config';
 import { glossaryEntries, glossaryTables, ruleCategoryLabel, ruleFilterCategories } from '../../engine/glossary';
 import { classFeatureLevels } from '../../engine/classProgression';
 import classEntity from '../../selector/entities/class';
+import joinedItemEntity from '../../selector/entities/joinedItem';
 import { makeSubclassEntity } from '../../selector/entities/subclass';
 import { SIMPLE_TAGS } from './entityLinks';
 
@@ -94,7 +96,8 @@ function tableEntries(db) {
 function entityEntries(db) {
   const out = [];
   for (const cfg of Object.values(SIMPLE_TAGS)) {
-    for (const raw of (cfg.glossaryList ?? cfg.list)(db)) {
+    const own = { Class: glossaryClassEntity, Item: joinedItemEntity }[cfg.label] ?? cfg.entity;
+    for (const raw of (cfg.label === 'Item' ? joinedItemEntity.list : cfg.glossaryList ?? cfg.list)(db)) {
       if (!raw?.name) continue;
       out.push({
         id: `${cfg.label}:${norm(raw.name)}|${norm(raw.source)}`,
@@ -104,10 +107,10 @@ function entityEntries(db) {
         name: raw.name,
         source: raw.source ?? '',
         subtitle: raw.source ?? '',
-        searchText: `${norm(raw.name)} ${norm(raw.source)}`,
+        searchText: [norm(raw.name), norm(raw.source), ...(raw._variants ?? []).map((v) => norm(v.name))].join(' '),
         ...(cfg.rule
           ? { kind: 'rule', ruleEntry: { type: cfg.rule, name: raw.name, source: raw.source, entries: raw.entries } }
-          : { kind: 'entity', entity: cfg.label === 'Class' ? glossaryClassEntity : cfg.entity, raw }),
+          : { kind: 'entity', entity: own, raw }),
       });
     }
   }

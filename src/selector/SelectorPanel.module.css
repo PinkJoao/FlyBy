@@ -1,100 +1,45 @@
 /* =============================================================================
- * SelectorPanel.module.css: o painel de seleção (busca, filtros, resultados, preview)
+ * SelectorPanel.module.css: a moldura do painel (topo, colunas, detalhe)
  * =============================================================================
  * CLASSES
- *   Painel
- *   .overlay, .panel, .header, .headerText, .hint: o painel (o X é o CloseButton); .hint é a
- *     dica opcional sob o título (glossário).
- *   .chosenStrip, .chosenLabel: a faixa do que já foi escolhido numa escolha
- *     múltipla, com desfazer; as pílulas são o Chip comum (DDL-0197).
- *   .detailScrim, .detailSheet, .detailClosing: a gaveta de DETALHE do celular (tocar
- *     num card a abre antes de selecionar), com a moldura PreviewShell (DDL-0295).
- *   .body, .bodyNoPreview, .bodyNoFilters: o corpo; sem preview (glossário, carrossel),
- *     filtros e resultados; sem filtros, a coluna fechada pelo botão do filtro no
- *     desktop (DDL-0296).
- *   Filtros
- *   .filters, .grabber, .filtersHead*, .filtersList: a coluna (a gaveta, no mobile); o puxador e o cabeçalho
- *     ficam PARADOS no alto da coluna (Clear e Apply sempre alcançáveis) e só a lista de filtros rola, esmaecendo
- *     no topo e no pé (`fade-scroll` no JSX, DDL-0419: antes o cabeçalho grudava dentro da coluna que rolava, e a
- *     máscara o apagaria junto).
- *   .legend*, .dotInc, .dotExc: a legenda include/exclude, numa linha só (DDL-0297; era em duas no
- *     desktop (não disputa largura com o Clear) e horizontal no mobile.
- *   .clear, .applyFilters: os botões (Apply só na gaveta); o desenho é o Button.
- *   .filterGroup, .chips, .noFilters: os grupos de filtro; cada opção é o Chip comum
- *     (incluída = `active`, excluída = tom `danger` riscado; DDL-0198).
- *   .chipEmpty: a opção que não alcança resultado agora: visível e inerte, nunca
- *     numa opção ativa (DDL-0077).
- *   Resultados
- *   .results, .cards, .sentinel: a grade e o sentinel das levas; a grade esmaece no topo e no pé ao rolar
- *     (`fade-scroll` no JSX, DDL-0419).
- *   .viewToggle, .viewOpt, .resultsCards: o botão List | Cards (antes do ordenar) e a
- *     coluna no modo carrossel, que dá a altura ao SelectorCarousel (DDL-0286).
- *   .filterBtn, .filterBtnOn, .iconBadge, .srOnly: o botão do filtro (Button icon), com o
- *     número de filtros ativos, e o texto só para leitor de tela (DDL-0287).
- *   .cardBody, .cardExtra, .cardExtraLine: o corpo de altura fixa e as linhas extras no
- *     espaço que sobra (DDL-0288).
- *   .headerCompact h2: o título quebra em até duas linhas na coluna dos filtros, em vez de
- *     cortar ("Choose Wizard Subclass", DDL-0301).
- *   .headerNoPreview: no desktop o topo é uma grade com as colunas do corpo (filtros | lista |
- *     preview), a busca e os botões na largura da lista (DDL-0298); a grade não muda com o
- *     modo nem com a coluna de filtros (DDL-0299), só o painel sem preview (o glossário).
- *   .headerTools, .headerSearch, .headerCompact: a linha de cima do carrossel no celular:
- *     a busca, o filtro, o List | Cards e o ordenar, sem o título visível (DDL-0288,
- *     DDL-0293); desde o DDL-0294, o topo de todo seletor no celular, nos dois modos.
- *   .caption, .captionTitle, .captionHint: a legenda do título próprio, da dica e da
- *     escolha múltipla (DDL-0294). A busca é a SearchField comum (DDL-0303).
- *   .cardsWide, .cardText: os cards largos (uma coluna no celular) e a frase que explica a opção (DDL-0486).
- *   .card*, .badges, .badgesOne, .cardTag: os cards; .cardBox é o card COM ações
- *     (loja), um <div> com o botão de info e o stepper na base. A raridade (cor do
- *     dado), os pré-requisitos (success, danger, warning pelo status contra o
- *     personagem) e os badges do cartão são a Tag comum (DDL-0199), numa área só.
- *   .cardWithThumb, .cardThumb: o card com a miniatura no topo, de borda a borda
- *     (a loja no celular, DDL-0285).
- *   Preview
- *   .preview, .muted: a coluna do preview (a moldura PreviewShell dentro, DDL-0295).
+ *   .overlay, .panel: o fundo e a janela (a tela inteira, no celular).
+ *   .header, .headerText, .hint, .tools, .search, .filterBtn, .filterBtnOn, .iconBadge: a linha de cima; .srOnly: o título no celular.
+ *   .caption, .captionTitle, .captionHint: a legenda do celular (título próprio, dica, "1 of 3").
+ *   .versus: "Comparing with Elf". .nothing: a lista vazia.
+ *   .body: as colunas (filtros, lista, detalhe); .bodyCards, as cartas, sem o detalhe; .bodyNoFilters, a coluna de filtros fechada.
+ *   .results, .resultsCards: a lista, ou as cartas; .preview: a coluna do detalhe.
+ *   .detailScrim, .detailSheet, .detailClosing: a gaveta do detalhe (o celular, e a comparação nas cartas).
  *
  * DECISÕES E ARMADILHAS
- *   - Card de forma FIXA (DDL-0286, DDL-0288): o corpo (.cardBody) tem a altura que a
- *     `cardShape` da entity orça (--body-h); título, fonte, meta e etiquetas entram até o
- *     máximo de linhas de cada (--title-lines, --meta-lines, --tag-rows) e o que sobra
- *     vai às linhas extras (.cardExtra), só as inteiras (a coluna que quebra joga a linha
- *     que não cabe para fora, à direita, cortada; um ::before vazio abre a coluna para
- *     que nem a primeira linha apareça pela metade). O card ocupa a célula inteira
- *     (height: 100%) e o stepper vai à base: todo card de um painel tem a mesma altura.
- *   - z-index 150: acima do guia (120), que o abre de DENTRO, e abaixo dos
- *     diálogos (1000).
- *   - O filtro, o ordenar, o Clear e o Apply são o Button `sm` (34 px, a altura da linha).
- *     Uma classe com width e height próprios não basta: o min-height da base do Button
- *     vence, e o ordenar ficou 34 x 40 (DDL-0317).
- *   - No mobile (até 760px) só os resultados ficam no corpo, o toque no card faz
- *     o preview, e a busca principal some com a gaveta aberta (não filtra os chips
- *     e rouba altura); a busca dos filtros, então, fica sempre visível.
- *   - O puxador GRUDA no topo, opaco e de largura cheia (margem negativa), para os
- *     chips passarem POR BAIXO; o gesto é nosso, não do scroll. --grab-h é a
- *     altura dele (10 + 4 da barra + 6).
+ *   - As peças de dentro têm o CSS ao lado delas: SelectorRow, SelectorList, SelectorFilters, SelectorDetail, SelectorTray, SelectorCarousel.
+ *   - As colunas do topo repetem as do corpo (--col-side, --col-detail): a busca fica exatamente na largura da lista.
+ *   - A lista não leva a máscara do alto (.fade-scroll-bottom): o título da prateleira fica preso ali e se apagaria com ela.
+ *   - O véu e a janela não usam transform em repouso: a gaveta é `position: absolute` dentro do painel.
  * -------------------------------------------------------------------------- */
 
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  z-index: 150;
   display: grid;
   place-items: center;
   padding: var(--space-5);
-  z-index: 150;
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .panel {
+  --col-side: 230px;
+  --col-detail: 360px;
   position: relative;
-  width: 100%;
-  max-width: 1100px;
-  height: min(90svh, 800px);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-layer);
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 1200px;
+  height: min(90svh, 860px);
   overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-layer);
+  background: var(--bg);
   box-shadow: var(--shadow);
 }
 
@@ -146,413 +91,66 @@
 }
 
 .header {
-  display: flex;
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--col-side) minmax(0, 1fr) var(--col-detail);
   align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--border);
 }
-.header h2 {
-  margin: 0;
-  font-size: 20px;
-}
 
-.chosenStrip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-soft);
-}
-
-.chosenLabel {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-right: var(--space-1);
+.header > :last-child {
+  justify-self: end;
+  margin-right: 14px;
 }
 
 .headerText {
   min-width: 0;
+  padding: 0 12px 0 20px;
 }
+
+.headerText h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
 .hint {
   margin: 2px 0 0;
-  font-size: 12.5px;
-  color: var(--text-dim);
-}
-
-.body {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 220px 1fr 320px;
-  min-height: 0;
-  transition: grid-template-columns var(--dur-slide) var(--ease);
-}
-.bodyNoPreview {
-  grid-template-columns: 220px 1fr;
-}
-@media (min-width: 761px) {
-  .bodyNoFilters {
-    grid-template-columns: 0 1fr 320px;
-  }
-  .bodyNoFilters.bodyNoPreview {
-    grid-template-columns: 0 1fr;
-  }
-  .bodyNoFilters .filters {
-    visibility: hidden;
-    border: 0;
-  }
-}
-
-.filters {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  border-right: 1px solid var(--border);
-}
-.filtersList {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--space-1) var(--space-4) var(--space-4);
-}
-
-.grabber {
-  display: none;
-}
-
-.filtersHead {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px 8px;
-}
-.filtersHeadRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.noFilters {
-  font-size: var(--fs-meta);
-  color: var(--text-dim);
-}
-.legend {
-  font-size: var(--fs-label);
-  color: var(--text-dim);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.legendRow {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.dotInc,
-.dotExc {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  display: inline-block;
-  flex: none;
-}
-.dotInc {
-  background: var(--accent);
-}
-.dotExc {
-  background: var(--danger);
-}
-.filtersHeadRow .clear {
-  flex: none;
-}
-.filtersHeadRow .applyFilters {
-  display: none;
-  flex: none;
-}
-.filterGroup {
-  margin-bottom: 18px;
-}
-.filterGroup h3 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-meta);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-dim);
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.results {
-  overflow-y: auto;
-  padding: var(--space-4);
-}
-.cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-}
-.cardsWide {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
-}
-.sentinel {
-  grid-column: 1 / -1;
-  height: 1px;
-}
-.card {
-  composes: press from '../components/common/Press.module.css';
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  appearance: none;
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: var(--space-3);
-  border-radius: var(--radius-field);
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
-  color: inherit;
-  font: inherit;
-  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
-}
-.card:hover {
-  border-color: var(--accent-border);
-}
-.cardPinned {
-  border-color: var(--accent-border);
-}
-.cardSel {
-  border-color: var(--accent);
-  background: var(--accent-bg);
-}
-.cardTitle {
-  font-weight: 600;
-  color: var(--text-h);
-  font-size: var(--fs-field);
-  line-height: 1.3;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--title-lines, 2);
-  line-clamp: var(--title-lines, 2);
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  flex: none;
-}
-.cardSub {
   font-size: var(--fs-small);
-  line-height: 1.4;
-  min-height: 1.4em;
-  color: var(--text-dim);
-  font-family: var(--mono);
-  flex: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cardMeta {
-  font-size: var(--fs-label);
   line-height: 1.35;
-  color: var(--text-dim);
-  margin-top: 2px;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--meta-lines, 1);
-  line-clamp: var(--meta-lines, 1);
-  overflow: hidden;
-  flex: none;
+  color: var(--text-muted);
 }
 
-.cardText {
-  font-size: var(--fs-meta);
-  line-height: 1.4;
-  color: var(--text);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--text-lines, 2);
-  line-clamp: var(--text-lines, 2);
-  overflow: hidden;
-  flex: none;
-}
-
-.cardBox {
-  cursor: default;
-  padding: 10px;
-}
-.cardInfo {
-  appearance: none;
-  border: none;
-  background: none;
-  padding: 0;
-  margin: 0;
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
+.tools {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-/* ATENÇÃO: o margin-top: auto prende o stepper à base; com as peças de altura fixa, ele fica no mesmo lugar em todo card. */
-.cardActions {
-  margin-top: auto;
-  padding-top: 6px;
-  display: flex;
-  justify-content: center;
-}
-
-.cardWithThumb {
-  padding-top: 0;
-  overflow: hidden;
-}
-.cardThumb {
-  flex: none;
-  height: 96px;
-  margin: 0 -12px 6px;
-  border-bottom: 1px solid var(--border);
-  font-size: 34px;
-}
-.cardBox .cardThumb {
-  margin: 0 -10px 6px;
-}
-
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-  overflow: hidden;
-  flex: none;
-  max-height: calc(var(--tag-rows, 1) * 20px + (var(--tag-rows, 1) - 1) * 4px);
-}
-.badgesOne {
-  flex-wrap: nowrap;
-}
-.cardTag {
-  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  max-width: 100%;
-}
-.cardTag > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.preview {
-  border-left: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.muted {
-  opacity: 0.5;
-  padding: 18px;
+  padding: 0 calc(14px + var(--results-sb, 0px)) 0 14px;
 }
 
-@media (max-width: 760px) {
-  .overlay {
-    padding: 0;
-  }
-  .panel {
-    height: 100svh;
-    max-width: none;
-    border-radius: 0;
-    border: none;
-  }
-  .filtersHeadRow .applyFilters {
-    display: inline-flex;
-  }
-  .body {
-    grid-template-columns: 1fr;
-  }
-  .preview {
-    display: none;
-  }
-  .filters {
-    position: absolute;
-    inset: 0;
-    top: auto;
-    height: 70svh;
-    background: var(--bg);
-    border-top: 1px solid var(--border);
-    border-radius: 16px 16px 0 0;
-    transform: translateY(100%);
-    transition: transform var(--dur-slide) var(--ease);
-    z-index: 10;
-  }
-  .filtersOpen {
-    transform: translateY(0);
-  }
-
-  .grabber {
-    display: block;
-    flex: none;
-    padding: 10px 16px 6px;
-    cursor: grab;
-    touch-action: none;
-  }
-  .grabber:active {
-    cursor: grabbing;
-  }
-  .grabberBar {
-    display: block;
-    width: 40px;
-    height: 4px;
-    margin: 0 auto;
-    border-radius: 999px;
-    background: var(--border);
-  }
-
-  .filtersHead {
-    padding-top: 6px;
-  }
-}
-
-.viewToggle {
-  margin-left: auto;
-}
-.viewOpt {
-  display: grid;
-  place-items: center;
-  line-height: 0;
-}
-
-/* ATENÇÃO: no modo carrossel a coluna não rola; quem rola é o corpo do cartão (SelectorCarousel). */
-.resultsCards {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.resultsCards > :last-child {
+.search {
   flex: 1;
-  min-height: 0;
+  min-width: 0;
+  font-size: var(--fs-field);
 }
 
 .filterBtn {
   position: relative;
 }
-.headerTools .filterBtnOn {
+
+.tools .filterBtnOn {
   border-color: var(--accent-border);
   color: var(--text-h);
 }
+
 .iconBadge {
   position: absolute;
   top: -5px;
@@ -577,102 +175,9 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@media (max-width: 760px) {
-  .results {
-    padding: 10px 12px 12px;
-  }
-  .resultsCards {
-    padding: 10px 12px 12px;
-  }
-}
-
-.headerTools {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 var(--space-2) 0 var(--space-6);
-}
-.headerSearch {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-field);
-}
-.headerTools .viewToggle {
-  margin-left: 0;
-  height: 34px;
-}
-.headerTools .viewToggle button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 28px;
-  padding: 0;
-  font-size: 16px;
-  line-height: 0;
-}
-.headerCompact {
-  padding: 12px 14px 12px 20px;
-}
-.headerCompact h2 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 760px) {
-  .headerCompact {
-    padding: 10px 8px 10px 12px;
-  }
-  .headerTools {
-    margin: 0 6px 0 0;
-  }
-  .headerSearch {
-    max-width: none;
-  }
-}
-
-.cardBody {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  height: var(--body-h);
-  min-height: 0;
-  overflow: hidden;
-}
-.cardExtra {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  column-gap: var(--space-5);
-  row-gap: 1px;
-  overflow: hidden;
-  margin-top: 3px;
-}
-/* ATENÇÃO: o vazio de altura zero ocupa a 1a coluna; sem ele a 1a linha extra ficaria cortada ao meio quando não cabe. */
-.cardExtra::before {
-  content: '';
-  width: 100%;
-  height: 0;
-}
-.cardExtraLine {
-  width: 100%;
-  font-size: var(--fs-label);
-  line-height: 1.35;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 .caption {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -680,36 +185,151 @@
   padding: 6px 14px 8px;
   border-bottom: 1px solid var(--border);
 }
+
 .captionTitle {
   font-size: var(--fs-meta);
   font-weight: 700;
   color: var(--text-h);
 }
+
 .captionHint {
   font-size: var(--fs-small);
   color: var(--text-muted);
 }
 
+.versus {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.versus b {
+  color: var(--text-h);
+}
+
+.body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--col-side) minmax(0, 1fr) var(--col-detail);
+  min-height: 0;
+  transition: grid-template-columns var(--dur-slide) var(--ease);
+}
+
+.bodyCards {
+  grid-template-columns: var(--col-side) minmax(0, 1fr);
+}
+
+.results {
+  overflow-y: auto;
+  padding: 2px 14px 14px;
+}
+
+/* ATENÇÃO: nas cartas a coluna não rola; quem rola é o corpo do cartão (SelectorCarousel). */
+.resultsCards {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--space-4);
+}
+
+.resultsCards > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.nothing {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: 48px var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.nothing p {
+  margin: 0;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+}
+
 @media (min-width: 761px) {
-  .headerCompact {
-    display: grid;
-    grid-template-columns: 220px minmax(0, 1fr) 320px;
-    align-items: center;
-    padding: var(--space-3) 0;
+  .bodyNoFilters {
+    grid-template-columns: 0 minmax(0, 1fr) var(--col-detail);
   }
-  .headerCompact .headerText {
-    min-width: 0;
-    padding: 0 12px 0 20px;
+
+  .bodyNoFilters.bodyCards {
+    grid-template-columns: 0 minmax(0, 1fr);
   }
-  .headerCompact .headerTools {
-    margin: 0;
-    padding: 0 calc(16px + var(--results-sb, 0px)) 0 16px;
+
+  .bodyNoFilters > :first-child {
+    visibility: hidden;
+    border: 0;
   }
-  .headerCompact > :last-child {
-    justify-self: end;
-    margin-right: 14px;
+
+  .bodyCards ~ .detailScrim {
+    justify-content: center;
   }
-  .headerNoPreview {
-    grid-template-columns: 220px minmax(0, 1fr) auto;
+
+  .bodyCards ~ .detailScrim > .detailSheet {
+    max-width: 760px;
+    border-inline: 1px solid var(--border);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1000px) {
+  .panel {
+    --col-side: 190px;
+    --col-detail: 290px;
+  }
+}
+
+@media (max-width: 760px) {
+  .overlay {
+    padding: 0;
+  }
+
+  .panel {
+    max-width: none;
+    height: 100svh;
+    border: none;
+    border-radius: 0;
+  }
+
+  .header {
+    display: flex;
+    padding: 9px 8px 9px 12px;
+  }
+
+  .header > :last-child {
+    margin-right: 0;
+  }
+
+  .tools {
+    flex: 1;
+    padding: 0 6px 0 0;
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .results {
+    padding: 2px 12px 14px;
+  }
+
+  .resultsCards {
+    padding: 10px 12px 12px;
   }
 }

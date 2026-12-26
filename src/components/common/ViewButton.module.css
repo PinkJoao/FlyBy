@@ -1,8 +1,8 @@
 /* =============================================================================
- * ViewButton.module.css: a janela "View" da tela inicial
+ * ViewButton.module.css: a janela "View"
  * =============================================================================
  * CLASSES
- *   .panel: a janela. .shapes, .shape: os três jeitos de ver. .mini com .list, .grid ou .carousel: o desenho de cada um.
+ *   .panel: a janela. .shapes, .shape: os jeitos de ver. .mini com .list, .compact, .grid ou .carousel: o desenho de cada um.
  *   .heading, .sorts, .sort, .dir: as ordens, com a direção na escolhida.
  * -------------------------------------------------------------------------- */
 
@@ -14,12 +14,12 @@
 
 .shapes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
   gap: var(--space-2);
 }
 
 .shape {
-  composes: press from '../common/Press.module.css';
+  composes: press from './Press.module.css';
   appearance: none;
   display: grid;
   justify-items: center;
@@ -48,6 +48,13 @@
 .mini i {
   border-radius: 3px;
   background: color-mix(in srgb, var(--accent) 60%, var(--border));
+}
+.compact {
+  gap: 5px;
+  align-content: center;
+}
+.compact i {
+  height: 4px;
 }
 .grid {
   grid-template-columns: 1fr 1fr;

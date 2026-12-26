@@ -57,11 +57,14 @@ const toolEntity = {
     filterValues: { category: [toolCat(i)] },
   }),
 
+  shelf: { of: toolCat },
+
+  icon: (i) => (String(i.type ?? '').startsWith('INS') ? 'itemInstrument' : 'itemTool'),
+
   filters: [{ id: 'category', header: 'Category', derive: true }],
 
   meta: (i) => [{ label: 'Category', value: toolCat(i) }, ...(toolAbility(i) ? [{ label: 'Ability', value: toolAbility(i) }] : [])],
 
-  cardShape: { title: 1, meta: 1, text: 2, wide: true },
   card: (i) => ({
     title: i.name,
     meta: [toolCat(i), toolAbility(i)].filter(Boolean).join(', '),

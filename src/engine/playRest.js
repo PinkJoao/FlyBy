@@ -18,8 +18,6 @@
 //     um número negativo, devolver os gastos.
 //   longRestEvent(args): o descanso longo.
 //   restInspiration(catalog): a feature que dá a Heroic Inspiration no fim do descanso longo, ou null.
-//   restProficiencies(catalog): as features que dão proficiência ou Expertise até o próximo descanso longo.
-//   restProficiencyModifier(args): o efeito que guarda essas escolhas (o PB na perícia, a arma ou ferramenta).
 //
 // DECISÕES E ARMADILHAS
 //   - Gift of the Ever-Living Ones (TC-0166, DDL-0238): com um efeito `healMax` ligado (healDiceMaxed em engine/playEffects), os dados da cura que o personagem recebe vão ao máximo: rollHitDie recebe `maxed` e o dado vai ao máximo, como a regra `max` das features.
@@ -55,12 +53,7 @@
 //     food as part of a short rest"; comer fica com o jogador). Gastar UM dado fora do
 //     descanso (Dwarven Fortitude, Healing Machine, Emergency Fail-Safe) é o Hit dice do
 //     card de HP (`hitDiceEvent`), que vale a qualquer hora.
-//   - Proficiência trocada a cada descanso longo (DDL-0275, TC-0223): lida do TEXTO, nunca pelo nome (o Trance do
-//     XPHB não dá proficiência; o do MPMM dá duas de arma ou ferramenta). REST_PROFS cobre o Trance do MPMM, o Astral
-//     Trance e o Astral Knowledge (uma perícia e uma arma ou ferramenta), o Severed from Dreams (uma perícia) e o
-//     Versatile Merc do Zhentarim Tactics (Expertise numa perícia que já tem). Vira um modificador de duração
-//     `longRest`: o descanso seguinte o tira, e o PB entra na rolagem da perícia; a arma ou ferramenta fica como extra
-//     opcional, porque o jogo não sabe com qual arma a rolagem é.
+//   - Proficiência trocada a cada descanso longo (o Trance): em engine/restLearn.js.
 //   - Recarga em vários descansos (DDL-0275): o recurso com `state.lockouts[key] = N` não volta no descanso longo
 //     até o N-ésimo; cada longo desconta 1 e diz quantos faltam. O curto não mexe na trava.
 //   - Recuperação sem `type` (o overlay do Refined Reanimation traz só `{ period: 'lr' }`) vale `recoverAll`, o
@@ -318,41 +311,4 @@ const REST_INSPIRATION = /\bgain heroic inspiration (?:whenever|when|each time) 
 export function restInspiration(catalog) {
   const f = (catalog?.featureList ?? []).find((x) => REST_INSPIRATION.test(plainText(x.entries ?? [])));
   return f?.name ?? null;
-}
-
-const REST_PROFS = [
-  { re: /gain two proficiencies that you don't have, each one with a weapon or (?:a )?tool/i, rule: { skills: 0, tools: 2, expertise: 0 } },
-  { re: /proficiency in one skill of your choice and (?:with )?one weapon or tool/i, rule: { skills: 1, tools: 1, expertise: 0 } },
-  { re: /finish a long rest, you gain proficiency in one skill of your choice/i, rule: { skills: 1, tools: 0, expertise: 0 } },
-  { re: /choose a skill in which you have proficiency\. you have expertise in that skill until you finish your next long rest/i, rule: { skills: 0, tools: 0, expertise: 1 } },
-];
-
-/** As features que dão proficiência (ou Expertise) até o próximo descanso longo: [{ feature, skills, tools, expertise }]. */
-export function restProficiencies(catalog) {
-  const out = [];
-  for (const f of catalog?.featureList ?? []) {
-    const text = plainText(f.entries ?? []);
-    const hit = REST_PROFS.find((x) => x.re.test(text));
-    if (hit) out.push({ feature: f.name, ...hit.rule });
-  }
-  return out;
-}
-
-/** O efeito que guarda as escolhas até o próximo descanso longo: o PB na perícia, a Expertise, a arma ou ferramenta. */
-export function restProficiencyModifier({ feature, skills = [], expertise = [], tools = [], skillLabel = (s) => s }) {
-  const named = [...skills, ...expertise].map(skillLabel);
-  return {
-    label: `${feature}: ${[...named, ...tools].join(', ') || 'no choice'}`,
-    source: 'feature',
-    duration: 'longRest',
-    notes: [
-      ...(skills.length ? [`Proficiency until your next long rest: ${skills.map(skillLabel).join(', ')}`] : []),
-      ...(expertise.length ? [`Expertise until your next long rest: ${expertise.map(skillLabel).join(', ')}`] : []),
-      ...(tools.length ? [`Proficiency with ${tools.join(', ')} until your next long rest`] : []),
-    ],
-    effects: [
-      ...[...skills, ...expertise].map((s) => ({ targets: [`skill:${s}`], formula: '@prof', label: feature })),
-      ...(tools.length ? [{ targets: ['attack', 'check'], formula: '@prof', optional: true, label: `${feature} (${tools.join(', ')} only)` }] : []),
-    ],
-  };
 }

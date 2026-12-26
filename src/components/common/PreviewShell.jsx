@@ -18,7 +18,7 @@
 //     cuida da rolagem, como o histórico do mestre com o topo parado, DDL-0415),
 //     `onBack` e `depth` (o voltar e os pontos quando a janela está sobre outra,
 //     DDL-0303),
-//     `children` (o corpo). A camada por cima da tela é o PreviewLayer.
+//     `tools` (um botão curto ao lado do nome: o Compare do painel), `children` (o corpo). A camada por cima da tela é o PreviewLayer.
 //
 // DECISÕES E ARMADILHAS
 //   - Arrastar para fechar só depois de 6 px: capturar o ponteiro já no toque
@@ -44,7 +44,7 @@ import styles from './PreviewShell.module.css';
 const CLOSE_PX = 80;
 
 /** A moldura de um preview: topo fixo, corpo que rola, rodapé fixo. */
-export default function PreviewShell({ kicker, source, title, titleId, onClose, onBack, depth = 0, footer, note, sheet = false, fill = false, className, children }) {
+export default function PreviewShell({ kicker, source, title, titleId, onClose, onBack, depth = 0, footer, note, tools, sheet = false, fill = false, className, children }) {
   const [dragY, setDragY] = useState(0);
   const drag = useRef(null);
   const root = useRef(null);
@@ -104,6 +104,7 @@ export default function PreviewShell({ kicker, source, title, titleId, onClose, 
               </h2>
             )}
           </div>
+          {tools && <div className={styles.tools}>{tools}</div>}
           {onClose && <CloseButton onClick={onClose} className={styles.close} />}
         </div>
         {depth > 0 && (

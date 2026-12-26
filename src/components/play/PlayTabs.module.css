@@ -4,6 +4,7 @@
  * CLASSES
  *   .adjust: o contador tocável que abre o ajuste à mão (DDL-0202): pílula de borda fina,
  *     32px de altura como o Chip (alvo de toque).
+ *   .roomy: a linha da feature: com muitos botões, eles descem em vez de espremer o texto (DDL-0495).
  *   .headToggle: o título que recolhe o círculo.
  *   .toggle: "Show unprepared spells".
  *   .view, .cards, .says: a vista da aba Features, os cartões do que está sempre valendo e a frase de cada linha.
@@ -12,6 +13,14 @@
  *   - O resto das abas usa o CSS da ficha (SpellbookTab, InventoryTab) e os
  *     componentes do app (Button, Chip): o que era cópia saiu (DDL-0160).
  * -------------------------------------------------------------------------- */
+
+.roomy {
+  flex-wrap: wrap;
+}
+
+.roomy > button {
+  flex: 1 1 150px;
+}
 
 .adjust {
   composes: press from '../common/Press.module.css';

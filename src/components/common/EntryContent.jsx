@@ -44,6 +44,7 @@
 
 import { useContext, useState } from 'react';
 import { DataContext } from '../../data/dataContext';
+import { ReadContext } from './readContext';
 import { glossaryFor, lookupRule, lookupTable, parseTagContent, GLOSSARY_TAGS } from '../../engine/glossary';
 import { lookupEntityLink, isEntityTag, entityTagDisplay } from './entityLinks';
 import { imgUrl } from './media';
@@ -176,36 +177,40 @@ function TapLink({ display, onOpen }) {
 
 function RuleLink({ tag, content }) {
   const ctx = useContext(DataContext);
+  const read = useContext(ReadContext);
   const hit = ctx?.db ? lookupRule(glossaryFor(ctx.db), tag, content) : null;
   if (!hit) {
     return <span className={styles.ref}>{renderInline(parseTagContent(content).display, 'rl')}</span>;
   }
-  return <TapLink display={hit.display} onOpen={() => showRulePopup(hit.entry)} />;
+  return <TapLink display={hit.display} onOpen={() => (read ? read({ rule: hit.entry }) : showRulePopup(hit.entry))} />;
 }
 
 function TableLink({ content }) {
   const ctx = useContext(DataContext);
+  const read = useContext(ReadContext);
   const { name, source, display } = parseTagContent(content);
   const hit = ctx?.db ? lookupTable(ctx.db, name, source) : null;
   if (!hit) return <span className={styles.ref}>{renderInline(display, 'tl')}</span>;
-  return <TapLink display={display} onOpen={() => showRulePopup(hit)} />;
+  return <TapLink display={display} onOpen={() => (read ? read({ rule: hit }) : showRulePopup(hit))} />;
 }
 
 function EntityLink({ tag, content }) {
   const ctx = useContext(DataContext);
+  const read = useContext(ReadContext);
   const hit = ctx?.db ? lookupEntityLink(ctx.db, tag, content) : null;
   if (!hit) {
     return <span className={styles.ref}>{renderInline(entityTagDisplay(tag, content), 'rl')}</span>;
   }
   const open =
     hit.kind === 'entity'
-      ? () => showDetailPopup({ entity: hit.entity, raw: hit.raw, db: ctx.db })
-      : () => showRulePopup(hit.entry);
+      ? () => (read ? read({ entity: hit.entity, raw: hit.raw }) : showDetailPopup({ entity: hit.entity, raw: hit.raw, db: ctx.db }))
+      : () => (read ? read({ rule: hit.entry }) : showRulePopup(hit.entry));
   return <TapLink display={hit.display} onOpen={open} />;
 }
 
 function CreatureLink({ content }) {
   const ctx = useContext(DataContext);
+  const read = useContext(ReadContext);
   const { name, source, display } = parseTagContent(content);
   const [busy, setBusy] = useState(false);
   if (!ctx?.db) return <span className={styles.ref}>{renderInline(display, 'cl')}</span>;
@@ -226,7 +231,8 @@ function CreatureLink({ content }) {
       alert({ title: display, message: missingCreature(list) });
       return;
     }
-    showDetailPopup({ entity: creatureEntity, raw, db: ctx.db });
+    if (read) read({ entity: creatureEntity, raw });
+    else showDetailPopup({ entity: creatureEntity, raw, db: ctx.db });
   };
   return <TapLink display={busy ? `${display} (loading)` : display} onOpen={open} />;
 }

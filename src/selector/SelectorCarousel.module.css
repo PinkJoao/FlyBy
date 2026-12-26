@@ -210,7 +210,13 @@ button.more {
 
 .foot {
   flex: none;
+  display: flex;
+  gap: 8px;
   padding-top: 10px;
+}
+
+.foot > :last-child {
+  flex: 1;
 }
 
 @container (min-width: 620px) {

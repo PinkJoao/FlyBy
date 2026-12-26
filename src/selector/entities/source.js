@@ -89,6 +89,12 @@ const sourceEntity = {
 
   pinned: (e) => e.kind === 'other',
 
+  shelf: { of: (e) => (e.categoryLabel === 'Spell' ? (e.level === 0 ? 'Cantrip' : `Level ${e.level}`) : e.categoryLabel), label: (key) => ({ Cantrip: 'Cantrips', Action: 'Actions', Feature: 'Features' })[key] ?? key, order: ['Action', 'Feature', 'Cantrip', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Level ${n}`)], sort: 'level' },
+
+  icon: (e, db) => e.glossary?.entity?.icon?.(e.glossary.raw, db) ?? null,
+
+  tint: (e, db) => e.glossary?.entity?.tint?.(e.glossary.raw, db) ?? null,
+
   naturalSort: {
     value: 'kind',
     label: 'Actions first',
@@ -127,7 +133,6 @@ const sourceEntity = {
 
   fluff: (e, db) => (e.glossary?.kind === 'entity' ? (e.glossary.entity.fluff?.(e.glossary.raw, db) ?? null) : null),
 
-  cardShape: { subtitle: true, meta: 2, tags: 1 },
   card: (e) => ({
     title: e.name,
     subtitle: e.subtitle || e.source,

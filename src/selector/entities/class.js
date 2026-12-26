@@ -118,6 +118,8 @@ const classEntity = {
     },
   }),
 
+  quick: [['caster', 'Caster'], ['caster', 'Half Caster'], ['caster', 'Martial']],
+
   sorts: [
     { value: 'hitDie', label: 'Hit Die', defaultDir: 'desc', dirLabels: ['Smallest first', 'Largest first'], keyOf: (c) => c.hd?.faces ?? null },
   ],
@@ -161,7 +163,6 @@ const classEntity = {
     ];
   },
 
-  cardShape: { title: 1, subtitle: true, tags: 2 },
   card: (c) => {
     const caster = casterLabel(c);
     return {

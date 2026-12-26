@@ -41,6 +41,7 @@ import { TUT } from '../../tutorial/anchors';
 import raceEntity from '../../selector/entities/race';
 import { makeLineageEntity } from '../../selector/entities/lineage';
 import ChoiceList from './ChoiceList';
+import { changeLines } from './derivedOf';
 import Hero from './Hero';
 import styles from './SpeciesTab.module.css';
 
@@ -73,7 +74,7 @@ function Facts({ race, base, lineages, db }) {
 }
 
 /** As linhagens lado a lado, cada uma com o que só ela dá. */
-function Lineages({ base, lineages, current, db, onChange }) {
+function Lineages({ character, base, lineages, current, db, onChange }) {
   const [open, setOpen] = useState(false);
   const lines = useMemo(() => lineageLines(lineages, base), [lineages, base]);
   const entity = useMemo(() => makeLineageEntity(base, db), [base, db]);
@@ -112,6 +113,7 @@ function Lineages({ base, lineages, current, db, onChange }) {
             if (v.name !== current) onChange(v.name);
             setOpen(false);
           }}
+          change={(v) => changeLines(character, { ...character, species: { ...character.species, lineage: v.name, choices: {} } }, db)}
           onClose={() => setOpen(false)}
         />
       )}
@@ -160,7 +162,7 @@ export default function SpeciesTab({ character, db, onPick, onClear, onChangeCho
       {species && !base && <p className={styles.hint}>{name} is not in your content source, so its traits cannot be shown.</p>}
 
       {lineages.length > 0 && lineages.length <= SIDE_BY_SIDE && (
-        <Lineages base={base} lineages={lineages} current={species.lineage} db={db} onChange={onChangeLineage} />
+        <Lineages character={character} base={base} lineages={lineages} current={species.lineage} db={db} onChange={onChangeLineage} />
       )}
       {lineages.length > SIDE_BY_SIDE && (
         <section className={styles.section}>
@@ -218,6 +220,7 @@ export default function SpeciesTab({ character, db, onPick, onClear, onChangeCho
             onPick(raw);
             setOpen(false);
           }}
+          change={(raw) => changeLines(character, { ...character, species: { id: raw.name.toLowerCase(), source: raw.source, choices: {}, lineage: null } }, db)}
           onClose={() => setOpen(false)}
         />
       )}

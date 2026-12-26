@@ -110,6 +110,8 @@ const backgroundEntity = {
     };
   },
 
+  line: (b, db) => (isCustomBackground(b) ? CUSTOM_BACKGROUND.entries[0] : `${backgroundSkills(b).map((s) => SKILL_LABEL[s] ?? s).join(', ')}. ${toolLabel(db, b)}.`),
+
   filters: [
     { id: 'ability', header: 'Ability Scores', options: Object.entries(ABILITY_LABEL).map(([value, label]) => ({ value, label })) },
     { id: 'feat', header: 'Feat', derive: true },
@@ -128,7 +130,6 @@ const backgroundEntity = {
     ];
   },
 
-  cardShape: { title: 1, subtitle: true, tags: 2 },
   card: (b, db) => {
     if (isCustomBackground(b)) return { title: b.name, subtitle: null, badges: [{ text: 'Your choice', tone: 'accent' }] };
     return {

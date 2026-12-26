@@ -13,6 +13,7 @@
 //   listItem(entries, name): o texto do item nomeado de uma lista ("Utilize:"), ou null.
 //   toolBlurb(raw): o que a ferramenta permite (Utilize), senão o primeiro parágrafo; toolAbility(raw): o atributo dela.
 //   languageBlurb(raw): quem fala, de onde vem ou o que o livro diz do idioma.
+//   saying(entries, max): o começo do texto; se ele só anuncia uma lista de benefícios ou efeitos, o primeiro deles e o nome dos outros.
 //   optionBlurb(raw): o texto de um talento, invocação, metamagia ou traço; benefitsOf(entries): o primeiro benefício e o nome dos outros.
 //
 // DECISÕES E ARMADILHAS
@@ -134,10 +135,15 @@ function benefitsOf(entries) {
   return `${one.name}: ${cut(one.text, Math.max(60, 168 - one.name.length - rest.length))}${rest}`;
 }
 
+/** O começo do texto; quando ele só anuncia "the following benefits", o primeiro deles e o nome dos outros. */
+export function saying(entries, max = 170) {
+  const first = plainTags(paragraph(entries));
+  const more = first.length < 220 && /following (?:benefits?|effects?|features?|traits?)[.:]$/i.test(first) ? benefitsOf(entries) : '';
+  if (!more) return cut(first, max);
+  return cut(/^(?:while you have the [\w ]+ condition, you experience|you gain) the following \w+[.:]$/i.test(first) ? more : `${first} ${more}`, max);
+}
+
 /** O texto de um talento, invocação, metamagia ou outra opção. */
 export function optionBlurb(raw) {
-  const first = plainTags(paragraph(raw?.entries));
-  const more = first.length < 220 && /following (?:benefits?|effects?|features?|traits?)[.:]$/i.test(first) ? benefitsOf(raw?.entries) : '';
-  if (!more) return cut(first, 170);
-  return cut(/^you gain the following \w+[.:]$/i.test(first) ? more : `${first} ${more}`, 170);
+  return saying(raw?.entries);
 }

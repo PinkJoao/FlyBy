@@ -12,9 +12,9 @@
  *   .data-table: a tabela PADRÃO do app (progressão, raças, features...), a mesma
  *     identidade para toda tabela renderizada; .data-table--center para as
  *     numéricas (progressão).
- *   .fade-scroll, .fade-scroll-top: o esmaecido de uma caixa que rola na vertical (DDL-0419): o topo esmaece
+ *   .fade-scroll, .fade-scroll-top, .fade-scroll-bottom: o esmaecido de uma caixa que rola na vertical (DDL-0419): o topo esmaece
  *     conforme rola (0 a 24 px nos primeiros 24 px) e o pé esmaece enquanto ainda há o que rolar; -top só o topo
- *     (a caixa com uma barra presa ao pé por dentro, como a do combate do jogador). fade-scroll-in, fade-scroll-out
+ *     (a caixa com uma barra presa ao pé por dentro, como a do combate do jogador); -bottom só o pé (a que tem um título preso no alto). fade-scroll-in, fade-scroll-out
  *     (keyframes, com @property --fade-top e --fade-bottom).
  *
  * DECISÕES E ARMADILHAS
@@ -373,6 +373,7 @@ svg.icon {
 }
 
 .fade-scroll,
+.fade-scroll-bottom,
 .fade-scroll-top {
   -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
   mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
@@ -383,6 +384,12 @@ svg.icon {
     animation: fade-scroll-in linear both, fade-scroll-out linear both;
     animation-timeline: scroll(self), scroll(self);
     animation-range: 0px 24px, calc(100% - 24px) 100%;
+  }
+
+  .fade-scroll-bottom {
+    animation: fade-scroll-out linear both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - 24px) 100%;
   }
 
   .fade-scroll-top {

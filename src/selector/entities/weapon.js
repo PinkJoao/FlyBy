@@ -82,6 +82,10 @@ const weaponEntity = {
     },
   }),
 
+  shelf: { of: (w) => `${cap(w.weaponCategory)} ${isMelee(w) ? 'Melee' : 'Ranged'}`, order: ['Simple Melee', 'Simple Ranged', 'Martial Melee', 'Martial Ranged'] },
+
+  thumb: (w, db) => itemEntity.thumb(w, db),
+
   sorts: [
     { value: 'damage', label: 'Damage', defaultDir: 'desc', dirLabels: ['Weakest first', 'Strongest first'], keyOf: (w) => maxDamage(w.dmg1) },
   ],
@@ -97,7 +101,6 @@ const weaponEntity = {
   entries: (w, db) => itemEntity.entries(w, db),
   fluff: (w, db) => itemEntity.fluff(w, db),
 
-  cardShape: { title: 1, meta: 1, text: 2, tags: 1, wide: true },
   card: (w, db) => ({
     title: w.name,
     text: masteryText(w, db),

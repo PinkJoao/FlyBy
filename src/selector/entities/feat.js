@@ -170,7 +170,6 @@ export function makeFeatEntity(categories, title = 'Feat', ctx = null, only = nu
       return out;
     },
 
-    cardShape: { title: 1, subtitle: true, text: 3, tags: 1, wide: true },
     card: (f) => {
       const pre = prereqOf(f);
       const catBadges = opts.categoryFilter

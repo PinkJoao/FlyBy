@@ -43,6 +43,8 @@ import {
   saveOrAttack,
 } from '../../engine/spells';
 import { spellSourceEntries } from '../../engine/spellSources';
+import { ICONS } from '../../components/common/iconsData';
+import { spellTint } from '../../components/common/damageTint';
 
 /** O rótulo da duração. */
 export function durationLabel(spell) {
@@ -91,7 +93,7 @@ function precomputeSpell(r, classIndex) {
 }
 
 const spellEntity = {
-  key: 'spell',
+  type: 'spell',
   title: 'Spell',
 
   list: (db) => allSpells(db),
@@ -99,6 +101,14 @@ const spellEntity = {
   idOf: (r) => `${r.name}|${r.source}`,
 
   precompute: (r) => precomputeSpell(r, null),
+
+  shelf: { of: (r) => (r.level === 0 ? 'Cantrip' : spellLevelLabel(r.level)), label: (key) => (key === 'Cantrip' ? 'Cantrips' : key), order: ['Cantrip', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(spellLevelLabel)], sort: 'level' },
+
+  quick: [['time', '1 Action'], ['time', '1 Bonus Action'], ['time', '1 Reaction'], ['tags', 'Concentration'], ['tags', 'Ritual']],
+
+  icon: (r) => (ICONS[`school${schoolName(r.school)}`] ? `school${schoolName(r.school)}` : 'stepSpells'),
+
+  tint: spellTint,
 
   sorts: [
     { value: 'level', label: 'Level', defaultDir: 'asc', keyOf: (r) => r.level },
@@ -113,8 +123,6 @@ const spellEntity = {
     { id: 'tags', header: 'Tags', options: ['Ritual', 'Concentration'] },
     { id: 'source', header: 'Source', derive: true },
   ],
-
-  cardShape: { meta: 2, tags: 1 },
 
   cardExtra: (r) => {
     const sa = saveOrAttack(r);

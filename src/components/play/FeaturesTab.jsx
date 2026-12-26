@@ -37,6 +37,7 @@
 //   - O pool vai para a linha pelo NOME do item; quando duas features têm o mesmo nome (a
 //     "Channel Divinity" do paladino e a guarda-chuva da subclasse antiga), só a do
 //     identificador do pool o mostra (DDL-0226).
+//   - O que se aprende no descanso longo (`onLearn`, engine/restLearn: o Trance) ganha "Choose" ou "Change" e diz o que vale agora (DDL-0495).
 //   - O Replicate Magic Item ganha "Create" (`onReplicate`, só com planos conhecidos): escolhe os itens dos planos e
 //     os põe no inventário (engine/playInventory.replicateEvent, DDL-0257).
 //   - A feature que invoca um companheiro (Steel Defender, Primal Companion, Summon
@@ -99,6 +100,8 @@ import { isSummonFeature } from '../../engine/playSummons';
 import { featureRollOf } from '../../engine/playFeatureRolls';
 import { weaponRuleOf } from '../../engine/playWeapons';
 import { transformRuleOf } from '../../engine/playForms';
+import { learnedNow, restProficiencies } from '../../engine/restLearn';
+import { SKILL_LABEL } from '../builder/labels';
 import styles from '../builder/SpellbookTab.module.css';
 import play from './PlayTabs.module.css';
 
@@ -117,7 +120,7 @@ function costLabel(activation) {
 
 
 /** Uma feature: nome, nível e custos; o pool e o botão de usar ao lado. */
-function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate, says = false, under = null }) {
+function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate, onLearn, learn = null, says = false, under = null }) {
   const activities = action?.activities ?? [];
   const special = action ? specialRecovery(action, catalog) : null;
   const turn = featureCosts(feature, action);
@@ -151,6 +154,7 @@ function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, 
     ...(onTransform && transformRuleOf(feature.name)?.kind === 'wildShape' ? [{ key: 'transform', label: 'Transform', run: () => onTransform(feature), title: 'Assume one of your known forms' }] : []),
     ...(onSummon && isSummonFeature(feature.name) ? [{ key: 'summon', label: 'Summon', run: () => onSummon(feature), title: `Summon with ${feature.name}` }] : []),
     ...(onReplicate && /^replicate magic item$/i.test(feature.name) ? [{ key: 'replicate', label: 'Create', run: onReplicate, title: 'Create magic items from your plans (Long Rest)' }] : []),
+    ...(learn ? [{ key: 'learn', label: learn.now ? 'Change' : 'Choose', run: () => onLearn(learn.rule), title: `Choose what ${feature.name} teaches you until your next long rest` }] : []),
     ...(lone && !weaponUse ? [{ key: 'lone', label: 'Use', run: () => onLog?.(feature, lone.key), disabled: !onLog, title: `Spend one ${lone.name}` }] : []),
     ...(textOnly && onLog ? [{ key: 'log', label: 'Use', run: () => onLog(feature), title: `Log ${feature.name} to the history`, logs: true }] : []),
   ];
@@ -159,7 +163,7 @@ function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, 
     showFeatureText(feature, live.some((b) => b.logs) ? null : onLog, live.map((b) => ({ label: b.label, run: b.run })));
   };
   return (
-    <li className={styles.row}>
+    <li className={`${styles.row} ${play.roomy}`}>
       <button type="button" className={styles.rowHit} onClick={preview} title={`About ${feature.name}`}>
         <FeatureMark name={feature.name} entries={feature.entries} />
         <span className={styles.rowText}>
@@ -167,6 +171,7 @@ function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, 
           <span className={styles.rowSub}>
             {!says && feature.level > 0 && <span className={styles.rowMetaLine}>Level {feature.level}</span>}
             {costs.filter(([, type]) => type !== under).map(([label, type]) => <CostMark key={label} cost={type} label={label} />)}
+            {learn?.now && <Tag tone="info" wrap>{learn.now}</Tag>}
             {recovery && <Tag wrap>{recovery}</Tag>}
             {feature.dc != null && <Tag>{`Save DC ${feature.dc}`}</Tag>}
             {rider && <Tag tone="info">{rider.on.includes('damage') ? (rider.on.length > 1 ? 'In d20 and damage rolls' : 'In damage rolls') : 'In d20 rolls'}</Tag>}
@@ -289,12 +294,16 @@ const EMPTY = {
  * A aba de features do jogo.
  * @param {{ catalog: object, state: object, onUse: Function, onSpecial: Function, onLog?: Function, onResource?: Function }} props
  */
-export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate }) {
+export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate, onLearn }) {
   const view = useSettingsStore((s) => s.featuresView);
   const setView = useSettingsStore((s) => s.setFeaturesView);
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState(() => new Set());
   const features = catalog.featureList ?? [];
+  const learns = new Map(onLearn ? restProficiencies(catalog).map((rule) => {
+    const now = learnedNow(state.modifiers, rule.feature);
+    return [rule.feature, { rule, now: now && [...[...now.skills, ...now.expertise].map((k) => SKILL_LABEL[k] ?? k), ...now.weapons, ...now.tools].join(', ') }];
+  }) : []);
   const pools = (catalog.resources ?? []).filter((r) => r.kind === 'pool');
   const actions = new Map((catalog.actions ?? []).map((a) => [a.key, a]));
   const claimed = new Set(features.map((f) => f.name));
@@ -309,7 +318,7 @@ export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, o
   const needle = query.trim().toLowerCase();
   const activeOf = (f) =>
     !!f.pool || isActiveFeature(f, actions.get(f.actionKey), poolsOf(f)) || isSummonFeature(f.name) || transformRuleOf(f.name)?.kind === 'wildShape'
-    || (!!onReplicate && /^replicate magic item$/i.test(f.name));
+    || (!!onReplicate && /^replicate magic item$/i.test(f.name)) || learns.has(f.name);
   const spentOf = (f) => {
     const mine = poolsOf(f).filter((p) => p.max > 0);
     return mine.length > 0 && mine.every((p) => remainingOf(state, p.key, p.max) <= 0);
@@ -321,8 +330,8 @@ export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, o
       else next.add(label);
       return next;
     });
-  const rowProps = { catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate };
-  const row = (f, says = false, under = null) => <FeatureRow key={f.key} feature={f} action={actions.get(f.actionKey) ?? null} pools={poolsOf(f)} says={says} under={under} {...rowProps} />;
+  const rowProps = { catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate, onLearn };
+  const row = (f, says = false, under = null) => <FeatureRow key={f.key} feature={f} action={actions.get(f.actionKey) ?? null} pools={poolsOf(f)} learn={learns.get(f.name) ?? null} says={says} under={under} {...rowProps} />;
 
   if (!features.length && !orphans.length) return <p className={styles.empty}>This character has no features.</p>;
 

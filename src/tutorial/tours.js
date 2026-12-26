@@ -17,7 +17,7 @@
 //   getTour(id): o tour de um id.
 //
 // DECISÕES E ARMADILHAS
-//   - Tours: `selector` (na 1a abertura do seletor), `selector-view` (o botão List | Cards, na
+//   - Tours: `selector` (na 1a abertura do seletor), `selector-view` (o botão View, na
 //     1a abertura de um seletor que o tem, depois do `selector`; DDL-0288), `sheet` (F2, na 1a ficha) e os
 //     micro-tours por ABA (F3, na 1a abertura de cada uma; curtos, só os elementos
 //     estáveis).
@@ -68,14 +68,14 @@ const selector = {
     {
       anchor: TUT.SELECTOR_RESULTS,
       title: 'Results',
-      body: 'Matches show up here, with the count at the top.',
+      body: 'Matches show up here with a line about each one, on shelves you can fold.',
       placement: 'auto',
     },
     {
       only: 'desktop',
       anchor: TUT.SELECTOR_PREVIEW,
       title: 'Preview',
-      body: 'Point at any result to see its art, lore and full details here.',
+      body: 'Point at any result to see its art, lore and full details here, and what it would change on your sheet.',
       placement: 'left',
     },
     {
@@ -83,14 +83,14 @@ const selector = {
       anchor: TUT.SELECTOR_DETAIL,
       mobileAction: 'detail',
       title: 'Details',
-      body: 'Tapping a card opens its full details, art and lore. Select adds it - or go back to pick another. When you get to choose more than one, the button says Next and the panel stays open for the rest.',
+      body: 'Tapping a row opens its full details, art and lore, and what it would change on your sheet. Select adds it - or go back to pick another. When you get to choose more than one, the button says Next and the panel stays open for the rest.',
       placement: 'top',
     },
     {
       only: 'desktop',
       anchor: TUT.SELECTOR_SELECT,
       title: 'Select',
-      body: 'Happy with it? Press Select, or double-click the card, to add it to your character. When you get to choose more than one, the button says Next and the panel stays open for the rest.',
+      body: 'Happy with it? Press Select, or double-click the row, to add it to your character. When you get to choose more than one, the button says Next and the panel stays open for the rest.',
       placement: 'top',
     },
   ],
@@ -101,8 +101,8 @@ const selectorView = {
   steps: [
     {
       anchor: TUT.SELECTOR_VIEW,
-      title: 'List or cards',
-      body: 'Switch between the list and big cards, one at a time, with the art and a short description. Swipe to see the next one. FlyBy remembers your choice for each kind of picker.',
+      title: 'View',
+      body: 'Choose here how the options look (rows with text, compact rows, or big cards with art, one at a time) and in which order. FlyBy remembers the look for each kind of picker.',
       placement: 'bottom',
     },
   ],

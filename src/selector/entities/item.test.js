@@ -77,10 +77,10 @@ describe('itemEntity', () => {
     }
   });
 
-  it('card: tipo em texto simples + preço (sem peso/source/badge de tipo)', () => {
+  it('card: tipo em texto simples + preço + peso (sem source nem badge de tipo)', () => {
     const c = itemEntity.card(longsword);
     expect(c.title).toBe('Longsword');
-    expect(c.meta).toBe('Martial Weapon · 15gp');
+    expect(c.meta).toBe('Martial Weapon · 15gp · 3 lb');
     expect(c.badges).toBeUndefined();
     expect(c.rarity).toBeNull();
   });

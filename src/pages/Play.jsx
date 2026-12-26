@@ -97,7 +97,7 @@
 //       concentração, o dano já pede o save.
 //     rollDeathSave(quick), rollConcentration(dc, quick), askConcentrationSave(),
 //       startConcentration(), endConcentration(): morte e concentração.
-//     shortRest(), longRest(): os descansos.
+//     shortRest(), longRest(): os descansos; learnOnRest(rule, now, replace), relearn(rule): o que se aprende até o próximo (o Trance).
 //     applyFeature(action, activity), special(action, rule): usar uma feature e as
 //       recuperações especiais.
 //     logFeature(feature, spend): o "Log to history" de uma feature (o detalhe, o Use
@@ -274,7 +274,8 @@ import creatureEntity, { beastFormEntity } from '../selector/entities/creature';
 import {
   vitals as vitalsOf, healEvent, tempHpEvent, maxHpEvent, hurtEvent, deathSaveEvent, concentrationEvent, concentrationCheckEvent,
 } from '../engine/playHealth';
-import { shortRestEvent, longRestEvent, hitDiceLeft, hitDiceEvent, restProficiencies, restProficiencyModifier } from '../engine/playRest';
+import { shortRestEvent, longRestEvent, hitDiceLeft, hitDiceEvent } from '../engine/playRest';
+import { learnedNow, restProficiencies, restProficiencyModifier } from '../engine/restLearn';
 import { emptyPlayState, makeEvent, hpView, remainingOf } from '../engine/playState';
 import { pactChoices, pactEvent, hasPactOfTheBlade } from '../engine/playPact';
 import { weaponRuleOf, eligibleWeapons, weaponModifier, strikeAttack, strikeFromKey, masteryNote, armorBlessing, itemExtraEffects } from '../engine/playWeapons';
@@ -293,6 +294,7 @@ import {
   movementLeft, moveEvent, dashEvent, readyEvent, readiedReactionEvent,
 } from '../engine/playCombat';
 import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice } from '../components/play/playDialogs';
+import RestLearnPanel from '../components/play/RestLearnPanel';
 import ActionsTab from '../components/play/ActionsTab';
 import { actionContext, attackStepOp, basicActionList, costAvailable, offhandAttack, slotChoices, spellCosts } from '../engine/playBasicActions';
 import FeaturesTab from '../components/play/FeaturesTab';
@@ -454,15 +456,16 @@ function HistoryHead({ onUndo, onRedo, onClear, canUndo, canRedo, canClear, last
 // ATENÇÃO: as condições do XPHB que incluem Incapacitated (a regra do Wild Shape acaba com ela).
 const INCAPACITATING = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 
-export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, compactSlot, compactEnd, onBuild }) {
+export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, lifeSlot, compactSlot, compactEnd, onBuild }) {
   const { db } = useData();
-  const { play, catalog, baseCatalog, bestiary, formBlock } = usePlaySheet({ character, db, derived });
+  const { play, derived, catalog, baseCatalog, bestiary, formBlock } = usePlaySheet({ character, db, derived: sheet });
   const acts = useTableActs(character.id);
   const campaign = useSessionStore((s) => (s.guest?.characterId === character.id && s.guest.status === 'on' ? s.guest.adventure : null));
   const wide = useMediaQuery(WIDE_QUERY);
   const summonsActive = (play.state?.summons?.length ?? 0) > 0;
   const beastDb = useMemo(() => ({ ...db, bestiary: { monster: bestiary.list } }), [db, bestiary.list]);
   const [formPick, setFormPick] = useState(null);
+  const [learning, setLearning] = useState(null);
   const tabList = summonsActive ? [...TABS.slice(0, 3), 'Summons', ...TABS.slice(3)] : TABS;
   const tabs = tabList;
   const saveCharacter = useCharacterStore((s) => s.save);
@@ -1303,6 +1306,21 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, c
     return paid && (group.light?.moves || !out.length) ? [...out, 'use'] : out;
   };
 
+  /** A escolha do descanso (o Trance): abre a janela e grava o que foi aprendido, no lugar da escolha que ainda vale. */
+  const learnOnRest = async (rule, now, replace = null) => {
+    const got = await new Promise((resolve) => setLearning({ rule, now, resolve }));
+    setLearning(null);
+    if (!got) return;
+    const event = modifierEvent({ modifier: makeModifier(restProficiencyModifier({ ...got, feature: rule.feature, skillLabel: (k) => SKILL_LABEL[k] ?? k })) });
+    record(replace ? withOps(event, [{ op: 'modifier', remove: replace }]) : event);
+  };
+
+  /** Escolher ou trocar, pela aba Features, o que o descanso deu. */
+  const relearn = (rule) => {
+    const now = learnedNow(state.modifiers, rule.feature);
+    return learnOnRest(rule, now, now?.id ?? null);
+  };
+
   /** O descanso longo: mostra o que vai voltar e grava. */
   const longRest = async () => {
     const event = longRestEvent({ state, catalog });
@@ -1315,20 +1333,8 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, c
     if (!ok) return;
     await restScene({ kind: 'long' });
     record(event);
-    for (const rule of restProficiencies(catalog)) {
-      const skills = Object.keys(SKILL_LABEL);
-      const pool = (want) => skills.filter((k) => (derived.skills?.[k]?.proficiency ?? 0) >= 1 === want).map((k) => ({ label: SKILL_LABEL[k], value: k }));
-      const fields = [
-        ...Array.from({ length: rule.skills }, (_, i) => ({ type: 'select', name: `s${i}`, label: 'Skill', options: pool(false) })),
-        ...Array.from({ length: rule.expertise }, (_, i) => ({ type: 'select', name: `e${i}`, label: 'Expertise in', options: pool(true) })),
-        ...Array.from({ length: rule.tools }, (_, i) => ({ type: 'text', name: `t${i}`, label: 'Weapon or tool', default: '' })),
-      ];
-      const r = await ask({ title: rule.feature, message: 'Choose what you gain until your next long rest.', fields, actions: [{ label: 'Skip', value: false }, { label: 'Gain', value: true, tone: 'primary' }] });
-      if (!r?.action) continue;
-      const pick = (prefix, n) => Array.from({ length: n }, (_, i) => String(r.values?.[`${prefix}${i}`] ?? '').trim()).filter(Boolean);
-      const modifier = makeModifier(restProficiencyModifier({ feature: rule.feature, skills: pick('s', rule.skills), expertise: pick('e', rule.expertise), tools: pick('t', rule.tools), skillLabel: (k) => SKILL_LABEL[k] ?? k }));
-      record(modifierEvent({ modifier }));
-    }
+    const learned = state.modifiers;
+    for (const rule of restProficiencies(catalog)) await learnOnRest(rule, learnedNow(learned, rule.feature));
   };
 
 
@@ -1921,7 +1927,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, c
           {activeTab === 'Actions' && <ActionsTab list={basicActions} state={state} onAct={takeAction} dataTour={TUT.PLAY_ROLLS} />}
 
           {activeTab === 'Features' && (
-            <FeaturesTab catalog={catalog} state={state} onUse={applyFeature} onSpecial={special} onLog={logFeature} onSummon={summonFromFeature} onTransform={transformWildShape} onResource={adjustByHand} onPact={hasPactOfTheBlade(catalog) ? bondPactWeapon : null} onWeapon={useWeaponFeature} onReplicate={catalog.replicate ? replicateItems : null} />
+            <FeaturesTab catalog={catalog} state={state} onUse={applyFeature} onSpecial={special} onLog={logFeature} onSummon={summonFromFeature} onTransform={transformWildShape} onResource={adjustByHand} onPact={hasPactOfTheBlade(catalog) ? bondPactWeapon : null} onWeapon={useWeaponFeature} onReplicate={catalog.replicate ? replicateItems : null} onLearn={relearn} />
           )}
 
           {activeTab === 'Spells' && (
@@ -2019,6 +2025,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, c
           onClose={() => setPicker(null)}
         />
       )}
+      {learning && <RestLearnPanel rule={learning.rule} now={learning.now} character={character} derived={sheet} db={db} onDone={learning.resolve} />}
       {picker === 'form' && (
         <SelectorPanel
           entity={formPick?.summon || formPick?.rule?.types?.join() === 'beast' ? beastFormEntity : creatureEntity}

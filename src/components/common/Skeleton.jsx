@@ -7,7 +7,7 @@
 //     roster: a busca e os cards da Home, em `view` (lista, grade ou carrossel);
 //     sheet: a ficha, o jogo, a aventura, a cena e a criatura (topo, identidade, quadros, atributos, cards, abas, linhas);
 //     tiles: os quadros e as linhas (a cena em jogo, dentro da página já desenhada);
-//     rows: só as linhas de uma lista; picker: os cards de resultado de um seletor;
+//     rows: só as linhas de uma lista; picker: as linhas de um seletor;
 //     guide: o guia de criação; combat: o combate do mestre.
 //
 // FUNÇÕES
@@ -15,7 +15,7 @@
 //   Many({ n, children }): repete um bloco.
 //   Rows({ n }), Tiles({ n }), Stats(), Cards({ n }), Tabs(): as linhas de lista, os quadros, os seis atributos, os cards
 //     fechados (Proficiencies, Conditions) e as abas.
-//   Roster({ view }), Sheet({ top, mode, portrait, tiles, stats, cards, side, level }), Guide(), Combat(): as páginas. Picker(): os cards de um seletor.
+//   Roster({ view }), Sheet({ top, mode, portrait, tiles, stats, cards, side, level }), Guide(), Combat(): as páginas. Picker(): as linhas de um seletor.
 //   Skeleton({ shape, ...rest }): escolhe a forma pelo nome.
 //
 // DECISÕES E ARMADILHAS
@@ -213,7 +213,7 @@ function Combat() {
 function Picker() {
   return (
     <div className={styles.picker}>
-      <Many n={12}><Bone h={84} r={12} /></Many>
+      <Many n={10}><Bone h={64} r={12} /></Many>
     </div>
   );
 }

@@ -27,6 +27,8 @@ const ABILITY_NAME = {
   cha: 'Charisma',
 };
 
+const ABILITY_ICON = { Strength: 'abilityStr', Dexterity: 'abilityDex', Constitution: 'abilityCon', Intelligence: 'abilityInt', Wisdom: 'abilityWis', Charisma: 'abilityCha' };
+
 function abilityOf(s) {
   const a = Array.isArray(s.ability) ? s.ability[0] : s.ability;
   return a ? (ABILITY_NAME[a] ?? a) : null;
@@ -48,6 +50,8 @@ const skillEntity = {
     },
   }),
 
+  icon: (s) => ABILITY_ICON[abilityOf(s)] ?? 'proficiency',
+
   sorts: [
     { value: 'ability', label: 'Ability', defaultDir: 'asc', dirLabels: ['A to Z', 'Z to A'], keyOf: (s) => abilityOf(s) ?? null },
   ],
@@ -59,7 +63,6 @@ const skillEntity = {
 
   meta: (s) => (abilityOf(s) ? [{ label: 'Ability', value: abilityOf(s) }] : []),
 
-  cardShape: { title: 1, meta: 1, text: 2, wide: true },
   card: (s) => ({ title: s.name, meta: abilityOf(s) ?? undefined, text: blurbOf(s.entries), badges: [] }),
 };
 

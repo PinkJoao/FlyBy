@@ -10,17 +10,19 @@
 //   PickToken(props): uma fichinha; sem `onRemove`, sem o X (o que a ficha já concede); com `onLock`, o cadeado que diz por quê.
 //   PickAdd(props): o encaixe de adicionar.
 //   PickInner(props): as escolhas de dentro, que se dobram num resumo quando completas.
-//   PickSet(props): a fila, o detalhe e o seletor.
+//   PickSet(props): a fila, o detalhe e o seletor. Dentro dele, leaveStep(): sai da escolha de dentro, avisando uma vez se ela ficou em aberto.
 //
 // DECISÕES E ARMADILHAS
 //   - `items`: { key, label, kind, raw, entity, adder, inner }: `inner` são as escolhas que a escolhida abre (o cantrip da Agonizing
 //     Blast), dentro do cartão dela, na linha inteira: nunca depois do encaixe vazio (DDL-0488).
 //     Com `summary` (o texto) e `done`, elas abrem dobradas quando já completas, e nunca se dobram sozinhas debaixo do dedo: ao
 //     completar, aparece Done. `locked` é a frase que explica por que a escolhida não se troca (o talento do background).
-//     `adders`: { key, label, entity, exclude(raw, swap), heading,
-//     initialFilterState }. `onPick(raw, { adder, swap })` devolve se entrou (pode ser uma promessa, por causa do aviso de
+//     `adders`: { key, label, entity, exclude(raw, swap), heading, locked(raw),
+//     initialFilterState }. `change(raw, { adder, swap })` devolve as linhas do que muda na ficha. `onPick(raw, { adder, swap })` devolve se entrou (pode ser uma promessa, por causa do aviso de
 //     pré-requisito); `swap` é a chave da que se troca, ou null.
 //   - `adder?.key` no `pick` mesmo sem painel aberto: o compilador do React lê as dependências do fechamento na renderização.
+//   - A escolhida que abre outra escolha a mostra no próprio painel, no lugar do detalhe (DDL-0495): o painel só fecha depois dela. `step.entered`
+//     nasce nulo e se decide na renderização, porque só com a ficha já mudada se sabe se há `inner` e se ele já veio completo.
 //   - Trocar abre o mesmo seletor, sem o modo múltiplo: escolheu, fecha. Fechar sem escolher deixa tudo como estava.
 //   - O seletor múltiplo só fecha quando a contagem se completa (a regra de antes, no ChoiceList).
 //   - Invocação, metamagia e afins ocupam a linha: o texto deles é o que importa, e em meia coluna não cabia.
@@ -30,7 +32,7 @@
 import { useState } from 'react';
 import SelectorPanel from '../../selector/SelectorPanel';
 import Button from '../common/Button';
-import { alert } from '../common/dialog';
+import { alert, confirm } from '../common/dialog';
 import { showDetailPopup } from '../common/detailPopup';
 import Icon from '../common/Icon';
 import { pickFace } from './pickFace';
@@ -105,11 +107,27 @@ function PickInner({ done, summary, children }) {
 }
 
 /** A fila das escolhidas, com o detalhe, a troca e o seletor. */
-export default function PickSet({ choiceId, db, character, count, items, adders, onPick, onRemove }) {
+export default function PickSet({ choiceId, db, character, count, items, adders, onPick, onRemove, change = null }) {
   const [open, setOpen] = useState(null);
+  const [step, setStep] = useState(null);
   const derived = derivedOf(character, db);
   const adder = open ? adders.find((a) => a.key === open.adder) ?? adders[0] : null;
   const swapped = open?.swap != null ? items.find((i) => i.key === open.swap) : null;
+  const inside = step ? items[step.at] : null;
+  if (step && step.entered == null) {
+    const entered = !!inside?.inner && !inside.done;
+    setStep(entered ? { ...step, entered } : null);
+    if (!entered && step.closes) setOpen(null);
+  }
+  const close = () => {
+    setStep(null);
+    setOpen(null);
+  };
+  const leaveStep = async () => {
+    if (!inside?.done && !(await confirm({ title: 'Leave it for later?', message: `${inside?.label} still has a choice to make. It waits for you on the sheet.`, confirmLabel: 'Leave it' }))) return;
+    if (step.closes) close();
+    else setStep(null);
+  };
 
   const look = async (item) => {
     if (!item.raw) return;
@@ -126,7 +144,9 @@ export default function PickSet({ choiceId, db, character, count, items, adders,
   const pick = async (raw) => {
     const swap = open?.swap ?? null;
     const taken = await onPick(raw, { adder: adder?.key, swap });
-    if (swap != null ? taken : items.length + (taken ? 1 : 0) >= count) setOpen(null);
+    if (!taken) return;
+    const at = swap != null ? items.findIndex((i) => i.key === swap) : items.length;
+    setStep({ at, closes: swap != null || items.length + 1 >= count, entered: null });
   };
 
   return (
@@ -162,8 +182,11 @@ export default function PickSet({ choiceId, db, character, count, items, adders,
           heading={swapped ? `Change ${swapped.label}` : adder.heading}
           initialFilterState={adder.initialFilterState}
           exclude={(raw) => adder?.exclude?.(raw, swapped?.key ?? null) ?? false}
+          locked={adder.locked}
+          change={change ? (raw) => change(raw, { adder: adder?.key, swap: open?.swap ?? null }) : undefined}
+          step={step?.entered && inside?.inner ? { title: inside.label, hint: 'This one asks for a choice of its own.', content: inside.inner, missing: !inside.done, onLeave: leaveStep } : null}
           onSelect={pick}
-          onClose={() => setOpen(null)}
+          onClose={close}
           multi={swapped ? undefined : { total: count, chosen: items.map((i) => ({ key: i.key, label: i.label })), onRemove }}
         />
       )}

@@ -40,6 +40,7 @@ import { parseClass } from '../../engine/classData';
 import { unmetMulticlassReqs } from '../../engine/multiclass';
 import { buildClassChoices } from './classChoices';
 import { choiceComplete } from '../wizard/createGuideContext';
+import { changeLines } from './derivedOf';
 import { unfilledClassChoices } from '../wizard/fixupSteps';
 import Button from '../common/Button';
 import Icon from '../common/Icon';
@@ -115,7 +116,11 @@ export default function ClassTab({ character, db, onChange, onWildShapeForms }) 
   const takenClassIds = new Set(classes.map((c) => c.classId).filter(Boolean));
   const owned = ownedFromDb(character, db);
 
-  const updateClass = (i, patch) => onChange(classes.map((c, x) => (x === i ? { ...c, ...patch } : c)));
+  const patched = (i, patch) => classes.map((c, x) => (x === i ? { ...c, ...patch } : c));
+  const updateClass = (i, patch) => onChange(patched(i, patch));
+  const classPatch = (raw) => ({ classId: raw.name.toLowerCase(), source: raw.source, subclassId: null, subclassSource: null, choices: {} });
+  /** As classes com esta escolhida, no lugar `at`. */
+  const classesWith = (raw, at) => (at < classes.length ? patched(at, classPatch(raw)) : [...classes, { ...createClassEntry(!classes.length), ...classPatch(raw) }]);
   const pickClass = async (raw) => {
     const at = picking === 'new' || idx < 0 ? classes.length : idx;
     const newId = raw.name.toLowerCase();
@@ -130,12 +135,8 @@ export default function ClassTab({ character, db, onChange, onWildShapeForms }) 
       if (!ok) return;
     }
     setPicking(null);
-    const patch = { classId: newId, source: raw.source, subclassId: null, subclassSource: null, choices: {} };
-    if (at < classes.length) updateClass(at, patch);
-    else {
-      onChange([...classes, { ...createClassEntry(!classes.length), ...patch }]);
-      setActiveIdx(at);
-    }
+    onChange(classesWith(raw, at));
+    if (at >= classes.length) setActiveIdx(at);
   };
   const luck = () => {
     const free = classEntity.list(db).filter((raw) => !takenClassIds.has(raw.name.toLowerCase()));
@@ -154,8 +155,7 @@ export default function ClassTab({ character, db, onChange, onWildShapeForms }) 
     });
   const dropSubclassGrants = (bag) =>
     Object.fromEntries(Object.entries(bag ?? {}).filter(([id]) => !id.startsWith('sub:')));
-  const pickSubclass = (i, raw) =>
-    updateClass(i, { subclassId: raw.shortName, subclassSource: raw.source, choices: dropSubclassGrants(classes[i].choices) });
+  const subclassPatch = (i, raw) => ({ subclassId: raw.shortName, subclassSource: raw.source, choices: dropSubclassGrants(classes[i].choices) });
   const clearSubclass = (i) =>
     updateClass(i, { subclassId: null, subclassSource: null, choices: dropSubclassGrants(classes[i].choices) });
 
@@ -321,9 +321,10 @@ export default function ClassTab({ character, db, onChange, onWildShapeForms }) 
           db={db}
           currentId={c.subclassId ? `${c.subclassId}|${c.subclassSource}` : null}
           onSelect={(raw) => {
-            pickSubclass(idx, raw);
+            updateClass(idx, subclassPatch(idx, raw));
             setPicking(null);
           }}
+          change={(raw) => changeLines(character, { ...character, classes: patched(idx, subclassPatch(idx, raw)) }, db)}
           onClose={() => setPicking(null)}
         />
       )}
@@ -337,6 +338,7 @@ export default function ClassTab({ character, db, onChange, onWildShapeForms }) 
             return takenClassIds.has(id) && !(picking === 'class' && id === c.classId);
           }}
           onSelect={pickClass}
+          change={(raw) => changeLines(character, { ...character, classes: classesWith(raw, picking === 'new' || idx < 0 ? classes.length : idx) }, db)}
           onClose={() => setPicking(null)}
         />
       )}

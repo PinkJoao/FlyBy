@@ -27,6 +27,10 @@ const languageEntity = {
     filterValues: { type: [l.type ?? 'standard'] },
   }),
 
+  shelf: { of: (l) => cap(l.type ?? 'standard'), order: ['Standard', 'Rare', 'Exotic'] },
+
+  icon: () => 'featTalk',
+
   filters: [{ id: 'type', header: 'Type', derive: true }],
 
   meta: (l) => [
@@ -36,7 +40,6 @@ const languageEntity = {
     ...(l.origin ? [{ label: 'Origin', value: plainTags(l.origin) }] : []),
   ],
 
-  cardShape: { title: 1, meta: 1, text: 1, wide: true },
   card: (l) => ({
     title: l.name,
     meta: `${cap(l.type ?? 'standard')} language`,

@@ -25,14 +25,14 @@ import { createPortal } from 'react-dom';
 import styles from './LargePanel.module.css';
 
 /** O véu e o painel grande. */
-export default function LargePanel({ onDismiss, closing = false, backdropCloses = true, maxWidth = 900, maxHeight = 800, z = 150, label, children }) {
+export default function LargePanel({ fit = false, onDismiss, closing = false, backdropCloses = true, maxWidth = 900, maxHeight = 800, z = 150, label, children }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current?.focus();
   }, []);
   return createPortal(
     <div
-      className={closing ? `${styles.overlay} ${styles.closing}` : styles.overlay}
+      className={`${styles.overlay}${closing ? ` ${styles.closing}` : ''}${fit ? ` ${styles.fit}` : ''}`}
       style={{ zIndex: z }}
       onMouseDown={(e) => {
         if (backdropCloses && e.target === e.currentTarget) onDismiss?.();

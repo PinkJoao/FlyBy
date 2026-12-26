@@ -40,6 +40,7 @@
 //   haptics: vibrar no dano, no 20 e no cartão da sessão (src/haptics.js); ligado por padrão.
 //   diceSound: os sons dos dados e dos críticos (src/dice3d/sounds.js, DDL-0157);
 //   ligado por padrão.
+//   selectorFolds: as prateleiras fechadas à mão, por tipo de lista; glossaryRecent: os últimos cinco textos lidos no glossário (DDL-0495).
 //   selectorView: o modo de exibição escolhido por tipo de seletor ({ class: 'cards',
 //   race: 'list' }), o último que a pessoa escolheu (DDL-0286); sem escolha, vale o
 //   padrão de quem abre o seletor (carrossel no guia, lista no builder).
@@ -57,6 +58,7 @@
 //     dados da mesa; setTrackAmmo(on) a contagem de munição; setKeepAwake(on) a tela acesa na sessão; setSelectorView(type,
 //     view) lembra o modo de um tipo de seletor; setRosterSort(side, sort) a ordem da tela inicial; setHomeMode(mode) o lado da Home; setMotion(value) o
 //     movimento das fichas; setHaptics(on) a vibração;
+//     setSelectorFold(type, key, folded), addGlossaryRecent(id): as prateleiras e as últimas leituras;
 //     setDmMode(mode) o último modo do mestre; setFeaturesView(view) a vista das features; setClassTexts(on) os textos da classe.
 // -----------------------------------------------------------------------------
 
@@ -68,7 +70,7 @@ import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, motion: 'full', haptics: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, rosterSort: { characters: null, campaigns: null }, homeMode: 'characters', dmMode: 'build', featuresView: 'ready', classTexts: false };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, motion: 'full', haptics: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, selectorFolds: {}, glossaryRecent: [], rosterSort: { characters: null, campaigns: null }, homeMode: 'characters', dmMode: 'build', featuresView: 'ready', classTexts: false };
 
 function load() {
   try {
@@ -77,6 +79,8 @@ function load() {
     if (!saved.diceChosen) saved.diceAnimation = DEFAULTS.diceAnimation;
     if (!['off', 'd20', 'all'].includes(saved.physicalDice)) saved.physicalDice = 'off';
     if (!saved.selectorView || typeof saved.selectorView !== 'object') saved.selectorView = {};
+    if (!saved.selectorFolds || typeof saved.selectorFolds !== 'object') saved.selectorFolds = {};
+    if (!Array.isArray(saved.glossaryRecent)) saved.glossaryRecent = [];
     saved.rosterSort = { ...DEFAULTS.rosterSort, ...saved.rosterSort };
     if (!['characters', 'adventures'].includes(saved.homeMode)) saved.homeMode = 'characters';
     if (!['ready', 'rest', 'always', 'source'].includes(saved.featuresView)) saved.featuresView = 'ready';
@@ -89,7 +93,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, motion: state.motion === 'calm' ? 'calm' : 'full', haptics: state.haptics !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, rosterSort: state.rosterSort, homeMode: state.homeMode, dmMode: state.dmMode, featuresView: state.featuresView, classTexts: state.classTexts }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, motion: state.motion === 'calm' ? 'calm' : 'full', haptics: state.haptics !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, selectorFolds: state.selectorFolds ?? {}, glossaryRecent: state.glossaryRecent ?? [], rosterSort: state.rosterSort, homeMode: state.homeMode, dmMode: state.dmMode, featuresView: state.featuresView, classTexts: state.classTexts }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -218,6 +222,19 @@ const useSettingsStore = create((set, get) => ({
 
   setSelectorView: (type, view) => {
     set({ selectorView: { ...(get().selectorView ?? {}), [type]: view } });
+    persist(get());
+  },
+
+  setSelectorFold(type, key, folded) {
+    const folds = get().selectorFolds ?? {};
+    set({ selectorFolds: { ...folds, [type]: { ...folds[type], [key]: folded } } });
+    persist(get());
+  },
+
+  addGlossaryRecent(id) {
+    const now = get().glossaryRecent ?? [];
+    if (now[0] === id) return;
+    set({ glossaryRecent: [id, ...now.filter((x) => x !== id)].slice(0, 5) });
     persist(get());
   },
 

@@ -6,7 +6,7 @@
  *   .head, .headRow, .grabber: o topo fixo (sem divisória: o corpo esmaece por baixo dele, .fade-scroll, DDL-0419)
  *     e o puxador da gaveta.
  *   .titles, .kicker, .source, .title, .close: o tipo (opcional), o nome com a fonte ao
- *     lado e o X.
+ *     lado e o X; .tools: um botão curto ao lado do nome (Compare, no painel).
  *   .body: o corpo, o único que rola. .bodyFill: o corpo que não rola, em coluna, para o filho rolar por dentro (o
  *     histórico do mestre na gaveta, com o topo parado e o esmaecido do play mode, DDL-0415).
  *   .foot, .note, .footRow: o rodapé: a nota curta em cima, os botões embaixo; o
@@ -93,6 +93,9 @@
 }
 .back {
   margin: -2px 0 0 -8px;
+}
+.tools {
+  flex: none;
 }
 .close {
   flex: none;

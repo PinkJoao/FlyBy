@@ -22,6 +22,7 @@
 // -----------------------------------------------------------------------------
 
 import { latestOnly } from '../reprints';
+import { conditionIcon } from '../../components/common/conditionIcon';
 
 const KINDS = [
   ['status', 'Status'],
@@ -61,6 +62,10 @@ const conditionEntity = {
     filterValues: { kind: [c.__kind], source: [c.source].filter(Boolean) },
   }),
 
+  shelf: { of: (c) => c.__kind, order: KINDS.map(([, label]) => label), sort: 'type' },
+
+  icon: (c) => conditionIcon(c.name.toLowerCase()),
+
   filters: [
     { id: 'kind', header: 'Type', derive: true },
     { id: 'source', header: 'Source', derive: true },
@@ -68,7 +73,6 @@ const conditionEntity = {
 
   meta: (c) => [{ label: 'Type', value: c.__kind }],
 
-  cardShape: { subtitle: true, tags: 1 },
   card: (c) => ({
     title: c.name,
     subtitle: c.source,

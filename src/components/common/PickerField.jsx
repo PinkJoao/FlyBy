@@ -16,6 +16,7 @@
 //     precisa abrir na página, fora de um diálogo: a fonte do turno do jogador, DDL-0393); sem `onClear`, sem o X.
 //
 // DECISÕES E ARMADILHAS
+//   - `current.about` (DDL-0486) é a frase que diz o que é o escolhido (o talento), embaixo do nome.
 //   - `choiceId` passa ao SelectorPanel (`data-choice`, a U3 confere a lista com o motor, DDL-0349).
 //   - Travado, o X vira um cadeado (DDL-0330): o `lockedHint` é o título no hover e, num
 //     toque no cadeado ou no campo, abre num aviso, porque o celular não tem hover.
@@ -35,7 +36,7 @@ import { alert } from './dialog';
  * @param {object} props
  * @param {object} props.entity
  * @param {object} props.db
- * @param {?{label:string, source?:string, id?:string}} props.current
+ * @param {?{label:string, source?:string, id?:string, about?:string}} props.current
  * @param {string} props.placeholder
  * @param {(raw:object)=>void} props.onSelect
  * @param {()=>void} [props.onClear]
@@ -121,6 +122,7 @@ export default function PickerField({
           </Button>
         )}
       </div>
+      {current?.about && <p className={styles.about} data-entries>{current.about}</p>}
 
       {open && (
         <SelectorPanel

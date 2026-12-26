@@ -7,7 +7,8 @@
 //   Shop numa linha (pedido do usuário); abaixo, Filtrar (o GRUPO de itens), Agrupar
 //   e Ordenar, três botões (ListControls, DDL-0314). Cada seção é um painel colapsável com linhas compactas (arte, tipo,
 //   propriedades, raridade) e o equipar à vista. Clicar abre o detalhe, que reúne
-//   as outras ações. "All Items" agrupa por TIPO por padrão (GROUP_ORDER),
+//   as outras ações. O que está em uso mora nos encaixes do alto (WornBoard, DDL-0486), e "All Items" traz só o resto; buscar ou filtrar
+//   mostra tudo. "All Items" agrupa por TIPO por padrão (GROUP_ORDER),
 //   alternável. Equipar e atunar avisam pelo confirm in-app, nunca bloqueiam.
 //
 // FUNÇÕES
@@ -15,11 +16,12 @@
 //   InventoryTab(props): a aba. Por dentro, moveInto guarda e tira.
 //   EquipToggle(props): o radio de equipar.
 //   WornChanges({ before, after }): o que vestir (ou tirar) o item mudou na ficha (DDL-0484).
+//     Por dentro da aba: slotOf(entry) é o encaixe do item, previewOf(slot, entry) o que mudaria, putIn(slot, entry) veste ou troca.
 //   CustomDetail(props): o detalhe de um item custom (HTML do Foundry).
 //   ItemRow(props): uma linha. Exportada para a aba Inventory do play mode, que passa
 //     `readOnly` (sem quantidade nem equipar: só o "x3"), `onUse` (o botão de usar), `rolls` (os botões da arma)
 //     e `usesLeft` (as cargas que sobram); com `onUsesLeft`, as cargas viram botão
-//     do ajuste à mão (DDL-0202).
+//     do ajuste à mão (DDL-0202). `crystals` desenha em cristais a quantidade ou as cargas, até cinco (DDL-0486).
 //
 // DECISÕES E ARMADILHAS
 //   - Só grupos que se vestem ou empunham mostram o equipar.
@@ -52,7 +54,7 @@ import Coin from './Coin';
 import StatStrip from '../common/StatStrip';
 import ListControls from '../common/ListControls';
 import SearchField from '../common/SearchField';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GROUP_ORDER } from '../../engine/items';
 import { contentsOf, orphanContents, wouldCycle } from '../../engine/containers';
 import { unmetAttunement, ATTUNEMENT_MAX } from '../../engine/attunement';
@@ -74,6 +76,7 @@ import Icon from '../common/Icon';
 import Collapse from '../common/Collapse';
 import { itemTint } from '../common/damageTint';
 import Thumb from '../common/Thumb';
+import Pips from '../common/Pips';
 import { NAME_SORT, sortName } from '../../sorting';
 import { showImageSource } from '../common/imageSourceDialog';
 import PreviewLayer from '../common/PreviewLayer';
@@ -81,7 +84,11 @@ import Button from '../common/Button';
 import { FootStepper, FootValue } from '../common/PreviewFoot';
 import Tag from '../common/Tag';
 import { sheetChanges } from '../../engine/sheetChanges';
+import { derivedOf } from './derivedOf';
+import { fitsSlot, wornSlots } from './wornSlots';
+import WornBoard, { FitPicker } from './WornBoard';
 
+const NOTE_MS = 7000;
 const EQUIPPABLE_GROUPS = new Set(['weapon', 'armor', 'spellcastingFocus', 'tool', 'instrument']);
 
 /** Agrupa uma lista já ordenada por uma chave. */
@@ -137,6 +144,7 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
   const [picker, setPicker] = useState(null);
   const [worn, setWorn] = useState(null);
   const [topWindow, setTopWindow] = useState(null);
+  const [fit, setFit] = useState(null);
   const imgFileRef = useRef(null);
 
   const entries = derived.inventory ?? [];
@@ -145,6 +153,32 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
   const infoEntry = infoUid ? entries.find((e) => e.uid === infoUid) : null;
   const loose = entries.filter((e) => !e.container);
   const contents = infoEntry?.isContainer ? contentsOf(entries, infoEntry.uid) : [];
+
+  const inUse = wornSlots(entries, attunementMax);
+  const slotOf = (entry) => inUse.slots.find((x) => x.entry?.uid === entry.uid) ?? null;
+
+  useEffect(() => {
+    if (!worn || infoUid) return undefined;
+    const id = setTimeout(() => setWorn(null), NOTE_MS);
+    return () => clearTimeout(id);
+  }, [worn, infoUid]);
+
+  /** O inventário com o item no encaixe, no lugar do que estava. */
+  const placed = (slot, entry) => character.inventory.map((it) => {
+    if (it.uid === entry.uid) return { ...it, ...(slot.key.startsWith('bond') ? { attuned: true } : { equipped: true }) };
+    return it.uid === slot.entry?.uid ? { ...it, equipped: false } : it;
+  });
+  const previewOf = (slot, entry) => sheetChanges(derived, derivedOf({ ...character, inventory: placed(slot, entry) }, db));
+  const putIn = (slot, entry) => {
+    setFit(null);
+    setInfoUid(null);
+    if (slot.key.startsWith('bond')) {
+      toggleAttune(entry);
+      return;
+    }
+    setWorn({ uid: entry.uid, derived });
+    onChange(placed(slot, entry));
+  };
 
   const selectGroup = (g) => {
     setActiveGroup(g);
@@ -234,8 +268,9 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
       removeLabel: 'Remove custom image',
     });
 
-  let visible = activeGroup === 'all' ? loose : loose.filter((e) => e.group === activeGroup);
   const q = query.trim().toLowerCase();
+  const boarded = activeGroup === 'all' && !q;
+  let visible = boarded ? loose.filter((e) => !inUse.held.has(e.uid)) : activeGroup === 'all' ? loose : loose.filter((e) => e.group === activeGroup);
   if (q) visible = visible.filter((e) => nameOf(e).toLowerCase().includes(q));
 
   const sectionOf = (e) => {
@@ -312,14 +347,6 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
             title: 'What you carry and what you can carry',
             onClick: () => setTopWindow('carried'),
           },
-          {
-            key: 'attuned',
-            value: `${attunedCount} / ${attunementMax}`,
-            label: 'Attuned',
-            tone: attunedCount > attunementMax ? 'danger' : undefined,
-            title: 'Your bonds with magic items',
-            onClick: () => setTopWindow('attuned'),
-          },
         ]}
       />
       {topWindow === 'coins' && (
@@ -343,6 +370,27 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
           onToggle={toggleAttune}
           onInfo={(e) => setInfoUid(e.uid)}
           onClose={() => setTopWindow(null)}
+        />
+      )}
+
+      <WornBoard
+        worn={inUse}
+        attuned={attunedCount}
+        max={attunementMax}
+        db={db}
+        onInfo={(e) => setInfoUid(e.uid)}
+        onEmpty={setFit}
+        onBonds={() => setTopWindow('attuned')}
+        note={worn && !infoUid && sheetChanges(worn.derived, derived).length ? <WornChanges before={worn.derived} after={derived} bare /> : null}
+      />
+      {fit && (
+        <FitPicker
+          slot={fit}
+          candidates={loose.filter((e) => fitsSlot(fit.key, e))}
+          db={db}
+          preview={(e) => previewOf(fit, e)}
+          onPick={(e) => putIn(fit, e)}
+          onClose={() => setFit(null)}
         />
       )}
 
@@ -371,7 +419,7 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
       {loose.length === 0 ? (
         <p className={styles.empty}>No items yet. Visit the shop to add gear.</p>
       ) : sorted.length === 0 ? (
-        <p className={styles.empty}>No items match your search.</p>
+        <p className={styles.empty}>{boarded ? 'Everything you carry is in use above.' : 'No items match your search.'}</p>
       ) : (
         rows.map(([label, items]) => {
           const isCollapsed = label != null && collapsed.has(sectionKey(label));
@@ -440,6 +488,9 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
                 <Button variant={infoEntry.attuned ? 'primary' : 'default'} aria-pressed={!!infoEntry.attuned} onClick={() => toggleAttune(infoEntry)}>
                   {infoEntry.attuned ? <><Icon name="check" /> Attuned</> : 'Attune'}
                 </Button>
+              )}
+              {slotOf(infoEntry) && loose.some((e) => fitsSlot(slotOf(infoEntry).key, e)) && (
+                <Button onClick={() => setFit(slotOf(infoEntry))}>Swap</Button>
               )}
               {EQUIPPABLE_GROUPS.has(infoEntry.group) && !infoEntry.container && (
                 <Button variant={infoEntry.equipped ? 'primary' : 'default'} aria-pressed={!!infoEntry.equipped} onClick={() => toggleEquip(infoEntry)}>
@@ -574,12 +625,13 @@ function EquipToggle({ equipped, onClick, name }) {
 }
 
 /** O que vestir (ou tirar) o item mudou na ficha. */
-function WornChanges({ before, after }) {
+function WornChanges({ before, after, bare = false }) {
   const list = sheetChanges(before, after);
+  const Box = bare ? 'span' : 'p';
   return (
-    <p className={styles.worn} role="status">
+    <Box className={styles.worn} role={bare ? undefined : 'status'}>
       {list.map((c) => <span key={c.key} className="motion-pop">{c.label} <s>{c.from}</s> <strong>{c.to}</strong></span>)}
-    </p>
+    </Box>
   );
 }
 
@@ -600,7 +652,7 @@ function CustomDetail({ entry, meta }) {
   );
 }
 
-export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEquip = false, readOnly = false, onUse, rolls = [], usesLeft = null, onUsesLeft }) {
+export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEquip = false, readOnly = false, onUse, rolls = [], usesLeft = null, onUsesLeft, crystals = null }) {
   const canEquip = !readOnly && !hideEquip && EQUIPPABLE_GROUPS.has(entry.group);
   const rarity = entry.rarity ?? null;
   const rarityColor = rarity ? RARITY_COLOR[rarity] : null;
@@ -634,9 +686,9 @@ export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEq
       </button>
 
       <div className={styles.rowSide}>
-        <span className={styles.rowWeight}>{entry.lineWeight} lb</span>
+        {!readOnly && <span className={styles.rowWeight}>{entry.lineWeight} lb</span>}
         {readOnly ? (
-          (entry.quantity ?? 1) > 1 && <span className={styles.rowQty}>x{entry.quantity}</span>
+          (entry.quantity ?? 1) > 1 && (crystals?.of === 'quantity' ? <Pips left={entry.quantity} max={entry.quantity} shape="gem" label={`${entry.quantity} left`} /> : <span className={styles.rowQty}>x{entry.quantity}</span>)
         ) : (
           <Stepper
             value={entry.quantity}
@@ -650,7 +702,7 @@ export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEq
         {usesLeft && !onUsesLeft && <span className={styles.rowQty} title="Charges left">{usesLeft}</span>}
         {usesLeft && onUsesLeft && (
           <button type="button" className={`${styles.rowQty} ${styles.rowQtyBtn}`} onClick={onUsesLeft} title="Charges left: tap to change by hand">
-            {usesLeft}
+            {crystals?.of === 'charges' ? <Pips left={crystals.left} max={crystals.max} shape="gem" /> : usesLeft}
           </button>
         )}
         {onUse && (

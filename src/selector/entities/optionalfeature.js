@@ -20,6 +20,7 @@
 // -----------------------------------------------------------------------------
 
 import { latestOnly } from '../reprints';
+import { optionBlurb } from '../blurb';
 import { evalPrereq } from '../../engine/prereq';
 
 const EMPTY_CTX = { scores: {}, level: 0, raceId: null, classLevels: {}, grantedFeatures: [] };
@@ -86,12 +87,13 @@ export function makeOptionalFeatureEntity(featureTypes, title = 'Option', ctx = 
       return pre.entries.map((e) => ({ label: 'Prerequisite', value: e.text, status: ctx ? e.status : undefined }));
     },
 
-    cardShape: { subtitle: true, tags: 2 },
+    cardShape: { title: 1, subtitle: true, text: 3, tags: 1, wide: true },
     card: (f) => {
       const pre = prereqOf(f);
       return {
         title: f.name,
         subtitle: f.source,
+        text: optionBlurb(f),
         prereqs: pre ? pre.entries.map((e) => ({ text: e.text, status: ctx ? e.status : 'unknown' })) : [],
       };
     },

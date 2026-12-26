@@ -2,17 +2,21 @@
 // skill: a entity de perícia
 // =============================================================================
 // O QUE FAZ
-//   O seletor de perícia (Background, pools mistos): a descrição de cada uma no
-//   DetailView e a habilidade associada no meta.
+//   O seletor de perícia (Background, pools mistos): para que serve cada uma, no card e na
+//   descrição, o atributo que ela usa e, com a ficha, o bônus que ela dá a este personagem.
 //
 // FUNÇÕES
+//   signed(n): o número com o sinal.
 //   abilityOf(s): a habilidade da perícia.
+//   makeSkillEntity(derived, expertise): a entity com o bônus desta ficha: o de agora e o que fica com a escolha.
 //
 // DECISÕES E ARMADILHAS
 //   - `sorts`: Ability, pela habilidade da perícia.
 // -----------------------------------------------------------------------------
 
 import { latestOnly } from '../reprints';
+import { blurbOf } from '../blurb';
+import { skillCode } from '../../engine/classData';
 
 const ABILITY_NAME = {
   str: 'Strength',
@@ -55,8 +59,35 @@ const skillEntity = {
 
   meta: (s) => (abilityOf(s) ? [{ label: 'Ability', value: abilityOf(s) }] : []),
 
-  cardShape: { subtitle: true, meta: 1 },
-  card: (s) => ({ title: s.name, subtitle: s.source, meta: abilityOf(s) ?? undefined, badges: [] }),
+  cardShape: { title: 1, meta: 1, text: 2, wide: true },
+  card: (s) => ({ title: s.name, meta: abilityOf(s) ?? undefined, text: blurbOf(s.entries), badges: [] }),
 };
+
+const signed = (n) => (n < 0 ? `${n}` : `+${n}`);
+
+/** A entity de perícia com o bônus desta ficha. */
+export function makeSkillEntity(derived, expertise = false) {
+  if (!derived?.skills) return skillEntity;
+  const pb = derived.proficiencyBonus ?? 2;
+  const bonusOf = (raw) => {
+    const now = derived.skills[skillCode(raw.name)];
+    if (!now) return null;
+    const mod = derived.modifiers?.[now.ability] ?? 0;
+    const after = expertise ? now.bonus + pb : now.proficiency > 0 ? now.bonus : mod + pb;
+    return { now: now.bonus, after };
+  };
+  return {
+    ...skillEntity,
+    meta: (s, db) => {
+      const b = bonusOf(s);
+      return [...skillEntity.meta(s, db), ...(b ? [{ label: 'Your bonus', value: signed(b.now) }, ...(b.after === b.now ? [] : [{ label: expertise ? 'With Expertise' : 'With proficiency', value: signed(b.after), highlight: true }])] : [])];
+    },
+    card: (s, db) => {
+      const base = skillEntity.card(s, db);
+      const b = bonusOf(s);
+      return b ? { ...base, meta: `${base.meta ?? ''}: ${signed(b.now)} now, ${signed(b.after)} with this` } : base;
+    },
+  };
+}
 
 export default skillEntity;

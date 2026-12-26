@@ -11,6 +11,7 @@
  *   .struck: riscado (o filtro excluído, o bônus desligado).
  *   .wrap: o texto longo quebra linha (raio de 14px: pílula em uma linha, cápsula
  *     em duas).
+ *   .link: o dado que abre a regra (o rótulo com o sublinhado pontilhado).
  *   .label, .count: o rótulo e o número esmaecido.
  *
  * DECISÕES E ARMADILHAS
@@ -222,4 +223,14 @@ button.labelBtn:hover .label {
   .remove::after {
     width: calc(100% + 8px);
   }
+}
+
+.link .label b {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--accent-border);
+  text-underline-offset: 3px;
+}
+
+.link:hover .label b {
+  color: var(--accent);
 }

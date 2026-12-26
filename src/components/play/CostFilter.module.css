@@ -1,0 +1,37 @@
+/* =============================================================================
+ * CostFilter.module.css: o filtro por gasto do turno
+ * =============================================================================
+ * CLASSES
+ *   .row: a fila. .pick: um gasto; o escolhido (aria-pressed) fica aceso.
+ * -------------------------------------------------------------------------- */
+
+.row {
+  display: flex;
+  gap: 6px;
+}
+
+.pick {
+  composes: press from '../common/Press.module.css';
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pick[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--text-h);
+}

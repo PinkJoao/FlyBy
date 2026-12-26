@@ -5,6 +5,7 @@
 //   Um matiz por classe, para o cartão do personagem (o fundo, o brilho, o emblema) e o lugar dele na fogueira (DDL-0480).
 //
 // FUNÇÕES
+//   hueOf(classId): o matiz de uma classe (o brasão da aba Class).
 //   classHue(character): o matiz (0 a 360) da primeira classe; sem classe, ou de uma que não conhecemos, o do app.
 //
 // DECISÕES E ARMADILHAS
@@ -17,7 +18,12 @@ const HUES = {
 };
 const APP = 270;
 
+/** O matiz de uma classe. */
+export function hueOf(classId) {
+  return HUES[classId] ?? APP;
+}
+
 /** O matiz da primeira classe. */
 export function classHue(character) {
-  return HUES[character?.classes?.[0]?.classId] ?? APP;
+  return hueOf(character?.classes?.[0]?.classId);
 }

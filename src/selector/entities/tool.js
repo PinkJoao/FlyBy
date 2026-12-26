@@ -17,6 +17,7 @@
 // -----------------------------------------------------------------------------
 
 import { latestOnly, dedupeByName } from '../reprints';
+import { toolAbility, toolBlurb } from '../blurb';
 
 const TOOL_TYPES = ['AT', 'GS', 'T', 'INS'];
 const TOOL_CAT = {
@@ -58,10 +59,13 @@ const toolEntity = {
 
   filters: [{ id: 'category', header: 'Category', derive: true }],
 
-  cardShape: { subtitle: true },
+  meta: (i) => [{ label: 'Category', value: toolCat(i) }, ...(toolAbility(i) ? [{ label: 'Ability', value: toolAbility(i) }] : [])],
+
+  cardShape: { title: 1, meta: 1, text: 2, wide: true },
   card: (i) => ({
     title: i.name,
-    subtitle: toolCat(i),
+    meta: [toolCat(i), toolAbility(i)].filter(Boolean).join(', '),
+    text: toolBlurb(i),
     badges: [],
   }),
 };

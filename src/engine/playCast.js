@@ -15,6 +15,7 @@
 //     "Stored", no círculo guardado; a do Enspelled: a carga, também na cantrip, DDL-0258; a concedida
 //     `resource`, o Darkness do Warrior of Shadow e o Daylight do Path of the Elements, gasta N do pool, DDL-0354:
 //     antes não tinha forma nenhuma e o Cast ficava apagado).
+//   slotPools(catalog, state): todos os espaços, para a faixa do alto. canCastNow(catalog, state, spell): há espaço ou uso para ela agora?
 //   slotPoolsFor(catalog, state, level): os espaços que o cabeçalho de um círculo
 //     mostra (o do círculo e o pacto, se ele cabe), com o que sobra.
 //   projectileCount(spell, level, characterLevel), timesFormula(formula, k): quantos projéteis a magia
@@ -170,6 +171,18 @@ export function slotPoolsFor(catalog, state, level) {
     if (r.kind === 'pact' && r.level >= level) out.push({ key: r.key, kind: 'pact', label: `Pact slots (level ${r.level})`, level: r.level, left: remainingOf(state, r.key, r.max), max: r.max });
   }
   return out;
+}
+
+/** Todos os espaços do personagem, com o que sobra de cada um. */
+export function slotPools(catalog, state) {
+  return (catalog?.resources ?? [])
+    .filter((r) => r.kind === 'slot' || r.kind === 'pact')
+    .map((r) => ({ key: r.key, kind: r.kind, label: r.kind === 'pact' ? `Pact slots (level ${r.level})` : `Level ${r.level} slots`, level: r.level, left: remainingOf(state, r.key, r.max), max: r.max }));
+}
+
+/** Há como lançar esta magia agora, sem contar o ritual? */
+export function canCastNow(catalog, state, spell) {
+  return castWays(catalog, state, spell).some((w) => w.id !== 'ritual' && (w.left == null || w.left >= (w.amount ?? 1)));
 }
 
 const CAST_TRIGGERS = {

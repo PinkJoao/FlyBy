@@ -11,7 +11,8 @@
 //     escolhidas ("Add skill", "Add form", "Add condition"), da mesma altura delas.
 //   `icon` vai antes do rótulo e `count` depois, esmaecido; `struck` risca o rótulo
 //   (o filtro excluído do seletor, o bônus desligado no teste de perícia); `wrap`
-//   deixa o texto longo quebrar linha em vez de cortar (os dados da prévia).
+//   deixa o texto longo quebrar linha em vez de cortar (os dados da prévia); `link` é o
+//   dado que abre a regra dele, com o sublinhado pontilhado dos links (DDL-0486).
 //
 // FUNÇÕES
 //   Chip(props): a pílula.
@@ -35,7 +36,7 @@ import styles from './Chip.module.css';
  *   children: any, active?: boolean, onClick?: () => void, onRemove?: () => void,
  *   removeLabel?: string, count?: number|string, icon?: string, tone?: 'info'|'success'|'warning'|'danger',
  *   size?: 'sm'|'md', onCard?: boolean, disabled?: boolean, title?: string, className?: string, add?: boolean,
- *   struck?: boolean, wrap?: boolean,
+ *   struck?: boolean, wrap?: boolean, link?: boolean,
  * }} props
  */
 export default function Chip({
@@ -55,6 +56,7 @@ export default function Chip({
   add = false,
   struck = false,
   wrap = false,
+  link = false,
 }) {
   const cls = [
     styles.chip,
@@ -66,6 +68,7 @@ export default function Chip({
     add ? styles.add : null,
     struck ? styles.struck : null,
     wrap ? styles.wrap : null,
+    link ? styles.link : null,
     onClick || onRemove ? null : styles.static,
     className,
   ]
@@ -105,7 +108,7 @@ export default function Chip({
 
   if (onClick) {
     return (
-      <button type="button" className={cls} onClick={onClick} aria-pressed={active} disabled={disabled} title={title}>
+      <button type="button" className={cls} onClick={onClick} aria-pressed={link ? undefined : active} disabled={disabled} title={title}>
         {body}
       </button>
     );

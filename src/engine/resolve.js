@@ -641,6 +641,7 @@ export function deriveSpellcasting(character, db, { profBonus, modifiers, level 
       saveDc: ability ? spellSaveDc(profBonus, abilityMod) : null,
       attackBonus: ability ? spellAttackBonus(profBonus, abilityMod) : null,
       casterCode: info?.code ?? null,
+      changesDaily: (classObj?.preparedSpellsChange ?? subclassObj?.preparedSpellsChange) !== 'level',
       isPact,
       maxPrepareLevel: isPact
         ? (pactSlots(cls.level)?.level ?? 0)

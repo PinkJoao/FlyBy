@@ -81,6 +81,8 @@ import ProficienciesCard from '../components/builder/ProficienciesCard';
 import BackgroundTab from '../components/builder/BackgroundTab';
 import BiographyTab from '../components/builder/BiographyTab';
 import SpeciesTab from '../components/builder/SpeciesTab';
+import { lostPicks } from '../components/builder/lostPicks';
+import { notify } from '../components/common/notify';
 import ClassTab from '../components/builder/ClassTab';
 import InventoryTab from '../components/builder/InventoryTab';
 import SpellbookTab from '../components/builder/SpellbookTab';
@@ -154,6 +156,8 @@ export function BuilderInner({ character, db, save, derived, activeTab, setActiv
         const classObj = resolveClassObj(db, nc.classId, nc.source);
         const subObj = nc.subclassId ? resolveSubclassObj(db, nc.classId, nc.subclassId, nc.subclassSource) : null;
         entry = cleanupClassEntry(nc, { classObj, subclassObj: subObj, subclassLevel: subLevel });
+        const lost = lostPicks(oc, entry);
+        if (lost.length) notify(`Removed with the level: ${lost.join(', ')}`);
       }
       // ATENÇÃO: a reconciliação roda DEPOIS do cleanup; só então a entrada tem nível e subclasse finais.
       const spells = reconcileClassSpells(oc, entry, db);

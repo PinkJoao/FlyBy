@@ -4,9 +4,15 @@
 // O QUE FAZ
 //   O dado traz muitas duplicatas (o mesmo idioma em várias fontes): dedup por
 //   nome, preferindo XPHB. Filtro por tipo (standard, exotic, rare).
+//
+// FUNÇÕES
+//   cap(s): a primeira letra maiúscula.
 // -----------------------------------------------------------------------------
 
 import { latestOnly, dedupeByName } from '../reprints';
+import { languageBlurb, plainTags } from '../blurb';
+
+const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 const languageEntity = {
   type: 'language',
@@ -23,10 +29,18 @@ const languageEntity = {
 
   filters: [{ id: 'type', header: 'Type', derive: true }],
 
-  cardShape: { subtitle: true },
+  meta: (l) => [
+    { label: 'Type', value: cap(l.type ?? 'standard') },
+    ...(l.script ? [{ label: 'Script', value: l.script }] : []),
+    ...(l.typicalSpeakers?.length ? [{ label: 'Spoken by', value: l.typicalSpeakers.map(plainTags).join(', ') }] : []),
+    ...(l.origin ? [{ label: 'Origin', value: plainTags(l.origin) }] : []),
+  ],
+
+  cardShape: { title: 1, meta: 1, text: 1, wide: true },
   card: (l) => ({
     title: l.name,
-    subtitle: l.type ?? 'standard',
+    meta: `${cap(l.type ?? 'standard')} language`,
+    text: languageBlurb(l),
     badges: [],
   }),
 };

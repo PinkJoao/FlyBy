@@ -1,0 +1,156 @@
+/* =============================================================================
+ * ClassCrest.module.css: o brasão de uma classe
+ * =============================================================================
+ * CLASSES
+ *   .crest: a moldura na cor da classe (--hue); .open: o aberto, em duas colunas.
+ *   .emblem, .name, .level: o desenho, o nome e o nível. .first, .missing: as fitas dos cantos.
+ *   .heading, .about, .sub, .pending, .later, .foot, .change: as partes do aberto.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A cor entra misturada ao fundo do tema (color-mix), e o texto usa as cores de sempre: lê-se igual nos três temas.
+ * -------------------------------------------------------------------------- */
+
+.crest {
+  composes: press from '../common/Press.module.css';
+  --tint: hsl(var(--hue) 58% 52%);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  flex: 0 0 88px;
+  min-width: 0;
+  padding: 16px 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--tint) 55%, var(--border));
+  border-radius: var(--radius-card);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--tint) 24%, var(--bg-soft)), var(--bg-soft) 78%);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.open {
+  flex: 1 1 232px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 4px;
+  padding: 12px 12px 12px 88px;
+  cursor: default;
+}
+
+.emblem {
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--tint) 62%, var(--text-h));
+}
+
+.open .emblem {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: 64px;
+  font-size: 62px;
+}
+
+.name {
+  max-width: 100%;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.open .name {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.level {
+  font-size: var(--fs-lead);
+  color: var(--text-h);
+}
+
+.first,
+.missing {
+  position: absolute;
+  top: 0;
+  padding: 1px 7px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.first {
+  left: 0;
+  border-radius: calc(var(--radius-card) - 1px) 0 8px;
+  background: color-mix(in srgb, var(--tint) 34%, var(--bg));
+  color: var(--text-h);
+}
+
+.missing {
+  right: 0;
+  min-width: 10px;
+  border-radius: 0 calc(var(--radius-card) - 1px) 0 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.heading {
+  margin: 0;
+}
+
+.about {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sub,
+.later {
+  font-size: var(--fs-body);
+  line-height: 1.35;
+}
+
+.sub {
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-body);
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sub.pending {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.later {
+  color: var(--text-dim);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 4px;
+}
+
+button.change {
+  min-height: 40px;
+}

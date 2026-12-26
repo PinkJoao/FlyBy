@@ -11,15 +11,18 @@
 //
 // FUNÇÕES
 //   kindRuleEntry(db, kind): a regra de um kind, ou null.
+//   damageExamples(db): o exemplo de cada tipo de dano, em minúsculas.
 //   namedRuleEntry(db, content): uma regra por "Nome|Fonte" (títulos de seção).
 //
 // DECISÕES E ARMADILHAS
-//   - Fora de propósito: language (não há regra); weapon, weaponProf, feat,
-//     featureoption e optionalfeature (sempre nascem de uma feature);
-//     spellAbility, spellSet e mixed (ambíguos).
+//   - Fora de propósito: language (não há regra); feat, featureoption e optionalfeature
+//     (sempre nascem de uma feature); mixed (ambíguo). Desde o DDL-0486 os outros têm a
+//     sua: o novato toca no título e vê o que "spell", "weapon" ou "damage type" quer dizer.
+//   - `damageExamples` lê a tabela da regra Damage Types: "Acid" diz "Corrosive liquids...".
 // -----------------------------------------------------------------------------
 
 import { glossaryFor, lookupRule } from '../../engine/glossary';
+import { plainTags } from '../../selector/blurb';
 
 const KIND_RULES = {
   size: ['variantrule', 'Size|XPHB'],
@@ -30,6 +33,14 @@ const KIND_RULES = {
   resist: ['variantrule', 'Resistance|XPHB'],
   immune: ['variantrule', 'Immunity|XPHB'],
   vulnerable: ['variantrule', 'Vulnerability|XPHB'],
+  damageType: ['variantrule', 'Damage Types|XPHB'],
+  ability: ['variantrule', 'Ability Score and Modifier|XPHB'],
+  spellAbility: ['variantrule', 'Ability Score and Modifier|XPHB'],
+  spell: ['variantrule', 'Spell|XPHB'],
+  spellSet: ['variantrule', 'Spell|XPHB'],
+  cantripTarget: ['variantrule', 'Cantrip|XPHB'],
+  weapon: ['variantrule', 'Weapon|XPHB'],
+  weaponProf: ['variantrule', 'Weapon|XPHB'],
 };
 
 /**
@@ -46,4 +57,10 @@ export function kindRuleEntry(db, kind) {
 export function namedRuleEntry(db, content) {
   if (!db) return null;
   return lookupRule(glossaryFor(db), 'variantrule', content)?.entry ?? null;
+}
+
+/** O exemplo de cada tipo de dano, da tabela da regra ({ acid: 'Corrosive liquids, digestive enzymes' }). */
+export function damageExamples(db) {
+  const table = (kindRuleEntry(db, 'damageType')?.entries ?? []).find((e) => e?.type === 'table');
+  return Object.fromEntries((table?.rows ?? []).map((r) => [String(r[0]).toLowerCase(), plainTags(r[1])]));
 }

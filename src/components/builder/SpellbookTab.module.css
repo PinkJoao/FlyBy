@@ -20,7 +20,8 @@
  *     Tag comum, DDL-0199);
  *     .rowGranted (concedida, sempre preparada) tem a faixa lateral do item
  *     equipado, .rowUnprepared recua para o segundo plano.
- *   .prepRadio, .prepDot, .prepRadioOn: o toggle de preparar, igual ao de equipar.
+ *   .ribbon, .ribbonOn: a fita de preparar, que cai da borda da linha. .marks, .mark, .markAlways: as marcas (C, R, sempre pronta), num botão só.
+ *   .rowSpent: em Play, sem espaço para lançar agora: esmaece, e o Cast continua valendo.
  *   O detalhe da magia é a moldura comum (PreviewLayer, DDL-0296): a nota e os botões
  *     Remove e Change (ou Discard e Assign) no rodapé dela.
  *   .cargoNote: a sub-aba de CARGA; o botão de dar origem e o de trocar a magia são o
@@ -176,8 +177,8 @@
 .row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 6px;
+  min-height: 44px;
   padding: 6px 10px;
 }
 
@@ -200,7 +201,7 @@
   align-items: center;
   gap: 10px;
   flex: 1;
-  min-width: 150px;
+  min-width: 0;
   cursor: pointer;
   text-align: left;
 }
@@ -244,6 +245,7 @@
   font-weight: 600;
   color: var(--text-h);
   font-size: var(--fs-body);
+  line-height: 1.25;
 }
 
 .rowSub {
@@ -269,7 +271,7 @@
 .rowSide {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   flex: none;
   margin-left: auto;
 }
@@ -277,7 +279,7 @@
 .rowLevel {
   font-size: var(--fs-small);
   color: var(--text-dim);
-  min-width: 46px;
+  min-width: 40px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -291,41 +293,83 @@
   opacity: 0.45;
 }
 
-.prepRadio {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
+.ribbon {
+  position: relative;
+  align-self: stretch;
+  width: 40px;
+  min-height: 40px;
+  margin-block: -6px;
   padding: 0;
   border: none;
   background: none;
-  color: var(--text);
-  opacity: 0.65;
   cursor: pointer;
 }
 
-.prepRadio:hover {
-  color: var(--accent);
-  opacity: 1;
+.ribbon > span {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  background: color-mix(in srgb, var(--text-muted) 55%, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%);
+  transition: height var(--dur-slide) var(--ease), background-color var(--dur-tap) ease;
 }
 
-.prepDot {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
+.ribbon:hover > span {
+  background: var(--accent);
+}
+
+.ribbonOn > span {
+  height: 36px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent) 45%);
+}
+
+.marks {
+  composes: press from '../common/Press.module.css';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 40px;
+  min-height: 40px;
+  margin-block: -4px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
   box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1;
 }
 
-.prepRadioOn {
-  color: var(--accent);
-  opacity: 1;
-}
-
-.prepRadioOn .prepDot {
-  background:
-    radial-gradient(circle at center, var(--accent) 0 4.5px, transparent 4.5px);
+.marks:hover .mark {
   border-color: var(--accent);
+  color: var(--accent);
+}
+
+.markAlways {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.rowSpent .rowText,
+.rowSpent .thumb,
+.rowSpent .thumbGlyph {
+  opacity: 0.55;
 }
 
 .cargoNote {

@@ -6,6 +6,7 @@
  *     32px de altura como o Chip (alvo de toque).
  *   .headToggle: o título que recolhe o círculo.
  *   .toggle: "Show unprepared spells".
+ *   .view, .cards, .says: a vista da aba Features, os cartões do que está sempre valendo e a frase de cada linha.
  *
  * DECISÕES E ARMADILHAS
  *   - O resto das abas usa o CSS da ficha (SpellbookTab, InventoryTab) e os
@@ -51,4 +52,27 @@
 
 .toggle {
   font-size: var(--fs-meta);
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr));
+  gap: 10px;
+}
+
+.says {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--fs-label);
+  line-height: 1.4;
+  color: var(--text);
 }

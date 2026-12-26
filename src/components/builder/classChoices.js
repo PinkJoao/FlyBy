@@ -32,6 +32,7 @@
 //   - choiceRuleEntry usa o mesmo alvo de um link {@classFeature} (entityLinks):
 //     nível exato, depois só o nome; sem match, título em texto.
 //   - Os planos do Artificer (`planChoices`, TC-0128) entram junto das sub-features.
+//   - `grantedBy` (a subclasse que dá a magia) desfaz os títulos iguais ("Choose a Wizard spell" nos níveis 3 e 5).
 //   - Escolhas de magia moram no MESMO bag, com ids 'class:' e 'sub:' (TC-0011).
 // -----------------------------------------------------------------------------
 
@@ -149,7 +150,7 @@ export function buildClassChoices(db, cls, character) {
   const grantChoices = classGrantChoices(cls.classId, cls.level);
   const spellChoices = [
     ...additionalSpellChoices(curatedAdditionalSpells(classObj), cls.level, cls.choices, 'class:'),
-    ...(subObj ? additionalSpellChoices(curatedAdditionalSpells(subObj), cls.level, cls.choices, 'sub:') : []),
+    ...(subObj ? additionalSpellChoices(curatedAdditionalSpells(subObj), cls.level, cls.choices, 'sub:').map((ch) => ({ ...ch, grantedBy: subObj.shortName ?? subObj.name })) : []),
   ];
 
   return [

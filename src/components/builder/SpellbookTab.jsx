@@ -36,14 +36,17 @@
 //   GroupSlots(props): os espaços de um círculo, em gemas, no cabeçalho do grupo; com as
 //     duas espécies de espaço, o rótulo do pacto é curto (`short`). Exportada para a aba
 //     Spells do jogo (DDL-0339): lá `left` diz o que sobra e `onClick` abre o ajuste à mão.
-//   PreparedToggle(props): o radio de preparação (o mesmo átomo do EquipToggle).
+//   PreparedRibbon(props): a fita de preparar. rollLabel(raw), shortRange(raw): o que se rola contra a magia e o alcance, curtos.
 //   SpellThumb(props): arte do fluff, senão o glyph da escola.
 //   SpellRow(props): uma linha da lista. Exportada para a aba Spells do play mode
 //     (components/play/SpellsTab), que passa `onCast` (o botão de lançar),
-//     `usesLeft` (os usos grátis que sobram) e `costTags` (as etiquetas coloridas
-//     dos gastos, DDL-0165), e não passa preparar nem trocar.
+//     `usesLeft` (os usos grátis que sobram), `costTags` (os gastos, em forma e cor) e `spent` (sem espaço), e não passa preparar nem trocar.
 //
 // DECISÕES E ARMADILHAS
+//   - A linha é baixa (DDL-0486): o nome, o alcance, o que se rola e só as marcas que mudam a decisão (spellMarks); o tempo só quando não é
+//     uma ação, o círculo só quando a lista não está agrupada por ele. As marcas são UM botão, que explica todas: 40 px de toque numa lista densa.
+//   - A fita de preparar é de quem troca as preparadas no descanso (`origin.changesDaily`). O feiticeiro e o bardo, que só trocam ao subir de
+//     nível, a veem apenas numa magia que está fora das preparadas (a ficha importada, a que passou do limite).
 //   - Os espaços moram no cabeçalho do grupo de cada círculo (gemas, como no jogo) e na
 //     janela do Slots; agrupada por outra coisa, a lista não os mostra (os grupos não são
 //     círculos). O círculo com espaço e sem magia aparece vazio, com uma linha. Os usos
@@ -142,20 +145,19 @@ import {
   rangeLabel,
   rangeRank,
   saveOrAttack,
-  isRitual,
-  isConcentration,
 } from '../../engine/spells';
 import styles from './SpellbookTab.module.css';
 import { spellTint } from '../common/damageTint';
 import Icon from '../common/Icon';
 import Tag from '../common/Tag';
+import CostMark from '../common/CostMark';
+import { showSpellMarks, spellMarks } from './spellMarks';
+import { originIcon } from './originIcon';
 import Collapse from '../common/Collapse';
 import { NAME_SORT } from '../../sorting';
 import Button from '../common/Button';
 import PreviewLayer from '../common/PreviewLayer';
 import TabPanel from '../common/TabPanel';
-
-const ORIGIN_ICONS = { class: 'originClass', race: 'originSpecies', feat: 'originFeat', unassigned: 'itemAll' };
 
 const CARGO_KEY = 'unassigned';
 
@@ -623,7 +625,7 @@ export default function SpellbookTab({
         <TabBar
           variant="sub"
           fill
-          items={origins.map((o) => ({ id: o.key, label: o.label, icon: ORIGIN_ICONS[o.kind] }))}
+          items={origins.map((o) => ({ id: o.key, label: o.label, icon: originIcon(o) }))}
           active={origin.key}
           onChange={selectOrigin}
           ariaLabel="Spell origins"
@@ -716,12 +718,14 @@ export default function SpellbookTab({
                   <ul className={styles.list}>
                     {list.map((entry, i) => {
                       const isArc = !entry.granted && (origin.arcanumLevels ?? []).includes(entry.raw.level);
-                      const canPrepareThis = !!classEntry && !entry.granted && !isArc && entry.raw.level > 0;
+                      const canPrepareThis = !!classEntry && !entry.granted && !isArc && entry.raw.level > 0 && (origin.changesDaily !== false || entry.prepared === false);
                       return (
                         <SpellRow
                           // ATENÇÃO: a key leva o índice porque a mesma magia pode repetir.
                           key={`${origin.key}|${entry.cargoIndex ?? i}|${entry.raw.name}|${entry.castMode ?? 'pick'}`}
                           entry={entry}
+                          origin={origin}
+                          showLevel={level == null}
                           arcanum={isArc}
                           thumb={imgUrl(spellEntity.fluff(entry.raw, db)?.images?.[0]?.href)}
                           onInfo={() => setInfoKey(entry.raw.name)}
@@ -815,19 +819,19 @@ export default function SpellbookTab({
   );
 }
 
-/** Toggle de preparação: só o radio, como o EquipToggle. */
-function PreparedToggle({ prepared, onClick, name }) {
+/** A fita de preparar: cai sobre a linha quando a magia está preparada. */
+function PreparedRibbon({ prepared, onClick, name }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={prepared}
       aria-label={prepared ? `Unprepare ${name}` : `Prepare ${name}`}
-      className={prepared ? `${styles.prepRadio} ${styles.prepRadioOn}` : styles.prepRadio}
+      className={prepared ? `${styles.ribbon} ${styles.ribbonOn}` : styles.ribbon}
       onClick={onClick}
       title={prepared ? `Prepared - tap to unprepare ${name}` : `Not prepared - tap to prepare ${name}`}
     >
-      <span className={styles.prepDot} aria-hidden="true" />
+      <span aria-hidden="true" />
     </button>
   );
 }
@@ -871,15 +875,26 @@ function SpellThumb({ src, school, tint = null, alt }) {
   );
 }
 
-export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePrepared, onAssign, assignDisabled, onCast, castLabel = 'Cast', castDisabled = false, usesLeft = null, costTags = null, flash = null }) {
+/** O alcance, curto: "60 ft", "15-ft cone". */
+const shortRange = (raw) => rangeLabel(raw).replace(/^Self \((.*)\)$/, '$1').replace(/-foot/g, '-ft').replace(/ feet$/, ' ft');
+
+/** O que se rola contra a magia, curto: "Dex save", "Ranged attack". */
+function rollLabel(raw) {
+  const roll = saveOrAttack(raw);
+  if (roll.kind === 'attack') return roll.detail === 'Attack' ? 'Attack roll' : `${roll.detail} attack`;
+  return roll.kind === 'save' ? `${roll.detail.slice(0, 3)} save` : null;
+}
+
+export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePrepared, onAssign, assignDisabled, onCast, castLabel = 'Cast', castDisabled = false, spent = false, usesLeft = null, costTags = null, flash = null, origin = null, showLevel = true }) {
   const raw = entry.raw;
   const ref = useRef(null);
   useFlash(ref, flash, spellTint(raw) ?? 'var(--accent)');
-  const meta = [schoolName(raw.school), castingTimeLabel(raw), rangeLabel(raw)].filter(Boolean);
+  const time = castingTimeLabel(raw);
+  const meta = [!costTags && time !== '1 Action' ? time : null, shortRange(raw), rollLabel(raw)].filter(Boolean);
   const cast = castTypeLabel(entry);
-  const highlight = entry.granted || arcanum;
+  const marks = spellMarks(entry, { origin });
   const unprepared = !!onTogglePrepared && entry.prepared === false;
-  const rowClass = [styles.row, highlight && styles.rowGranted, unprepared && styles.rowUnprepared]
+  const rowClass = [styles.row, (entry.granted || arcanum) && styles.rowGranted, unprepared && styles.rowUnprepared, spent && styles.rowSpent]
     .filter(Boolean)
     .join(' ');
   return (
@@ -889,6 +904,7 @@ export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePre
         <span className={styles.rowText}>
           <span className={styles.rowName}>{raw.name}</span>
           <span className={styles.rowSub}>
+            {(costTags ?? []).map((t) => <CostMark key={t.key} cost={t.tone} label={t.label} title={t.title} />)}
             <span className={styles.rowMetaLine}>
               {meta.map((part, i) => (
                 <span key={part}>
@@ -897,30 +913,26 @@ export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePre
                 </span>
               ))}
             </span>
-            {entry.granted && <Tag tone="accent">Always Prepared</Tag>}
             {entry.free && <Tag tone="accent">Free</Tag>}
-            {arcanum && <Tag tone="accent">Mystic Arcanum</Tag>}
             {arcanum && <Tag>1/Long Rest</Tag>}
-            {cast && <Tag title={entry.usesNote ?? (cast === 'No Spell Slot' ? NO_SLOT_NOTE : undefined)}>{cast}</Tag>}
-            {isRitual(raw) && cast !== 'Ritual' && <Tag>Ritual</Tag>}
-            {isConcentration(raw) && <Tag>Concentration</Tag>}
-            {(costTags ?? []).map((t) => (
-              <Tag key={t.key} tone={t.tone} title={t.title}>{t.label}</Tag>
-            ))}
+            {cast && cast !== 'Ritual' && <Tag title={entry.usesNote ?? (cast === 'No Spell Slot' ? NO_SLOT_NOTE : undefined)}>{cast}</Tag>}
+            {usesLeft && <Tag title="Free uses left">{usesLeft} left</Tag>}
           </span>
         </span>
       </button>
       <div className={styles.rowSide}>
-        <span className={styles.rowLevel}>{ORDINAL_SHORT[raw.level] ?? raw.level}</span>
-        {onTogglePrepared && (
-          <PreparedToggle prepared={!unprepared} name={raw.name} onClick={onTogglePrepared} />
+        {marks.length > 0 && (
+          <button type="button" className={styles.marks} onClick={() => showSpellMarks(entry, { origin, costs: costTags ?? [] })} title={marks.map((m) => m.name).join(', ')} aria-label={`${raw.name}: ${marks.map((m) => m.name).join(', ')}`}>
+            {marks.map((m) => <span key={m.key} className={m.letter ? styles.mark : `${styles.mark} ${styles.markAlways}`} aria-hidden="true">{m.letter ?? <Icon name="check" />}</span>)}
+          </button>
         )}
+        {showLevel && <span className={styles.rowLevel}>{ORDINAL_SHORT[raw.level] ?? raw.level}</span>}
         {onReplace && (
-          <Button icon size="xs" onClick={onReplace} title={`Replace ${raw.name}`} aria-label={`Replace ${raw.name}`}>
+          <Button icon size="sm" onClick={onReplace} title={`Replace ${raw.name}`} aria-label={`Replace ${raw.name}`}>
             <Icon name="swap" />
           </Button>
         )}
-        {usesLeft && <Tag title="Free uses left">{usesLeft}</Tag>}
+        {onTogglePrepared && <PreparedRibbon prepared={!unprepared} name={raw.name} onClick={onTogglePrepared} />}
         {onCast && (
           <Button size="sm" variant="primary" onClick={onCast} disabled={castDisabled} title={`${castLabel} ${raw.name}`}>
             {castLabel}
@@ -929,7 +941,7 @@ export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePre
         {onAssign && (
           <Button
             icon
-            size="xs"
+            size="sm"
             variant="primary"
             onClick={onAssign}
             disabled={assignDisabled}

@@ -43,6 +43,7 @@
  *     DDL-0293); desde o DDL-0294, o topo de todo seletor no celular, nos dois modos.
  *   .caption, .captionTitle, .captionHint: a legenda do título próprio, da dica e da
  *     escolha múltipla (DDL-0294). A busca é a SearchField comum (DDL-0303).
+ *   .cardsWide, .cardText: os cards largos (uma coluna no celular) e a frase que explica a opção (DDL-0486).
  *   .card*, .badges, .badgesOne, .cardTag: os cards; .cardBox é o card COM ações
  *     (loja), um <div> com o botão de info e o stepper na base. A raridade (cor do
  *     dado), os pré-requisitos (success, danger, warning pelo status contra o
@@ -303,6 +304,9 @@
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
 }
+.cardsWide {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+}
 .sentinel {
   grid-column: 1 / -1;
   height: 1px;
@@ -370,6 +374,18 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--meta-lines, 1);
   line-clamp: var(--meta-lines, 1);
+  overflow: hidden;
+  flex: none;
+}
+
+.cardText {
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--text-lines, 2);
+  line-clamp: var(--text-lines, 2);
   overflow: hidden;
   flex: none;
 }

@@ -1,0 +1,200 @@
+/* =============================================================================
+ * WornBoard.module.css: os encaixes do que está em uso
+ * =============================================================================
+ * CLASSES
+ *   .board, .row: os encaixes em fila. .socket: um deles; .empty (tracejado), .blocked (a outra mão de uma arma de duas mãos), .over (sintonia
+ *     a mais). .art, .name, .line: a imagem, o nome e o dano ou a CA.
+ *   .bondHead, .tooMany: o título das sintonias. .also: o que está em uso sem encaixe. .note: o que vestir mudou.
+ *   .help, .fits, .fit, .fitText, .fitName: a janela do que cabe. .changes, .up, .down, .same: o que mudaria na ficha.
+ * -------------------------------------------------------------------------- */
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: var(--space-2);
+}
+
+.socket {
+  composes: press from '../common/Press.module.css';
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 104px;
+  padding: 8px 6px;
+  border: 1px solid color-mix(in srgb, var(--rarity, var(--accent)) 55%, var(--border));
+  border-radius: var(--radius-card);
+  background: radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--rarity, var(--accent)) 20%, var(--bg-soft)), var(--bg-soft) 72%);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.empty,
+.blocked {
+  min-height: 76px;
+  border: 1.5px dashed var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 22px;
+}
+
+.empty:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.over {
+  border-color: var(--danger);
+}
+
+.art {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  font-size: 30px;
+}
+
+.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.socket:not(.empty, .blocked) .name {
+  color: var(--text-h);
+}
+
+.line {
+  font-size: var(--fs-label);
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.bondHead {
+  composes: press from '../common/Press.module.css';
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-meta);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.bondHead b {
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.bondHead b.tooMany {
+  color: var(--danger);
+}
+
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--fs-meta);
+}
+
+.help {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.fits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fit {
+  composes: press from '../common/Press.module.css';
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fit:hover {
+  border-color: var(--accent);
+}
+
+.fitText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fitName {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: var(--fs-meta);
+}
+
+.changes s {
+  opacity: 0.75;
+}
+
+.up {
+  color: var(--success);
+}
+
+.down {
+  color: var(--danger);
+}
+
+.same {
+  color: var(--text-dim);
+}

@@ -1,0 +1,49 @@
+/* =============================================================================
+ * CostMark.module.css: o gasto do turno numa forma e numa cor
+ * =============================================================================
+ * CLASSES
+ *   .mark: a forma. .action, .bonus, .reaction: círculo, losango, triângulo. .name: o nome, só para o leitor de tela.
+ * -------------------------------------------------------------------------- */
+
+.mark {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+}
+
+.mark > i {
+  width: 10px;
+  height: 10px;
+  background: var(--econ-action);
+}
+
+.action > i {
+  border-radius: 50%;
+}
+
+.bonus > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--econ-bonus);
+  transform: rotate(45deg);
+}
+
+.reaction > i {
+  width: 12px;
+  height: 11px;
+  background: var(--econ-reaction);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

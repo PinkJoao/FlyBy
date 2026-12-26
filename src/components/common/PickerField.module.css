@@ -7,6 +7,7 @@
  *   .lockBtn: o cadeado do campo travado, no lugar do X (DDL-0330);
  *   .locked: o campo travado (o talento do background pronto): sem ponteiro, fundo
  *     transparente.
+ *   .about: a frase que diz o que é o escolhido, embaixo do campo (DDL-0486).
  *   .infoMuted: a descrição que falta; a descrição abre na moldura comum
  *     (PreviewLayer, DDL-0296).
  *
@@ -67,6 +68,13 @@
 
 .ph {
   color: var(--text-dim);
+}
+
+.about {
+  margin: 6px 0 0;
+  max-width: 60ch;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
 }
 
 .infoMuted {

@@ -9,14 +9,19 @@
 //   e abre o guia de level-up, se houver o que preencher.
 //
 // FUNÇÕES
+//   openDialog(opts): abre uma janela na pilha.
 //   classLabel(cls): "Warlock (level 5)".
+//   Which(props): os brasões das classes, na janela.
 //   pickClass(classes, title): o uid escolhido, ou null (com uma opção, não
 //     pergunta).
 //   LevelControls(props): os botões. `flip` é a identidade da troca de modo
 //     (pages/Character): a pílula vira os descansos do jogo crescendo, e volta.
 // -----------------------------------------------------------------------------
 
-import { ask } from '../common/dialog';
+import { useContext } from 'react';
+import useDialogStore from '../../store/dialogStore';
+import { DialogCloseContext } from '../common/dialogContext';
+import { Crest } from './ClassCrest';
 import { totalLevel } from '../../schema/character';
 import styles from './LevelControls.module.css';
 import AnimatedNumber from '../common/AnimatedNumber';
@@ -24,32 +29,36 @@ import Icon from '../common/Icon';
 
 const MAX_TOTAL_LEVEL = 20;
 
+const openDialog = (opts) => useDialogStore.getState().open(opts);
+
 /** O rótulo de uma classe no diálogo. */
 function classLabel(cls) {
   return `${cls.classId ? cls.classId[0].toUpperCase() + cls.classId.slice(1) : 'Class'} (level ${cls.level})`;
 }
 
+/** Os brasões das classes, para escolher qual muda. */
+function Which({ classes }) {
+  const close = useContext(DialogCloseContext);
+  return (
+    <>
+      <p>This character has more than one class. Which one changes?</p>
+      <div className={styles.which}>
+        {classes.map((c) => <Crest key={c.uid} cls={c} label={classLabel(c)} onClick={() => close(c.uid)} />)}
+      </div>
+    </>
+  );
+}
+
 /** Pergunta qual classe muda; o uid, ou null. */
 async function pickClass(classes, title) {
   if (classes.length === 1) return classes[0].uid;
-  const { action, values } = await ask({
+  return openDialog({
     title,
-    message: 'This character has more than one class. Which one changes?',
-    fields: [
-      {
-        type: 'select',
-        name: 'uid',
-        label: 'Class',
-        options: classes.map((c) => ({ label: classLabel(c), value: c.uid })),
-        default: classes[0].uid,
-      },
-    ],
-    actions: [
-      { label: 'Cancel', value: false },
-      { label: 'Confirm', value: true, tone: 'primary', autoFocus: true },
-    ],
+    message: <Which classes={classes} />,
+    dismissable: true,
+    showClose: true,
+    actions: [],
   });
-  return action ? values.uid : null;
 }
 
 /**

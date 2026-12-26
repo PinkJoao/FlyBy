@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   A aba "Inventory" do play mode (docs/PLAY-MODE-V2-PLAN.md §6, DDL-0150): a
-//   busca, o filtro por grupo (o ListControls da ficha, ao lado dela) e as seções por tipo, com a linha ItemRow da ficha só para USAR: o
+//   busca, o filtro por grupo (o ListControls da ficha, ao lado dela) e o cinto (DDL-0486): as armas, as em punho primeiro, o que se gasta, com
+//   a quantidade em cristais, e o resto recolhido. A linha é a ItemRow da ficha, só para USAR: o
 //   consumível (poção, pergaminho, comida) tem "Use", o item com cargas mostra o que
 //   sobra e o "Use" gasta uma, e a arma tem "Attack +5" e o dano (DDL-0165, DDL-0459), o mesmo ataque da
 //   aba Actions. Tocar na linha abre o detalhe do item.
@@ -24,6 +25,7 @@
 //     cargas tocadas abrem o ajuste à mão (o que o mestre tira ou dá, DDL-0202).
 //   - Mostra TUDO, solto ou guardado, numa lista só: no jogo o que importa é achar o
 //     item, não onde ele está (a ficha mostra os contêineres).
+//   - Buscar ou filtrar mostra tudo numa lista corrida: o que está recolhido em "Everything else" é sempre achado.
 //   - O que está equipado ou atunado aparece destacado, como na ficha (rowActive).
 // -----------------------------------------------------------------------------
 
@@ -43,6 +45,9 @@ import { ItemRow } from '../builder/InventoryTab';
 import styles from '../builder/InventoryTab.module.css';
 import { TUT } from '../../tutorial/anchors';
 
+const REST = 'Everything else';
+const CRYSTALS = 5;
+
 /**
  * A aba de inventário do jogo.
  * @param {{ catalog: object, state: object, inventory: object[], db: object, onUse: Function, onCharge: Function, onAttack: Function, onResource?: Function }} props
@@ -50,7 +55,7 @@ import { TUT } from '../../tutorial/anchors';
 export default function InventoryTab({ catalog, state, inventory, db, onUse, onCharge, onAttack, onResource }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('all');
-  const [collapsed, setCollapsed] = useState(() => new Set());
+  const [collapsed, setCollapsed] = useState(() => new Set([REST]));
   const items = (inventory ?? []).filter((e) => e && (e.raw || e.isCustom));
   const charges = new Map((catalog.resources ?? []).filter((r) => r.kind === 'charges').map((r) => [r.uid, r]));
   const attacks = new Map((catalog.attacks ?? []).filter((a) => a.kind === 'weapon' && a.uid && !a.cleave).map((a) => [a.uid, a]));
@@ -60,7 +65,12 @@ export default function InventoryTab({ catalog, state, inventory, db, onUse, onC
     .filter((e) => group === 'all' || e.group === group)
     .filter((e) => !needle || nameOf(e).toLowerCase().includes(needle))
     .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || nameOf(a).localeCompare(nameOf(b)));
-  const sections = group === 'all' ? presentGroups.map((g) => [g.label, shown.filter((e) => e.group === g.key)]).filter(([, l]) => l.length) : [[null, shown]];
+  const inHand = (e) => !!e.equipped || state?.pactWeapon?.uid === e.uid;
+  const arms = shown.filter((e) => attacks.has(e.uid)).sort((a, b) => Number(inHand(b)) - Number(inHand(a)));
+  const spends = shown.filter((e) => !attacks.has(e.uid) && (isUsable(e.raw) || charges.has(e.uid)));
+  const rest = shown.filter((e) => !arms.includes(e) && !spends.includes(e));
+  const belt = [['Weapons', arms], ['To use up', spends], [REST, rest]].filter(([, l]) => l.length);
+  const sections = group === 'all' && !needle ? belt : [[null, shown]];
   const toggle = (label) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -87,6 +97,7 @@ export default function InventoryTab({ catalog, state, inventory, db, onUse, onC
         onUse={use}
         rolls={rolls}
         usesLeft={charge ? `${remainingOf(state, charge.key, charge.max)}/${charge.max}` : null}
+        crystals={charge ? (charge.max <= CRYSTALS ? { of: 'charges', left: remainingOf(state, charge.key, charge.max), max: charge.max } : null) : (entry.quantity ?? 1) <= CRYSTALS && isUsable(entry.raw) ? { of: 'quantity' } : null}
         onUsesLeft={charge && onResource ? () => onResource(charge) : undefined}
       />
     );
@@ -107,7 +118,7 @@ export default function InventoryTab({ catalog, state, inventory, db, onUse, onC
       {items.length === 0 && <p className={styles.empty}>No items.</p>}
       {items.length > 0 && shown.length === 0 && <p className={styles.empty}>No items match your search.</p>}
 
-      {sections.map(([label, list]) => {
+      {shown.length > 0 && sections.map(([label, list]) => {
         const isCollapsed = label != null && collapsed.has(label);
         return (
           <section key={label ?? 'flat'} className={styles.panel}>

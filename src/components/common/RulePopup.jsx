@@ -15,7 +15,7 @@
 //   - Na moldura única dos previews (variant 'preview', DDL-0295): a categoria e a fonte
 //     no kicker, o corpo só com o texto.
 //   - ENTITY_TYPE_LABELS cobre os tipos sem entity de seletor (background,
-//     classFeature, subclassFeature), que abrem aqui. Os de regra vêm do
+//     classFeature, subclassFeature, e o traço de espécie), que abrem aqui. Os de regra vêm do
 //     ruleCategoryLabel.
 // -----------------------------------------------------------------------------
 
@@ -28,6 +28,8 @@ const ENTITY_TYPE_LABELS = {
   background: 'Background',
   classFeature: 'Class Feature',
   subclassFeature: 'Subclass Feature',
+  trait: 'Species Trait',
+  spell: 'Spell',
 };
 
 function ruleBody(entry) {

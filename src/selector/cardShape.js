@@ -29,11 +29,13 @@
 //     as linhas extras da entity (`cardExtra`), só as que cabem inteiras. Assim o item
 //     mundano sem etiqueta mostra o peso e as propriedades no lugar vazio, e o card não
 //     cresce. As medidas (fonte x entrelinha) espelham o SelectorPanel.module.css.
+//   - `text` (DDL-0486) reserva linhas para a frase que explica a opção (selector/blurb.js) e `wide` põe os cards em colunas
+//     mais largas (uma só no celular), porque uma frase não cabe em meia tela: perícia, ferramenta, idioma, talento, invocação.
 //   - overflowSlots existe para o aviso em dev do SelectorPanel e para o teste: uma
 //     entity que passa a preencher uma peça sem reservá-la quebraria o padrão calada.
 // -----------------------------------------------------------------------------
 
-export const DEFAULT_SHAPE = { title: 2, subtitle: false, meta: 0, tags: 0, thumb: false };
+export const DEFAULT_SHAPE = { title: 2, subtitle: false, meta: 0, text: 0, tags: 0, thumb: false, wide: false };
 
 const PREREQ_TONE = { ok: 'success', bad: 'danger', unknown: 'warning' };
 const BADGE_TONE = { blue: 'info', accent: 'accent', red: 'danger', neutral: 'neutral' };
@@ -46,6 +48,7 @@ export function cardShapeOf(entity) {
 const TITLE_LINE = 15 * 1.3;
 const SUB_LINE = 12 * 1.4;
 const META_LINE = 11 * 1.35;
+const TEXT_LINE = 13 * 1.4;
 const TAG_ROW = 16;
 const GAP = 3;
 
@@ -54,13 +57,14 @@ export function bodyHeight(shape) {
   const parts = [shape.title * TITLE_LINE];
   if (shape.subtitle) parts.push(SUB_LINE);
   if (shape.meta) parts.push(2 + shape.meta * META_LINE);
+  if (shape.text) parts.push(shape.text * TEXT_LINE);
   if (shape.tags) parts.push(4 + shape.tags * TAG_ROW + (shape.tags - 1) * 4);
   return Math.ceil(parts.reduce((a, b) => a + b, 0) + GAP * (parts.length - 1));
 }
 
 /** As variáveis CSS do card: o máximo de linhas de cada peça e a altura do corpo. */
 export function cardVars(shape) {
-  return { '--title-lines': shape.title, '--meta-lines': shape.meta, '--tag-rows': shape.tags, '--body-h': `${bodyHeight(shape)}px` };
+  return { '--title-lines': shape.title, '--meta-lines': shape.meta, '--text-lines': shape.text, '--tag-rows': shape.tags, '--body-h': `${bodyHeight(shape)}px` };
 }
 
 /** As etiquetas do card numa lista só: raridade, pré-requisitos, badges. */

@@ -251,7 +251,7 @@ const raceEntity = {
     return [
       { label: 'Size', value: sizeText(race.size) },
       { label: 'Speed', value: speedText(race.speed), highlight: (s.walk ?? 0) !== 30 || !!extraMove },
-      { label: 'Type', value: types.map(cap).join(', '), highlight: !(types.length === 1 && types[0] === 'humanoid') },
+      { label: 'Type', rule: 'Creature Type|XPHB', value: types.map(cap).join(', '), highlight: !(types.length === 1 && types[0] === 'humanoid') },
     ];
   },
 

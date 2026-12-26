@@ -1,0 +1,56 @@
+/* =============================================================================
+ * TraitCard.module.css: um traço ou uma feature num cartão que vira
+ * =============================================================================
+ * CLASSES
+ *   .trait: a frente; .icon, .name, .note (de onde vem), .says (as primeiras linhas). .back: o texto no verso.
+ * -------------------------------------------------------------------------- */
+
+.trait {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 6px 8px;
+  height: 100%;
+  min-height: 112px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+}
+
+.icon {
+  display: grid;
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.name {
+  padding-right: 12px;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  grid-column: 1 / -1;
+  font-size: var(--fs-label);
+  color: var(--text-dim);
+}
+
+.says {
+  grid-column: 1 / -1;
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.back {
+  padding: 0 4px 4px;
+  font-size: var(--fs-meta);
+}

@@ -10,6 +10,7 @@
 // FUNÇÕES
 //   maxDamage(expr): o dano máximo de um dado ("2d6" vira 12), para ordenar.
 //   isMelee(w), masteryName(w), propertyNames(w), cap(s), damageText(w): os campos.
+//   masteryText(w, db): o que a maestria da arma faz, pelo texto da regra.
 //   Exporta weaponEntity.
 //
 // DECISÕES E ARMADILHAS
@@ -17,6 +18,7 @@
 // -----------------------------------------------------------------------------
 
 import { latestOnly } from '../reprints';
+import { blurbOf } from '../blurb';
 import itemEntity from './item';
 
 const DMG_TYPE = { B: 'Bludgeoning', P: 'Piercing', S: 'Slashing' };
@@ -48,6 +50,15 @@ function damageText(w) {
 function maxDamage(expr) {
   const m = /^(\d+)d(\d+)/.exec(String(expr ?? ''));
   return m ? Number(m[1]) * Number(m[2]) : null;
+}
+
+/** O que a maestria da arma faz, pelo texto da regra. */
+export function masteryText(w, db) {
+  const [name, source] = String(w.mastery?.[0] ?? '').split('|');
+  if (!name) return '';
+  const list = db?.['items-base']?.itemMastery ?? [];
+  const rule = list.find((m) => m.name === name && (!source || m.source === source)) ?? list.find((m) => m.name === name);
+  return blurbOf(rule?.entries);
 }
 
 const weaponEntity = {
@@ -86,10 +97,10 @@ const weaponEntity = {
   entries: (w, db) => itemEntity.entries(w, db),
   fluff: (w, db) => itemEntity.fluff(w, db),
 
-  cardShape: { subtitle: true, meta: 1, tags: 1 },
-  card: (w) => ({
+  cardShape: { title: 1, meta: 1, text: 2, tags: 1, wide: true },
+  card: (w, db) => ({
     title: w.name,
-    subtitle: w.source,
+    text: masteryText(w, db),
     meta: `${damageText(w)} · ${cap(w.weaponCategory)}`,
     badges: [masteryName(w)].filter(Boolean),
   }),

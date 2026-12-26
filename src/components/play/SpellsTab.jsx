@@ -5,9 +5,8 @@
 //   A aba "Spells" do play mode (docs/PLAY-MODE-V2-PLAN.md §6, DDL-0148): o mesmo
 //   desenho da aba Spellbook da ficha (o CSS dela, a linha SpellRow, as sub-abas por
 //   origem, a busca, os círculos e as seções recolhíveis), mas só para USAR: cada
-//   magia preparada tem o "Cast", e o cabeçalho de cada círculo mostra os espaços que
-//   servem para ele (o do círculo e o pacto, slotPoolsFor) com o que sobra. Tocar na
-//   linha abre o detalhe da magia. "Show unprepared spells" traz o resto do
+//   magia preparada tem o "Cast", os espaços ficam à vista no alto (SlotBar) e o filtro por gasto mostra o que dá para lançar com a ação
+//   bônus ou a reação (CostFilter, DDL-0486). Tocar na linha abre o detalhe da magia. "Show unprepared spells" traz o resto do
 //   grimório, só para consulta.
 //
 // FUNÇÕES
@@ -25,16 +24,11 @@
 //     livro" (arte, escola, tempo, alcance) da origem derivada, pelo nome: a linha é
 //     a SpellRow da ficha, que lê o `raw`.
 //   - A prévia da magia (o "i") traz o mesmo Cast ou Use da linha no rodapé (DDL-0251).
-//   - Cada magia leva as etiquetas dos gastos com que pode ser lançada, na cor do
-//     gasto (spellCosts, a Tag no tom do gasto, DDL-0165, DDL-0199): o tempo dela e os das features
+//   - Cada magia leva os gastos com que pode ser lançada, em forma e cor (spellCosts, CostMark): o tempo dela e os das features
 //     (Quickened Spell, Mantle of Majesty...). A mesma magia pode ter duas.
-//   - Os espaços são MARCADORES (gemas, as `Pips` comuns com `shape="gem"`,
-//     DDL-0201): a gema cheia é o que sobra. O desenho é o da ficha (`GroupSlots` da
-//     SpellbookTab, DDL-0339): gemas soltas, o pacto com o rótulo curto ao lado quando há
-//     os dois. O cabeçalho não conta as magias do círculo: o número era lido como espaços.
-//   - Tocar nas gemas abre o ajuste à mão (DDL-0202, `onResource`). Por isso o cabeçalho
-//     do círculo é um div que recolhe ao toque, com o título como botão (teclado e
-//     `aria-expanded`): um botão dentro de outro não vale. A gema para a propagação.
+//   - Os espaços moram só na faixa do alto (SlotBar): no cabeçalho de cada círculo, o pacto se repetia em todos, e o número era lido como
+//     o de magias. Tocar neles abre o ajuste à mão (DDL-0202, `onResource`).
+//   - Sem espaço nem uso, a magia esmaece e o Cast continua: a janela dele avisa (`canCastNow`). O ritual não conta: custa 10 minutos.
 //   - Mystic Arcanum e magia concedida com usos mostram os usos que sobram na linha;
 //     o arcanum não é espaço e não aparece no cabeçalho.
 //   - A origem de um ITEM (Wand of Web, Ring of Jumping, DDL-0257) não está na derivação: a magia crua vem do
@@ -52,20 +46,25 @@ import TabBar from '../common/TabBar';
 import TabPanel from '../common/TabPanel';
 import SearchField from '../common/SearchField';
 import { useState } from 'react';
-import { slotPoolsFor } from '../../engine/playCast';
+import { canCastNow, slotPools } from '../../engine/playCast';
 import { spellCosts } from '../../engine/playBasicActions';
 import { remainingOf } from '../../engine/playState';
-import { spellLevelLabel, resolveSpellObj } from '../../engine/spells';
+import { castingTimeLabel, spellLevelLabel, resolveSpellObj } from '../../engine/spells';
 import spellEntity from '../../selector/entities/spell';
 import { imgUrl } from '../common/media';
 import { showDetailPopup } from '../common/detailPopup';
 import Collapse from '../common/Collapse';
 import Icon from '../common/Icon';
-import { SpellRow, GroupSlots } from '../builder/SpellbookTab';
+import { SpellRow } from '../builder/SpellbookTab';
+import { originIcon } from '../builder/originIcon';
+import CostFilter from './CostFilter';
+import SlotBar from './SlotBar';
 import styles from '../builder/SpellbookTab.module.css';
 import Toggle from '../common/Toggle';
 import { TUT } from '../../tutorial/anchors';
 import play from './PlayTabs.module.css';
+
+const SHAPED = new Set(['action', 'bonus', 'reaction']);
 
 /** As magias cruas da origem derivada, pelo nome (com granted e castType). */
 function rawIndex(origin) {
@@ -84,6 +83,7 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
   const [originKey, setOriginKey] = useState(origins[0]?.key ?? null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
+  const [cost, setCost] = useState('all');
   const [showAll, setShowAll] = useState(false);
   const [collapsed, setCollapsed] = useState(() => new Set());
   const origin = origins.find((o) => o.key === originKey) ?? origins[0];
@@ -96,8 +96,12 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
   if (!origin) return <p className={styles.empty}>This character has no spells.</p>;
 
   const needle = query.trim().toLowerCase();
-  const visible = origin.spells
-    .filter((s) => (showAll || s.prepared !== false || s.ritualOnly) && entryOf(s)?.raw)
+  const here = origin.spells.filter((s) => (showAll || s.prepared !== false || s.ritualOnly) && entryOf(s)?.raw);
+  const costsOf = (s) => spellCosts(s, catalog).map((c) => c.cost);
+  const costs = [...new Set(here.flatMap(costsOf))];
+  const paid = costs.includes(cost) ? cost : 'all';
+  const visible = here
+    .filter((s) => paid === 'all' || costsOf(s).includes(paid))
     .filter((s) => !needle || s.name.toLowerCase().includes(needle))
     .filter((s) => category === 'all' || s.level === category)
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -122,13 +126,15 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
     origin.attackBonus != null ? cell('atk', 'Attack', signed(origin.attackBonus)) : null,
   ].filter(Boolean);
 
+  const pools = origin.kind === 'item' ? [] : slotPools(catalog, state);
+
   return (
     <div className={styles.tab}>
       {origins.length > 1 && (
         <TabBar
           variant="sub"
           fill
-          items={origins.map((o) => ({ id: o.key, label: o.label }))}
+          items={origins.map((o) => ({ id: o.key, label: o.label, icon: originIcon(o) }))}
           active={origin.key}
           onChange={setOriginKey}
           ariaLabel="Spell origins"
@@ -137,6 +143,7 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
 
       <TabPanel active={origin.key} order={origins.map((o) => o.key)}>
         {cells.length > 0 && <StatStrip cells={cells} />}
+        {pools.length > 0 && <SlotBar pools={pools} onPool={onResource} dataTour={TUT.PLAY_SPELLS_SLOTS} />}
 
         <div className={styles.controls}>
           <SearchField placeholder="Search spells…" value={query} onChange={setQuery} />
@@ -146,28 +153,18 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
             onFilter={setCategory}
           />
         </div>
+        <CostFilter costs={costs} value={paid} onChange={setCost} />
 
-        {sections.length === 0 && <p className={styles.empty}>{needle ? 'No spells match your search.' : 'No prepared spells here.'}</p>}
+        {sections.length === 0 && <p className={styles.empty}>{needle ? 'No spells match your search.' : here.length ? 'No spells with this cost and level.' : 'No prepared spells here.'}</p>}
 
-        {sections.map(([lv, list], i) => {
-          const pools = origin.kind === 'item' ? [] : slotPoolsFor(catalog, state, lv);
+        {sections.map(([lv, list]) => {
           const isCollapsed = collapsed.has(lv);
           return (
-            <section key={lv} className={styles.panel} data-tour={i === sections.findIndex(([l]) => l > 0) ? TUT.PLAY_SPELLS_SLOTS : undefined}>
+            <section key={lv} className={styles.panel}>
               <div className={styles.panelHead} onClick={() => toggle(lv)}>
                 <button type="button" className={play.headToggle} aria-expanded={!isCollapsed}>
                   <span className={styles.panelTitle}>{spellLevelLabel(lv)}</span>
                 </button>
-                {pools.map((p) => (
-                  <GroupSlots
-                    key={p.key}
-                    pool={{ kind: p.kind, level: p.level, count: p.max }}
-                    left={p.left}
-                    short={pools.length > 1}
-                    onClick={onResource ? () => onResource(p) : null}
-                    title={`${p.label}: ${p.left} of ${p.max} left. Tap to change by hand`}
-                  />
-                ))}
                 <span className={isCollapsed ? `${styles.panelChevron} ${styles.panelChevronClosed}` : styles.panelChevron} aria-hidden="true">
                   <Icon name="chevron" />
                 </span>
@@ -182,6 +179,9 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
                       <SpellRow
                         key={s.key}
                         entry={entry}
+                        origin={origin}
+                        showLevel={false}
+                        spent={s.prepared !== false && !canCastNow(catalog, state, s)}
                         arcanum={!!s.arcanum}
                         flash={cast?.spellKey === s.key ? cast.id : null}
                         thumb={imgUrl(spellEntity.fluff(entry.raw, db)?.images?.[0]?.href)}
@@ -197,8 +197,9 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
                         usesLeft={uses ? `${remainingOf(state, uses.key, uses.max)}/${uses.max}` : null}
                         costTags={spellCosts(s, catalog).map((c) => ({
                           key: `${c.cost}|${c.source ?? ''}`,
-                          label: c.label,
+                          label: SHAPED.has(c.cost) || c.source ? c.label : castingTimeLabel(entry.raw) || c.label,
                           tone: c.cost,
+                          source: c.source,
                           title: c.source ? `${c.label} with ${c.source}${c.spend ? ` (${c.spend.amount} ${c.spend.name})` : ''}` : `Cast as ${c.label}`,
                         }))}
                       />

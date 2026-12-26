@@ -22,6 +22,8 @@
 //   homeMode: o lado da tela inicial, 'characters' (o padrão) ou 'adventures' (o FlyBy do mestre, DDL-0358: hoje as campanhas; o valor guardado ficou).
 //   dmMode: o último modo do mestre numa cena ou criatura, 'build' (o padrão) ou 'play' (DDL-0393): a página
 //   da aventura não tem mais alternador e abre cenas e criaturas nesse modo.
+//   classTexts: os textos de toda feature abertos na aba Class (DDL-0486).
+//   featuresView: a vista da aba Features do jogo (DDL-0486): 'ready' (o padrão, o que dá para usar agora), 'rest', 'always' ou 'source'.
 //   diceAnimation: a animação dos dados do play mode (src/dice3d, DDL-0152): 'all'
 //   (o padrão desde o DDL-0158: o d20 em destaque e a bandeja com os outros dados),
 //   'd20' ou 'off'. `diceChosen` marca a escolha feita à mão: sem ela, a leitura
@@ -55,7 +57,7 @@
 //     dados da mesa; setTrackAmmo(on) a contagem de munição; setKeepAwake(on) a tela acesa na sessão; setSelectorView(type,
 //     view) lembra o modo de um tipo de seletor; setRosterSort(side, sort) a ordem da tela inicial; setHomeMode(mode) o lado da Home; setMotion(value) o
 //     movimento das fichas; setHaptics(on) a vibração;
-//     setDmMode(mode) o último modo do mestre.
+//     setDmMode(mode) o último modo do mestre; setFeaturesView(view) a vista das features; setClassTexts(on) os textos da classe.
 // -----------------------------------------------------------------------------
 
 import { create } from 'zustand';
@@ -66,7 +68,7 @@ import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, motion: 'full', haptics: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, rosterSort: { characters: null, campaigns: null }, homeMode: 'characters', dmMode: 'build' };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, motion: 'full', haptics: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, rosterSort: { characters: null, campaigns: null }, homeMode: 'characters', dmMode: 'build', featuresView: 'ready', classTexts: false };
 
 function load() {
   try {
@@ -77,6 +79,7 @@ function load() {
     if (!saved.selectorView || typeof saved.selectorView !== 'object') saved.selectorView = {};
     saved.rosterSort = { ...DEFAULTS.rosterSort, ...saved.rosterSort };
     if (!['characters', 'adventures'].includes(saved.homeMode)) saved.homeMode = 'characters';
+    if (!['ready', 'rest', 'always', 'source'].includes(saved.featuresView)) saved.featuresView = 'ready';
     if (!['build', 'play'].includes(saved.dmMode)) saved.dmMode = 'build';
     return { ...saved, pdf: normalizePdfOptions(saved.pdf), playHistory: normalizeLimits(saved.playHistory) };
   } catch {
@@ -86,7 +89,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, motion: state.motion === 'calm' ? 'calm' : 'full', haptics: state.haptics !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, rosterSort: state.rosterSort, homeMode: state.homeMode, dmMode: state.dmMode }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, motion: state.motion === 'calm' ? 'calm' : 'full', haptics: state.haptics !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, rosterSort: state.rosterSort, homeMode: state.homeMode, dmMode: state.dmMode, featuresView: state.featuresView, classTexts: state.classTexts }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -192,6 +195,18 @@ const useSettingsStore = create((set, get) => ({
     const next = dmMode === 'play' ? 'play' : 'build';
     if (get().dmMode === next) return;
     set({ dmMode: next });
+    persist(get());
+  },
+
+  /** A vista da aba Features do jogo: 'ready', 'rest', 'always' ou 'source'. */
+  setFeaturesView: (featuresView) => {
+    set({ featuresView });
+    persist(get());
+  },
+
+  /** Abre ou recolhe o texto de toda feature na aba Class. */
+  setClassTexts: (on) => {
+    set({ classTexts: !!on });
     persist(get());
   },
 

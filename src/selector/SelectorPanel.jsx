@@ -82,6 +82,8 @@
 //     Ao ir para Cards a transição espera a arte do cartão e as miniaturas da faixa
 //     (`imagesReady`, até 350 ms; elas são `lazy` e só começariam a baixar com a tela
 //     nova já à vista, e "piscavam" chegando depois, DDL-0300).
+//   - A frase que explica a opção (`card.text`, `cardShape.text`) e os cards largos (`cardShape.wide`) são do DDL-0486: um
+//     nome sozinho não diz ao novato para que serve a perícia, a ferramenta ou o talento.
 //   - Miniatura (`cardShape.thumb`, a loja) só no celular (useMediaQuery, não CSS:
 //     o desktop nem baixa a arte), porque lá o preview não fica à vista (DDL-0285).
 //   - Os filtros são filtros COMUNS, desmarcáveis: liberdade com aviso (DDL-0040).
@@ -759,7 +761,7 @@ export default function SelectorPanel({
                 )}
               />
             )}
-            {wait.on ? <PageLoading wait={wait} shape="picker" label="Loading the list…" /> : !cards && <ul className={styles.cards}>
+            {wait.on ? <PageLoading wait={wait} shape="picker" label="Loading the list…" /> : !cards && <ul className={shape.wide ? `${styles.cards} ${styles.cardsWide}` : styles.cards}>
               {shown.map((item) => {
                 const card = cardOf(item, entity, db);
                 const selected = item.id === currentId;
@@ -798,6 +800,7 @@ export default function SelectorPanel({
                       {shape.meta > 0 && card.meta && (
                         <span className={styles.cardMeta} title={card.meta}>{card.meta}</span>
                       )}
+                      {shape.text > 0 && card.text && <span className={styles.cardText} data-entries>{card.text}</span>}
                       {tags.length > 0 && (
                         <span className={shape.tags === 1 ? `${styles.badges} ${styles.badgesOne}` : styles.badges}>
                           {tags.map((t, ti) => (

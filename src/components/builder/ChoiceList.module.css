@@ -2,7 +2,7 @@
  * ChoiceList.module.css: a lista de escolhas (o choke-point de toda escolha)
  * =============================================================================
  * CLASSES
- *   .list, .choice, .head, .label, .counter: o bloco de cada escolha; .counterOver
+ *   .list, .choice, .head, .label, .counter: o bloco de cada escolha; .counterOver .from: a feature e o nível de onde a escolha veio.
  *     é a contagem acima do limite (vermelha), .hint a linha do limite abaixo do título.
  *   .labelLink: o título tappável (abre a feature no glossário), com o sublinhado
  *     pontilhado dos links de regra.
@@ -76,12 +76,20 @@
   color: var(--text-dim);
 }
 
+.from {
+  margin-left: auto;
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+  text-align: right;
+}
+
 .counterOver {
   color: var(--danger);
   opacity: 1;
 }
 
 .hint {
+  margin: 0;
   font-size: var(--fs-small);
   color: var(--text-muted);
 }

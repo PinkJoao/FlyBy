@@ -20,6 +20,7 @@
 // -----------------------------------------------------------------------------
 
 import { raceLineages, lineageLabel, lineageSelectorLabel } from '../../engine/speciesData';
+import { lineageLines } from '../speciesParts';
 
 /** O rótulo curto da versão. */
 const lineageShort = (v) => lineageLabel(v?.name ?? '');
@@ -48,6 +49,7 @@ function lineageEntries(v, baseRace) {
  * @returns {object}
  */
 export function makeLineageEntity(baseRace, db = null) {
+  const lines = db && baseRace ? lineageLines(raceLineages(db, baseRace), baseRace) : new Map();
   return {
     type: 'lineage',
     title: lineageSelectorLabel(baseRace),
@@ -80,8 +82,8 @@ export function makeLineageEntity(baseRace, db = null) {
       return out;
     },
 
-    cardShape: { subtitle: true },
-    card: (v) => ({ title: lineageShort(v), subtitle: v.source, badges: [] }),
+    cardShape: { title: 1, subtitle: true, text: 3, wide: true },
+    card: (v) => ({ title: lineageShort(v), subtitle: v.source, text: lines.get(v.name) ?? '', badges: [] }),
 
     entries: (v) => lineageEntries(v, baseRace),
   };

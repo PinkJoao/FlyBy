@@ -17,6 +17,7 @@
 //     o src é calculado antes dos hooks e do guard (raw pode ser null).
 //   - O tom de cada chip de meta vem de metaChip (./metaChip.js), o mesmo do carrossel;
 //     o chip é o Chip comum no tamanho normal, que quebra a linha (DDL-0199, DDL-0200).
+//   - O dado que tem uma regra por trás (Size, Hit Die, a maestria) é um link para ela (metaRule.js, DDL-0486).
 //   - Galeria clicável (DDL-0067): expande em tela cheia, carrossel quando há
 //     várias artes (as linhagens). Na imagem editável, o visualizador traz Change
 //     e Remove (Remove só com imagem custom); sem arte, um "Add image".
@@ -40,6 +41,8 @@ import Chip from './Chip';
 import FoilCard from './FoilCard';
 import Collapse from './Collapse';
 import { metaChip } from './metaChip';
+import { metaRuleEntry } from './metaRule';
+import { showRulePopup } from './RulePopup';
 import { trimEntries } from '../../selector/teaser';
 
 
@@ -139,11 +142,14 @@ export default function DetailView({
 
       {!hideMeta && meta.length > 0 && (
         <div className={styles.meta}>
-          {meta.map((m, i) => (
-            <Chip key={`${m.label ?? m.value}-${i}`} onCard wrap {...metaChip(m)}>
-              {m.label ? <b>{m.label}</b> : null} {m.value}
-            </Chip>
-          ))}
+          {meta.map((m, i) => {
+            const rule = metaRuleEntry(db, m);
+            return (
+              <Chip key={`${m.label ?? m.value}-${i}`} onCard wrap link={!!rule} onClick={rule ? () => showRulePopup(rule) : undefined} {...metaChip(m)}>
+                {m.label ? <b>{m.label}</b> : null} {m.value}
+              </Chip>
+            );
+          })}
         </div>
       )}
 

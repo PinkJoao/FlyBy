@@ -188,7 +188,7 @@ const tabSpecies = {
     {
       anchor: TUT.TAB_SPECIES_PICKER,
       title: 'Choose a species',
-      body: "Pick your species here. If it has lineages (like an Elf's Drow, High or Wood), a second picker appears - then any trait choices, and the full description below.",
+      body: "Your species, with its size and speed: tap a number to learn what it means. The lineages sit side by side below, then the choices and the traits, which turn when tapped.",
       placement: 'bottom',
     },
   ],
@@ -243,14 +243,14 @@ const tabClass = {
     },
     {
       anchor: TUT.TAB_CLASS_TABS,
-      title: 'One tab per class',
-      body: 'Each tab is a class. The first is your original class; use + to multiclass into another.',
+      title: 'Your class',
+      body: 'The crest shows your class, its subclass and its level. Tap the name to read about it. Add a class to split your levels between two or more; tap a crest to open it.',
       placement: 'bottom',
     },
     {
       anchor: TUT.TAB_CLASS_CARD,
-      title: 'Configure the class',
-      body: 'Choose the class here, then set its level, its subclass (from level 3), and any class choices. The full feature progression is listed underneath.',
+      title: 'Choices and features',
+      body: 'What is left to choose always comes first. Tap a choice to read it, change it or remove it. Below are the features of each level.',
       placement: 'auto',
     },
   ],
@@ -265,8 +265,8 @@ const tabInventory = {
     },
     {
       anchor: TUT.TAB_INV_TOP,
-      title: 'Coins, load & attunement',
-      body: 'Your gold, what you carry and your bonds with magic items. Tap any of them: coins can be counted, spent and converted there.',
+      title: 'Coins and load',
+      body: 'Your gold and what you carry. Tap either of them: coins can be counted, spent and converted there. What you wear and hold sits in the sockets below.',
       placement: 'bottom',
     },
     {
@@ -301,13 +301,13 @@ const tabSpellbook = {
     {
       anchor: TUT.TAB_SPELL_CARDS,
       title: 'Your magic in numbers',
-      body: 'Save DC, attack bonus, spell slots and how many cantrips and spells you can have. Tap any number to learn what it means; the slots of each level show as gems in its group.',
+      body: 'Save DC, attack bonus, spell slots and how many cantrips and spells you can have. Tap any number to learn what it means; the slots of each level show as gems in its group. Tap the small marks on a spell to read what each one means.',
       placement: 'bottom',
     },
     {
       anchor: TUT.TAB_SPELL_CONTROLS,
       title: 'Prepare spells',
-      body: 'Search your list, or use "Prepare spell" to add one. Spells granted for free show "Always Prepared" and do not count against your limit.',
+      body: 'Search your list, or use "Prepare spell" to add one. If your class changes its spells every day, the bookmark on each row prepares it. Spells granted for free show "Always Prepared" and do not count against your limit.',
       placement: 'bottom',
     },
     {
@@ -419,8 +419,8 @@ const playTabFeatures = {
   steps: [
     {
       anchor: TUT.PLAY_FEATURES_CONTROLS,
-      title: 'Active and Passive',
-      body: 'Active lists what you use: features with a cost, a resource or a trigger. Passive lists what is always on, already counted in your rolls. The search looks in the side you are on and offers the other.',
+      title: 'What you can do now',
+      body: 'Ready lists what you can use right now, by what it costs in your turn. After rest holds what you spent, Always on what works by itself, and By source every feature by class, species and feat.',
       placement: 'bottom',
     },
     {
@@ -437,8 +437,8 @@ const playTabSpells = {
   steps: [
     {
       anchor: TUT.PLAY_SPELLS_SLOTS,
-      title: 'Slots by level',
-      body: 'Each spell level shows its slots as gems. Cast spends one, and a higher slot casts the spell at that level. Tap the gems to fix the count by hand.',
+      title: 'Your slots',
+      body: 'Every spell slot you have, as gems, always in sight while the list scrolls. Cast spends one, and a higher slot casts the spell at that level. Tap the gems to fix the count by hand.',
       placement: 'auto',
     },
     {
@@ -456,7 +456,7 @@ const playTabInventory = {
     {
       anchor: TUT.PLAY_INV_GROUPS,
       title: 'Items in play',
-      body: 'Use spends a potion, a scroll or a charge; a weapon has Attack. Buying, equipping and attuning stay in Build.',
+      body: 'Weapons first, the ones in hand on top, then what you use up. The rest of the backpack is folded; the search finds everything. Buying, equipping and attuning stay in Build.',
       placement: 'bottom',
     },
   ],

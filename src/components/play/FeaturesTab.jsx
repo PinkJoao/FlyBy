@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   A aba "Features" do play mode (docs/PLAY-MODE-V2-PLAN.md §6, resposta P3,
-//   DDL-0151), no desenho das abas Spells e Inventory: as sub-abas por tipo (Class,
+//   DDL-0151), no desenho das abas Spells e Inventory. Abre no que dá para usar agora, pelo gasto do turno; as outras vistas são o que volta num
+//   descanso, o que está sempre valendo (em cartões) e "By source", a lista inteira de antes: as sub-abas por tipo (Class,
 //   Subclass, Species, Feats), a busca com o alternador Active | Passive e as seções
 //   recolhíveis (a classe, a
 //   subclasse, as invocações, a espécie, o talento de origem, os talentos). Cada
@@ -16,11 +17,15 @@
 //     `activityActivationTypes` do dnd5e (o "shortRest" do Arcane Recovery saía cru, DDL-0219).
 //   showFeatureText(feature, onLog): o texto da feature num diálogo, com "Log to
 //     history".
-//   FeatureRow(props): uma linha; os botões dela (`buttons`) também vão no rodapé da prévia (`preview`), para
+//   FeatureRow(props): uma linha (`says`: com a frase do que ela faz; `under`: o gasto que a seção já diz); os botões dela (`buttons`) também vão no rodapé da prévia (`preview`), para
 //     usar sem fechar o texto (DDL-0251).
-//   FeaturesTab(props): a aba; `poolsOf(f)` são os pools da linha.
+//   FeaturesTab(props): a aba; `poolsOf(f)` são os pools da linha, `spentOf(f)` diz se todos acabaram.
+//   Panel(props): uma seção que recolhe. SourceView(props): a vista por fonte.
 //
 // DECISÕES E ARMADILHAS
+//   - A vista fica lembrada no aparelho (settingsStore.featuresView). A busca vale para a vista aberta e oferece "By source", que tem tudo.
+//   - O que está sempre valendo não tem botão: cartões que viram (TraitCard), com o texto curto no verso.
+//   - "After rest" agrupa pelo que devolve o uso (o texto de recoveryText); o Use ali continua, com a pergunta de sempre.
 //   - O "Use" do pool sozinho ("Spend one ...") fica aceso com o pool vazio: o `logFeature` do Play.jsx pergunta
 //     "Use it anyway?" e o evento marca o que faltou, como os outros caminhos (DDL-0352).
 //   - A CD de um traço de espécie que o texto deixa o jogador escolher o atributo (`feature.dc`, TC-0159)
@@ -82,6 +87,10 @@ import Collapse from '../common/Collapse';
 import Icon from '../common/Icon';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
+import CostMark from '../common/CostMark';
+import TraitCard from '../common/TraitCard';
+import { optionBlurb } from '../../selector/blurb';
+import useSettingsStore from '../../store/settingsStore';
 import SegmentedControl from '../common/SegmentedControl';
 import { TUT } from '../../tutorial/anchors';
 import { isSummonFeature } from '../../engine/playSummons';
@@ -106,7 +115,7 @@ function costLabel(activation) {
 
 
 /** Uma feature: nome, nível e custos; o pool e o botão de usar ao lado. */
-function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate }) {
+function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate, says = false, under = null }) {
   const activities = action?.activities ?? [];
   const special = action ? specialRecovery(action, catalog) : null;
   const turn = featureCosts(feature, action);
@@ -153,14 +162,13 @@ function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, 
         <span className={styles.rowText}>
           <span className={styles.rowName}>{feature.name}</span>
           <span className={styles.rowSub}>
-            {feature.level > 0 && <span className={styles.rowMetaLine}>Level {feature.level}</span>}
-            {costs.map(([label, type]) => (
-              <Tag key={label} tone={type ?? undefined}>{label}</Tag>
-            ))}
-            {recovery && <Tag>{recovery}</Tag>}
+            {!says && feature.level > 0 && <span className={styles.rowMetaLine}>Level {feature.level}</span>}
+            {costs.filter(([, type]) => type !== under).map(([label, type]) => <CostMark key={label} cost={type} label={label} />)}
+            {recovery && <Tag wrap>{recovery}</Tag>}
             {feature.dc != null && <Tag>{`Save DC ${feature.dc}`}</Tag>}
             {rider && <Tag tone="info">{rider.on.includes('damage') ? (rider.on.length > 1 ? 'In d20 and damage rolls' : 'In damage rolls') : 'In d20 rolls'}</Tag>}
           </span>
+          {says && <span className={play.says} data-entries>{optionBlurb(feature)}</span>}
         </span>
       </button>
       <div className={styles.rowSide}>
@@ -179,49 +187,35 @@ function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, 
   );
 }
 
-/**
- * A aba de features do jogo.
- * @param {{ catalog: object, state: object, onUse: Function, onSpecial: Function, onLog?: Function, onResource?: Function }} props
- */
-export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate }) {
+/** Uma seção que recolhe. */
+function Panel({ label, mark, count, collapsed, onToggle, children, dataTour }) {
+  return (
+    <section className={styles.panel} data-tour={dataTour}>
+      <button type="button" className={styles.panelHead} onClick={onToggle} aria-expanded={!collapsed}>
+        {mark}
+        <span className={styles.panelTitle}>{label}</span>
+        <span className={styles.panelCount}>{count}</span>
+        <span className={collapsed ? `${styles.panelChevron} ${styles.panelChevronClosed}` : styles.panelChevron} aria-hidden="true">
+          <Icon name="chevron" />
+        </span>
+      </button>
+      <Collapse open={!collapsed}>{children}</Collapse>
+    </section>
+  );
+}
+
+/** A lista inteira, por fonte: as sub-abas por tipo, Active e Passive, e uma seção por classe, subclasse, espécie ou talento. */
+function SourceView({ features, orphans, needle, search, activeOf, row, collapsed, toggle }) {
   const [kind, setKind] = useState('all');
   const [mode, setMode] = useState('active');
-  const [query, setQuery] = useState('');
-  const [collapsed, setCollapsed] = useState(() => new Set());
-  const features = catalog.featureList ?? [];
-  const pools = (catalog.resources ?? []).filter((r) => r.kind === 'pool');
-  const actions = new Map((catalog.actions ?? []).map((a) => [a.key, a]));
-  const claimed = new Set(features.map((f) => f.name));
-  const poolsOf = (f) => {
-    const same = pools.filter((p) => p.item === f.name);
-    if (features.filter((x) => x.name === f.name).length < 2) return same;
-    const ident = f.actionKey.replace(/^action:/, '');
-    return same.filter((p) => p.key === `pool:${ident}` || p.key.startsWith(`pool:${ident}:`));
-  };
-  const orphans = pools.filter((p) => !claimed.has(p.item));
   const kinds = FEATURE_KINDS.filter((k) => features.some((f) => f.kind === k.id));
-  const needle = query.trim().toLowerCase();
-  const activeOf = (f) =>
-    isActiveFeature(f, actions.get(f.actionKey), poolsOf(f)) || isSummonFeature(f.name) || transformRuleOf(f.name)?.kind === 'wildShape'
-    || (!!onReplicate && /^replicate magic item$/i.test(f.name));
   const matches = features.filter((f) => (kind === 'all' || f.kind === kind) && (!needle || f.name.toLowerCase().includes(needle)));
   const shown = matches.filter((f) => activeOf(f) === (mode === 'active'));
   const other = matches.length - shown.length;
   const otherMode = mode === 'active' ? 'passive' : 'active';
   const sections = [...new Set(shown.map((f) => f.section))].map((s) => [s, shown.filter((f) => f.section === s)]);
-  const toggle = (label) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
-      return next;
-    });
-  const rowProps = { catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate };
-
-  if (!features.length && !orphans.length) return <p className={styles.empty}>This character has no features.</p>;
-
   return (
-    <div className={styles.tab}>
+    <>
       {kinds.length > 1 && (
         <TabBar
           variant="sub"
@@ -232,69 +226,158 @@ export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, o
           ariaLabel="Feature kinds"
         />
       )}
+      <div className={styles.controls}>
+        {search}
+        <SegmentedControl
+          ariaLabel="Active or passive features"
+          value={mode}
+          options={[
+            { value: 'active', label: 'Active' },
+            { value: 'passive', label: 'Passive' },
+          ]}
+          onChange={setMode}
+        />
+      </div>
 
-      <TabPanel active={kind} order={['all', ...kinds.map((k) => k.id)]}>
-        <div className={styles.controls} data-tour={TUT.PLAY_FEATURES_CONTROLS}>
-          <SearchField placeholder="Search features…" value={query} onChange={setQuery} />
-          <SegmentedControl
-            ariaLabel="Active or passive features"
-            value={mode}
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'passive', label: 'Passive' },
-            ]}
-            onChange={setMode}
-          />
+      {orphans.length > 0 && mode === 'active' && kind === 'all' && !needle && (
+        <Panel label="Resources" count={orphans.length} collapsed={collapsed.has('Resources')} onToggle={() => toggle('Resources')}>
+          <ul className={styles.list}>{orphans.map((f) => row(f))}</ul>
+        </Panel>
+      )}
+
+      {shown.length === 0 && (
+        <p className={styles.empty}>
+          {needle ? `No ${mode} features match your search.` : `No ${mode} features here.`}
+          {other > 0 && (
+            <>
+              {' '}
+              <Button variant="link" onClick={() => setMode(otherMode)}>
+                Show {other} {otherMode}
+              </Button>
+            </>
+          )}
+        </p>
+      )}
+
+      {sections.map(([label, list]) => (
+        <Panel key={label} label={label} count={list.length} collapsed={collapsed.has(label)} onToggle={() => toggle(label)}>
+          <ul className={styles.list}>{list.map((f) => row(f))}</ul>
+        </Panel>
+      ))}
+    </>
+  );
+}
+
+const VIEWS = [
+  { id: 'ready', label: 'Ready' },
+  { id: 'rest', label: 'After rest' },
+  { id: 'always', label: 'Always on' },
+  { id: 'source', label: 'By source' },
+];
+const COST_SECTIONS = [['action', 'Action'], ['bonus', 'Bonus Action'], ['reaction', 'Reaction']];
+const FREE = 'No turn cost';
+const EMPTY = {
+  ready: 'Nothing to use right now. What you spent is in "After rest".',
+  rest: 'Nothing spent. Every use is ready.',
+  always: 'Nothing is always on.',
+};
+
+/**
+ * A aba de features do jogo.
+ * @param {{ catalog: object, state: object, onUse: Function, onSpecial: Function, onLog?: Function, onResource?: Function }} props
+ */
+export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate }) {
+  const view = useSettingsStore((s) => s.featuresView);
+  const setView = useSettingsStore((s) => s.setFeaturesView);
+  const [query, setQuery] = useState('');
+  const [collapsed, setCollapsed] = useState(() => new Set());
+  const features = catalog.featureList ?? [];
+  const pools = (catalog.resources ?? []).filter((r) => r.kind === 'pool');
+  const actions = new Map((catalog.actions ?? []).map((a) => [a.key, a]));
+  const claimed = new Set(features.map((f) => f.name));
+  const orphans = pools.filter((p) => !claimed.has(p.item)).map((p) => ({ key: p.key, name: p.name, level: null, entries: [], pool: p }));
+  const poolsOf = (f) => {
+    if (f.pool) return [f.pool];
+    const same = pools.filter((p) => p.item === f.name);
+    if (features.filter((x) => x.name === f.name).length < 2) return same;
+    const ident = f.actionKey.replace(/^action:/, '');
+    return same.filter((p) => p.key === `pool:${ident}` || p.key.startsWith(`pool:${ident}:`));
+  };
+  const needle = query.trim().toLowerCase();
+  const activeOf = (f) =>
+    !!f.pool || isActiveFeature(f, actions.get(f.actionKey), poolsOf(f)) || isSummonFeature(f.name) || transformRuleOf(f.name)?.kind === 'wildShape'
+    || (!!onReplicate && /^replicate magic item$/i.test(f.name));
+  const spentOf = (f) => {
+    const mine = poolsOf(f).filter((p) => p.max > 0);
+    return mine.length > 0 && mine.every((p) => remainingOf(state, p.key, p.max) <= 0);
+  };
+  const toggle = (label) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  const rowProps = { catalog, state, onUse, onSpecial, onLog, onSummon, onTransform, onResource, onPact, onWeapon, onReplicate };
+  const row = (f, says = false, under = null) => <FeatureRow key={f.key} feature={f} action={actions.get(f.actionKey) ?? null} pools={poolsOf(f)} says={says} under={under} {...rowProps} />;
+
+  if (!features.length && !orphans.length) return <p className={styles.empty}>This character has no features.</p>;
+
+  const all = [...orphans, ...features].filter((f) => !needle || f.name.toLowerCase().includes(needle));
+  const active = all.filter(activeOf);
+  const ready = active.filter((f) => !spentOf(f));
+  const spent = active.filter(spentOf);
+  const always = all.filter((f) => !activeOf(f));
+  const costOf = (f) => {
+    const costs = [...featureCosts(f, actions.get(f.actionKey)), ...(actions.get(f.actionKey)?.activities ?? []).map((a) => a.activation?.type)];
+    return COST_SECTIONS.find(([key]) => costs.includes(key))?.[1] ?? FREE;
+  };
+  const restOf = (f) => poolsOf(f).map((p) => recoveryText(p.recovery)).find(Boolean) ?? 'When the DM says';
+  const groups = (list, keyOf, order) => [...new Set([...order, ...list.map(keyOf)])].map((k) => [k, list.filter((f) => keyOf(f) === k)]).filter(([, l]) => l.length);
+  const sections = view === 'ready' ? groups(ready, costOf, [...COST_SECTIONS.map(([, label]) => label), FREE]) : view === 'rest' ? groups(spent, restOf, []) : [];
+  const search = <SearchField placeholder="Search features…" value={query} onChange={setQuery} />;
+  const bare = view === 'always' ? !always.length : view !== 'source' && !sections.length;
+
+  return (
+    <div className={styles.tab}>
+      <TabBar
+        variant="sub"
+        fill
+        items={VIEWS.map((v) => ({ ...v, count: v.id === 'rest' && spent.length ? spent.length : undefined }))}
+        active={view}
+        onChange={setView}
+        ariaLabel="Features to show"
+        data-tour={TUT.PLAY_FEATURES_CONTROLS}
+      />
+      <TabPanel active={view} order={VIEWS.map((v) => v.id)}>
+        <div className={play.view} data-tour={TUT.PLAY_FEATURES_LIST}>
+          {view === 'source' ? (
+            <SourceView features={features} orphans={orphans} needle={needle} search={search} activeOf={activeOf} row={row} collapsed={collapsed} toggle={toggle} />
+          ) : (
+            <>
+              <div className={styles.controls}>{search}</div>
+              {bare && (
+                <p className={styles.empty}>
+                  {needle ? 'No match here. ' : `${EMPTY[view]} `}
+                  {needle && <Button variant="link" onClick={() => setView('source')}>Search every feature</Button>}
+                </p>
+              )}
+              {sections.map(([label, list]) => {
+                const cost = COST_SECTIONS.find(([, name]) => name === label)?.[0];
+                return (
+                  <Panel key={label} label={label} mark={cost ? <CostMark cost={cost} label="" /> : null} count={list.length} collapsed={collapsed.has(label)} onToggle={() => toggle(label)}>
+                    <ul className={styles.list}>{list.map((f) => row(f, true, view === 'ready' ? cost : null))}</ul>
+                  </Panel>
+                );
+              })}
+              {view === 'always' && always.length > 0 && (
+                <div className={play.cards}>
+                  {always.map((f) => <TraitCard key={f.key} name={f.name} entries={f.entries ?? []} note={f.section} onOpen={() => showFeatureText(f, onLog, [])} />)}
+                </div>
+              )}
+            </>
+          )}
         </div>
-
-        {orphans.length > 0 && mode === 'active' && kind === 'all' && !needle && (
-          <section className={styles.panel}>
-            <div className={styles.panelHead}>
-              <span className={styles.panelTitle}>Resources</span>
-            </div>
-            <ul className={styles.list}>
-              {orphans.map((p) => (
-                <FeatureRow key={p.key} feature={{ name: p.name, level: null, entries: [] }} action={null} pools={[p]} {...rowProps} />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {shown.length === 0 && (
-          <p className={styles.empty}>
-            {needle ? `No ${mode} features match your search.` : `No ${mode} features here.`}
-            {other > 0 && (
-              <>
-                {' '}
-                <Button variant="link" onClick={() => setMode(otherMode)}>
-                  Show {other} {otherMode}
-                </Button>
-              </>
-            )}
-          </p>
-        )}
-
-        {sections.map(([label, list], i) => {
-          const isCollapsed = collapsed.has(label);
-          return (
-            <section key={label} className={styles.panel} data-tour={i === 0 ? TUT.PLAY_FEATURES_LIST : undefined}>
-              <button type="button" className={styles.panelHead} onClick={() => toggle(label)} aria-expanded={!isCollapsed}>
-                <span className={styles.panelTitle}>{label}</span>
-                <span className={styles.panelCount}>{list.length}</span>
-                <span className={isCollapsed ? `${styles.panelChevron} ${styles.panelChevronClosed}` : styles.panelChevron} aria-hidden="true">
-                  <Icon name="chevron" />
-                </span>
-              </button>
-              <Collapse open={!isCollapsed}>
-                <ul className={styles.list}>
-                  {list.map((f) => (
-                    <FeatureRow key={f.key} feature={f} action={actions.get(f.actionKey)} pools={poolsOf(f)} {...rowProps} />
-                  ))}
-                </ul>
-              </Collapse>
-            </section>
-          );
-        })}
       </TabPanel>
     </div>
   );

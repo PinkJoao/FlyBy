@@ -15,7 +15,7 @@
 import { describe, it, expect } from 'vitest';
 import { sequenceRng } from './dice';
 import { emptyPlayState, applyOp, hpView } from './playState';
-import { castWays, castEvent, slotPoolsFor, spellAttackOf, healParts, spellHealEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula } from './playCast';
+import { castWays, castEvent, slotPoolsFor, slotPools, canCastNow, spellAttackOf, healParts, spellHealEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula } from './playCast';
 import { spellCosts } from './playBasicActions';
 import { rollDamageEvent, rollAttackEvent } from './playActions';
 
@@ -328,5 +328,18 @@ describe('castWays das magias de item (DDL-0262)', () => {
     expect(castWays({ resources: [] }, emptyPlayState(), { ...base, castType: 'item' })).toEqual([expect.objectContaining({ id: 'free', label: 'From the item (its text says how often)', level: 2 })]);
     expect(castWays({ resources: [] }, emptyPlayState(), { ...base, castType: 'ritual', ritualOnly: true })[0].label).toBe('As a ritual, from the item');
     expect(castWays({ resources: [] }, emptyPlayState(), { ...base, level: 1, castType: 'will', castLevel: 4 })[0].level).toBe(4);
+  });
+});
+
+describe('a faixa dos espaços e o que dá para lançar agora (DDL-0486)', () => {
+  it('traz todos os círculos e o pacto, com o que sobra', () => {
+    expect(slotPools(catalog, st({ spent: { 'slot:2': 2 } })).map((p) => [p.key, p.left, p.max])).toEqual([['slot:1', 4, 4], ['slot:2', 0, 2], ['pact', 1, 1]]);
+  });
+
+  it('a magia sem espaço nenhum que a lance não está pronta; a cantrip sempre está', () => {
+    const empty = st({ spent: { 'slot:1': 4, 'slot:2': 2, pact: 1 } });
+    expect(canCastNow(catalog, st(), spell({ level: 2 }))).toBe(true);
+    expect(canCastNow(catalog, empty, spell({ level: 2 }))).toBe(false);
+    expect(canCastNow(catalog, empty, spell({ level: 0 }))).toBe(true);
   });
 });

@@ -32,6 +32,7 @@
 // -----------------------------------------------------------------------------
 
 import { latestOnly } from '../reprints';
+import { optionBlurb } from '../blurb';
 import { evalPrereq } from '../../engine/prereq';
 
 const ALL_ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -170,7 +171,7 @@ export function makeFeatEntity(categories, title = 'Feat', ctx = null, only = nu
       return out;
     },
 
-    cardShape: { subtitle: true, tags: 2 },
+    cardShape: { title: 1, subtitle: true, text: 3, tags: 1, wide: true },
     card: (f) => {
       const pre = prereqOf(f);
       const catBadges = opts.categoryFilter
@@ -181,6 +182,7 @@ export function makeFeatEntity(categories, title = 'Feat', ctx = null, only = nu
       return {
         title: f.name,
         subtitle: f.source,
+        text: optionBlurb(f),
         badges: f.category == null ? ['Legacy'] : catBadges,
         prereqs: pre
           ? pre.entries.map((e) => ({ text: e.text, status: ctx ? e.status : 'unknown' }))

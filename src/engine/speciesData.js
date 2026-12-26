@@ -42,7 +42,7 @@
 //   speciesOptionChoices(raceObj, level, bag): as escolhas de opção de traço (SPECIES_OPTIONS).
 //   lineageLabel(name), raceOrVersions(race): rótulos e listas.
 //   Tamanho e campos
-//   sizeCodes(raceObj), speciesSizeChoice(raceObj), sizePick(bag),
+//   sizeCodes(raceObj), sizeNote(raceObj), speciesSizeChoice(raceObj), sizePick(bag),
 //     effectiveSizeCodes(raceObj, opts), sizeLabel(codes): o tamanho.
 //   parseProfBlock(arr, mapFn), parseSpeed(speed): blocos normalizados.
 //   parseSpecies(raceObj): a espécie normalizada.
@@ -595,6 +595,12 @@ export function sizeCodes(raceObj) {
   return arr.length ? arr : ['S', 'M'];
 }
 
+/** O que cada tamanho mede nesta espécie ("Medium (about 4-7 feet tall) or Small..."), pelo `sizeEntry`, ou null. */
+function sizeNote(raceObj) {
+  const text = (raceObj?.sizeEntry?.entries ?? []).filter((e) => typeof e === 'string' && !e.includes('{@'))[0];
+  return text ? `${text.replaceAll(String.fromCharCode(0x2013), '-').replace(/,? chosen when you select this species\.?$/i, '').replace(/[.]$/, '')}.` : null;
+}
+
 /**
  * O descritor de escolha de tamanho, ou null.
  * @param {object|null} raceObj
@@ -609,6 +615,7 @@ export function speciesSizeChoice(raceObj) {
     kind: 'size',
     count: 1,
     label: 'Size',
+    ...(sizeNote(raceObj) ? { note: sizeNote(raceObj) } : {}),
     pool: { type: 'size', options: codes.map((c) => ({ value: c, label: SIZE_NAME[c] ?? c })) },
   };
 }

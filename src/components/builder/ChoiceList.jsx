@@ -4,7 +4,7 @@
 // O QUE FAZ
 //   Recebe descritores Choice (de parseChoices ou classFeatureChoices) e o
 //   choice-bag salvo, e renderiza cada escolha pelo tipo de pool:
-//     list e any: chips removíveis e "+ Add" (SelectorPanel).
+//     list e any: as escolhidas e o encaixe do que falta (PickSet, sobre o SelectorPanel).
 //     misto (Skilled): um "+ Add" por tipo, com o orçamento compartilhado.
 //     expertise: como perícia, restrita às PROFICIENTES.
 //     weapon e weaponProf: armas, com o filtro do pool.
@@ -22,15 +22,19 @@
 //     incerto ("confirme com o mestre").
 //   normVal(kind, v), isOwned(owned, kind, value): o dedup contra a ficha.
 //   ChoiceList(props): a lista.
-//   ChoiceRow(props): uma escolha, com título e contador.
+//   ChoiceRow(props): uma escolha, com título, contador e de onde ela veio (originOf(choice)).
 //   TagChoice, OptionalFeatureChoice, FeatureOptionChoice, AbilityChoice,
 //     SelectChoice, PillsChoice, SpellChoice, MixedChoice, FeatChoice, PlanChoice: os
 //     tipos.
+//   entityFor(kind, character, db): a entity de um tipo (a perícia com o bônus desta ficha); optionNoun(label): o que se adiciona.
+//   abilityLine(derived, ability), selectHint(choice, current, derived): o contexto de um atributo escolhido.
 //   fillAbilities(picks, spec, scores), defaultOption(choice, scores): o valor padrão das
 //     escolhas obrigatórias (o ASI pelas notas mais altas, o atributo de conjuração de nota
 //     mais alta, o tamanho Medium, senão a primeira opção).
 //
 // DECISÕES E ARMADILHAS
+//   - Toda escolha dá contexto (DDL-0486, pedido do dono): o seletor explica cada opção, a escolhida diz o que é e abre em
+//     detalhe com "Change" e "Remove" (PickSet), e o que não tem texto (o atributo, o tipo de dano) ganha uma linha embaixo.
 //   - Escolha OBRIGATÓRIA nunca fica sem valor (DDL-0308, pedido do dono): o alternador
 //     com uma opção acesa mostra que é um controle. Vazia ao aparecer, ela recebe o padrão
 //     (fillAbilities, defaultOption) uma vez; o jogador troca à vontade.
@@ -47,7 +51,7 @@
 //     `repeatable` escapam. Expertise exclui as que já têm expertise.
 //   - `choice.note` (o descritor diz por que a contagem é menor, como a Expertise sem perícia
 //     bastante, TC-0219) aparece abaixo do título, no `.hint`.
-//   - Tocar num chip abre a descrição do escolhido (DDL-0021).
+//   - Tocar numa escolhida abre a descrição dela (DDL-0021).
 //   - Escolha de mais de um (perícias, idiomas, optional features, magias, o
 //     misto) abre o seletor em modo MÚLTIPLO (`multi`): ele segue aberto até a
 //     escolha completar, com o "n of total" no título e a faixa do que já foi
@@ -63,6 +67,7 @@
 //     excluída: o grant FIXO da mesma entidade ao lado do choose é o caso a avisar.
 //   - Trocar a LISTA de magias (spellSet) descarta os picks de magia irmãos
 //     (TC-0011); dois chooses irmãos não escolhem a mesma magia (TC-0025).
+//   - Sub-feature só de nomes (os 13 tipos de dano da Fiendish Resilience) é uma fila de pílulas, não 13 cartões vazios.
 //   - Sub-feature completa colapsa as não escolhidas para o nome (TC-0017); com
 //     count 1, tocar noutra troca.
 //   - Talento: as `extraCategories` entram atrás do filtro padrão (TC-0029); o
@@ -80,9 +85,9 @@
 
 import SegmentedControl from '../common/SegmentedControl';
 import ChoiceChips from '../common/ChoiceChips';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { parseChoices, LEGACY_ABILITY_CHOICE, weaponFilterAllows } from '../../engine/choices';
-import { resolveFeat, resolveOptionalFeature, deriveFromDb } from '../../engine/resolve';
+import { resolveFeat, resolveOptionalFeature } from '../../engine/resolve';
 import { isRepeatableOption, subKeyOf, withTargetOptions } from '../../engine/optionTargets';
 import { preparedElsewhere } from '../../engine/spellcasting';
 import { skillCode } from '../../engine/classData';
@@ -91,13 +96,14 @@ import { totalLevel } from '../../schema/character';
 import spellEntity, { makeSpellEntity } from '../../selector/entities/spell';
 import { prereqContext, prereqStatus } from '../../engine/prereq';
 import PickerField from '../common/PickerField';
-import SelectorPanel from '../../selector/SelectorPanel';
+import PickSet from './PickSet';
+import { derivedOf } from './derivedOf';
+import { optionBlurb } from '../../selector/blurb';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
-import { showDetailPopup } from '../common/detailPopup';
 import { showRulePopup } from '../common/RulePopup';
 import { makeFeatEntity, FEAT_CATEGORY_TITLE, hasFreeLegacyBonus } from '../../selector/entities/feat';
-import skillEntity from '../../selector/entities/skill';
+import skillEntity, { makeSkillEntity } from '../../selector/entities/skill';
 import toolEntity from '../../selector/entities/tool';
 import languageEntity from '../../selector/entities/language';
 import weaponEntity from '../../selector/entities/weapon';
@@ -105,7 +111,7 @@ import itemEntity from '../../selector/entities/item';
 import { planAllows } from '../../engine/classFeatureChoices';
 import { makeOptionalFeatureEntity } from '../../selector/entities/optionalfeature';
 import { SKILL_LABEL, ABILITY_FULL, ABILITY_SHORT } from './labels';
-import { kindRuleEntry } from './choiceRules';
+import { damageExamples, kindRuleEntry } from './choiceRules';
 import { confirm } from '../common/dialog';
 import styles from './ChoiceList.module.css';
 
@@ -132,6 +138,12 @@ function confirmPrereq(raw, status) {
 
 const SKILL_LIKE = new Set(['skill', 'expertise']);
 
+/** O nome no singular do que se escolhe ("Eldritch Invocations" vira "invocation"). */
+function optionNoun(label) {
+  const words = String(label ?? '').replace(/[(].*$/, '').trim().split(/\s+/);
+  return (words.pop() ?? 'option').toLowerCase().replace(/([^s])s$/, '$1') || 'option';
+}
+
 /** Normaliza um valor para comparação (perícia em código, o resto em minúsculas). */
 function normVal(kind, v) {
   return SKILL_LIKE.has(kind) ? v : String(v).toLowerCase();
@@ -149,7 +161,7 @@ export default function ChoiceList({ choices, bag, onChange, db, owned, characte
     !!db &&
     (choices ?? []).some((c) => c.pool?.type === 'spell' || c.pool?.type === 'feat');
   const derivedSpellsOwned = useMemo(
-    () => (needsSpellsOwned ? preparedElsewhere(deriveFromDb(character, db)?.spellcasting?.origins) : null),
+    () => (needsSpellsOwned ? preparedElsewhere(derivedOf(character, db)?.spellcasting?.origins) : null),
     [needsSpellsOwned, character, db],
   );
   const owns = spellsOwned ?? derivedSpellsOwned;
@@ -199,11 +211,19 @@ export default function ChoiceList({ choices, bag, onChange, db, owned, characte
   );
 }
 
+/** De onde a escolha veio: a feature, se o título não a diz, e o nível. */
+function originOf(choice) {
+  const name = choice.feature?.name ?? choice.grantedBy;
+  const said = name && String(choice.label).toLowerCase().includes(name.toLowerCase());
+  return [name && !said ? name : null, choice.level > 1 && choice.level < 21 && !/\blevel \d/i.test(choice.label) ? `Level ${choice.level}` : null].filter(Boolean).join(', ');
+}
+
 function ChoiceRow({ choice, entry, onChange, db, owned, character, guided, siblingSpellPicks, spellsOwned }) {
   const picks = entry?.picks ?? [];
 
   const ruleEntry = choice.ruleEntry ?? kindRuleEntry(db, choice.kind);
 
+  const from = originOf(choice);
   let counter = `${picks.length}/${choice.count}`;
   if (choice.pool.type === 'spellAbility' || choice.pool.type === 'size' || choice.pool.type === 'spellSet') counter = null;
   else if (choice.pool.type === 'ability') {
@@ -223,38 +243,48 @@ function ChoiceRow({ choice, entry, onChange, db, owned, character, guided, sibl
           <span className={styles.label}>{choice.label}</span>
         )}
         {counter && <span className={styles.counter}>{counter}</span>}
+        {from && <span className={styles.from} data-entries>{from}</span>}
       </div>
       {choice.note && <div className={styles.hint}>{choice.note}</div>}
       {choice.pool.type === 'feat' ? (
         <FeatChoice choice={choice} entry={entry} picks={picks} onChange={onChange} db={db} owned={owned} character={character} guided={guided} spellsOwned={spellsOwned} />
       ) : choice.pool.type === 'optionalfeature' ? (
         <OptionalFeatureChoice choice={choice} entry={entry} picks={picks} onChange={onChange} db={db} owned={owned} character={character} guided={guided} spellsOwned={spellsOwned} />
+      ) : choice.pool.type === 'featureoption' && choice.pool.options.every((o) => !o.entries?.length) ? (
+        <PillsChoice choice={choice} picks={picks} onChange={onChange} db={db} />
       ) : choice.pool.type === 'featureoption' ? (
         <FeatureOptionChoice choice={choice} picks={picks} onChange={onChange} />
       ) : choice.pool.type === 'ability' ? (
-        <AbilityChoice choice={choice} entry={entry} picks={picks} onChange={onChange} character={character} />
+        <AbilityChoice choice={choice} entry={entry} picks={picks} onChange={onChange} character={character} db={db} />
       ) : choice.pool.type === 'spellAbility' || choice.pool.type === 'size' || choice.pool.type === 'spellSet' ? (
-        <SelectChoice choice={choice} picks={picks} onChange={onChange} character={character} />
+        <SelectChoice choice={choice} picks={picks} onChange={onChange} character={character} db={db} />
       ) : choice.pool.type === 'spell' ? (
-        <SpellChoice choice={choice} picks={picks} onChange={onChange} db={db} siblingPicks={siblingSpellPicks} spellsOwned={spellsOwned} />
+        <SpellChoice character={character} choice={choice} picks={picks} onChange={onChange} db={db} siblingPicks={siblingSpellPicks} spellsOwned={spellsOwned} />
       ) : choice.pool.type === 'plan' ? (
-        <PlanChoice choice={choice} picks={picks} onChange={onChange} db={db} />
+        <PlanChoice choice={choice} picks={picks} onChange={onChange} db={db} character={character} />
       ) : PILL_KINDS.has(choice.kind) ? (
-        <PillsChoice choice={choice} picks={picks} onChange={onChange} />
+        <PillsChoice choice={choice} picks={picks} onChange={onChange} db={db} />
       ) : choice.pool.type === 'any' && Array.isArray(choice.pool.of) ? (
-        <MixedChoice choice={choice} picks={picks} onChange={onChange} db={db} owned={owned} />
+        <MixedChoice choice={choice} picks={picks} onChange={onChange} db={db} owned={owned} character={character} />
       ) : (
-        <TagChoice choice={choice} picks={picks} onChange={onChange} db={db} owned={owned} />
+        <TagChoice choice={choice} picks={picks} onChange={onChange} db={db} owned={owned} character={character} />
       )}
     </div>
   );
 }
 
-/** Escolha pelo SelectorPanel: chips removíveis e "+ Add". */
-function TagChoice({ choice, picks, onChange, db, owned }) {
-  const [open, setOpen] = useState(false);
+/** O rótulo do que se adiciona. */
+const ADD_LABEL = { expertise: 'skill', weaponProf: 'weapon', cantripTarget: 'cantrip' };
+
+/** A entity de um tipo, com o bônus desta ficha nas perícias. */
+function entityFor(kind, character, db) {
+  return SKILL_LIKE.has(kind) ? makeSkillEntity(derivedOf(character, db), kind === 'expertise') : ADD_ENTITY[kind];
+}
+
+/** Escolha pelo SelectorPanel: as escolhidas e o encaixe do que falta. */
+function TagChoice({ choice, picks, onChange, db, owned, character }) {
   const kind = choice.kind;
-  const entity = ADD_ENTITY[kind];
+  const entity = useMemo(() => entityFor(kind, character, db), [kind, character, db]);
   const skillLike = SKILL_LIKE.has(kind);
   const allowed =
     choice.pool.type === 'list'
@@ -262,88 +292,79 @@ function TagChoice({ choice, picks, onChange, db, owned }) {
       : null;
   const valueOf = (raw) => (skillLike ? skillCode(raw.name) : raw.name);
   const labelOf = (v) => (skillLike ? (SKILL_LABEL[v] ?? v) : v);
-  const addLabel = kind === 'expertise' ? 'skill' : kind === 'weaponProf' ? 'weapon' : kind === 'cantripTarget' ? 'cantrip' : kind;
+  const all = useMemo(() => entity?.list(db) ?? [], [entity, db]);
 
-  const add = (raw) => {
+  const put = (raw, { swap }) => {
     const value = valueOf(raw);
-    let total = picks.length;
-    if (!picks.includes(value) && picks.length < choice.count) {
-      onChange({ kind, picks: [...picks, value] });
-      total += 1;
-    }
-    if (total >= choice.count) setOpen(false);
+    if (picks.includes(value)) return false;
+    if (swap != null) onChange({ kind, picks: picks.map((p) => (p === swap ? value : p)) });
+    else if (picks.length < choice.count) onChange({ kind, picks: [...picks, value] });
+    else return false;
+    return true;
   };
-  const remove = (value) => onChange({ kind, picks: picks.filter((p) => p !== value) });
-  const openDetail = (value) => {
-    if (!entity) return;
-    const raw = entity.list(db).find((r) => valueOf(r) === value);
-    if (raw) showDetailPopup({ entity, raw, db });
+  const excluded = (raw) => {
+    const v = valueOf(raw);
+    if (allowed && !allowed.has(String(v).toLowerCase())) return true;
+    if (picks.includes(v)) return true;
+    if (kind === 'tool' && choice.pool.category && choice.pool.category.length) {
+      const cats = Array.isArray(choice.pool.category) ? choice.pool.category : [choice.pool.category];
+      if (!cats.includes(String(raw.type ?? '').split('|')[0])) return true;
+    }
+    if ((kind === 'weaponProf' || kind === 'weapon') && !weaponFilterAllows(choice.pool.weaponFilter, raw)) return true;
+    return isOwned(owned, kind, v);
   };
 
   return (
-    <div className={styles.tags}>
-      {picks.map((value) => (
-        <Chip key={value} onClick={() => openDetail(value)} onRemove={() => remove(value)}>{labelOf(value)}</Chip>
-      ))}
-      {picks.length < choice.count && (
-        <Chip add onClick={() => setOpen(true)}>Add {addLabel}</Chip>
-      )}
-      {open && entity && (
-        <SelectorPanel
-          choiceId={choice.id}
-          entity={entity}
-          db={db}
-          currentId={null}
-          exclude={(raw) => {
-            const v = valueOf(raw);
-            if (allowed && !allowed.has(String(v).toLowerCase())) return true;
-            if (picks.includes(v)) return true;
-            if (kind === 'tool' && choice.pool.category && choice.pool.category.length) {
-              const cats = Array.isArray(choice.pool.category) ? choice.pool.category : [choice.pool.category];
-              if (!cats.includes(String(raw.type ?? '').split('|')[0])) return true;
-            }
-            if ((kind === 'weaponProf' || kind === 'weapon') && !weaponFilterAllows(choice.pool.weaponFilter, raw)) return true;
-            return isOwned(owned, kind, v);
-          }}
-          onSelect={add}
-          multi={{ total: choice.count, chosen: picks.map((v) => ({ key: v, label: labelOf(v) })), onRemove: remove }}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </div>
+    <PickSet
+      choiceId={choice.id}
+      db={db}
+      character={character}
+      count={choice.count}
+      items={picks.map((v) => ({ key: v, label: labelOf(v), kind, entity, raw: all.find((r) => valueOf(r) === v) ?? null }))}
+      adders={entity ? [{ key: kind, label: `Add ${ADD_LABEL[kind] ?? kind}`, entity, exclude: excluded }] : []}
+      onPick={put}
+      onRemove={(value) => onChange({ kind, picks: picks.filter((p) => p !== value) })}
+    />
   );
 }
 
 /** Escolha de optional features (invocations, metamagic...), recursiva nas sub-escolhas. */
 function OptionalFeatureChoice({ choice, entry, picks, onChange, db, owned, character, guided, spellsOwned }) {
-  const [open, setOpen] = useState(false);
-  const ctx = character ? prereqContext(character, { db }) : null;
-  const entity = makeOptionalFeatureEntity(choice.pool.featureType, choice.label, ctx);
+  const ctx = useMemo(() => (character ? prereqContext(character, { db }) : null), [character, db]);
+  const entity = useMemo(() => makeOptionalFeatureEntity(choice.pool.featureType, choice.label, ctx), [choice.pool.featureType, choice.label, ctx]);
   const isInvocation = (choice.pool.featureType ?? []).includes('EI');
 
   const nameOf = (id) => id.split('|')[0];
   const repeatable = (id) => isRepeatableOption(resolveOptionalFeature(db, id));
-  const add = (raw) => {
-    const id = `${raw.name}|${raw.source}`;
-    let total = picks.length;
-    if ((!picks.includes(id) || repeatable(id)) && picks.length < choice.count) {
-      onChange({ ...entry, kind: 'optionalfeature', picks: [...picks, id] });
-      total += 1;
-    }
-    if (total >= choice.count) setOpen(false);
-  };
   const keys = picks.map((_, i) => subKeyOf(picks, i));
+  /** Grava os picks novos, cada um com o `sub` da posição de onde veio (`from`, -1 para o novo). */
+  const write = (next, from) => {
+    const old = entry?.sub ?? {};
+    const sub = {};
+    next.forEach((id, i) => {
+      const bag = from[i] >= 0 ? old[keys[from[i]]] : null;
+      if (bag) sub[subKeyOf(next, i)] = bag;
+    });
+    onChange({ kind: 'optionalfeature', picks: next, ...(Object.keys(sub).length ? { sub } : {}) });
+  };
+  const positions = picks.map((_, i) => i);
   const remove = (key) => {
     const index = keys.indexOf(key);
     if (index < 0) return;
-    const nextPicks = picks.filter((_, i) => i !== index);
-    const old = entry?.sub ?? {};
-    const sub = {};
-    nextPicks.forEach((id, i) => {
-      const from = keys[i >= index ? i + 1 : i];
-      if (old[from]) sub[subKeyOf(nextPicks, i)] = old[from];
-    });
-    onChange({ kind: 'optionalfeature', picks: nextPicks, ...(Object.keys(sub).length ? { sub } : {}) });
+    write(picks.filter((_, i) => i !== index), positions.filter((i) => i !== index));
+  };
+  const put = async (raw, { swap }) => {
+    const id = `${raw.name}|${raw.source}`;
+    if (picks.includes(id) && !repeatable(id)) return false;
+    if (ctx) {
+      const status = prereqStatus(raw, ctx);
+      if ((status === 'bad' || status === 'unknown') && !(await confirmPrereq(raw, status))) return false;
+    }
+    const index = swap != null ? keys.indexOf(swap) : -1;
+    if (index >= 0) write(picks.map((p, i) => (i === index ? id : p)), positions.map((i) => (i === index ? -1 : i)));
+    else if (picks.length < choice.count) write([...picks, id], [...positions, -1]);
+    else return false;
+    return true;
   };
   const setSub = (key, subBag) => onChange({ kind: 'optionalfeature', picks, sub: { ...(entry?.sub ?? {}), [key]: subBag } });
   const level = character ? totalLevel(character) : Infinity;
@@ -356,42 +377,25 @@ function OptionalFeatureChoice({ choice, entry, picks, onChange, db, owned, char
       return { id, key, choices };
     })
     .filter((x) => x.choices.length > 0);
-  const openDetail = (id) => {
-    const raw = entity.list(db).find((f) => `${f.name}|${f.source}` === id);
-    if (raw) showDetailPopup({ entity, raw, db });
-  };
-
-  const confirmAdd = async (raw) => {
-    if (ctx) {
-      const status = prereqStatus(raw, ctx);
-      if ((status === 'bad' || status === 'unknown') && !(await confirmPrereq(raw, status))) return;
-    }
-    add(raw);
-  };
 
   return (
     <div className={styles.featSlot}>
-      <div className={styles.tags}>
-        {picks.map((id, i) => (
-          <Chip key={keys[i]} onClick={() => openDetail(id)} onRemove={() => remove(keys[i])}>{nameOf(id)}</Chip>
-        ))}
-        {picks.length < choice.count && (
-          <Chip add onClick={() => setOpen(true)}>Add</Chip>
-        )}
-        {open && (
-          <SelectorPanel
-            choiceId={choice.id}
-            entity={entity}
-            db={db}
-            currentId={null}
-            initialFilterState={isInvocation ? PREREQ_MET_FILTER : undefined}
-            exclude={(raw) => picks.includes(`${raw.name}|${raw.source}`) && !isRepeatableOption(raw)}
-            onSelect={confirmAdd}
-            onClose={() => setOpen(false)}
-            multi={{ total: choice.count, chosen: picks.map((id, i) => ({ key: keys[i], label: nameOf(id) })), onRemove: remove }}
-          />
-        )}
-      </div>
+      <PickSet
+        choiceId={choice.id}
+        db={db}
+        character={character}
+        count={choice.count}
+        items={picks.map((id, i) => ({ key: keys[i], label: nameOf(id), kind: 'optionalfeature', entity, raw: resolveOptionalFeature(db, id) ?? null }))}
+        adders={[{
+          key: 'optionalfeature',
+          label: `Add ${optionNoun(choice.label)}`,
+          entity,
+          initialFilterState: isInvocation ? PREREQ_MET_FILTER : undefined,
+          exclude: (raw) => picks.includes(`${raw.name}|${raw.source}`) && !isRepeatableOption(raw),
+        }]}
+        onPick={put}
+        onRemove={remove}
+      />
       {withSubs.map(({ id, key, choices }) => (
         <div key={key} className={styles.nested}>
           <span className={styles.nestedTitle}>{nameOf(id)}{key !== id ? ` (${key.split('#')[1]})` : ''}</span>
@@ -475,7 +479,7 @@ function defaultOption(choice, scores) {
 }
 
 /** O ASI embutido num talento. */
-function AbilityChoice({ choice, entry, picks, onChange, character }) {
+function AbilityChoice({ choice, entry, picks, onChange, character, db }) {
   const alts = choice.pool.alternatives;
   const alt = entry?.alt ?? (alts.length === 1 ? 0 : null);
   const spec = alt != null ? alts[alt] : null;
@@ -496,6 +500,7 @@ function AbilityChoice({ choice, entry, picks, onChange, character }) {
     onChange({ kind: 'ability', alt, picks: next.filter(Boolean) });
   };
   const used = new Set(picks.map((p) => p.ability));
+  const totals = picks.map((p) => abilityLine(derivedOf(character, db), p.ability)).filter(Boolean);
 
   return (
     <div className={styles.abilityChoice}>
@@ -527,12 +532,32 @@ function AbilityChoice({ choice, entry, picks, onChange, character }) {
           })}
         </div>
       )}
+      {totals.length > 0 && <p className={styles.hint}>With this: {totals.join(', ')}.</p>}
     </div>
   );
 }
 
+/** "Dexterity 17 (+3)", pela ficha. */
+function abilityLine(derived, ability) {
+  const score = derived?.scores?.[ability];
+  if (score == null) return null;
+  const mod = derived.modifiers?.[ability] ?? 0;
+  return `${ABILITY_FULL[ability] ?? ability} ${score} (${mod < 0 ? mod : `+${mod}`})`;
+}
+
+/** O contexto de um valor escolhido: a nota do atributo de conjuração e se há uma maior. */
+function selectHint(choice, current, derived) {
+  if (choice.pool.type !== 'spellAbility' || !current) return null;
+  const line = abilityLine(derived, current);
+  if (!line) return null;
+  const mods = derived.modifiers ?? {};
+  const best = (choice.pool.options ?? []).map((o) => o.value).sort((a, b) => (mods[b] ?? 0) - (mods[a] ?? 0))[0];
+  const higher = (mods[best] ?? 0) > (mods[current] ?? 0);
+  return `These spells use it to attack and to be resisted. ${line}${higher ? `, and your ${abilityLine(derived, best)} is higher` : ', your highest of these'}.`;
+}
+
 /** Um valor num select (atributo de conjuração, tamanho). */
-function SelectChoice({ choice, picks, onChange, character }) {
+function SelectChoice({ choice, picks, onChange, character, db }) {
   const current = picks[0] ?? '';
   useEffect(() => {
     const value = current ? null : defaultOption(choice, character?.scores);
@@ -544,19 +569,24 @@ function SelectChoice({ choice, picks, onChange, character }) {
     : choice.pool.type === 'spellSet' ? 'Choose spell list…'
     : 'Choose ability…';
   const set = (v) => onChange(v ? { kind: choice.kind, picks: [v] } : null);
+  const hint = selectHint(choice, current, derivedOf(character, db));
   return (
     <div className={styles.abilityRows}>
       <div className={styles.abilityRow}>
         <ChoiceChips clearable={false} ariaLabel={placeholder.replace(/…$/, '')} value={current} onChange={set} options={choice.pool.options} />
       </div>
+      {hint && <p className={styles.hint}>{hint}</p>}
     </div>
   );
 }
 
 const PILL_KINDS = new Set(['resist', 'immune', 'vulnerable', 'save', 'damageType']);
 
+const DAMAGE_KINDS = new Set(['resist', 'immune', 'vulnerable', 'damageType']);
+
 /** Lista curta sem entity, em pills de toggle. */
-function PillsChoice({ choice, picks, onChange }) {
+function PillsChoice({ choice, picks, onChange, db }) {
+  const labelOf = (v) => choice.pool.options.find((o) => o.value === v)?.label ?? v;
   const toggle = (value) => {
     if (picks.includes(value)) {
       onChange({ kind: choice.kind, picks: picks.filter((p) => p !== value) });
@@ -566,171 +596,139 @@ function PillsChoice({ choice, picks, onChange }) {
       onChange({ kind: choice.kind, picks: [value] });
     }
   };
+  const examples = DAMAGE_KINDS.has(choice.kind) || choice.kind === 'featureoption' ? damageExamples(db) : {};
+  const about = picks.map((v) => (examples[String(v).toLowerCase()] ? `${labelOf(v)}: ${examples[String(v).toLowerCase()]}` : null)).filter(Boolean);
   return (
-    <div className={styles.pillsWrap}>
-      {choice.pool.options.map((opt) => {
-        const selected = picks.includes(opt.value);
-        return (
-          <Chip key={opt.value} active={selected} onClick={() => toggle(opt.value)}>
-            {opt.label}
-          </Chip>
-        );
-      })}
-    </div>
+    <>
+      <div className={styles.pillsWrap}>
+        {choice.pool.options.map((opt) => {
+          const selected = picks.includes(opt.value);
+          return (
+            <Chip key={opt.value} active={selected} onClick={() => toggle(opt.value)}>
+              {opt.label}
+            </Chip>
+          );
+        })}
+      </div>
+      {about.length > 0 && <p className={styles.hint}>{about.join('. ')}.</p>}
+    </>
   );
 }
 
 /** Os planos do Replicate Magic Item: itens concretos pelo seletor de itens. */
-function PlanChoice({ choice, picks, onChange, db }) {
-  const [open, setOpen] = useState(false);
-  const nameOf = (id) => id.split('|')[0];
-  const add = (raw) => {
+function PlanChoice({ choice, picks, onChange, db, character }) {
+  const all = useMemo(() => itemEntity.list(db), [db]);
+  const put = (raw, { swap }) => {
     const id = itemEntity.idOf(raw);
-    let total = picks.length;
-    if (!picks.includes(id) && picks.length < choice.count) {
-      onChange({ kind: 'plan', picks: [...picks, id] });
-      total += 1;
-    }
-    if (total >= choice.count) setOpen(false);
-  };
-  const remove = (id) => onChange({ kind: 'plan', picks: picks.filter((p) => p !== id) });
-  const openDetail = (id) => {
-    const raw = itemEntity.list(db).find((r) => itemEntity.idOf(r) === id);
-    if (raw) showDetailPopup({ entity: itemEntity, raw, db });
+    if (picks.includes(id)) return false;
+    if (swap != null) onChange({ kind: 'plan', picks: picks.map((p) => (p === swap ? id : p)) });
+    else if (picks.length < choice.count) onChange({ kind: 'plan', picks: [...picks, id] });
+    else return false;
+    return true;
   };
   return (
-    <div className={styles.tags}>
-      {picks.map((id) => (
-        <Chip key={id} onClick={() => openDetail(id)} onRemove={() => remove(id)}>{nameOf(id)}</Chip>
-      ))}
-      {picks.length < choice.count && <Chip add onClick={() => setOpen(true)}>Add plan</Chip>}
-      {open && (
-        <SelectorPanel
-          choiceId={choice.id}
-          entity={itemEntity}
-          db={db}
-          heading="Choose Plan"
-          currentId={null}
-          exclude={(raw) => picks.includes(itemEntity.idOf(raw)) || !planAllows(choice.pool, raw)}
-          onSelect={add}
-          multi={{ total: choice.count, chosen: picks.map((id) => ({ key: id, label: nameOf(id) })), onRemove: remove }}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </div>
+    <PickSet
+      choiceId={choice.id}
+      db={db}
+      character={character}
+      count={choice.count}
+      items={picks.map((id) => ({ key: id, label: id.split('|')[0], kind: 'plan', entity: itemEntity, raw: all.find((r) => itemEntity.idOf(r) === id) ?? null }))}
+      adders={[{ key: 'plan', label: 'Add plan', heading: 'Choose Plan', entity: itemEntity, exclude: (raw) => picks.includes(itemEntity.idOf(raw)) || !planAllows(choice.pool, raw) }]}
+      onPick={put}
+      onRemove={(id) => onChange({ kind: 'plan', picks: picks.filter((p) => p !== id) })}
+    />
   );
 }
 
 /** Escolha de magia de um `additionalSpells`. */
-function SpellChoice({ choice, picks, onChange, db, siblingPicks, spellsOwned }) {
-  const [open, setOpen] = useState(false);
+function SpellChoice({ choice, picks, onChange, db, siblingPicks, spellsOwned, character }) {
   const entity = useMemo(() => makeSpellEntity(db, { preparedElsewhere: spellsOwned }), [db, spellsOwned]);
   const eligible = useMemo(() => spellChoosePredicate(choice.pool, db), [choice.pool, db]);
+  const all = useMemo(() => entity.list(db), [entity, db]);
 
-  const nameOf = (id) => id.split('|')[0];
-  const add = async (raw) => {
-    const id = `${raw.name}|${raw.source}`;
-    if (!picks.includes(id) && !siblingPicks?.has(id) && picks.length < choice.count) {
-      const from = spellsOwned?.get(raw.name.toLowerCase());
-      if (from) {
-        const ok = await confirm({
-          title: 'Add this spell?',
-          message: `You already have ${raw.name} from ${from}. Add it anyway?`,
-          confirmLabel: 'Add anyway',
-        });
-        if (!ok) return;
-      }
-      onChange({ kind: 'spell', picks: [...picks, id] });
-      if (picks.length + 1 >= choice.count) setOpen(false);
-      return;
-    }
-    if (picks.length >= choice.count) setOpen(false);
-  };
-  const remove = (id) => onChange({ kind: 'spell', picks: picks.filter((p) => p !== id) });
-  const openDetail = (id) => {
+  const rawOf = (id) => {
     const [name, source] = id.split('|');
-    const raw = entity.list(db).find((s) => s.name === name && (!source || s.source === source));
-    if (raw) showDetailPopup({ entity, raw, db });
+    return all.find((s) => s.name === name && (!source || s.source === source)) ?? null;
+  };
+  const put = async (raw, { swap }) => {
+    const id = `${raw.name}|${raw.source}`;
+    if (picks.includes(id) || siblingPicks?.has(id)) return false;
+    if (swap == null && picks.length >= choice.count) return false;
+    const from = spellsOwned?.get(raw.name.toLowerCase());
+    if (from) {
+      const ok = await confirm({
+        title: 'Add this spell?',
+        message: `You already have ${raw.name} from ${from}. Add it anyway?`,
+        confirmLabel: 'Add anyway',
+      });
+      if (!ok) return false;
+    }
+    onChange({ kind: 'spell', picks: swap != null ? picks.map((p) => (p === swap ? id : p)) : [...picks, id] });
+    return true;
   };
 
   return (
-    <div className={styles.tags}>
-      {picks.map((id) => (
-        <Chip key={id} onClick={() => openDetail(id)} onRemove={() => remove(id)}>{nameOf(id)}</Chip>
-      ))}
-      {picks.length < choice.count && (
-        <Chip add onClick={() => setOpen(true)}>Add spell</Chip>
-      )}
-      {open && (
-        <SelectorPanel
-          choiceId={choice.id}
-          entity={entity}
-          db={db}
-          currentId={null}
-          exclude={(raw) =>
-            !eligible(raw) ||
-            picks.includes(`${raw.name}|${raw.source}`) ||
-            (siblingPicks?.has(`${raw.name}|${raw.source}`) ?? false)
-          }
-          initialFilterState={(spellsOwned?.size ?? 0) > 0 ? { owned: { yes: 'exclude' } } : undefined}
-          onSelect={add}
-          onClose={() => setOpen(false)}
-          multi={{ total: choice.count, chosen: picks.map((id) => ({ key: id, label: nameOf(id) })), onRemove: remove }}
-        />
-      )}
-    </div>
+    <PickSet
+      choiceId={choice.id}
+      db={db}
+      character={character}
+      count={choice.count}
+      items={picks.map((id) => ({ key: id, label: id.split('|')[0], kind: 'spell', entity, raw: rawOf(id) }))}
+      adders={[{
+        key: 'spell',
+        label: 'Add spell',
+        entity,
+        initialFilterState: (spellsOwned?.size ?? 0) > 0 ? { owned: { yes: 'exclude' } } : undefined,
+        exclude: (raw) => {
+          const id = `${raw.name}|${raw.source}`;
+          return !eligible(raw) || picks.includes(id) || (siblingPicks?.has(id) ?? false);
+        },
+      }]}
+      onPick={put}
+      onRemove={(id) => onChange({ kind: 'spell', picks: picks.filter((p) => p !== id) })}
+    />
   );
 }
 
-/** Pool misto: um "+ Add" por tipo. */
-function MixedChoice({ choice, picks, onChange, db, owned }) {
-  const [addKind, setAddKind] = useState(null);
-
-  const add = (kind, raw) => {
-    const value = kind === 'skill' ? skillCode(raw.name) : raw.name;
-    let total = picks.length;
-    if (!picks.some((p) => p.value === value) && picks.length < choice.count) {
-      onChange({ kind: choice.kind, picks: [...picks, { kind, value }] });
-      total += 1;
-    }
-    if (total >= choice.count) setAddKind(null);
-  };
-  const remove = (value) => onChange({ kind: choice.kind, picks: picks.filter((p) => p.value !== value) });
+/** Pool misto: um encaixe por tipo, com o orçamento comum. */
+function MixedChoice({ choice, picks, onChange, db, owned, character }) {
+  const entities = useMemo(() => Object.fromEntries(choice.pool.of.map((k) => [k, entityFor(k, character, db)])), [choice.pool.of, character, db]);
+  const valueOf = (kind, raw) => (kind === 'skill' ? skillCode(raw.name) : raw.name);
   const labelFor = (p) => (p.kind === 'skill' ? (SKILL_LABEL[p.value] ?? p.value) : p.value);
-  const openDetail = (p) => {
-    const ent = ADD_ENTITY[p.kind];
-    if (!ent) return;
-    const raw = ent.list(db).find((r) => (p.kind === 'skill' ? skillCode(r.name) : r.name) === p.value);
-    if (raw) showDetailPopup({ entity: ent, raw, db });
+  const put = (raw, { adder, swap }) => {
+    const value = valueOf(adder, raw);
+    if (picks.some((p) => p.value === value)) return false;
+    const pick = { kind: adder, value };
+    if (swap != null) onChange({ kind: choice.kind, picks: picks.map((p) => (p.value === swap ? pick : p)) });
+    else if (picks.length < choice.count) onChange({ kind: choice.kind, picks: [...picks, pick] });
+    else return false;
+    return true;
   };
 
   return (
-    <div className={styles.tags}>
-      {picks.map((p) => (
-        <Chip key={p.value} onClick={() => openDetail(p)} onRemove={() => remove(p.value)}>{labelFor(p)}</Chip>
-      ))}
-      {picks.length < choice.count &&
-        choice.pool.of.map((kind) => (
-          <Chip key={kind} add onClick={() => setAddKind(kind)}>Add {kind}</Chip>
-        ))}
-      {addKind && ADD_ENTITY[addKind] && (
-        <SelectorPanel
-          choiceId={choice.id}
-          entity={ADD_ENTITY[addKind]}
-          db={db}
-          currentId={null}
-          exclude={(raw) => {
-            const v = addKind === 'skill' ? skillCode(raw.name) : raw.name;
-            const from = choice.fromByKind?.[addKind];
-            if (from && !from.includes(v)) return true;
-            return isOwned(owned, addKind, v);
-          }}
-          onSelect={(raw) => add(addKind, raw)}
-          onClose={() => setAddKind(null)}
-          multi={{ total: choice.count, chosen: picks.map((p) => ({ key: p.value, label: labelFor(p) })), onRemove: remove }}
-        />
-      )}
-    </div>
+    <PickSet
+      choiceId={choice.id}
+      db={db}
+      character={character}
+      count={choice.count}
+      items={picks.map((p) => {
+        const entity = entities[p.kind] ?? ADD_ENTITY[p.kind];
+        return { key: p.value, label: labelFor(p), kind: p.kind, adder: p.kind, entity, raw: entity?.list(db).find((r) => valueOf(p.kind, r) === p.value) ?? null };
+      })}
+      adders={choice.pool.of.filter((k) => entities[k]).map((kind) => ({
+        key: kind,
+        label: `Add ${kind}`,
+        entity: entities[kind],
+        exclude: (raw) => {
+          const v = valueOf(kind, raw);
+          const from = choice.fromByKind?.[kind];
+          if (from && !from.includes(v)) return true;
+          return picks.some((p) => p.value === v) || isOwned(owned, kind, v);
+        },
+      }))}
+      onPick={put}
+      onRemove={(value) => onChange({ kind: choice.kind, picks: picks.filter((p) => p.value !== value) })}
+    />
   );
 }
 
@@ -788,7 +786,7 @@ function FeatChoice({ choice, entry, picks, onChange, db, owned, character, guid
               choiceId={choice.id}
               entity={featEntity}
               db={db}
-              current={featId ? { label: name, source, id: featId } : null}
+              current={featId ? { label: name, source, id: featId, about: optionBlurb(featData) } : null}
               placeholder="Choose feat…"
               initialFilterState={Object.keys(initialFilters).length ? initialFilters : undefined}
               exclude={(raw) => {

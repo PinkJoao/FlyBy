@@ -13,6 +13,7 @@
  *     altura vinda do conteúdo (36,95 aqui, 36,6 lá) o conteúdo tremia na vertical.
  *   - É um componente à parte do Stepper porque o "valor" é derivado das classes e
  *     o clique pode abrir um diálogo.
+ *   .which: os brasões, quando há mais de uma classe para escolher.
  * -------------------------------------------------------------------------- */
 
 /* ATENÇÃO: os tokens espelham os defaults do Stepper.module.css: se um mudar lá, mude aqui. */
@@ -83,4 +84,10 @@
   letter-spacing: 0.6px;
   color: var(--text-dim);
   line-height: 1;
+}
+
+.which {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

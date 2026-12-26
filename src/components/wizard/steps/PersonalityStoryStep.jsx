@@ -2,61 +2,42 @@
 // PersonalityStoryStep: o passo de personalidade e história
 // =============================================================================
 // O QUE FAZ
-//   Os quatro traços (listas de entradas com randomizador, RoleplayField) e a
-//   HISTÓRIA (texto livre), em `identity`: os mesmos campos da BiographyTab e da
-//   BackgroundTab, que mapeiam 1:1 no Foundry. Nada muda números.
+//   Os quatro traços (RoleplayTraits, com as cartas de sugestão) e a HISTÓRIA (StoryField, com as perguntas das escolhas), em `identity`:
+//   as mesmas peças das abas Biography e Background (DDL-0491). Nada muda números.
 //
 // FUNÇÕES
 //   PersonalityStoryStep(props): o passo.
 // -----------------------------------------------------------------------------
 
+import { RoleplayTraits } from '../../common/RoleplayField';
+import StoryField from '../../common/StoryField';
+import { questionsFor } from '../../builder/originStory';
 import StepExplain from './StepExplain';
-import { randomSuggestion } from '../../../engine/suggestedCharacteristics';
-import RoleplayField from '../../common/RoleplayField';
 import styles from './steps.module.css';
-import Icon from '../../common/Icon';
-
-const TRAIT_FIELDS = [
-  { key: 'personality', label: 'Personality Traits', placeholder: 'How do they behave? Quirks, habits, the way they carry themselves…' },
-  { key: 'ideals', label: 'Ideals', placeholder: 'What do they believe in or strive for?' },
-  { key: 'bonds', label: 'Bonds', placeholder: 'Who or what do they care about most?' },
-  { key: 'flaws', label: 'Flaws', placeholder: 'A weakness, fear, or vice that could bring them down.' },
-];
 
 export default function PersonalityStoryStep({ character, db, onChange }) {
   const identity = character.identity ?? {};
-  const setField = (key, val) => onChange({ ...character, identity: { ...identity, [key]: val } });
+  const set = (patch) => onChange({ ...character, identity: { ...identity, ...patch } });
 
   return (
     <div className={styles.step}>
       <StepExplain>
         This is the heart of who your character is, beyond the numbers. None of it changes your
-        mechanics, it's for you and your table. Add as many entries as you like, or tap
-        <strong> <Icon name="dice" /> </strong> to roll a suggestion drawn from every published background. You can keep
-        writing on the sheet later.
+        mechanics, it&apos;s for you and your table. Write as much as you like, or tap <strong>Suggest</strong> and
+        turn the cards to find an idea. You can keep writing on the sheet later.
       </StepExplain>
 
-      {TRAIT_FIELDS.map((f) => (
-        <RoleplayField
-          key={f.key}
-          label={f.label}
-          value={identity[f.key] ?? ''}
-          placeholder={f.placeholder}
-          onRandom={() => randomSuggestion(db, f.key)}
-          onChange={(val) => setField(f.key, val)}
-        />
-      ))}
+      <RoleplayTraits identity={identity} db={db} onChange={set} />
 
-      <label className={styles.field}>
+      <div className={styles.field}>
         <span className={styles.fieldLabel}>Story</span>
-        <textarea
-          className={styles.textArea}
-          rows={6}
+        <StoryField
           value={identity.backstory ?? ''}
+          questions={questionsFor(character, db)}
           placeholder="Where did they come from, and how did they end up an adventurer?"
-          onChange={(e) => setField('backstory', e.target.value)}
+          onChange={(backstory) => set({ backstory })}
         />
-      </label>
+      </div>
     </div>
   );
 }

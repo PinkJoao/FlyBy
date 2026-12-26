@@ -41,8 +41,8 @@ describe('meetsRequirement', () => {
 
 describe('requirementText', () => {
   it('formata AND e OR', () => {
-    expect(requirementText({ str: 13, cha: 13 })).toBe('Str 13 & Cha 13');
-    expect(requirementText({ or: [{ str: 13, dex: 13 }] })).toBe('Str 13 or Dex 13');
+    expect(requirementText({ str: 13, cha: 13 })).toBe('Strength 13 and Charisma 13');
+    expect(requirementText({ or: [{ str: 13, dex: 13 }] })).toBe('Strength 13 or Dexterity 13');
   });
 });
 
@@ -60,7 +60,7 @@ describe('unmetMulticlassReqs', () => {
 
   it('avisa o requisito da classe NOVA não cumprido (cleric wis 13)', () => {
     const out = unmetMulticlassReqs(db, paladin(), 'cleric');
-    expect(out).toEqual([{ classId: 'cleric', text: 'Wis 13' }]);
+    expect(out).toEqual([{ classId: 'cleric', text: 'Wisdom 13' }]);
   });
 
   it('avisa também o requisito da ORIGINAL (para sair)', () => {

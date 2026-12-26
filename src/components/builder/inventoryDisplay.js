@@ -9,7 +9,7 @@
 // FUNÇÕES
 //   cap(s), rarityRank(rarity), nameOf(entry): utilitários.
 //   metaParts(entry): as partes da linha de tipo (o grupo singularizado; sem objeto
-//     nem snapshot, sem meta); a armadura leva a Força que pede ("Needs Str 15", DDL-0345).
+//     nem snapshot, sem meta); a armadura leva a Força que pede ("Needs Strength 15", DDL-0345).
 //   thumbOf(entry, db): a imagem custom, senão a arte que o item tem ou herda
 //     (itemThumb: a própria, a do modelo, a do base), senão null (o ícone do grupo).
 //   foilOf(rarity, group): a cor e o ícone da carta de um item mágico (FoilCard), ou null.
@@ -73,7 +73,7 @@ export function metaParts(entry) {
   }
   if (entry.raw && entry.group === 'armor' && entry.armorSlot) {
     const kind = entry.armorSlot === 'shield' ? 'Shield' : `${cap(entry.armorSlot)} Armor`;
-    return entry.raw.strength ? [kind, `Needs Str ${entry.raw.strength}`] : [kind];
+    return entry.raw.strength ? [kind, `Needs Strength ${entry.raw.strength}`] : [kind];
   }
   if (!entry.raw && !entry.isCustom) return [];
   const label = entry.groupLabel?.replace(/ Items$/, ' Item').replace(/([^su])s$/, '$1');

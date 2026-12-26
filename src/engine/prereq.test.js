@@ -102,7 +102,7 @@ describe('prereqStatus - não-checáveis e features concedidas', () => {
 
 describe('prereqText / evalPrereq - exibição', () => {
   it('gera texto curto legível', () => {
-    expect(prereqText(grappler, ctxOf({}))).toBe('Level 4+, Str 13+ or Level 4+, Dex 13+');
+    expect(prereqText(grappler, ctxOf({}))).toBe('Level 4+, Strength 13+ or Level 4+, Dexterity 13+');
     expect(prereqText({ prerequisite: [{ race: [{ name: 'halfling' }] }] }, ctxOf({}))).toBe('Halfling');
   });
 

@@ -131,6 +131,7 @@ export default function PdfExportPanel({ onExport }) {
               <Check checked={opts.sections.creatures} label="Summons & forms" onChange={(v) => patch('sections', 'creatures', v)} />
               <Check checked={opts.sections.inventory} label="Equipment" onChange={(v) => patch('sections', 'inventory', v)} />
               <Check checked={opts.sections.biography} label="Biography" onChange={(v) => patch('sections', 'biography', v)} />
+              <Check checked={opts.notes} label="My notes" onChange={(v) => setOpts({ ...opts, notes: v })} />
             </div>
 
             <h4 className={styles.heading}>Detail</h4>

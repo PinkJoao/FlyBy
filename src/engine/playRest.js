@@ -217,7 +217,7 @@ export function shortRestEvent({ state, catalog, spends = [], rng, now = new Dat
     rolls: {
       total: heal.summary.healed,
       parts: [
-        ...spends.map((s) => ({ label: `d${s.faces} + Con${s.rules ? ` (${s.rules.join(', ')})` : ''}`, formula: s.rolls.formula, total: s.healed, groups: s.rolls.groups })),
+        ...spends.map((s) => ({ label: `d${s.faces} + Constitution${s.rules ? ` (${s.rules.join(', ')})` : ''}`, formula: s.rolls.formula, total: s.healed, groups: s.rolls.groups })),
         ...extras.map((x) => ({ label: x.label, formula: x.rolls.formula, total: Math.max(0, x.rolls.total), groups: x.rolls.groups })),
       ],
     },
@@ -261,7 +261,7 @@ export function hitDiceEvent({ state, catalog, count, rng = cryptoRng, now = new
     payload: { spent: spends.length, asked: n, dice: byFace, healed: heal.summary.healed, from: heal.summary.from, to: heal.summary.to },
     rolls: {
       total: heal.summary.healed,
-      parts: spends.map((s) => ({ label: `d${s.faces} + Con`, formula: s.rolls.formula, total: s.healed, groups: s.rolls.groups })),
+      parts: spends.map((s) => ({ label: `d${s.faces} + Constitution`, formula: s.rolls.formula, total: s.healed, groups: s.rolls.groups })),
     },
   }, now);
 }

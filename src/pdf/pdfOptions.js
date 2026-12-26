@@ -15,6 +15,7 @@
 //                 em 'off' | 'titles' | 'full'; spells em 'table' | 'cards';
 //                 items em 'names' | 'magic' | 'all'
 //     flavor      species, classes, subclasses, items (o fluff de cada um)
+//     notes       as notas do jogador: desligadas, e fora dos atalhos (DDL-0491)
 //
 // FUNÇÕES
 //   pick(value, allowed, fallback): o valor se for um dos permitidos.
@@ -50,6 +51,7 @@ export const DEFAULT_PDF_OPTIONS = {
     items: 'magic',
   },
   flavor: { species: true, classes: false, subclasses: true, items: false },
+  notes: false,
 };
 
 export const PDF_PRESETS = {
@@ -104,6 +106,7 @@ export function normalizePdfOptions(raw) {
       items: pick(detail.items, ITEM_DETAIL, d.detail.items),
     },
     flavor: flags(raw?.flavor, d.flavor),
+    notes: raw?.notes === true,
   };
 }
 

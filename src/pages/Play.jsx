@@ -341,6 +341,7 @@ import { showDetailPopup } from '../components/common/detailPopup';
 import useNoticeStore from '../store/noticeStore';
 import { noteSeen } from '../store/rosterStore';
 import { totalLevel } from '../schema/character';
+import useCharacterStore from '../store/characterStore';
 import useSessionStore, { sayInitiative, setTodo } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 import D20Overlay from '../dice3d/D20Overlay';
@@ -349,6 +350,7 @@ import sheetPage from './Builder.module.css';
 import { calm } from '../motion';
 import RestScene from '../components/play/RestScene';
 import { classHue } from '../components/home/classHue';
+import StoryTab from '../components/play/StoryTab';
 import { portraitIcon } from '../components/common/portraitIcon';
 import PortraitLife from '../components/common/PortraitLife';
 import { flareOf } from '../components/common/flareOf';
@@ -358,8 +360,8 @@ import Tag from '../components/common/Tag';
 import useDialogStore from '../store/dialogStore';
 import Button from '../components/common/Button';
 
-const TABS = ['Actions', 'Features', 'Spells', 'Inventory'];
-const PLAY_TAB_TOUR = { Actions: 'play-tab-actions', Features: 'play-tab-features', Spells: 'play-tab-spells', Inventory: 'play-tab-inventory' };
+const TABS = ['Actions', 'Features', 'Spells', 'Inventory', 'Story'];
+const PLAY_TAB_TOUR = { Actions: 'play-tab-actions', Features: 'play-tab-features', Spells: 'play-tab-spells', Inventory: 'play-tab-inventory', Story: 'play-tab-story' };
 
 // ATENÇÃO: o mesmo número do @media do .shell no Play.module.css.
 
@@ -452,16 +454,22 @@ function HistoryHead({ onUndo, onRedo, onClear, canUndo, canRedo, canClear, last
 // ATENÇÃO: as condições do XPHB que incluem Incapacitated (a regra do Wild Shape acaba com ela).
 const INCAPACITATING = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 
-export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, compactSlot, compactEnd }) {
+export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, compactSlot, compactEnd, onBuild }) {
   const { db } = useData();
   const { play, catalog, baseCatalog, bestiary, formBlock } = usePlaySheet({ character, db, derived });
   const acts = useTableActs(character.id);
+  const campaign = useSessionStore((s) => (s.guest?.characterId === character.id && s.guest.status === 'on' ? s.guest.adventure : null));
   const wide = useMediaQuery(WIDE_QUERY);
   const summonsActive = (play.state?.summons?.length ?? 0) > 0;
   const beastDb = useMemo(() => ({ ...db, bestiary: { monster: bestiary.list } }), [db, bestiary.list]);
   const [formPick, setFormPick] = useState(null);
   const tabList = summonsActive ? [...TABS.slice(0, 3), 'Summons', ...TABS.slice(3)] : TABS;
   const tabs = tabList;
+  const saveCharacter = useCharacterStore((s) => s.save);
+  const saveIdentity = (patch) => {
+    const now = useCharacterStore.getState().getById(character.id) ?? character;
+    saveCharacter({ ...now, identity: { ...now.identity, ...patch } });
+  };
   const [historyOpen, setHistoryOpen] = useState(false);
   const [tab, setTab] = usePlaced('play', 'Actions');
   const activeTab = tabs.includes(tab) ? tab : 'Actions';
@@ -1945,6 +1953,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, c
               onResource={adjustByHand}
             />
           )}
+          {activeTab === 'Story' && <StoryTab character={character} where={campaign} onIdentity={saveIdentity} onBuild={onBuild} />}
         </div>
       </div>
 

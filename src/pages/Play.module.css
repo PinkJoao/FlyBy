@@ -33,7 +33,7 @@
  *
  * DECISÕES E ARMADILHAS
  *   - O que fica preso ao pé da tela soma --dock-h, a altura da barra de abas do rodapé
- *     (a TabBar com `dock`) enquanto ela está presa lá (DDL-0306, DDL-0311).
+ *     (a TabBar com `dock`) enquanto ela está presa lá (DDL-0306, DDL-0311), e tem um lugar só (dockRiders, DDL-0490).
  *   - O layout É o da ficha (DDL-0114): .page, .topBar, .tabBar, .tab, .panel e
  *     .stack vêm do Builder.module.css, com as mesmas larguras, margens e quebras.
  *     Daqui só sai o que é do play mode: o perfil, a faixa de estado, o histórico
@@ -242,7 +242,6 @@
 }
 
 .toast {
-  composes: ride from '../components/common/DockRide.module.css';
   position: fixed;
   left: 50%;
   bottom: calc(18px + env(safe-area-inset-bottom) + var(--dock-h, 0px) + var(--foot-h, 0px));

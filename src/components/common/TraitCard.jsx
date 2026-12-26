@@ -13,7 +13,7 @@
 // -----------------------------------------------------------------------------
 
 import { flatText } from '../../selector/blurb';
-import { traitIcon } from '../../selector/speciesParts';
+import { featureIcon } from '../../selector/featureIcon';
 import EntryContent from './EntryContent';
 import FlipCard from './FlipCard';
 import Icon from './Icon';
@@ -32,7 +32,7 @@ export default function TraitCard({ name, entries, note = null, changed = false,
       title={title}
       front={(
         <span className={styles.trait}>
-          <span className={styles.icon} aria-hidden="true"><Icon name={traitIcon(`${name} ${text}`)} /></span>
+          <span className={styles.icon} aria-hidden="true"><Icon name={featureIcon(name, text)} /></span>
           <span className={styles.name}>{name}</span>
           {note && <span className={styles.note}>{note}</span>}
           <span className={styles.says} data-entries>{text}</span>

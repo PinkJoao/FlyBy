@@ -5,16 +5,11 @@
  *   .tab, .section*, .titleLink: as seções; .titleLink é o título tappável que abre
  *     a regra no glossário (a cara do .sectionTitle com o sublinhado pontilhado dos
  *     links de regra, como o .labelLink do ChoiceList).
- *   .modeRow: a linha do alternador dos bônus (as linhas e o talento estão em
- *     OriginParts.module.css desde o DDL-0328).
- *   .story: o texto livre da origem contada em prosa.
- *
- * DECISÕES E ARMADILHAS
- *   - As escolhas da origem (idiomas, ferramentas, perícias) vão pelo ChoiceList e
- *     pelo Chip comum (DDL-0197); esta folha não tem chip próprio.
+ *   .left: o que ainda falta escolher. .columns: os bônus e os treinos, lado a lado quando cabem.
  * -------------------------------------------------------------------------- */
 
 .tab {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -64,34 +59,27 @@
   color: var(--text-dim);
 }
 
-.modeRow {
-  margin-bottom: var(--space-1);
-}
-
-
-
-
-
-.story {
-  font: inherit;
+.left {
+  margin: 0;
   font-size: var(--fs-body);
-  width: 100%;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border-radius: var(--radius-field);
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
-  color: var(--text-h);
-  resize: vertical;
-  min-height: 120px;
-  line-height: 1.5;
+  line-height: 1.45;
+  color: var(--text);
 }
 
-.story:focus {
-  outline: none;
-  border-color: var(--accent-border);
+.left b {
+  font-weight: 600;
+  color: var(--accent);
 }
 
-.story::placeholder {
-  opacity: 0.45;
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+@container (min-width: 700px) {
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

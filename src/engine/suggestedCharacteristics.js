@@ -13,13 +13,14 @@
 //   collectTables(entries): as tabelas de uma árvore de entries.
 //   collectSuggestions(db): os pools por campo (cache por db; são 161
 //     backgrounds).
-//   randomSuggestion(db, field, rng): uma sugestão, ou null.
+//   drawSuggestions(db, field, opts): as cartas do sorteio: sugestões diferentes entre si, fora as que já estão escritas (DDL-0491).
 //
 // DECISÕES E ARMADILHAS
 //   - Pedido do usuário: TODAS as fontes (máxima variedade) e SEM a tag de origem
 //     no fim de cada sugestão (o alinhamento do ideal "(Lawful)", a divindade
 //     "(Bontu)", o background "(Puzzle, Star)"), que sempre vem no fim e pode
 //     repetir.
+//   - O pacote embutido traz as do Acolyte do SRD 5.1 (CC BY 4.0): sem fonte configurada, o sorteio ainda tem o que tirar.
 // -----------------------------------------------------------------------------
 
 export const FIELD_CATEGORY = {
@@ -109,14 +110,19 @@ export function collectSuggestions(db) {
 }
 
 /**
- * Uma sugestão aleatória para o campo, ou null.
+ * Até `count` sugestões diferentes para o campo, em ordem sorteada.
  * @param {object} db
  * @param {'personality'|'ideals'|'bonds'|'flaws'} field
- * @param {() => number} [rng]
- * @returns {string|null}
+ * @param {{ count?: number, written?: string[], seen?: string[], rng?: () => number }} [opts] `written` nunca volta; `seen` só volta quando o pool acaba.
+ * @returns {string[]}
  */
-export function randomSuggestion(db, field, rng = Math.random) {
-  const pool = collectSuggestions(db)[field] ?? [];
-  if (pool.length === 0) return null;
-  return pool[Math.floor(rng() * pool.length)];
+export function drawSuggestions(db, field, { count = 3, written = [], seen = [], rng = Math.random } = {}) {
+  const has = (list) => new Set(list.map((t) => t.trim().toLowerCase()));
+  const [mine, shown] = [has(written), has(seen)];
+  const left = (collectSuggestions(db)[field] ?? []).filter((t) => !mine.has(t.toLowerCase()));
+  const out = [];
+  for (const pool of [left.filter((t) => !shown.has(t.toLowerCase())), left.filter((t) => shown.has(t.toLowerCase()))]) {
+    while (out.length < count && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  }
+  return out;
 }

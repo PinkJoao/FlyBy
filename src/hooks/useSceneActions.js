@@ -79,6 +79,7 @@
 //   - Os alvos vivos primeiro; um membro caído não é alvo do "Apply to" nem do "Log what they did".
 // -----------------------------------------------------------------------------
 
+import { abilityName } from '../engine/abilityNames';
 import { useState } from 'react';
 import { askApply, askPlayer, askPlayerAction, askSave, askStartCombat, askTargets, showCombatSummary } from '../components/adventures/sceneDialogs';
 import {
@@ -582,7 +583,7 @@ export default function useSceneActions({ play, cast }) {
       if (!lr) continue;
       const use = await ask({
         title: 'Use Legendary Resistance?',
-        message: `${t.name} fails the ${ab.toUpperCase()} save (${r.total} against DC ${dc}). ${lr.left} ${lr.left === 1 ? 'use' : 'uses'} left today.`,
+        message: `${t.name} fails the ${abilityName(ab)} save (${r.total} against DC ${dc}). ${lr.left} ${lr.left === 1 ? 'use' : 'uses'} left today.`,
         actions: [{ label: 'Let it fail', value: false }, { label: 'Use it', value: true, tone: 'primary' }],
       });
       if (use) out[t.member] = { ...r, lrKey: lr.key };
@@ -599,7 +600,7 @@ export default function useSceneActions({ play, cast }) {
     const src = log.source;
     const conc = src?.concentration ? player.id : null;
     const notes = [];
-    if (src?.repeat && log.save) notes.push(`${log.save.ability.toUpperCase()} save DC ${log.save.dc} at the end of each of its turns ends it`);
+    if (src?.repeat && log.save) notes.push(`${abilityName(log.save.ability)} save DC ${log.save.dc} at the end of each of its turns ends it`);
     if (src?.stage) notes.push(`Fails the save again: ${src.stage}`);
     const linked = !!(src && (conc || notes.length));
     const conditions = log.effects.filter((e) => e.kind === 'condition').map((e) => e.name);

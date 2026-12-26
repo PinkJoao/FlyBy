@@ -8,7 +8,7 @@
 //
 // FUNÇÕES
 //   capitalize(s): o rótulo (o nome real da raça resolvida, TC-0016).
-//   Hero(props): o alto da aba. Facts(props): os números, com a regra de cada um.
+//   Facts(props): os números, com a regra de cada um.
 //   Lineages(props): as linhagens lado a lado, com o resumo do que muda.
 //   SpeciesTab(props): a aba.
 //
@@ -26,58 +26,28 @@ import { resolveRaceObj, ownedFromDb } from '../../engine/resolve';
 import { totalLevel } from '../../schema/character';
 import { raceLineages, lineageLabel, lineageSelectorLabel, speciesChoices } from '../../engine/speciesData';
 import { artOf, lineageLines, traitsOf } from '../../selector/speciesParts';
-import { showImageViewer } from '../../store/imageViewerStore';
 import PickerField from '../common/PickerField';
 import SelectorPanel from '../../selector/SelectorPanel';
 import Invite from '../common/Invite';
 import TraitCard from '../common/TraitCard';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
-import Icon from '../common/Icon';
 import Thumb from '../common/Thumb';
 import { metaChip } from '../common/metaChip';
 import { metaRuleEntry } from '../common/metaRule';
 import { showRulePopup } from '../common/RulePopup';
 import { showDetailPopup } from '../common/detailPopup';
-import Landscape from '../home/Landscape';
 import { TUT } from '../../tutorial/anchors';
 import raceEntity from '../../selector/entities/race';
 import { makeLineageEntity } from '../../selector/entities/lineage';
 import ChoiceList from './ChoiceList';
+import Hero from './Hero';
 import styles from './SpeciesTab.module.css';
 
 const SIDE_BY_SIDE = 6;
 
 function capitalize(s) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-}
-
-/** O alto da aba: a arte ou a paisagem, o nome, a troca. */
-function Hero({ name, lineage, art, onChange, onClear }) {
-  const [failed, setFailed] = useState(null);
-  const src = art[0]?.src && failed !== art[0].src ? art[0].src : null;
-  return (
-    <div className={src ? `${styles.hero} ${styles.withArt}` : styles.hero}>
-      {src ? (
-        <button type="button" className={styles.art} onClick={() => showImageViewer(art, 0)} aria-label={`View the picture of ${name}`}>
-          <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} />
-        </button>
-      ) : (
-        <>
-          <Landscape name={name} className={styles.land} />
-          <span className={styles.emblem} aria-hidden="true"><Icon name="originSpecies" /></span>
-        </>
-      )}
-      <div className={styles.title}>
-        <h3>{name}</h3>
-        {lineage && <span>{lineage}</span>}
-      </div>
-      <div className={styles.heroActs}>
-        <Button className={styles.onArt} onClick={onChange}>Change</Button>
-        <Button icon className={styles.onArt} onClick={onClear} aria-label="Clear" title="Remove the species"><Icon name="close" /></Button>
-      </div>
-    </div>
-  );
 }
 
 /** Os números da espécie, cada um com a regra que o explica. */
@@ -173,7 +143,7 @@ export default function SpeciesTab({ character, db, onPick, onClear, onChangeCho
       <section className={styles.section} data-tour={TUT.TAB_SPECIES_PICKER}>
         {species ? (
           <>
-            <Hero name={name} lineage={lineage} art={race ? artOf(race, raceEntity, db) : []} onChange={() => setOpen(true)} onClear={onClear} />
+            <Hero name={name} sub={lineage} icon="originSpecies" clearTitle="Remove the species" art={race ? artOf(race, raceEntity, db) : []} onChange={() => setOpen(true)} onClear={onClear} />
             {race && <Facts race={race} base={base} lineages={species.lineage ? lineages : []} db={db} />}
           </>
         ) : (

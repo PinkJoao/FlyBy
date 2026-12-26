@@ -42,6 +42,7 @@ import Chip from '../common/Chip';
 import HpBar from '../common/HpBar';
 import Icon from '../common/Icon';
 import { PreviewFrame } from '../common/PreviewLayer';
+import { rideRef } from '../common/dockRiders';
 import Token from '../common/Token';
 import styles from './CardStage.module.css';
 
@@ -237,7 +238,7 @@ export default function CardStage({ cards, watches = NONE }) {
       {waits.map((c) => <Wait key={c.waits.id} spec={c.waits} />)}
       {card && <Table key={card.id} card={card} watch={about} place={waiting.length > 1 ? `1 of ${waiting.length}` : undefined} onLater={() => setLater((l) => [...l, card.id])} />}
       {(others.length > 0 || pill) && (
-        <div className={styles.corner}>
+        <div ref={rideRef} className={styles.corner}>
           <Watches list={others} />
           {pill && (
             <button type="button" className={`${styles.pill} motion-rise`} onClick={() => setLater([])}>

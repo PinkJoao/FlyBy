@@ -110,7 +110,7 @@ describe('the challenge rating, proficiencies, senses and defenses (DDL-0377)', 
   it('reads what the DM typed, and says what it did not understand', () => {
     expect(parseBonusList('Dex +4, wisdom -1, Luck +2', 'save')).toEqual({ values: { dex: 4, wis: -1 }, unknown: ['Luck +2'] });
     expect(parseBonusList('Sleight of Hand +5; Perception+3', 'skill')).toEqual({ values: { 'sleight of hand': 5, perception: 3 }, unknown: [] });
-    expect(bonusListText(guard.save, 'save')).toBe('Str +6');
+    expect(bonusListText(guard.save, 'save')).toBe('Strength +6');
     expect(bonusListText({ 'sleight of hand': '+5' }, 'skill')).toBe('Sleight of Hand +5');
     expect(parseList(' Common, Draconic ,, ')).toEqual(['Common', 'Draconic']);
   });

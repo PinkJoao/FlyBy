@@ -12,9 +12,11 @@
 //     reorder(ids): a ordem das aventuras de uma campanha.
 //     createCampaign(opts), saveCampaign(campaign), removeCampaign(id), getCampaign(id): o mesmo, da campanha.
 //     move(id, campaignId): passa a aventura para outra campanha; a que ficou vazia some, e os jogadores dela entram pela outra.
+//   showNow(set, get, key, doc): mostra a mudança na hora; por dentro.
 //   useCampaignOf(adventureId): a campanha de uma aventura, ou null.
 //
 // DECISÕES E ARMADILHAS
+//   - `save` e `saveCampaign` mostram a mudança na hora e gravam em seguida, pelo motivo do characterStore (letras perdidas na digitação).
 //   - Cada aventura traz o `party` da campanha dela, posto aqui e na leitura: as cenas e o combate leem o grupo sem saber da campanha.
 //     Mudar o grupo é gravar a campanha; o `party` de uma aventura gravada é ignorado.
 // -----------------------------------------------------------------------------
@@ -24,6 +26,17 @@ import { createAdventure } from '../schema/adventure';
 import { createCampaign } from '../schema/campaign';
 import * as repo from '../data/adventureRepo';
 import { dropDoor, joinDoors } from './campaignKeys';
+
+/** Põe um documento na lista antes de gravar; devolve o que desfaz se a gravação falhar. */
+const showNow = (set, get, key, doc) => {
+  const before = get()[key].find((d) => d.id === doc.id);
+  const swap = (from, to) => set({ [key]: get()[key].map((d) => (d === from ? to : d)) });
+  if (before) swap(before, doc);
+  return (error) => {
+    if (before) swap(doc, before);
+    throw error;
+  };
+};
 
 const useAdventureStore = create((set, get) => ({
   adventures: [],
@@ -42,9 +55,11 @@ const useAdventureStore = create((set, get) => ({
 
   /** Grava uma aventura já modificada. */
   save: async (adventure) => {
-    const row = await repo.saveAdventure(adventure);
+    const back = showNow(set, get, 'adventures', adventure);
+    const row = await repo.saveAdventure(adventure).catch(back);
     const saved = { ...row, party: get().getCampaign(row.campaignId)?.party ?? [] };
-    set({ adventures: [saved, ...get().adventures.filter((a) => a.id !== saved.id)] });
+    const now = get().getById(saved.id);
+    if (!now || now === adventure) set({ adventures: [saved, ...get().adventures.filter((a) => a.id !== saved.id)] });
     return saved;
   },
 
@@ -68,7 +83,10 @@ const useAdventureStore = create((set, get) => ({
 
   /** Grava uma campanha já modificada, e o grupo novo dela nas aventuras. */
   saveCampaign: async (campaign) => {
-    const saved = await repo.saveCampaign(campaign);
+    const back = showNow(set, get, 'campaigns', campaign);
+    const saved = await repo.saveCampaign(campaign).catch(back);
+    const now = get().getCampaign(saved.id);
+    if (now && now !== campaign) return saved;
     set({
       campaigns: [saved, ...get().campaigns.filter((c) => c.id !== saved.id)],
       adventures: get().adventures.map((a) => (a.campaignId === saved.id ? { ...a, party: saved.party } : a)),

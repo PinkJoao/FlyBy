@@ -77,6 +77,7 @@
 //   - O PV de um membro não passa do máximo nem fica abaixo de 0: o evento já sai preso (hurtEvent).
 // -----------------------------------------------------------------------------
 
+import { abilityName } from '../../engine/abilityNames';
 import { useEffect, useState } from 'react';
 import Button from '../common/Button';
 import StatusCard from '../play/StatusCard';
@@ -141,8 +142,8 @@ const TURN_LABEL = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reactio
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 /** O nome sem as marcas do 5etools ("Poison Breath {@recharge 5}" vira "Poison Breath"). */
 const clean = (name) => String(name ?? '').replace(/\s*[{]@recharge[^}]*[}]/g, '').replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1').trim();
-/** "DC 15 Con save". */
-const saveLabel = (save) => `DC ${save.dc ?? '?'} ${save.ability.slice(0, 1).toUpperCase()}${save.ability.slice(1, 3)} save`;
+/** "DC 15 Constitution save". */
+const saveLabel = (save) => `DC ${save.dc ?? '?'} ${abilityName(save.ability)} save`;
 
 /** Uma ação do bloco: o texto, e os botões do que ela rola ou gasta. */
 function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onSaves, onUse, onRecharge, onMulti, claws = null, die = null }) {

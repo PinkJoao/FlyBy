@@ -363,6 +363,10 @@ export default function Character() {
               lifeSlot={lifeSlot}
               compactSlot={compactSlot}
               compactEnd={compactEnd}
+              onBuild={() => {
+                setSheetTab('Biography');
+                switchMode('sheet');
+              }}
             />
           ) : (
             <BuilderInner

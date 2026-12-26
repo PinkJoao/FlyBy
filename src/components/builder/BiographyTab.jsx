@@ -2,39 +2,24 @@
 // BiographyTab: quem o personagem é, fora das regras
 // =============================================================================
 // O QUE FAZ
-//   Texto livre que não afeta derivação nenhuma: os quatro traços de roleplay
-//   (personality, ideals, bonds, flaws, com o randomizador do RoleplayField), a
-//   aparência e os descritores físicos. Tudo existe 1:1 no `system.details` do
-//   Foundry. A HISTÓRIA mora na aba Background. Por ora são textarea e input
-//   comuns; o editor rico vem depois.
+//   Quatro cartões de traços (com as cartas de sugestão), a aparência ao lado do retrato, com os detalhes em etiquetas, e as notas do jogador.
+//   Nada aqui muda um número. A HISTÓRIA mora na aba Background, e a aba Story, em jogo, junta tudo para ler.
 //
 // FUNÇÕES
 //   BiographyTab(props): a aba (`onChange` recebe um patch de `identity`).
+//
+// DECISÕES E ARMADILHAS
+//   - Traços, aparência e detalhes existem 1:1 no `system.details` do Foundry; as notas não saem do aparelho (engine/notes, DDL-0491).
 // -----------------------------------------------------------------------------
 
-import { randomSuggestion } from '../../engine/suggestedCharacteristics';
-import RoleplayField from '../common/RoleplayField';
+import Looks from '../common/LooksPanel';
+import NotesBlock from '../common/NotesBlock';
+import { RoleplayTraits } from '../common/RoleplayField';
+import { AutoTextarea } from '../common/TextLine';
+import Thumb from '../common/Thumb';
+import { portraitIcon } from '../common/portraitIcon';
 import { TUT } from '../../tutorial/anchors';
 import styles from './BiographyTab.module.css';
-import Icon from '../common/Icon';
-
-const TRAIT_FIELDS = [
-  { key: 'personality', label: 'Personality Traits', placeholder: 'How does this character behave?' },
-  { key: 'ideals', label: 'Ideals', placeholder: 'What do they believe in?' },
-  { key: 'bonds', label: 'Bonds', placeholder: 'Who or what do they care about?' },
-  { key: 'flaws', label: 'Flaws', placeholder: 'What could bring them down?' },
-];
-
-const SHORT_FIELDS = [
-  { key: 'age', label: 'Age' },
-  { key: 'gender', label: 'Gender' },
-  { key: 'height', label: 'Height' },
-  { key: 'weight', label: 'Weight' },
-  { key: 'hair', label: 'Hair' },
-  { key: 'skin', label: 'Skin' },
-  { key: 'eyes', label: 'Eyes' },
-  { key: 'faith', label: 'Faith' },
-];
 
 /**
  * A aba de biografia.
@@ -45,54 +30,35 @@ const SHORT_FIELDS = [
  */
 export default function BiographyTab({ character, db, onChange }) {
   const identity = character.identity ?? {};
-  const set = (key) => (e) => onChange({ [key]: e.target.value });
-
   return (
     <div className={styles.tab}>
       <section className={styles.section} data-tour={TUT.TAB_BIO_TRAITS}>
-        <div className={styles.sectionHead}>
-          <h3 className={styles.sectionTitle}>Traits</h3>
-          <span className={styles.sectionHint}>Free text. Add entries or roll <Icon name="dice" /> for a suggestion.</span>
-        </div>
-        {TRAIT_FIELDS.map((f) => (
-          <RoleplayField
-            key={f.key}
-            label={f.label}
-            value={identity[f.key] ?? ''}
-            placeholder={f.placeholder}
-            onRandom={() => randomSuggestion(db, f.key)}
-            onChange={(val) => onChange({ [f.key]: val })}
-          />
-        ))}
-        <label className={styles.field}>
-          <span className={styles.label}>Appearance</span>
-          <textarea
-            className={styles.textarea}
-            rows={3}
-            value={identity.appearance ?? ''}
-            placeholder="What do people notice first?"
-            onChange={set('appearance')}
-          />
-        </label>
+        <h3 className={styles.sectionTitle}>Traits</h3>
+        <RoleplayTraits identity={identity} db={db} onChange={onChange} />
       </section>
 
       <section className={styles.section} data-tour={TUT.TAB_BIO_DETAILS}>
+        <h3 className={styles.sectionTitle}>Appearance</h3>
+        <div className={styles.looks}>
+          <Thumb src={character.meta?.portrait ?? null} icon={portraitIcon(character)} width={104} className={styles.portrait} />
+          <AutoTextarea
+            className={styles.textarea}
+            rows={4}
+            value={identity.appearance ?? ''}
+            placeholder="What do people notice first?"
+            aria-label="Appearance"
+            onChange={(e) => onChange({ appearance: e.target.value })}
+          />
+        </div>
+        <Looks identity={identity} onChange={onChange} />
+      </section>
+
+      <section className={styles.section} data-tour={TUT.TAB_BIO_NOTES}>
         <div className={styles.sectionHead}>
-          <h3 className={styles.sectionTitle}>Details</h3>
+          <h3 className={styles.sectionTitle}>Notes</h3>
+          <span className={styles.sectionHint}>Only you see them. They are in the Story tab while you play.</span>
         </div>
-        <div className={styles.grid}>
-          {SHORT_FIELDS.map((f) => (
-            <label key={f.key} className={styles.field}>
-              <span className={styles.label}>{f.label}</span>
-              <input
-                className={styles.input}
-                type="text"
-                value={identity[f.key] ?? ''}
-                onChange={set(f.key)}
-              />
-            </label>
-          ))}
-        </div>
+        <NotesBlock characterId={character.id} identity={identity} onChange={onChange} />
       </section>
     </div>
   );

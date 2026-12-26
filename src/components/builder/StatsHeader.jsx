@@ -4,7 +4,7 @@
 // O QUE FAZ
 //   Os mesmos cartões do modo jogo (common/StatCard, DDL-0484), nos mesmos lugares: Hit Points, Armor Class, Speed e Alignment, e os seis
 //   atributos. Os quatro grandes crescem (DDL-0488): os PV com o contador e os dados de vida, a CA e o deslocamento com a conta inteira, a
-//   tendência com as nove. O verso de um atributo soma: base (o contador) + bônus = total.
+//   tendência com as nove. O verso de um atributo tem a base (o contador) e o bônus; o total é o número da frente.
 //
 // FUNÇÕES
 //   StatsHeader(props): os cartões.
@@ -142,7 +142,7 @@ function ScoreCard({ ability, total, base, mod, onChange }) {
       back={(
         <>
           <CardStepper value={base} min={MIN_SCORE} max={MAX_SCORE} maxDigits={2} onChange={onChange} ariaLabel={`Base ${ABILITY_FULL[ability]}`} />
-          <CardFoot>{`${formatBonus(total - base)} bonus = `}<b>{total}</b></CardFoot>
+          <CardFoot>{`${formatBonus(total - base)} bonus`}</CardFoot>
         </>
       )}
     />

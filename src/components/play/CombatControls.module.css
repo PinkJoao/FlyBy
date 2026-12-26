@@ -30,8 +30,8 @@
  *   light-up, ready-ring (keyframes): os dois movimentos.
  * DECISÕES E ARMADILHAS
  *   - O que fica preso ao pé da tela soma --dock-h, a altura da barra de abas do rodapé
- *     (a TabBar com `dock`) enquanto ela está presa lá (DDL-0306, DDL-0311), e a acompanha ao soltar
- *     (DockRide.module.css, DDL-0488); a coluna da esquerda, alta, soma --dock-tall.
+ *     (a TabBar com `dock`), esteja ela presa lá ou não: o lugar é um só, e o que flutua some enquanto a barra passa
+ *     (DockRide.module.css, DDL-0490).
  *   - As colunas do celular ficam acima da faixa do aviso de rolagem (o toast, no
  *     centro de baixo) e respeitam a área segura; o fundo é translúcido com desfoque,
  *     para não esconder de todo o que passa por baixo.
@@ -59,12 +59,12 @@
 .float {
   position: fixed;
   z-index: 25;
-  bottom: calc(84px + env(safe-area-inset-bottom) + var(--dock-tall, 0px));
+  bottom: calc(84px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
   flex-direction: column;
 }
 
 .left {
-  composes: rideTall from '../common/DockRide.module.css';
+  composes: ride from '../common/DockRide.module.css';
   left: max(6px, env(safe-area-inset-left));
 }
 

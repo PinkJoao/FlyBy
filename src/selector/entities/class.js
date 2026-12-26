@@ -32,7 +32,6 @@ import { resolveClassObj } from '../../engine/resolve';
 import { featureRefLevels, firstParagraph, levelLines } from '../teaser';
 
 const ABILITY_LABEL = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
-const ABILITY_ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
 const ARMOR_TOKENS = ['light', 'medium', 'heavy', 'shield'];
 
 const ICON_CLASSES = new Set(['artificer', 'barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard']);
@@ -146,7 +145,7 @@ const classEntity = {
 
   /** Atributo primário e tipo de conjurador, depois as proficiências. */
   meta: (c) => {
-    const saves = (c.proficiency ?? []).map((a) => ABILITY_ABBR[a] ?? a).join(', ');
+    const saves = (c.proficiency ?? []).map((a) => ABILITY_LABEL[a] ?? a).join(', ');
     const armor = armorTokens(c).map(cap).join(', ');
     const weapons = (c.startingProficiencies?.weapons ?? []).map((w) => cap(stripTags(w))).join(', ');
     const skills = skillsText(c);
@@ -178,7 +177,7 @@ const classEntity = {
   carousel: true,
 
   cardExtra: (c) => {
-    const saves = (c.proficiency ?? []).map((a) => ABILITY_ABBR[a] ?? a).join(', ');
+    const saves = (c.proficiency ?? []).map((a) => ABILITY_LABEL[a] ?? a).join(', ');
     const armor = armorTokens(c).map(cap).join(', ');
     return [`Hit Die d${c.hd?.faces ?? '?'}`, saves && `Saves ${saves}`, armor && `Armor ${armor}`].filter(Boolean);
   },

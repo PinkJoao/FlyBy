@@ -6,6 +6,7 @@
  *     é a contagem acima do limite (vermelha), .hint a linha do limite abaixo do título.
  *   .labelLink: o título tappável (abre a feature no glossário), com o sublinhado
  *     pontilhado dos links de regra.
+ *   .better: o botão que troca para o atributo de nota maior.
  *   .tags: a fila das escolhidas e do botão de adicionar, ambos o Chip comum
  *     (components/common/Chip.jsx, DDL-0197).
  *   .abilityChoice, .ability*: o ASI embutido em talento.
@@ -86,6 +87,10 @@
 .counterOver {
   color: var(--danger);
   opacity: 1;
+}
+
+.better {
+  align-self: flex-start;
 }
 
 .hint {

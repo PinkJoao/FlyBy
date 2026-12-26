@@ -30,6 +30,7 @@
 //     375px a pílula com tudo quebrava em três linhas e cortava o Dismiss (DDL-0196).
 // -----------------------------------------------------------------------------
 
+import { abilityName } from '../../engine/abilityNames';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
 import Icon from '../common/Icon';
@@ -88,7 +89,7 @@ function ActionRow({ view, action, onAttack, onDamage }) {
           <span className={styles.rowName}>{action.name}</span>
           <span className={styles.rowSub}>
             {atk && <Tag>{atk.bonus == null ? 'attack ?' : `${atk.bonus >= 0 ? '+' : ''}${atk.bonus} to hit`}</Tag>}
-            {action.save && <Tag>{`DC ${action.save.dc ?? '?'} ${String(action.save.ability).toUpperCase()}`}</Tag>}
+            {action.save && <Tag>{`DC ${action.save.dc ?? '?'} ${abilityName(action.save.ability)} save`}</Tag>}
             {dmg && <span className={styles.rowMetaLine}>{dmg}</span>}
           </span>
         </span>

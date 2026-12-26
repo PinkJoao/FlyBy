@@ -100,6 +100,7 @@ import PickerField from '../common/PickerField';
 import PickSet from './PickSet';
 import { derivedOf } from './derivedOf';
 import { optionBlurb } from '../../selector/blurb';
+import Button from '../common/Button';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
 import { showRulePopup } from '../common/RulePopup';
@@ -111,7 +112,7 @@ import weaponEntity from '../../selector/entities/weapon';
 import itemEntity from '../../selector/entities/item';
 import { planAllows } from '../../engine/classFeatureChoices';
 import { makeOptionalFeatureEntity } from '../../selector/entities/optionalfeature';
-import { SKILL_LABEL, ABILITY_FULL, ABILITY_SHORT } from './labels';
+import { SKILL_LABEL, ABILITY_FULL } from './labels';
 import { damageExamples, kindRuleEntry } from './choiceRules';
 import { confirm } from '../common/dialog';
 import styles from './ChoiceList.module.css';
@@ -520,7 +521,7 @@ function AbilityChoice({ choice, entry, picks, onChange, character, db }) {
                   ariaLabel="Ability"
                   value={current}
                   onChange={(v) => setAbility(i, v)}
-                  options={spec.from.map((a) => ({ value: a, label: ABILITY_SHORT[a] ?? a, title: ABILITY_FULL[a] ?? a, disabled: used.has(a) && a !== current }))}
+                  options={spec.from.map((a) => ({ value: a, label: ABILITY_FULL[a] ?? a, disabled: used.has(a) && a !== current }))}
                 />
               </div>
             );
@@ -540,7 +541,7 @@ function abilityLine(derived, ability) {
   return `${ABILITY_FULL[ability] ?? ability} ${score} (${mod < 0 ? mod : `+${mod}`})`;
 }
 
-/** O contexto de um valor escolhido: a nota do atributo de conjuração e se há uma maior. */
+/** O contexto de um valor escolhido: { text, better }, a nota do atributo de conjuração e o atributo que tem uma maior. */
 function selectHint(choice, current, derived) {
   if (choice.pool.type !== 'spellAbility' || !current) return null;
   const line = abilityLine(derived, current);
@@ -548,7 +549,10 @@ function selectHint(choice, current, derived) {
   const mods = derived.modifiers ?? {};
   const best = (choice.pool.options ?? []).map((o) => o.value).sort((a, b) => (mods[b] ?? 0) - (mods[a] ?? 0))[0];
   const higher = (mods[best] ?? 0) > (mods[current] ?? 0);
-  return `These spells use it to attack and to be resisted. ${line}${higher ? `, and your ${abilityLine(derived, best)} is higher` : ', your highest of these'}.`;
+  return {
+    text: `These spells use it to attack and to be resisted. ${line}${higher ? `, and your ${abilityLine(derived, best)} is higher` : ', your highest of these'}.`,
+    better: higher ? best : null,
+  };
 }
 
 /** Um valor num select (atributo de conjuração, tamanho). */
@@ -570,7 +574,8 @@ function SelectChoice({ choice, picks, onChange, character, db }) {
       <div className={styles.abilityRow}>
         <ChoiceChips clearable={false} ariaLabel={placeholder.replace(/…$/, '')} value={current} onChange={set} options={choice.pool.options} />
       </div>
-      {hint && <p className={styles.hint}>{hint}</p>}
+      {hint && <p className={styles.hint}>{hint.text}</p>}
+      {hint?.better && <Button size="sm" className={styles.better} onClick={() => set(hint.better)}>Use {ABILITY_FULL[hint.better]}</Button>}
     </div>
   );
 }

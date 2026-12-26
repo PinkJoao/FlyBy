@@ -11,7 +11,7 @@
 
 import Chip from '../common/Chip';
 import ImageCarousel from '../common/ImageCarousel';
-import { AutoTextarea } from '../common/RoleplayField';
+import { AutoTextarea } from '../common/TextLine';
 import { fileToPortrait } from '../common/imageFile';
 import { showImageSource } from '../common/imageSourceDialog';
 import { portraitFromText } from '../common/portraitChoice';

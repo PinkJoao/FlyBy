@@ -1,0 +1,233 @@
+/* =============================================================================
+ * SuggestCards.module.css: o baralho e as cartas de sugestão
+ * =============================================================================
+ * CLASSES
+ *   .panel, .top: a janela e a faixa do baralho com a instrução. .deck, .mini: o baralho.
+ *   .table: as cartas: deitadas, uma embaixo da outra; em pé e lado a lado quando há largura.
+ *   .card, .inner: a carta e o que gira. .up: virada. .chosen: a escolhida.
+ *   .back, .seal: o verso, com a trama e o ícone do traço. .face, .says, .check: a frase e a marca da escolhida.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As duas faces ocupam a mesma célula, e as linhas da mesa têm a altura da carta mais alta: virar não move nada.
+ *   - A face escondida fica com `visibility: hidden` (com transição, para durar a volta): o Safari ainda pinta o verso sem isso.
+ *   - A carta deitada gira para cima e a em pé, para o lado: sempre pelo lado mais curto do caminho.
+ * -------------------------------------------------------------------------- */
+
+.panel {
+  container-type: inline-size;
+  width: min(740px, 86vw);
+  max-width: 100%;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 62px;
+  margin-bottom: var(--space-3);
+}
+
+.top p {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.deck {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 58px;
+}
+
+.mini {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--accent-border);
+  border-radius: 7px;
+  background: repeating-linear-gradient(45deg, transparent 0 5px, var(--accent-bg) 5px 6px), var(--bg);
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.mini:nth-child(1) {
+  translate: -5px 3px;
+  rotate: -7deg;
+}
+
+.mini:nth-child(2) {
+  translate: 4px 1px;
+  rotate: 5deg;
+}
+
+.table {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 10px;
+}
+
+.card {
+  composes: press from './Press.module.css';
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--text-h);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  perspective: 1000px;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.inner {
+  display: grid;
+  height: 100%;
+  min-height: 112px;
+  transform-style: preserve-3d;
+  transition: transform var(--dur-big) var(--ease);
+}
+
+.up .inner {
+  transform: rotateX(180deg);
+}
+
+.back,
+.face {
+  grid-area: 1 / 1;
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-card);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transition: visibility var(--dur-big), border-color var(--dur-tap) ease, box-shadow var(--dur-tap) ease;
+}
+
+.back {
+  align-items: center;
+  justify-content: center;
+  padding: 9px;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 11px, var(--accent-bg) 11px 13px),
+    repeating-linear-gradient(-45deg, transparent 0 11px, var(--accent-bg) 11px 13px),
+    var(--bg);
+  background-clip: border-box;
+  box-shadow: inset 0 0 0 6px var(--bg), inset 0 0 0 7px var(--accent-border);
+}
+
+.card:hover .back {
+  border-color: var(--accent);
+}
+
+.seal {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border: 1px solid var(--accent-border);
+  border-radius: 50%;
+  background: var(--bg-soft);
+  color: var(--accent);
+  font-size: 34px;
+}
+
+.face {
+  visibility: hidden;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 14px 16px;
+  background: var(--bg);
+  transform: rotateX(180deg);
+}
+
+.up .back {
+  visibility: hidden;
+}
+
+.up .face {
+  visibility: visible;
+}
+
+.chosen .face {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.says {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-field);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+  color: transparent;
+  font-size: 14px;
+  transition: background-color var(--dur-tap) ease, border-color var(--dur-tap) ease;
+}
+
+.chosen .check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+@container (min-width: 640px) {
+  .table {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .inner {
+    min-height: 280px;
+  }
+
+  .up .inner,
+  .face {
+    transform: rotateY(180deg);
+  }
+
+  .face {
+    flex-direction: column;
+    justify-content: center;
+    padding: 20px 18px;
+  }
+
+  .says {
+    flex: none;
+    max-width: 100%;
+    text-align: center;
+  }
+
+  .seal {
+    width: 84px;
+    height: 84px;
+    font-size: 46px;
+  }
+}
+
+:global(:root[data-motion='calm']) .inner,
+:global(:root[data-motion='calm']) .face,
+:global(:root[data-motion='calm']) .back {
+  transition: none;
+}

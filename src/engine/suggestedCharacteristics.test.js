@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import { collectSuggestions, randomSuggestion, FIELD_CATEGORY } from './suggestedCharacteristics';
+import { collectSuggestions, drawSuggestions, FIELD_CATEGORY } from './suggestedCharacteristics';
 
 const bgTable = (cat, rows) => ({ type: 'table', colLabels: ['d6', cat], rows: rows.map((t, i) => [String(i + 1), t]) });
 
@@ -78,18 +78,27 @@ describe('collectSuggestions', () => {
   });
 });
 
-describe('randomSuggestion', () => {
-  it('usa o RNG injetado para escolher determinística e ciclicamente', () => {
-    const bonds = collectSuggestions(db).bonds;
-    expect(randomSuggestion(db, 'bonds', () => 0)).toBe(bonds[0]);
-    expect(randomSuggestion(db, 'personality', () => 0.999)).toBe(collectSuggestions(db).personality[2]);
+describe('drawSuggestions', () => {
+  const all = collectSuggestions(db).personality;
+
+  it('tira cartas diferentes, sem as que já estão escritas', () => {
+    const drawn = drawSuggestions(db, 'personality', { count: 3, written: [` ${all[0].toUpperCase()} `] });
+    expect(new Set(drawn).size).toBe(drawn.length);
+    expect(drawn).not.toContain(all[0]);
   });
 
-  it('pool vazio → null', () => {
-    expect(randomSuggestion({}, 'flaws')).toBe(null);
+  it('as já vistas só voltam quando o resto acaba', () => {
+    expect(drawSuggestions(db, 'personality', { count: 1, seen: all.slice(1), rng: () => 0.99 })).toEqual([all[0]]);
+    expect(drawSuggestions(db, 'personality', { count: all.length, seen: all })).toHaveLength(all.length);
   });
 
-  it('FIELD_CATEGORY cobre os quatro campos', () => {
+  it('sem sugestões, nenhuma carta', () => {
+    expect(drawSuggestions({}, 'flaws')).toEqual([]);
+  });
+});
+
+describe('FIELD_CATEGORY', () => {
+  it('cobre os quatro campos', () => {
     expect(Object.keys(FIELD_CATEGORY)).toEqual(['personality', 'ideals', 'bonds', 'flaws']);
   });
 });

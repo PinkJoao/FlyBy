@@ -33,7 +33,7 @@
 //   Exporta itemEntity.
 //
 // DECISÕES E ARMADILHAS
-//   - A Força da armadura vai NA linha da CA ("AC 18 · Needs Str 15", DDL-0345): o card só mostra as
+//   - A Força da armadura vai NA linha da CA ("AC 18 · Needs Strength 15", DDL-0345): o card só mostra as
 //     linhas que cabem, e na armadura mágica a etiqueta de raridade empurrava a Força para fora. No
 //     detalhe ela é uma FRASE, não um chip (DDL-0346): "Strength Str 15" parecia um atributo da armadura.
 //   - O texto do detalhe segue o do 5e.tools (`Renderer.item.enhanceItem`, DDL-0346), na mesma ordem:
@@ -150,7 +150,7 @@ export function itemCardExtra(raw, db) {
     if (raw.range) out.push(`Range ${raw.range} ft`);
   } else if (info.group === 'armor') {
     const ac = raw.ac != null ? (info.armorSlot === 'shield' ? `AC +${raw.ac}` : `AC ${raw.ac}`) : null;
-    const str = raw.strength ? `Needs Str ${raw.strength}` : null;
+    const str = raw.strength ? `Needs Strength ${raw.strength}` : null;
     if (ac || str) out.push([ac, str].filter(Boolean).join(' · '));
     if (raw.stealth) out.push('Stealth disadvantage');
   }

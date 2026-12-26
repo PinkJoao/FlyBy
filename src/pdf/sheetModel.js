@@ -106,6 +106,7 @@ import { toBlocks } from './entries';
 import { normalizePdfOptions } from './pdfOptions';
 import { creatureCards } from './creatureModel';
 import { backgroundOf } from '../engine/backgrounds';
+import { noteDay, notesOf } from '../engine/notes';
 
 const ABILITY_NAME = {
   str: 'Strength', dex: 'Dexterity', con: 'Constitution',
@@ -773,6 +774,7 @@ export function buildSheetModel(character, derived, db, options, { bestiary = []
     spellcasting: buildSpellcasting(character, derived, opts),
     creatures: opts.sections.creatures ? creatureCards(character, derived, db, bestiary) : [],
     inventory: buildInventory(character, derived, db, opts),
+    notes: opts.notes ? notesOf(id).map((n) => ({ day: noteDay(n), text: n.text })) : [],
     biography: {
       appearance: id.appearance ?? '',
       personality: id.personality ?? '',

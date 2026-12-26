@@ -1,0 +1,43 @@
+/* =============================================================================
+ * NotesBlock.module.css: as notas do jogador
+ * =============================================================================
+ * CLASSES
+ *   .notes: a coluna. .write, .field: o campo da nota nova, com o Add ao lado.
+ * -------------------------------------------------------------------------- */
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.write {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-field);
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+}
+
+.field:focus {
+  outline: none;
+  border-color: var(--accent-border);
+}
+
+.field::placeholder {
+  opacity: 0.45;
+}

@@ -38,7 +38,7 @@ import Chip from '../common/Chip';
 import Icon from '../common/Icon';
 import Stepper from '../common/Stepper';
 import Tag from '../common/Tag';
-import { AutoTextarea } from '../common/RoleplayField';
+import { AutoTextarea } from '../common/TextLine';
 import { showDetailPopup } from '../common/detailPopup';
 import SelectorPanel from '../../selector/SelectorPanel';
 import trapHazardEntity from '../../selector/entities/trapHazard';

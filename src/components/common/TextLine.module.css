@@ -1,0 +1,91 @@
+/* =============================================================================
+ * TextLine.module.css: a linha de texto que se edita no lugar
+ * =============================================================================
+ * CLASSES
+ *   .line, .text, .note, .pencil: fechada: a frase, a data em cima dela e o lápis discreto.
+ *   .editing, .field, .acts: aberta: o campo e os botões.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - 44 px no mínimo: uma frase de uma linha ainda é um alvo de dedo.
+ * -------------------------------------------------------------------------- */
+
+.line {
+  composes: press from './Press.module.css';
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
+}
+
+.line:hover {
+  border-color: var(--accent-border);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  display: block;
+  margin-bottom: 2px;
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+}
+
+.pencil {
+  flex: none;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.editing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-field);
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+}
+
+.field:focus {
+  outline: none;
+}
+
+.field::placeholder {
+  opacity: 0.45;
+}
+
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

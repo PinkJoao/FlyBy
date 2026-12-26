@@ -60,6 +60,7 @@ export const TUT = {
   TAB_SPELL_LIST: 'tab-spell-list',
   TAB_BIO_TRAITS: 'tab-bio-traits',
   TAB_BIO_DETAILS: 'tab-bio-details',
+  TAB_BIO_NOTES: 'tab-bio-notes',
 
   PLAY_STATS: 'play-stats',
   PLAY_ABILITIES: 'play-abilities',
@@ -77,6 +78,7 @@ export const TUT = {
   PLAY_SPELLS_SLOTS: 'play-spells-slots',
   PLAY_SPELLS_TOGGLE: 'play-spells-toggle',
   PLAY_INV_GROUPS: 'play-inv-groups',
+  PLAY_STORY: 'play-story',
   TABLE: 'table',
   CAMP_TABS: 'camp-tabs',
   ADV_TABS: 'adv-tabs',

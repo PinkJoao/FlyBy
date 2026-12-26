@@ -5,18 +5,20 @@
  *   .set: a grade, de duas em duas no celular; numa coluna estreita (uma sub-escolha de sub-escolha), uma embaixo da outra.
  *   .wide: as que se explicam por uma frase (invocação, metamagia): a linha inteira no celular, com duas linhas de texto.
  *   .token, .removable, .open, .remove: a fichinha, o corpo que abre o detalhe e o X.
- *   .mark: o emblema: o atributo da perícia, ou o ícone do tipo.
+ *   .mark: o emblema: o ícone do atributo da perícia, ou o do tipo.
  *   .text, .name, .sub: o nome (até duas linhas) e a linha de contexto (uma).
  *   .group, .inner: a escolhida que abre outras escolhas: ela no alto e as dela dentro do mesmo cartão, na linha inteira (DDL-0488).
+ *   .folded, .innerFoot: o resumo de quando estão completas, com Edit, e o Done que as dobra. .lock: o cadeado no lugar do X.
  *   .add: o encaixe tracejado do que ainda falta.
  *
  * DECISÕES E ARMADILHAS
+ *   - Duas por linha só a partir de 158 px cada: abaixo disso "Performance" e "Investigation" quebravam no meio da palavra.
  *   - Todas têm a mesma altura mínima (52 px): a área de toque passa de 40 px e as linhas da grade ficam iguais.
  * -------------------------------------------------------------------------- */
 
 .set {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr));
   gap: var(--space-2);
 }
 
@@ -63,14 +65,44 @@
   background: var(--bg);
 }
 
+.folded {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.folded > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.folded > button,
+.innerFoot > button {
+  flex: none;
+}
+
+.innerFoot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+
+.lock:hover {
+  background: none;
+  color: var(--text-h);
+}
+
 .open {
   composes: press from '../common/Press.module.css';
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 6px 8px;
+  gap: 7px;
+  padding: 6px;
   border: none;
   border-radius: inherit;
   background: none;
@@ -99,10 +131,6 @@ button.open {
   color: var(--accent);
   font-size: 18px;
   font-weight: 700;
-}
-
-.mark:not(:has(svg)) {
-  font-size: var(--fs-small);
 }
 
 .text {
@@ -137,7 +165,7 @@ button.open {
 
 .remove {
   flex: none;
-  width: 32px;
+  width: 30px;
   display: grid;
   place-items: center;
   padding: 0;

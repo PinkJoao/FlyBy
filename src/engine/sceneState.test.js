@@ -597,7 +597,7 @@ describe('off the turn: reactions, reminders and saves that repeat (DDL-0391)', 
     s = apply(s, turn);
     const order = initiativeOrder(s, groups);
     const due = offTurnReminders({ state: s, doc, order, statsOf, maxOf }).find((r) => r.kind === 'repeat');
-    expect(due).toMatchObject({ member: 'm:Ogre|XMM#1', effect: 'Hold Person', label: 'Ogre 1 · Hold Person save (WIS 15)' });
+    expect(due).toMatchObject({ member: 'm:Ogre|XMM#1', effect: 'Hold Person', label: 'Ogre 1 · Hold Person save (Wisdom 15)' });
     const save = repeatSaveEvent({ state: s, member: 'm:Ogre|XMM#1', name: 'Ogre 1', label: 'Hold Person', bonus: 0, rng: rngOf([18]) });
     doc = recordEvent(doc, save).doc;
     s = apply(s, save);
@@ -765,10 +765,10 @@ describe('a player note with a saving throw for each creature (DDL-0383)', () =>
     expect(e.payload.lines).toEqual([
       'Fireball',
       'Targets: Ogre 1, Ogre 2, Bram',
-      '28 fire damage, DC 15 DEX save for half',
-      'Ogre 1: DEX save 16 vs DC 15, saved',
+      '28 fire damage, DC 15 Dexterity save for half',
+      'Ogre 1: Dexterity save 16 vs DC 15, saved',
       'Ogre 1: 14 damage, 68 to 54 HP',
-      'Ogre 2: DEX save fails automatically (Paralyzed)',
+      'Ogre 2: Dexterity save fails automatically (Paralyzed)',
       'Ogre 2: 28 damage, 68 to 40 HP',
     ]);
     const none = playerNoteEvent({

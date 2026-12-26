@@ -14,6 +14,7 @@
 //   - O dano vai cheio: a ficha do jogador sabe das resistências, da Evasion e dos temporários dele.
 // -----------------------------------------------------------------------------
 
+import { abilityName } from '../../engine/abilityNames';
 import { useState } from 'react';
 import { DAMAGE_TYPES } from '../../engine/playEffects';
 import Button from '../common/Button';
@@ -27,7 +28,7 @@ import panel from '../play/PlayPanels.module.css';
 import styles from './Session.module.css';
 
 const SENDS = [['damage', 'Damage'], ['heal', 'Heal'], ['condition', 'Condition'], ['effect', 'Effect'], ['save', 'Ask for a save']];
-const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: a.toUpperCase() }));
+const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: abilityName(a) }));
 const ON_SAVE = [['half', 'Half damage'], ['none', 'No damage']];
 
 /** Os botões do que mandar à ficha. */

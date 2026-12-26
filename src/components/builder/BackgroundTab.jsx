@@ -1,54 +1,46 @@
 // =============================================================================
-// BackgroundTab: a aba de origem (Fase 5b; backgrounds prontos no DDL-0328)
+// BackgroundTab: a aba de origem: o background, os bônus, o talento, os treinos e a história
 // =============================================================================
 // O QUE FAZ
-//   A origem reflete AO VIVO no cabeçalho e no ProficienciesCard. Em cima, o
-//   background: o Custom (padrão, montado peça por peça) ou um pronto de 2024 em
-//   diante, que preenche e trava o que ele decide.
-//     Boosts de atributo (2024: +2/+1 ou +1/+1/+1): origin.abilityBoosts, só nos três
-//       atributos de um background pronto.
-//     Talento de origem, com as sub-escolhas recursivas: origin.originFeat. Nível
-//       e bag alimentam as escolhas de magia do talento (o Magic Initiate, TC-0011).
-//     Proficiências e idiomas (no Custom 2 perícias, 1 ferramenta, 2 idiomas; num
-//       pronto, as concedidas à vista e só o que sobra), pelo ChoiceList: origin.choices.
-//     A HISTÓRIA, que fica aqui e não na Biography: justifica as escolhas de
-//       origem, e no Foundry vai para a descrição do item de background e para
-//       `details.biography`.
+//   No alto, o background com a arte do livro (o Custom, montado peça por peça, ou um pronto de 2024 em diante, que preenche e trava o que
+//   ele decide) e o que ainda falta. Embaixo, os bônus com o que eles fazem com a nota, o talento num cartão com as escolhas dele dentro,
+//   as proficiências e os idiomas, e a HISTÓRIA, com perguntas tiradas das escolhas.
 //
 // FUNÇÕES
 //   BackgroundTab(props): a aba.
 //
 // DECISÕES E ARMADILHAS
-//   - As peças vêm de OriginParts (as mesmas do guia): o seletor de background, os bônus,
-//     o talento e as proficiências.
-//   - O que a ficha já tem não pode ser escolhido de novo (dedup). A entity de
-//     talento é ciente do personagem (colore os pré-requisitos).
-//   - O talento de origem aceita também os Dragonmark (DDL-0172) e os Dark Gift
-//     (DDL-0328). Filtro de Categoria com Origin pré-marcado.
-//   - O texto do campo da história é sempre do jogador; o do background pronto abre pelo
-//     info do campo de background (resposta B6 do dono).
-//   - O seletor de background vai sem título nem dica (DDL-0330): a barra de abas já diz
-//     "Background".
+//   - As peças vêm de OriginParts (as mesmas do guia) e o alto é o Hero da aba Species (DDL-0491). Tudo reflete ao vivo no cabeçalho.
+//   - A história mora aqui e não na Biography: justifica as escolhas de origem, e no Foundry vai para a descrição do background e para
+//     `details.biography`. O texto do livro abre pelo nome do background; o campo é sempre do jogador (resposta B6 do dono).
+//   - O que a ficha já tem não pode ser escolhido de novo (dedup). O talento aceita também os Dragonmark (DDL-0172) e os Dark Gift
+//     (DDL-0328), e alimenta as escolhas de magia dele com o nível e o bag (o Magic Initiate, TC-0011).
+//   - No computador, bônus e treinos ficam lado a lado, e o talento, a linha inteira: as escolhas de dentro dele precisam de largura.
 //   - O título "Ability Score Boosts" é link para a regra do glossário (DDL-0032).
 // -----------------------------------------------------------------------------
 
 import { namedRuleEntry } from './choiceRules';
 import { showRulePopup } from '../common/RulePopup';
+import StoryField from '../common/StoryField';
 import { TUT } from '../../tutorial/anchors';
-import { BackgroundPicker, BoostPicker, OriginChoices, OriginFeatPicker, OriginGranted } from './OriginParts';
+import { BackgroundHero, BoostPicker, BoostResult, OriginChoices, OriginFeatPicker, OriginGranted } from './OriginParts';
+import { originLeft, questionsFor } from './originStory';
 import styles from './BackgroundTab.module.css';
 
 export default function BackgroundTab({ character, db, onChangeOrigin, onChangeIdentity }) {
   const boostsRule = namedRuleEntry(db, 'Ability Score and Modifier|XPHB');
+  const left = originLeft(character, db);
+  const parts = { character, db, onChangeOrigin };
 
   return (
     <div className={styles.tab}>
       <section className={styles.section} data-tour={TUT.TAB_BG_PICK}>
-        <BackgroundPicker character={character} db={db} onChangeOrigin={onChangeOrigin} />
+        <BackgroundHero {...parts} />
+        {left.length > 0 && <p className={styles.left}><b>Left to choose:</b> {left.join(', ')}.</p>}
       </section>
 
-      <section className={styles.section} data-tour={TUT.TAB_BG_BOOSTS}>
-        <div className={styles.sectionHead}>
+      <div className={styles.columns}>
+        <section className={styles.section} data-tour={TUT.TAB_BG_BOOSTS}>
           <h3 className={styles.sectionTitle}>
             {boostsRule ? (
               <button type="button" className={styles.titleLink} onClick={() => showRulePopup(boostsRule)}>
@@ -58,23 +50,20 @@ export default function BackgroundTab({ character, db, onChangeOrigin, onChangeI
               'Ability Score Boosts'
             )}
           </h3>
-        </div>
-        <BoostPicker character={character} db={db} onChangeOrigin={onChangeOrigin} modeClassName={styles.modeRow} />
-      </section>
+          <BoostPicker {...parts} />
+          <BoostResult character={character} db={db} />
+        </section>
+
+        <section className={styles.section} data-tour={TUT.TAB_BG_PROFS}>
+          <h3 className={styles.sectionTitle}>Proficiencies &amp; Languages</h3>
+          <OriginGranted character={character} db={db} />
+          <OriginChoices {...parts} />
+        </section>
+      </div>
 
       <section className={styles.section} data-tour={TUT.TAB_BG_FEAT}>
-        <div className={styles.sectionHead}>
-          <h3 className={styles.sectionTitle}>Origin Feat</h3>
-        </div>
-        <OriginFeatPicker character={character} db={db} onChangeOrigin={onChangeOrigin} />
-      </section>
-
-      <section className={styles.section} data-tour={TUT.TAB_BG_PROFS}>
-        <div className={styles.sectionHead}>
-          <h3 className={styles.sectionTitle}>Proficiencies &amp; Languages</h3>
-        </div>
-        <OriginGranted character={character} db={db} />
-        <OriginChoices character={character} db={db} onChangeOrigin={onChangeOrigin} />
+        <h3 className={styles.sectionTitle}>Origin Feat</h3>
+        <OriginFeatPicker {...parts} />
       </section>
 
       <section className={styles.section} data-tour={TUT.TAB_BG_STORY}>
@@ -82,12 +71,11 @@ export default function BackgroundTab({ character, db, onChangeOrigin, onChangeI
           <h3 className={styles.sectionTitle}>Story</h3>
           <span className={styles.sectionHint}>Where they came from, and how it shaped the choices above.</span>
         </div>
-        <textarea
-          className={styles.story}
-          rows={6}
+        <StoryField
           value={character.identity?.backstory ?? ''}
+          questions={questionsFor(character, db)}
           placeholder="Write this character's story…"
-          onChange={(e) => onChangeIdentity({ backstory: e.target.value })}
+          onChange={(backstory) => onChangeIdentity({ backstory })}
         />
       </section>
     </div>

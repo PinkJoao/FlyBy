@@ -23,6 +23,7 @@
 //   Panel(props): uma seção que recolhe. SourceView(props): a vista por fonte.
 //
 // DECISÕES E ARMADILHAS
+//   - Cada linha tem o desenho do que a feature faz (FeatureMark, DDL-0492), no lugar do emblema da escola nas magias.
 //   - A vista fica lembrada no aparelho (settingsStore.featuresView). A busca vale para a vista aberta e oferece "By source", que tem tudo.
 //   - O que está sempre valendo não tem botão: cartões que viram (TraitCard), com o texto curto no verso.
 //   - "After rest" agrupa pelo que devolve o uso (o texto de recoveryText); o Use ali continua, com a pergunta de sempre.
@@ -88,6 +89,7 @@ import Icon from '../common/Icon';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
 import CostMark from '../common/CostMark';
+import FeatureMark from '../common/FeatureMark';
 import TraitCard from '../common/TraitCard';
 import { optionBlurb } from '../../selector/blurb';
 import useSettingsStore from '../../store/settingsStore';
@@ -159,6 +161,7 @@ function FeatureRow({ feature, action, pools, catalog, state, onUse, onSpecial, 
   return (
     <li className={styles.row}>
       <button type="button" className={styles.rowHit} onClick={preview} title={`About ${feature.name}`}>
+        <FeatureMark name={feature.name} entries={feature.entries} />
         <span className={styles.rowText}>
           <span className={styles.rowName}>{feature.name}</span>
           <span className={styles.rowSub}>

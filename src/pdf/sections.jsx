@@ -23,7 +23,7 @@
 //       cartões por linha (opcional, DDL-0196).
 //   isLongCard(card), pairs(list): o cartão que pode partir, e as linhas de dois.
 //   ItemTable(props), Coins(props), InventorySection(props): o inventário.
-//   TextBox(props), BiographySection(props): a história.
+//   TextBox(props), BiographySection(props): a história. NotesSection(props): as notas do jogador.
 //   isLong(blocks, limit), rightColumnHeight(m, f): o texto que pode partir, e a
 //     altura estimada da coluna direita da página de combate.
 //
@@ -718,6 +718,16 @@ export function BiographySection({ b, t, w, portrait }) {
         <TextBox label="FLAWS" text={b.flaws} t={t} style={{ flex: 1 }} />
       </View>
       <TextBox label="BACKSTORY" text={b.backstory} t={t} lines={10} />
+    </View>
+  );
+}
+
+/** As notas do jogador, quando ele as pediu. */
+export function NotesSection({ notes, t, w }) {
+  return (
+    <View>
+      <SectionTitle t={t} width={w}>Notes</SectionTitle>
+      {notes.map((n, i) => <TextBox key={i} label={n.day.toUpperCase()} text={n.text} t={t} />)}
     </View>
   );
 }

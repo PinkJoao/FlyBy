@@ -19,8 +19,8 @@
 //     valor verdadeiro, rola até o topo da aba aberta, como o toque na aba ativa; nasceu para a aba Turn, DDL-0388,
 //     que saiu no DDL-0407); o resto vai para o <nav> (data-tour e os data-flip da troca de modo).
 //   useIndicator(navRef, active, deps): a posição e a largura do realce.
-//   useDocked(markRef, navRef, on): se a barra está presa ao pé da tela; publica a altura em --dock-h e onde ela está em data-dock e
-//     data-dock-tall, no <html>, para o que flutua no pé (DockRide.module.css).
+//   useDocked(markRef, navRef, on): se a barra está presa ao pé da tela; publica a altura dela em --dock-h, no <html>, presa ou não, e a liga
+//     ao que flutua no pé (watchDock).
 //   useStickBelow(navRef, on): com `stick`, publica no pai da barra --stick-below, onde a barra presa no alto termina (o
 //     top dela mais a altura): o que gruda logo abaixo dela no conteúdo da aba (o topo do histórico, DDL-0414) lê dali.
 //   scrollToTabTop(nav): rola até a barra (com `stick`) ficar no ponto em que gruda, o topo da aba aberta.
@@ -40,18 +40,15 @@
 //     subindo da borda. Com o sticky dos dois lados, a barra fica no pé enquanto o lugar dela está abaixo,
 //     entra no lugar só com a rolagem, e gruda no alto depois, sem animação nem troca.
 //   - Um marcador de altura zero DEPOIS da barra fica no fundo do lugar dela no fluxo: fora da tela e
-//     abaixo, a barra está presa ao pé. O IntersectionObserver só liga `data-docked` (a borda de cima)
-//     e --dock-h no <html> (o que o jogo prende ao pé da tela sobe junto); nada se mede na rolagem. A área
+//     abaixo, a barra está presa ao pé. O IntersectionObserver só liga `data-docked` (a borda de cima). A área
 //     observada se estende muito para CIMA (rootMargin): acima conta como visto, então "fora" é só abaixo,
 //     e um salto direto do fim para o topo (que nunca cruza a tela) ainda troca o estado. A raiz é o
 //     ANCESTRAL QUE ROLA (scrollParent): com a janela como raiz, o recorte do .main escondia o marcador
 //     acima e abaixo igualmente, e a margem não valia.
 //   - A primeira medida é antes da pintura: o observador só responde um quadro depois, e até lá os botões do jogo ficavam em cima das
 //     abas (o toque dado nesse instante ia para o histórico, DDL-0480).
-//   - Logo depois de soltar do pé, a barra passa pela faixa dos botões flutuantes. Eles vão grudados nela, presos à mesma rolagem (a linha do
-//     tempo --flyby-dock do marcador), e só voltam ao canto, esmaecendo, quando ela já passou deles: LOW px para a barra do pé, TALL px para a
-//     coluna alta da esquerda (DDL-0488). Antes subiam 72 px de uma vez e desciam 117 voando. Sem a linha do tempo (Firefox), dão um passo
-//     só, esmaecendo, para cima da faixa.
+//   - Logo depois de soltar do pé, a barra passa pela faixa dos botões flutuantes. Eles ficam parados e somem enquanto ela cruza
+//     (dockRiders.js, DDL-0490). Subir junto com ela, como no DDL-0488, parecia defeito: grudavam na barra por um momento.
 //   - O fundo só existe com a barra PRESA, no alto ou no pé (`data-anchored`, DDL-0488): no lugar dela, uma faixa sólida riscava o pergaminho.
 //   - Só a barra com `dock` mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as
 //     origens das magias) deixava o botão do histórico e o HUD do turno em cima das abas do rodapé.
@@ -68,6 +65,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import useActiveInView from '../../hooks/useActiveInView';
 import useStuck, { scrollParent } from '../../hooks/useStuck';
 import { reducedMotion } from '../../motion';
+import { watchDock } from './dockRiders';
 import Icon from './Icon';
 import styles from './TabBar.module.css';
 
@@ -108,50 +106,32 @@ function scrollToTabTop(nav) {
   (root ?? window).scrollBy({ top: delta, behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
-const LOW = 116;
-const TALL = 270;
-const RIDES = typeof CSS !== 'undefined' && !!CSS.supports?.('animation-timeline: view()');
-
 /** Se a barra (com `dock`) está presa ao pé da tela: o lugar dela, marcado por `markRef`, está abaixo. */
 function useDocked(markRef, navRef, on) {
   const [docked, setDocked] = useState(false);
-  const [low, setLow] = useState(false);
-  const [tall, setTall] = useState(false);
   useLayoutEffect(() => {
     const mark = markRef.current;
     if (!on || !mark) return;
-    const over = mark.getBoundingClientRect().top - (scrollParent(mark)?.getBoundingClientRect().bottom ?? window.innerHeight);
-    setDocked(over > 0);
-    setLow(over > -LOW);
-    setTall(over > -TALL);
+    setDocked(mark.getBoundingClientRect().top > (scrollParent(mark)?.getBoundingClientRect().bottom ?? window.innerHeight));
   }, [markRef, on]);
   useEffect(() => {
     const mark = markRef.current;
     if (!on || !mark || typeof IntersectionObserver === 'undefined') return undefined;
-    const root = scrollParent(mark);
-    const seen = [[0, setDocked], [LOW, setLow], [TALL, setTall]].map(([px, set]) => {
-      const io = new IntersectionObserver(([e]) => set(!e.isIntersecting), { root, rootMargin: `100000px 0px -${px}px 0px` });
-      io.observe(mark);
-      return io;
-    });
-    return () => seen.forEach((io) => io.disconnect());
+    const io = new IntersectionObserver(([e]) => setDocked(!e.isIntersecting), { root: scrollParent(mark), rootMargin: '100000px 0px 0px 0px' });
+    io.observe(mark);
+    return () => io.disconnect();
   }, [markRef, on]);
   useLayoutEffect(() => {
-    if (!on) return undefined;
+    const nav = navRef.current;
+    if (!on || !nav) return undefined;
     const root = document.documentElement;
-    const near = low || docked;
-    root.dataset.dock = docked ? 'docked' : low ? 'low' : 'clear';
-    root.dataset.dockTall = docked || (RIDES ? tall : low) ? 'low' : 'clear';
-    const h = navRef.current?.offsetHeight ?? 0;
-    if (near) root.style.setProperty('--dock-h', `${h + (docked || RIDES ? 0 : LOW)}px`);
-    if (docked || (RIDES ? tall : low)) root.style.setProperty('--dock-tall', `${h + (docked || RIDES ? 0 : LOW)}px`);
+    root.style.setProperty('--dock-h', `${nav.offsetHeight}px`);
+    const leave = watchDock(nav, scrollParent(nav));
     return () => {
-      delete root.dataset.dock;
-      delete root.dataset.dockTall;
+      leave();
       root.style.removeProperty('--dock-h');
-      root.style.removeProperty('--dock-tall');
     };
-  }, [on, docked, low, tall, navRef]);
+  }, [on, navRef]);
   return docked;
 }
 

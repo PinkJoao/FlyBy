@@ -85,7 +85,7 @@ body::before {
 
 @supports (timeline-scope: none) {
   html {
-    timeline-scope: --flyby-page, --flyby-dock;
+    timeline-scope: --flyby-page;
   }
 
   body::before {

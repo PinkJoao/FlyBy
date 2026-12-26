@@ -12,6 +12,11 @@
 //     importJson(raw, db5e, out, opts): importa um ator Foundry (foundryImport), com os
 //       avisos da conversão em `out.warnings`.
 //     getById(id): um personagem da lista.
+//
+// DECISÕES E ARMADILHAS
+//   - `save` mostra a mudança na hora e grava em seguida (DDL-0491): os campos de texto são controlados por este estado, e esperar o
+//     IndexedDB fazia o React devolver o texto antigo no meio da digitação rápida (letras perdidas e o cursor no fim). Uma gravação que
+//     termina depois de outra mudança não volta a ficha; uma que falha a devolve, e o erro sobe.
 // -----------------------------------------------------------------------------
 
 import { create } from 'zustand';
@@ -45,11 +50,17 @@ const useCharacterStore = create((set, get) => ({
    * @param {import('../schema/character').Character} character
    */
   save: async (character) => {
-    const saved = await repo.saveCharacter(character);
-    set({
-      characters: get().characters.map((c) => (c.id === saved.id ? saved : c)),
-    });
-    return saved;
+    const before = get().getById(character.id);
+    const swap = (from, to) => set({ characters: get().characters.map((c) => (c === from ? to : c)) });
+    if (before) swap(before, character);
+    try {
+      const saved = await repo.saveCharacter(character);
+      swap(character, saved);
+      return saved;
+    } catch (error) {
+      if (before) swap(character, before);
+      throw error;
+    }
   },
 
   /**

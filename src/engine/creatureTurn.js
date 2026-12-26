@@ -21,6 +21,8 @@
 //   - O bloco de 2024 escreve a ação lendária como texto que aponta para um ataque ("Pounce ... makes one Rend attack"): `follow` acha o ataque.
 // -----------------------------------------------------------------------------
 
+import { abilityName } from './abilityNames';
+
 export const BASIC_ACTIONS = ['Dash', 'Disengage', 'Dodge', 'Hide', 'Help'];
 
 const SECTIONS = { action: 'actions', bonus: 'bonus', reaction: 'reactions', legendary: 'legendary' };
@@ -54,7 +56,7 @@ export function detailOf(action, left = null) {
   const text = [
     action?.attack?.bonus != null && `${signed(action.attack.bonus)} to hit`,
     hits,
-    action?.save?.dc && `DC ${action.save.dc} ${String(action.save.ability).toUpperCase()} save`,
+    action?.save?.dc && `DC ${action.save.dc} ${abilityName(action.save.ability)} save`,
   ].filter(Boolean).join(', ');
   return [text, left].filter(Boolean).join('. ') || null;
 }

@@ -57,7 +57,7 @@ describe('recalc', () => {
   it('a new Strength moves the attack, the damage, the save and the skill, and names what stays', () => {
     const r = recalc(brute, {}, { scores: { str: 23 } });
     expect(ids(r)).toEqual(['save', 'skill', 'action:Club:hit', 'action:Club:damage']);
-    expect([to(r, 'action:Club:hit'), to(r, 'action:Club:damage'), to(r, 'save')]).toEqual(['+8', '2d8 + 6', 'Str +8']);
+    expect([to(r, 'action:Club:hit'), to(r, 'action:Club:damage'), to(r, 'save')]).toEqual(['+8', '2d8 + 6', 'Strength +8']);
     expect(r.fixed).toContain('Odd Horn');
     const next = applyCreaturePatch(brute, applyChanges({ scores: { str: 23 } }, r.changes));
     expect(tagValue(next.action[0], 'hit')).toBe(8);

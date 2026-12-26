@@ -8,7 +8,7 @@
 // FUNÇÕES
 //   multiclassRequirements(db, classId): os requisitos de uma classe.
 //   meetsRequirement(req, scores): cumpre? (chaves simples são E; `or` é OU).
-//   requirementText(req): "Str 13 & Cha 13" ou "Str 13 or Dex 13".
+//   requirementText(req): "Strength 13 and Charisma 13" ou "Strength 13 or Dexterity 13".
 //   unmetMulticlassReqs(db, character, newClassId, editingIndex): o que falha se
 //     o slot editado virar `newClassId`.
 //
@@ -19,9 +19,8 @@
 //     build de uma classe só não tem requisito.
 // -----------------------------------------------------------------------------
 
+import { abilityName } from './abilityNames';
 import { finalScores } from './abilities';
-
-const ABILITY_ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
 
 /** Os requisitos de multiclasse de uma classe. */
 export function multiclassRequirements(db, classId) {
@@ -55,14 +54,14 @@ export function requirementText(req) {
   for (const [key, value] of Object.entries(req)) {
     if (key === 'or') {
       const alts = (value ?? []).flatMap((group) =>
-        Object.entries(group).map(([a, min]) => `${ABILITY_ABBR[a] ?? a} ${min}`)
+        Object.entries(group).map(([a, min]) => `${abilityName(a)} ${min}`)
       );
       parts.push(alts.join(' or '));
     } else {
-      parts.push(`${ABILITY_ABBR[key] ?? key} ${value}`);
+      parts.push(`${abilityName(key)} ${value}`);
     }
   }
-  return parts.join(' & ');
+  return parts.join(' and ');
 }
 
 /**

@@ -28,7 +28,7 @@ import Icon from '../common/Icon';
 import Stepper from '../common/Stepper';
 import Tag from '../common/Tag';
 import Toggle from '../common/Toggle';
-import { AutoTextarea } from '../common/RoleplayField';
+import { AutoTextarea } from '../common/TextLine';
 import { SKILL_LABEL } from '../builder/labels';
 import { createSecret } from '../../schema/adventure';
 import { sceneGroups, secretFound, secretTally } from '../../engine/sceneState';

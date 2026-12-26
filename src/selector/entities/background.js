@@ -28,7 +28,6 @@ import { readyBackgrounds, backgroundAbilities, backgroundSkills, backgroundFixe
 import { firstParagraph } from '../teaser';
 
 const ABILITY_LABEL = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
-const ABILITY_ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
 const SKILL_LABEL = {
   acr: 'Acrobatics', ani: 'Animal Handling', arc: 'Arcana', ath: 'Athletics', dec: 'Deception', his: 'History',
   ins: 'Insight', itm: 'Intimidation', inv: 'Investigation', med: 'Medicine', nat: 'Nature', prc: 'Perception',
@@ -122,7 +121,7 @@ const backgroundEntity = {
   meta: (b, db) => {
     if (isCustomBackground(b)) return [];
     return [
-      { label: 'Abilities', value: backgroundAbilities(b).map((a) => ABILITY_ABBR[a]).join(', ') },
+      { label: 'Abilities', value: backgroundAbilities(b).map((a) => ABILITY_LABEL[a]).join(', ') },
       { label: 'Feat', value: featLabel(db, b) },
       { label: 'Skills', value: backgroundSkills(b).map((s) => SKILL_LABEL[s] ?? s).join(', ') },
       { label: 'Tool', value: toolLabel(db, b) },
@@ -137,7 +136,7 @@ const backgroundEntity = {
       subtitle: b.source,
       badges: [
         { text: featLabel(db, b), tone: 'neutral' },
-        { text: backgroundAbilities(b).map((a) => ABILITY_ABBR[a]).join(' '), tone: 'neutral' },
+        { text: backgroundAbilities(b).map((a) => ABILITY_LABEL[a]).join(', '), tone: 'neutral' },
       ],
     };
   },

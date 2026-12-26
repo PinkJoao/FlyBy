@@ -9,7 +9,7 @@
 //
 // FUNÇÕES
 //   targetsOthers(raw): a magia atinge outros (salvaguarda, ataque, dano ou condição no dado, ou curada).
-//   prepLine(e): a linha do card ("DEX save, half · fire"), pelo preparo no círculo da magia.
+//   prepLine(e): a linha do card ("Dexterity save, half · fire"), pelo preparo no círculo da magia.
 //   sourceOf(e): o que o targetEffectsOf recebe ({ kind: 'spell', raw } ou { kind: 'curated', key }), null para Custom e para
 //     uma feature do glossário sem registro (o mestre diz como ela funciona).
 //   spellSourceEntity, featureSourceEntity: as variantes das janelas por etapas do turno do jogador (DDL-0394): Cast só com as
@@ -25,6 +25,7 @@
 //   - Uma feature do glossário (`kind: 'glossary'`) não tem preparo: escolhida, a janela pergunta o jeito com o nome dela.
 // -----------------------------------------------------------------------------
 
+import { abilityName } from '../../engine/abilityNames';
 import { glossaryIndexFor } from '../../components/common/glossaryIndex';
 import { TARGET_EFFECTS, curatedSources, targetEffectsOf } from '../../engine/targetEffects';
 
@@ -53,7 +54,7 @@ export function prepLine(e) {
   if (!src) return e.kind === 'glossary' ? e.categoryLabel : 'Fill it in by hand';
   const p = targetEffectsOf(src, { casterLevel: 1 });
   const how = p.mode === 'save' && p.save
-    ? `${p.save.chooses ? p.save.abilities.map((a) => a.toUpperCase()).join(' or ') : p.save.ability.toUpperCase()} save${p.damage.length ? `, ${p.save.onSave === 'half' ? 'half' : 'none'} on a success` : ''}`
+    ? `${p.save.chooses ? p.save.abilities.map(abilityName).join(' or ') : abilityName(p.save.ability)} save${p.damage.length ? `, ${p.save.onSave === 'half' ? 'half' : 'none'} on a success` : ''}`
     : { attack: 'Attack', damage: 'Damage', effect: 'Effect' }[p.mode] ?? '';
   const types = p.damage.map((d) => d.type || 'type of choice');
   const marks = p.effects.map((x) => x.name);

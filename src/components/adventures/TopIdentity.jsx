@@ -17,7 +17,7 @@
 import { Fragment } from 'react';
 import { useLeaveTo } from '../../hooks/useBack';
 import Icon from '../common/Icon';
-import { AutoTextarea } from '../common/RoleplayField';
+import { AutoTextarea } from '../common/TextLine';
 import styles from './TopIdentity.module.css';
 
 export default function TopIdentity({ image = null, count = 0, imageTitle, onImage, name, onName, placeholder, nameLabel, path = [], sub = null }) {

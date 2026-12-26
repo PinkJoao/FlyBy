@@ -3,11 +3,10 @@
 // =============================================================================
 // O QUE FAZ
 //   Separa os traços de uma espécie dos parágrafos de contexto (idade, tamanho, idiomas), diz quais mudaram com a linhagem,
-//   dá o ícone de um traço pelo que o texto faz, e resume cada linhagem pelo que ela tem de diferente das irmãs.
+//   e resume cada linhagem pelo que ela tem de diferente das irmãs.
 //
 // FUNÇÕES
 //   sentences(text): as frases de um texto.
-//   traitIcon(text): o ícone pelo que o traço faz (voar, conjurar, resistir, enxergar no escuro, atacar).
 //   traitsOf(race, base): os traços: { key, name, entries, changed }.
 //   lineageLines(versions, base): Map nome -> o que só aquela linhagem dá, em frases.
 //   artOf(race, entity, db): as imagens do livro, prontas para o visualizador.
@@ -22,24 +21,6 @@ import { flatText, plainTags } from './blurb';
 import { imgUrl } from '../components/common/media';
 
 const CONTEXT = new Set(['age', 'alignment', 'size', 'speed', 'languages', 'language', 'creature type', 'ability score increase', 'ability score increases']);
-
-const ICON_CUES = [
-  [/darkvision|see (?:normally )?in (?:dim|dark)|blindsight|tremorsense|truesight/i, 'light'],
-  [/\b(?:fly|flying|swim|climb|burrow) speed|teleport|your speed (?:increases|is)|\bdash\b/i, 'dash'],
-  [/cantrip|\bspells?\b/i, 'stepSpells'],
-  [/temporary hit points|regain(?:s)? (?:a number of )?hit points|hit point maximum/i, 'heal'],
-  [/resistance to|immunity to|immune to|armor class|\bac\b/i, 'armorClass'],
-  [/attack roll|unarmed strike|\bdamage\b/i, 'itemWeapon'],
-  [/advantage on|saving throw|d20|reroll/i, 'dice'],
-  [/proficien|expertise/i, 'proficiency'],
-  [/\bfeat\b/i, 'originFeat'],
-  [/size|large|small/i, 'move'],
-];
-
-/** O ícone de um traço, pelo que o texto dele faz. */
-export function traitIcon(text) {
-  return ICON_CUES.find(([re]) => re.test(text))?.[1] ?? 'sparkles';
-}
 
 /** Os traços de uma espécie, com o que a linhagem mudou. */
 export function traitsOf(race, base = null) {

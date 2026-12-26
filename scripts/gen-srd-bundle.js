@@ -42,6 +42,8 @@
 //     `srd52: true`, e o corpo do item no próprio SRD ainda diz "Lolth's").
 //   - O corpus exclui os premades (actors24/premades) e as páginas de licença:
 //     um nome citado ali não é texto de regra.
+//   - O Acolyte de 2014 está em SRD51_EXTRAS pelas tabelas de traços, laços e defeitos (o sorteio da Biography, DDL-0491); o app
+//     nunca o oferece como background (isReadyBackground).
 //   - SRD51_EXTRAS (DDL-0107): o que o SRD 5.1 (2014, também CC-BY-4.0) tem e o
 //     5.2 não, e serve a uma ficha 2024: Half-Elf e Half-Orc (com as sub-raças
 //     sem nome, que só carregam a flag), as 13 invocações que o 2024 cortou e 25
@@ -119,6 +121,7 @@ const EXTRA_RENAMES = {
 };
 
 const SRD51_EXTRAS = {
+  'backgrounds.background': ['Acolyte|PHB'],
   'races.race': ['Half-Elf|PHB', 'Half-Orc|PHB'],
   'races.subrace': ['|PHB|Half-Elf', '|PHB|Half-Orc'],
   'optionalfeatures.optionalfeature': [

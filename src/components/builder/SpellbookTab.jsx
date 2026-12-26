@@ -878,11 +878,11 @@ function SpellThumb({ src, school, tint = null, alt }) {
 /** O alcance, curto: "60 ft", "15-ft cone". */
 const shortRange = (raw) => rangeLabel(raw).replace(/^Self \((.*)\)$/, '$1').replace(/-foot/g, '-ft').replace(/ feet$/, ' ft');
 
-/** O que se rola contra a magia, curto: "Dex save", "Ranged attack". */
+/** O que se rola contra a magia, curto: "Dexterity save", "Ranged attack". */
 function rollLabel(raw) {
   const roll = saveOrAttack(raw);
   if (roll.kind === 'attack') return roll.detail === 'Attack' ? 'Attack roll' : `${roll.detail} attack`;
-  return roll.kind === 'save' ? `${roll.detail.slice(0, 3)} save` : null;
+  return roll.kind === 'save' ? `${roll.detail} save` : null;
 }
 
 export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePrepared, onAssign, assignDisabled, onCast, castLabel = 'Cast', castDisabled = false, spent = false, usesLeft = null, costTags = null, flash = null, origin = null, showLevel = true }) {

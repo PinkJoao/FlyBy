@@ -36,6 +36,7 @@
 //   - Sem alvo nada se grava: o que o jogador faz a si mesmo fica no app dele (DDL-0364).
 // -----------------------------------------------------------------------------
 
+import { abilityName } from '../../engine/abilityNames';
 import { useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
@@ -59,8 +60,8 @@ import styles from './PlayerActionPanel.module.css';
 const KINDS = [
   { id: 'attack', name: 'Attack', detail: 'A weapon, an unarmed strike or another attack roll the player made' },
   { id: 'cast', name: 'Cast a spell', detail: 'Pick the spell: the app fills the save, the damage dice and the effects' },
-  { id: 'grapple', name: 'Grapple', detail: 'The target makes a STR or DEX save or is Grappled', only: ['action', 'bonus'] },
-  { id: 'shove', name: 'Shove', detail: 'The target makes a STR or DEX save or is pushed or knocked Prone', only: ['action', 'bonus'] },
+  { id: 'grapple', name: 'Grapple', detail: 'The target makes a Strength or Dexterity save or is Grappled', only: ['action', 'bonus'] },
+  { id: 'shove', name: 'Shove', detail: 'The target makes a Strength or Dexterity save or is pushed or knocked Prone', only: ['action', 'bonus'] },
   { id: 'feature', name: 'Feature', detail: 'A class or subclass feature, a species trait, a feat' },
   { id: 'custom', name: 'Custom', detail: 'Anything else: name it and say how it works' },
 ];
@@ -71,7 +72,7 @@ const HOW = [
   { id: 'heal', name: 'Healing', detail: 'The targets regain hit points' },
   { id: 'effect', name: 'Only an effect or a condition', detail: 'No damage' },
 ];
-const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: a.toUpperCase() }));
+const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: abilityName(a) }));
 const ON_SAVE = [['half', 'Half'], ['none', 'None']];
 const EFFECT_WHEN = { heal: 'On the targets', attack: 'On the hit', save: 'On a failed save', damage: 'On the targets', effect: 'On the targets' };
 const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
@@ -291,7 +292,7 @@ export default function PlayerActionPanel({ player, economy, actions, draft = nu
           <div className={panel.field}>
             <span className={panel.label}>Saving throw</span>
             {d.source?.abilities
-              ? <span className={panel.note}>{`The target chooses: ${d.source.abilities.map((a) => a.toUpperCase()).join(' or ')}. The app rolls the better one of each creature.`}</span>
+              ? <span className={panel.note}>{`The target chooses: ${d.source.abilities.map(abilityName).join(' or ')}. The app rolls the better one of each creature.`}</span>
               : <ChoiceChips clearable={false} ariaLabel="Save ability" options={ABILITIES} value={d.ability} onChange={(ability) => set({ ability })} />}
             <div className={scene.saveRow}>
               <AmountStepper value={d.dc} onChange={(dc) => set({ dc })} label="Save DC" autoFocus={false} />

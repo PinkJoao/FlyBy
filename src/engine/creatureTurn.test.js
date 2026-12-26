@@ -24,8 +24,8 @@ describe('o turno de um monstro', () => {
     const { action, bonus, reaction } = turnChoices({ stats, view: view(), plan: { index: 0 }, spells });
     expect(action.map((r) => r.name)).toEqual(['Multiattack', 'Rend', 'Fire Breath', 'Command', 'Light', 'Dash', 'Disengage', 'Dodge', 'Hide', 'Help']);
     expect(action[1].detail).toBe('+10 to hit, 2d6 + 6 slashing');
-    expect(action[2].detail).toBe('16d6 fire, DC 17 DEX save. Recharge 5-6');
-    expect(action[3].detail).toBe('DC 15 WIS save. 1 of 1 left');
+    expect(action[2].detail).toBe('16d6 fire, DC 17 Dexterity save. Recharge 5-6');
+    expect(action[3].detail).toBe('DC 15 Wisdom save. 1 of 1 left');
     expect(bonus).toEqual([]);
     expect(reaction).toMatchObject([{ name: 'Opportunity attack', section: 'actions', index: 2, opportunity: true }]);
   });

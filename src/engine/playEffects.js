@@ -301,7 +301,7 @@ const FEATURE_EFFECTS = {
     source: 'feature',
     duration: 'manual',
     endsOnIncapacitated: true,
-    notes: [`Another creature that starts its turn in the 5-foot aura takes ${Math.max(0, catalog?.rollData?.abilities?.cha?.mod ?? 0)} Poison damage (CHA)`, 'Disadvantage on the other Charisma checks (an option in the roll)'],
+    notes: [`Another creature that starts its turn in the 5-foot aura takes ${Math.max(0, catalog?.rollData?.abilities?.cha?.mod ?? 0)} Poison damage (Charisma)`, 'Disadvantage on the other Charisma checks (an option in the roll)'],
     effects: [
       { targets: ['skill:itm'], mode: 'advantage', label: 'Cloak of Flies' },
       { targets: ['skill:dec', 'skill:per', 'skill:prf'], mode: 'disadvantage', label: 'Cloak of Flies' },
@@ -327,7 +327,7 @@ const FEATURE_EFFECTS = {
 const SPELL_EFFECTS = {
   bless: { self: false, make: () => ({ label: 'Bless', effects: [{ targets: ['attack', 'save'], formula: '1d4', label: 'Bless' }] }) },
   'shield of faith': { self: false, make: () => ({ label: 'Shield of Faith', ac: 2, effects: [] }) },
-  'mage armor': { self: false, make: () => ({ label: 'Mage Armor', acBase: 13, notes: ['Base AC 13 + DEX while you wear no armor; ends if you put armor on'], effects: [] }) },
+  'mage armor': { self: false, make: () => ({ label: 'Mage Armor', acBase: 13, notes: ['Base AC 13 + Dexterity while you wear no armor; ends if you put armor on'], effects: [] }) },
   'divine favor': { self: true, make: () => ({ label: 'Divine Favor', effects: [{ targets: ['damage'], formula: '1d4', when: 'weaponAttack', label: 'Divine Favor (radiant)' }] }) },
   "hunter's mark": { self: true, make: (c) => ({ label: "Hunter's Mark", effects: [{ targets: ['damage'], formula: (c?.features ?? []).includes('foe slayer') ? '1d10' : '1d6', optional: true, label: "Hunter's Mark (force, marked target)" }] }) },
   hex: { self: true, make: () => ({ label: 'Hex', effects: [{ targets: ['damage'], formula: '1d6', optional: true, label: 'Hex (necrotic, cursed target)' }] }) },
@@ -470,7 +470,6 @@ export function conditionId(name) {
 }
 
 const COND_MODE = { adv: 'Advantage', dis: 'Disadvantage' };
-const COND_SAVE = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
 
 /** As linhas do que uma condição faz, dos campos que o engine aplica. */
 export function conditionLines(c, level, levels = true) {
@@ -481,7 +480,7 @@ export function conditionLines(c, level, levels = true) {
   if (c.check) lines.push(`${COND_MODE[c.check]} on ability checks`);
   if (c.initiative) lines.push(`${COND_MODE[c.initiative]} on Initiative`);
   if (c.speedZero) lines.push('Speed 0');
-  if (c.autoFail) lines.push(`Fails ${c.autoFail.map((a) => COND_SAVE[a]).join(' and ')} saves`);
+  if (c.autoFail) lines.push(`Fails ${c.autoFail.map((a) => ABILITY_LABEL[a]).join(' and ')} saves`);
   if (c.resistAll) lines.push('Resistance to all damage');
   if (c.conditional) lines.push(`(${c.conditional})`);
   return [...lines, ...(c.notes ?? [])];

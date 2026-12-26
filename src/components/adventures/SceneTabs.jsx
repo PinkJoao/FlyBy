@@ -46,7 +46,7 @@ import Icon from '../common/Icon';
 import StatStrip from '../common/StatStrip';
 import Stepper from '../common/Stepper';
 import Token from '../common/Token';
-import { AutoTextarea } from '../common/RoleplayField';
+import { AutoTextarea } from '../common/TextLine';
 import { showDetailPopup } from '../common/detailPopup';
 import SelectorPanel from '../../selector/SelectorPanel';
 import creatureEntity, { creatureArt, pickCreature } from '../../selector/entities/creature';

@@ -46,7 +46,6 @@ export default function OriginFeatStep({ character, db, onChange }) {
         character={character}
         db={db}
         onChangeOrigin={(o) => onChange({ ...character, origin: o })}
-        showInfo={false}
         guided
         preview={raw && (
           <div className={styles.preview}>

@@ -201,6 +201,7 @@ button.labelBtn:hover .label {
 
 .wrap .label {
   overflow: visible;
+  text-align: left;
 }
 
 @media (pointer: coarse) {

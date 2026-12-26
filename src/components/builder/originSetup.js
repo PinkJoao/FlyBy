@@ -13,6 +13,7 @@
 //   originFeatSetup(character, db): a entity do talento, o filtro inicial, se está
 //     travado e os ids das sub-escolhas que o background já decide.
 //   originFeatChoices(character, db): as sub-escolhas do talento que o jogador faz.
+//   pickedLine(choices, bag): o que foi escolhido, numa linha ("Wizard, Intelligence, Light, Mage Hand").
 //   chooseBackground(character, db, raw): a origem com o background escolhido, ou null
 //     se o jogador cancelou o aviso.
 //   clearBackground(character): o X: a origem custom limpa, ou null se cancelou.
@@ -36,6 +37,7 @@ import { parseChoices } from '../../engine/choices';
 import { resolveFeat } from '../../engine/resolve';
 import { prereqContext } from '../../engine/prereq';
 import { totalLevel } from '../../schema/character';
+import { ABILITY_FULL, SKILL_LABEL } from './labels';
 import { makeFeatEntity, ORIGIN_FEAT_CATEGORIES } from '../../selector/entities/feat';
 
 /** O modo de boost derivado do array salvo. */
@@ -87,6 +89,16 @@ export function originFeatChoices(character, db) {
   if (!raw) return [];
   const { presetIds } = originFeatSetup(character, db);
   return parseChoices(raw, { level: totalLevel(character), bag: originFeat.choices }).filter((c) => !presetIds.includes(c.id));
+}
+
+/** O que foi escolhido numa lista, numa linha. */
+export function pickedLine(choices, bag) {
+  return choices.flatMap((c) => (bag?.[c.id]?.picks ?? []).map((p) => {
+    if (c.pool?.type === 'ability') return `+${p.amount} ${ABILITY_FULL[p.ability] ?? p.ability}`;
+    const known = c.pool?.options?.find((o) => o.value === p)?.label;
+    const name = String(known ?? p).split('|')[0];
+    return SKILL_LABEL[name] ?? ABILITY_FULL[name] ?? name;
+  })).join(', ');
 }
 
 /** A origem com o background escolhido, ou null se o jogador cancelou o aviso. */

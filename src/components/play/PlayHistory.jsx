@@ -76,6 +76,7 @@
 //     foi gravado, então o refazer mostra o mesmo cartão (DDL-0108).
 // -----------------------------------------------------------------------------
 
+import { abilityName } from '../../engine/abilityNames';
 import { useRef } from 'react';
 import useListMotion from '../../hooks/useListMotion';
 import { ABILITY_FULL } from '../builder/labels';
@@ -229,7 +230,7 @@ function detailOf(event) {
     case 'use':
       total = p.attack ? p.attack.total : rolls.total ?? null;
       if (p.attack?.critical) tags.push({ text: 'Critical', tone: 'crit' });
-      if (p.save?.dc) tags.push({ text: `DC ${p.save.dc} ${(p.save.abilities ?? []).join('/')}` });
+      if (p.save?.dc) tags.push({ text: `DC ${p.save.dc} ${(p.save.abilities ?? []).map(abilityName).join(' or ')}` });
       if ((p.types ?? []).length) tags.push({ text: [...new Set(p.types)].join(' / ') });
       if (p.attack && rolls.damage != null) lines.push(`${rolls.damage} damage`);
       for (const c of p.costs ?? []) lines.push(c.amount >= 0 ? `${c.name}: ${c.amount} spent` : `${c.name}: ${-c.amount} regained`);

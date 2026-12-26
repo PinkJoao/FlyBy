@@ -2,71 +2,109 @@
 // OriginParts: as peças da origem, comuns à aba Background e ao guia (DDL-0328)
 // =============================================================================
 // O QUE FAZ
-//   O seletor de background (Custom ou um pronto), os bônus de atributo, o talento de
+//   O alto com o background (Custom ou um pronto), os bônus de atributo, o talento de
 //   origem com as sub-escolhas, o que o background já concede e as escolhas de
 //   proficiência que sobram. Cada peça recebe a ficha e devolve a origem nova por
 //   `onChangeOrigin`; a aba e os passos do guia só as arrumam. As contas ficam em
 //   originSetup.js.
 //
 // FUNÇÕES
-//   BackgroundPicker(props): o campo do background.
-//   BoostPicker(props): os bônus (+2/+1 ou +1/+1/+1) nos atributos aceitos.
-//   OriginFeatPicker(props): o campo do talento e as sub-escolhas.
+//   BackgroundHero(props): o alto da aba (Hero), com a troca, o X e o texto do livro no nome.
+//   BoostPicker(props): os bônus (+2/+1 ou +1/+1/+1) nos atributos aceitos. BoostResult(props): o que eles fazem com a nota e o modificador.
+//   OriginFeatPicker(props): o talento num cartão, com as escolhas dele dentro (PickSet).
 //   OriginGranted(props): o que o background pronto concede (as perícias e a ferramenta).
 //   OriginChoices(props): as escolhas de proficiência que sobram.
 //
 // DECISÕES E ARMADILHAS
 //   - O seletor de background nunca fica vazio (resposta B4 do dono); escolher e limpar
 //     passam por chooseBackground e clearBackground (originSetup.js), os mesmos do guia.
-//   - O texto do background pronto fica nele: o info do campo e o seletor o mostram. O
-//     campo de texto da aba é sempre a história do jogador (resposta B6).
+//   - O texto do background pronto abre pelo nome, no alto da aba. O campo de texto da aba é sempre a história do jogador (resposta B6).
 //   - O talento de um background pronto vem travado, com o cadeado e a dica (DDL-0330; o
-//     info fica); os do Ravenloft dão
+//     detalhe abre); os do Ravenloft dão
 //     uma escolha entre o nomeado e os Dark Gifts (`only` na entity). A lista que o
 //     background fixa (o Magic Initiate) sai das sub-escolhas.
+//   - Na aba, o talento completo abre dobrado num resumo; no guia (`guided`) nunca, porque o passo é só ele.
 //   - +1/+1/+1 num background pronto não tem escolha: vira uma linha de texto.
 // -----------------------------------------------------------------------------
 
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { recommendedBoosts, boostsEmpty } from '../../engine/abilityMethods';
 import { allowedBoostAbilities, backgroundFixedTool, backgroundOf, backgroundSkills, originChoicesFor } from '../../engine/backgrounds';
-import { ownedFromDb } from '../../engine/resolve';
-import { boostMode, chooseBackground, classIdOf, clearBackground, isBoostFixed, originFeatChoices, originFeatSetup } from './originSetup';
+import { formatBonus } from '../../engine/math';
+import { ownedFromDb, resolveFeat } from '../../engine/resolve';
+import { totalLevel } from '../../schema/character';
+import { artOf } from '../../selector/speciesParts';
+import SelectorPanel from '../../selector/SelectorPanel';
+import backgroundEntity, { backgroundIdOf } from '../../selector/entities/background';
+import skillEntity from '../../selector/entities/skill';
+import toolEntity from '../../selector/entities/tool';
+import { choicesComplete } from '../wizard/createGuideContext';
+import { boostMode, chooseBackground, classIdOf, clearBackground, isBoostFixed, originFeatChoices, originFeatSetup, pickedLine } from './originSetup';
 import SegmentedControl from '../common/SegmentedControl';
 import ChoiceChips from '../common/ChoiceChips';
-import PickerField from '../common/PickerField';
-import Chip from '../common/Chip';
+import { showDetailPopup } from '../common/detailPopup';
 import ChoiceList from './ChoiceList';
-import { ABILITY_FULL, ABILITY_SHORT, SKILL_LABEL } from './labels';
-import backgroundEntity, { backgroundIdOf } from '../../selector/entities/background';
+import Hero from './Hero';
+import PickSet, { PickToken } from './PickSet';
+import { derivedOf } from './derivedOf';
+import { pickFace } from './pickFace';
+import { ABILITY_FULL, SKILL_LABEL } from './labels';
 import styles from './OriginParts.module.css';
 
-/** O campo do background: Custom ou um pronto, nunca vazio. */
-export function BackgroundPicker({ character, db, onChangeOrigin, showInfo = true }) {
+/** O alto da aba: a arte do background e a troca; o nome abre o texto dele. */
+export function BackgroundHero({ character, db, onChangeOrigin }) {
+  const [open, setOpen] = useState(false);
   const origin = character.origin ?? {};
   const bg = backgroundOf(character, db);
-  const current = bg
-    ? { label: bg.name, source: bg.source, id: backgroundIdOf(origin) }
-    : { label: 'Custom Background', id: 'custom' };
+  const gone = !bg && origin.background?.id ? origin.background.id : null;
   const pick = async (raw) => {
     const next = await chooseBackground(character, db, raw);
-    if (next) onChangeOrigin(next);
+    if (!next) return;
+    onChangeOrigin(next);
+    setOpen(false);
   };
   const clear = async () => {
     const next = await clearBackground(character);
     if (next) onChangeOrigin(next);
   };
-
   return (
-    <PickerField
-      entity={backgroundEntity}
-      db={db}
-      current={current}
-      placeholder="Choose a background…"
-      showInfo={showInfo && !!bg}
-      onSelect={pick}
-      onClear={clear}
-    />
+    <>
+      <Hero
+        name={bg?.name ?? gone ?? 'Custom Background'}
+        sub={bg || gone ? null : 'Built piece by piece'}
+        icon="stepStory"
+        wide
+        art={bg ? artOf(bg, backgroundEntity, db) : []}
+        onOpen={bg ? () => showDetailPopup({ entity: backgroundEntity, raw: bg, db }) : null}
+        onChange={() => setOpen(true)}
+        onClear={clear}
+        clearTitle="Back to an empty Custom Background"
+      />
+      {gone && <p className={styles.grantedLabel}>{gone} is not in your content source, so what it gives cannot be shown.</p>}
+      {open && (
+        <SelectorPanel entity={backgroundEntity} db={db} currentId={backgroundIdOf(origin)} onSelect={pick} onClose={() => setOpen(false)} />
+      )}
+    </>
+  );
+}
+
+/** O que os bônus fazem com cada atributo: a nota e o modificador, antes e depois. */
+export function BoostResult({ character, db }) {
+  const now = derivedOf(character, db);
+  const before = useMemo(() => derivedOf({ ...character, origin: { ...character.origin, abilityBoosts: [] } }, db), [character, db]);
+  const raised = [...new Set((character.origin?.abilityBoosts ?? []).map((b) => b.ability).filter(Boolean))];
+  if (!now || !before || !raised.length) return null;
+  return (
+    <ul className={styles.results}>
+      {raised.map((a) => {
+        const [from, to] = [before.modifiers[a], now.modifiers[a]];
+        return (
+          <li key={a}>
+            <b>{ABILITY_FULL[a]}</b> {before.scores[a]} to {now.scores[a]}, {from === to ? `modifier stays ${formatBonus(to)}` : `modifier ${formatBonus(from)} to ${formatBonus(to)}`}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -118,7 +156,7 @@ export function BoostPicker({ character, db, onChangeOrigin, modeClassName }) {
                 ariaLabel={`Ability for +${b.amount}`}
                 value={b.ability}
                 onChange={(v) => setBoostAbility(i, v)}
-                options={allowed.map((x) => ({ value: x, label: ABILITY_SHORT[x], title: ABILITY_FULL[x], disabled: used.has(x) && x !== b.ability }))}
+                options={allowed.map((x) => ({ value: x, label: ABILITY_FULL[x], disabled: used.has(x) && x !== b.ability }))}
               />
             </div>
           ))}
@@ -128,43 +166,55 @@ export function BoostPicker({ character, db, onChangeOrigin, modeClassName }) {
   );
 }
 
-/** O campo do talento de origem e as sub-escolhas. */
-export function OriginFeatPicker({ character, db, onChangeOrigin, showInfo = true, guided = false, preview = null }) {
+/** O talento de origem num cartão, com as escolhas dele dentro. */
+export function OriginFeatPicker({ character, db, onChangeOrigin, guided = false, preview = null }) {
   const origin = character.origin ?? {};
   const originFeat = origin.originFeat ?? null;
   const owned = ownedFromDb(character, db);
   const setup = originFeatSetup(character, db);
   const choices = originFeatChoices(character, db);
   const id = originFeat ? `${originFeat.id}|${originFeat.source}` : null;
+  const done = choices.length > 0 && choicesComplete(choices, originFeat.choices, db, totalLevel(character));
 
-  const setFeat = (raw) => onChangeOrigin({ ...origin, originFeat: { id: raw.name, source: raw.source, subtype: 'origin', choices: {} } });
+  const setFeat = (raw) => {
+    if (`${raw.name}|${raw.source}` !== id) onChangeOrigin({ ...origin, originFeat: { id: raw.name, source: raw.source, subtype: 'origin', choices: {} } });
+    return true;
+  };
   const setChoices = (bag) => onChangeOrigin({ ...origin, originFeat: { ...originFeat, choices: bag } });
+  const item = originFeat && {
+    key: id,
+    label: originFeat.id,
+    kind: 'feat',
+    entity: setup.entity,
+    raw: resolveFeat(db, id) ?? null,
+    locked: setup.locked ? `The ${backgroundOf(character, db)?.name ?? 'chosen'} background gives this feat. To pick another, switch to the Custom Background.` : null,
+    inner: choices.length ? <ChoiceList choices={choices} bag={originFeat.choices} onChange={setChoices} db={db} owned={owned} character={character} /> : null,
+    summary: guided || !done ? null : pickedLine(choices, originFeat.choices),
+    done,
+  };
 
   return (
     <>
-      <PickerField
-        entity={setup.entity}
+      <PickSet
+        choiceId="origin-feat"
         db={db}
-        current={originFeat ? { label: originFeat.id, source: originFeat.source, id } : null}
-        placeholder="Choose an origin feat…"
-        showInfo={showInfo}
-        locked={setup.locked}
-        lockedHint={`The ${backgroundOf(character, db)?.name ?? 'chosen'} background gives this feat. To pick another, switch to the Custom Background.`}
-        initialFilterState={guided ? { prereq: { ok: 'include' }, ...setup.filters } : setup.filters}
-        onSelect={setFeat}
-        onClear={() => onChangeOrigin({ ...origin, originFeat: null })}
-        exclude={(raw) => {
-          const rid = `${raw.name}|${raw.source}`;
-          if (raw.repeatable || rid === id) return false;
-          return owned.feats.has(rid);
-        }}
+        character={character}
+        count={1}
+        items={item ? [item] : []}
+        adders={[{
+          key: 'feat',
+          label: 'Choose an origin feat',
+          entity: setup.entity,
+          initialFilterState: guided ? { prereq: { ok: 'include' }, ...setup.filters } : setup.filters,
+          exclude: (raw) => {
+            const rid = `${raw.name}|${raw.source}`;
+            return !raw.repeatable && rid !== id && owned.feats.has(rid);
+          },
+        }]}
+        onPick={setFeat}
+        onRemove={() => onChangeOrigin({ ...origin, originFeat: null })}
       />
       {preview}
-      {choices.length > 0 && (
-        <div className={styles.featChoices}>
-          <ChoiceList choices={choices} bag={originFeat.choices} onChange={setChoices} db={db} owned={owned} character={character} />
-        </div>
-      )}
     </>
   );
 }
@@ -174,14 +224,18 @@ export function OriginGranted({ character, db }) {
   const bg = backgroundOf(character, db);
   if (!bg) return null;
   const tool = backgroundFixedTool(db, bg);
+  const derived = derivedOf(character, db);
+  const given = [
+    ...backgroundSkills(bg).map((s) => ({ kind: 'skill', entity: skillEntity, name: SKILL_LABEL[s] ?? s })),
+    ...(tool ? [{ kind: 'tool', entity: toolEntity, name: tool }] : []),
+  ].map((g) => ({ ...g, raw: g.entity.list(db).find((r) => r.name === g.name) ?? null }));
   return (
     <div className={styles.granted}>
       <span className={styles.grantedLabel}>From {bg.name}</span>
       <div className={styles.grantedChips}>
-        {backgroundSkills(bg).map((s) => (
-          <Chip key={s} size="sm">{SKILL_LABEL[s] ?? s}</Chip>
+        {given.map((g) => (
+          <PickToken key={g.name} label={g.name} face={pickFace(g.kind, g.raw, { db, derived })} onOpen={g.raw ? () => showDetailPopup({ entity: g.entity, raw: g.raw, db }) : undefined} />
         ))}
-        {tool && <Chip size="sm">{tool}</Chip>}
       </div>
     </div>
   );

@@ -23,7 +23,7 @@
 //     estáveis).
 //   - O play mode tem os seus: `play-start` (na 1a abertura da tela de jogo; era `play`, renomeado no lançamento,
 //     DDL-0282, para quem já o viu ver o novo), um por aba como na ficha (`play-tab-actions`, `play-tab-features`,
-//     `play-tab-spells`, `play-tab-inventory`, na 1a abertura de cada aba), `play-combat` (no 1o combate, sobre a
+//     `play-tab-spells`, `play-tab-inventory`, `play-tab-story`, na 1a abertura de cada aba), `play-combat` (no 1o combate, sobre a
 //     barra que só existe então), `play-summons` (na 1a abertura da aba Summons) e `play-form` (na 1a forma), DDL-0196.
 //   - O FlyBy do mestre (DDL-0371): `campaign` (na 1a campanha aberta), `adventure` (na 1a aventura aberta), `scene-build` e `scene-play` (na 1a cena em
 //     cada modo), `scene-combat` (na 1a abertura da página de combate, DDL-0407), `creature-play` e `creature-edit` (na 1a ficha de criatura
@@ -204,19 +204,19 @@ const tabBackground = {
     {
       anchor: TUT.TAB_BG_PICK,
       title: 'Custom or ready-made',
-      body: 'Custom lets you choose every piece below. Pick a background from the books to fill them in at once; the X brings Custom back.',
+      body: 'Custom lets you choose every piece below. Change takes one from the books, which fills them in at once; its name opens the text, and the X brings Custom back.',
       placement: 'bottom',
     },
     {
       anchor: TUT.TAB_BG_BOOSTS,
       title: 'Ability boosts',
-      body: 'In the 2024 rules your ability increases come from your background: +2 and +1, or +1 to three. Choose the abilities here.',
+      body: 'In the 2024 rules your ability increases come from your background: +2 and +1, or +1 to three. The lines below show what each score and modifier become.',
       placement: 'bottom',
     },
     {
       anchor: TUT.TAB_BG_FEAT,
       title: 'Origin feat',
-      body: 'Your starting feat goes here - and if it has its own choices (like Magic Initiate), they show up right below it.',
+      body: 'Your starting feat goes here. If it has choices of its own, like Magic Initiate, they open inside its card.',
       placement: 'bottom',
     },
     {
@@ -228,7 +228,7 @@ const tabBackground = {
     {
       anchor: TUT.TAB_BG_STORY,
       title: 'Story',
-      body: 'Write where they came from. It also fills the background description when you export.',
+      body: 'Write where they came from. Not sure how to start? Tap a question and answer it. It also fills the background description when you export.',
       placement: 'top',
     },
   ],
@@ -329,13 +329,19 @@ const tabBiography = {
     {
       anchor: TUT.TAB_BIO_TRAITS,
       title: 'Traits',
-      body: 'Personality, ideals, bonds and flaws - free text, or roll the die for a suggestion. Appearance goes here too.',
+      body: 'Personality, ideals, bonds and flaws. Write your own, or let Suggest deal three cards: turn them and keep the one that fits. It never replaces what you wrote.',
       placement: 'bottom',
     },
     {
       anchor: TUT.TAB_BIO_DETAILS,
-      title: 'Details',
-      body: 'Physical descriptors: age, height, eyes, faith and more.',
+      title: 'Appearance',
+      body: 'What people notice first, and the details: age, height, eyes, faith and more.',
+      placement: 'top',
+    },
+    {
+      anchor: TUT.TAB_BIO_NOTES,
+      title: 'Notes',
+      body: 'Names, promises, clues. Only you see them, and they are in the Story tab while you play.',
       placement: 'top',
     },
   ],
@@ -387,7 +393,7 @@ const playStart = {
     {
       anchor: TUT.PLAY_TABS,
       title: 'Tabs',
-      body: 'Actions has the basic actions and what each costs; Features, your abilities and resources; Spells, slots and casting; Summons, while something you summoned is on the field; Inventory, items to use. On a narrow screen, the clock button at the side opens the history.',
+      body: 'Actions has the basic actions and what each costs; Features, your abilities and resources; Spells, slots and casting; Summons, while something you summoned is on the field; Inventory, items to use; Story, your notes and who you are. On a narrow screen, the clock button at the side opens the history.',
       placement: 'bottom',
     },
     {
@@ -458,6 +464,18 @@ const playTabInventory = {
       title: 'Items in play',
       body: 'Weapons first, the ones in hand on top, then what you use up. The rest of the backpack is folded; the search finds everything. Buying, equipping and attuning stay in Build.',
       placement: 'bottom',
+    },
+  ],
+};
+
+const playTabStory = {
+  id: 'play-tab-story',
+  steps: [
+    {
+      anchor: TUT.PLAY_STORY,
+      title: 'Your notes',
+      body: 'Write down a name, a promise or a clue. Only you see it: not the DM, not the others. Below are the traits and the story you wrote in Build.',
+      placement: 'auto',
     },
   ],
 };
@@ -670,6 +688,7 @@ export const TOURS = {
   'play-tab-features': playTabFeatures,
   'play-tab-spells': playTabSpells,
   'play-tab-inventory': playTabInventory,
+  'play-tab-story': playTabStory,
   'play-combat': playCombat,
   'play-summons': playSummons,
   'play-form': playForm,

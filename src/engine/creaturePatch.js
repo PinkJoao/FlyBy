@@ -25,7 +25,7 @@
 //   isEmptyPatch(patch): o patch não muda nada.
 //   crOf(raw), bonusListText(obj, kind), defenseNames(raw, key): o ND, as salvaguardas ou perícias em texto e uma
 //     defesa em nomes simples, para o editor; signedText(n): "+4".
-//   parseBonusList(text, kind), parseList(text): o que o mestre digitou ("Dex +4, Wis +2"; "Common, Draconic").
+//   parseBonusList(text, kind), parseList(text): o que o mestre digitou ("Dexterity +4, Wisdom +2"; "Common, Draconic").
 //   slotsOf(raw, field, patch): as linhas de uma seção (as do bloco e as criadas) depois de tirar e duplicar, com o id
 //     e a linha de origem de cada uma; addedId(a): o id de uma linha criada.
 //   lineEntries(kind, ctx), formulaMod(n): o texto de uma linha nova (ataque corpo a corpo ou à distância, salvaguarda,
@@ -61,6 +61,7 @@
 //     A média escrita antes do dano ("13 ({@damage 2d8 + 4})") acompanha a fórmula nova.
 // -----------------------------------------------------------------------------
 
+import { abilityName } from './abilityNames';
 import { SKILL_NAME_TO_CODE } from './classData';
 
 export const PATCH_FIELDS = [['trait', 'Traits'], ['action', 'Actions'], ['bonus', 'Bonus Actions'], ['reaction', 'Reactions'], ['legendary', 'Legendary Actions']];
@@ -82,16 +83,16 @@ export function crOf(raw) {
   return cr && typeof cr === 'object' ? String(cr.cr ?? '0') : cr != null ? String(cr) : '0';
 }
 
-/** As salvaguardas ou perícias do bloco como texto ("Dex +4, Wis +2"). */
+/** As salvaguardas ou perícias do bloco como texto ("Dexterity +4, Wisdom +2"). */
 export function bonusListText(obj, kind) {
   return Object.entries(obj ?? {})
     .filter(([k]) => kind !== 'skill' || SKILL_NAME_TO_CODE[k.toLowerCase()])
-    .map(([k, v]) => `${kind === 'save' ? k.replace(/^./, (c) => c.toUpperCase()) : k.split(' ').map((w) => (w === 'of' ? w : w.replace(/^./, (c) => c.toUpperCase()))).join(' ')} ${String(v).trim()}`)
+    .map(([k, v]) => `${kind === 'save' ? abilityName(k) : k.split(' ').map((w) => (w === 'of' ? w : w.replace(/^./, (c) => c.toUpperCase()))).join(' ')} ${String(v).trim()}`)
     .join(', ');
 }
 
 /**
- * Lê "Dex +4, Wis +2" (salvaguardas) ou "Perception +5, Stealth +6" (perícias) do que o mestre digitou.
+ * Lê "Dexterity +4, Wisdom +2" (salvaguardas) ou "Perception +5, Stealth +6" (perícias) do que o mestre digitou.
  * @returns {{ values: Record<string, number>, unknown: string[] }} `unknown` são os pedaços que não viraram nada.
  */
 export function parseBonusList(text, kind) {

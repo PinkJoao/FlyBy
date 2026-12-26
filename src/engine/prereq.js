@@ -56,6 +56,7 @@
 //     categorias não se resolvem e o status é 'unknown'.
 // -----------------------------------------------------------------------------
 
+import { abilityName } from './abilityNames';
 import { totalLevel } from '../schema/character';
 import { finalScores } from './abilities';
 import { titleCase } from './choices';
@@ -64,8 +65,6 @@ import { resolveClassObj, resolveSubclassObj, resolveRaceObj, resolveFeat } from
 import { allSpells } from './spells';
 import { classProficiencies, isOriginalEntry } from './classData';
 import { resolveClassFeatures, resolveSubclassFeatures } from './foundryItems';
-
-const ABILITY_ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
 
 const ARMOR_TOKENS = ['light', 'medium', 'heavy', 'shield'];
 
@@ -314,7 +313,7 @@ function abilityText(req) {
   return (req ?? [])
     .map((obj) =>
       Object.entries(obj)
-        .map(([a, n]) => `${ABILITY_ABBR[a] ?? a} ${n}+`)
+        .map(([a, n]) => `${abilityName(a)} ${n}+`)
         .join(' & ')
     )
     .join(' or ');

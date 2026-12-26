@@ -1,116 +1,102 @@
 // =============================================================================
-// RoleplayField: um campo de roleplay como lista de entradas, com randomizador
+// RoleplayField: um traço de personalidade, num cartão com as frases dele
 // =============================================================================
 // O QUE FAZ
-//   Compartilhado pelo wizard (PersonalityStoryStep) e pelo builder (BiographyTab).
-//   Cada traço, ideal, laço ou defeito é uma entrada própria: adicionar, rolar nas
-//   "Suggested Characteristics", editar e excluir. Continua salvo como a MESMA
-//   string de `identity[campo]`, uma entrada por linha, então nada muda no export
-//   (mapeia 1:1 em `details`).
+//   O cartão de um traço, ideal, laço ou defeito: cada frase é uma linha que se edita no lugar (TextLine); no pé, Write abre uma linha
+//   nova e Suggest tira três cartas (SuggestCards). RoleplayTraits junta os quatro, na aba Biography e no guia de criação. Continua
+//   salvo como a MESMA string de `identity[campo]`, uma frase por linha: nada muda no Foundry nem no PDF.
 //
 // FUNÇÕES
-//   AutoTextarea(props): textarea que acompanha a altura do texto (mede em
-//     useLayoutEffect, sem flash, e no resize).
-//   RoleplayField(props): o campo; sempre ao menos uma linha, e a nova entra logo
-//     abaixo da tocada.
+//   RoleplayField(props): o cartão; sem `draw`, sem o Suggest.
+//   RoleplayTraits({ identity, db, onChange }): os quatro cartões; `onChange` recebe um patch de `identity`.
+//
+// DECISÕES E ARMADILHAS
+//   - Uma sugestão ENTRA no fim, nunca no lugar do que está escrito (DDL-0491): o dado antigo trocava a frase sem volta.
+//   - Em edição, as outras linhas ficam guardadas à parte (`rest`): uma linha apagada no meio não puxa a de baixo para o campo.
+//   - Colar várias linhas vira várias frases, ao terminar.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { collectSuggestions, drawSuggestions } from '../../engine/suggestedCharacteristics';
 import { DUR, play } from '../../motion';
-import styles from './RoleplayField.module.css';
-import Icon from './Icon';
 import Button from './Button';
+import Icon from './Icon';
+import TextLine from './TextLine';
+import { showSuggestCards } from './suggestDialog';
+import { TRAITS, linesOf } from './traits';
+import styles from './RoleplayField.module.css';
 
-/** Textarea que cresce e encolhe com o texto. */
-export function AutoTextarea({ value, ...props }) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const fit = () => {
-      el.style.height = 'auto';
-      const border = el.offsetHeight - el.clientHeight;
-      el.style.height = `${el.scrollHeight + border}px`;
-    };
-    fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, [value]);
-  return <textarea ref={ref} value={value} {...props} />;
+/** O cartão de um traço. */
+export default function RoleplayField({ label, icon, value, placeholder, draw = null, onChange }) {
+  const [edit, setEdit] = useState(null);
+  const box = useRef(null);
+  const fresh = useRef(false);
+  const lines = linesOf(value);
+  const latest = useRef(lines);
+  useEffect(() => {
+    latest.current = lines;
+    if (!fresh.current) return;
+    fresh.current = false;
+    const el = [...(box.current?.querySelectorAll('[data-line]') ?? [])].at(-1);
+    el?.scrollIntoView({ block: 'nearest' });
+    play(el, [
+      { opacity: 0, transform: 'perspective(700px) translateY(-18px) rotateX(-70deg)' },
+      { opacity: 1, transform: 'perspective(700px)', boxShadow: '0 0 0 3px var(--accent-border)' },
+      { boxShadow: '0 0 0 0 transparent' },
+    ], { duration: DUR.big });
+  });
+
+  const write = (next) => onChange(next.join('\n'));
+  const open = (at) => setEdit({ at, text: lines[at] ?? '', rest: lines.filter((_, i) => i !== at) });
+  const type = (text) => {
+    setEdit({ ...edit, text });
+    write([...edit.rest.slice(0, edit.at), ...linesOf(text), ...edit.rest.slice(edit.at)]);
+  };
+  const remove = () => {
+    write(edit.rest);
+    setEdit(null);
+  };
+  const suggest = async () => {
+    setEdit(null);
+    const text = await showSuggestCards({ label, icon, draw: (seen) => draw({ written: latest.current, seen }) });
+    if (!text) return;
+    fresh.current = true;
+    write([...latest.current, text]);
+  };
+
+  const field = { label, placeholder, onText: type, onRemove: remove, onDone: () => setEdit(null) };
+  const rows = edit ? [...edit.rest.slice(0, edit.at), null, ...edit.rest.slice(edit.at)] : lines;
+  return (
+    <section ref={box} className={styles.card} aria-label={label}>
+      <h4 className={styles.head}><Icon name={icon} />{label}</h4>
+      {rows.map((text, i) => (text == null
+        ? <TextLine key={`open-${i}`} text={edit.text} editing {...field} />
+        : <TextLine key={`${i}-${text}`} text={text} onOpen={() => open(edit ? lines.indexOf(text) : i)} />))}
+      {!rows.length && <p className={styles.empty}>{placeholder}</p>}
+      <div className={styles.foot}>
+        <Button onClick={() => open(lines.length)}><Icon name="plus" /> Write</Button>
+        {draw && <Button onClick={suggest}><Icon name="drawCards" /> Suggest</Button>}
+      </div>
+    </section>
+  );
 }
 
-/**
- * Um campo de roleplay como lista de entradas.
- * @param {object} props
- * @param {string} props.label
- * @param {string} props.value
- * @param {string} props.placeholder
- * @param {() => (string|null)} props.onRandom
- * @param {(next: string) => void} props.onChange
- */
-export default function RoleplayField({ label, value, placeholder, onRandom, onChange }) {
-  const entries = (value ?? '').split('\n');
-  const commit = (arr) => onChange(arr.join('\n'));
-
-  const setAt = (i, text) => commit(entries.map((e, j) => (j === i ? text : e)));
-  const latest = useRef(setAt);
-  useEffect(() => {
-    latest.current = setAt;
-  });
-  const removeAt = (i) => {
-    const next = entries.filter((_, j) => j !== i);
-    commit(next.length ? next : ['']);
-  };
-  const addAfter = (i) => commit([...entries.slice(0, i + 1), '', ...entries.slice(i + 1)]);
-  const box = useRef(null);
-  const rerollAt = async (i) => {
-    const s = onRandom?.();
-    if (!s) return;
-    const card = box.current?.querySelectorAll('[data-trait]')[i];
-    await play(card, [{ transform: 'perspective(700px)' }, { transform: 'perspective(700px) rotateX(90deg)' }], { duration: DUR.exit, easing: 'ease-in' })?.finished.catch(() => {});
-    latest.current(i, s);
-    play(card, [{ transform: 'perspective(700px) rotateX(-90deg)' }, { transform: 'perspective(700px)' }], { duration: DUR.enter });
-  };
-
+/** Os quatro traços. */
+export function RoleplayTraits({ identity, db, onChange }) {
+  const pools = collectSuggestions(db);
   return (
-    <div ref={box} className={styles.rpField}>
-      <span className={styles.fieldLabel}>{label}</span>
-      {entries.map((text, i) => (
-        <div className={styles.rpRow} key={i}>
-          <div className={styles.rpInputWrap} data-trait="">
-            <AutoTextarea
-              className={styles.rpInput}
-              rows={1}
-              value={text}
-              placeholder={placeholder}
-              onChange={(e) => setAt(i, e.target.value)}
-            />
-            <button
-              type="button"
-              className={styles.rpDie}
-              onClick={() => rerollAt(i)}
-              title="Roll a random suggestion"
-              aria-label="Roll a random suggestion"
-            >
-              <Icon name="dice" />
-            </button>
-          </div>
-          <div className={styles.rpRowBtns}>
-            <Button icon onClick={() => removeAt(i)} title="Remove" aria-label="Remove">
-              <Icon name="close" />
-            </Button>
-            <Button
-              icon
-              className={styles.rpAddBtn}
-              onClick={() => addAfter(i)}
-              title="Add another"
-              aria-label="Add another"
-            >
-              <Icon name="plus" />
-            </Button>
-          </div>
-        </div>
-      ))}
+    <div className={styles.box}>
+      <div className={styles.grid}>
+        {TRAITS.map((f) => (
+          <RoleplayField
+            key={f.key}
+            {...f}
+            value={identity?.[f.key]}
+            draw={pools[f.key]?.length ? (opts) => drawSuggestions(db, f.key, opts) : null}
+            onChange={(val) => onChange({ [f.key]: val })}
+          />
+        ))}
+      </div>
     </div>
   );
 }

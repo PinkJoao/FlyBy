@@ -147,7 +147,7 @@ export function deriveArmorClass(character, inventory = [], mods = {}, naturalAr
       allowsShield: true,
       parts: [
         { label: armor.raw.name, value: armorAc, note: 'armor' },
-        ...(dexPart !== 0 ? [{ label: 'Dex modifier', value: dexPart, note: 'dex' }] : []),
+        ...(dexPart !== 0 ? [{ label: 'Dexterity modifier', value: dexPart, note: 'dex' }] : []),
       ],
     });
   } else {

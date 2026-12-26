@@ -24,6 +24,7 @@
 //   - O ajuste por ND sobe os ATRIBUTOS que as linhas seguem, e o resto vem pela regra: o monstro continua recalculável depois.
 // -----------------------------------------------------------------------------
 
+import { abilityName } from './abilityNames';
 import { PATCH_FIELDS, SCORES, applyCreaturePatch, averageOf, bareName, crOf, patchSet, slotsOf, tagValue } from './creaturePatch';
 import { SKILL_NAME_TO_CODE } from './classData';
 import { SKILL_ABILITY } from './proficiency';
@@ -153,7 +154,7 @@ export function recalc(raw, patch, next) {
       if (values[k] !== n) moved.push([k, n, values[k]]);
       else if (!times && (before.mods[a] !== after.mods[a] || before.pb !== after.pb)) fixed.push(`${k.replace(/^./, (c) => c.toUpperCase())} ${label}`);
     }
-    const name = (k) => (key === 'save' ? k.replace(/^./, (c) => c.toUpperCase()) : k.replace(/(^|\s)\w/g, (c) => c.toUpperCase()));
+    const name = (k) => (key === 'save' ? abilityName(k) : k.replace(/(^|\s)\w/g, (c) => c.toUpperCase()));
     if (moved.length) put(key, key === 'save' ? 'Saving throws' : 'Skills', moved.map(([k, n]) => `${name(k)} ${signed(n)}`).join(', '), moved.map(([k, , n]) => `${name(k)} ${signed(n)}`).join(', '), [key], values);
     return values;
   };

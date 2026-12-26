@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Embaixo das escolhas, na aba Class: do nível atual para trás, cada feature numa linha que abre o texto. O nível atual vem primeiro e com
-//   os textos abertos; o próximo aparece esmaecido, com o cadeado; a tabela da classe e os 20 níveis ficam atrás de um botão cada.
+//   os textos abertos; o próximo aparece esmaecido, com o cadeado. A tabela da classe está sempre à vista, na linha do nível, e um alternador
+//   troca entre "Up to next level" e "All 20 levels".
 //   Feature de SUBCLASSE tem borda accent e tag.
 //
 // FUNÇÕES
@@ -14,31 +15,35 @@
 //   - Os textos nascem recolhidos fora do nível atual (DDL-0486): abertos, a aba do bruxo 11 tinha 7.800 px. "Open all" abre tudo e fica
 //     lembrado no aparelho (settingsStore.classTexts); lista longa de opções nunca abre sozinha no nível atual.
 //   - A ordem é do mais novo para o mais antigo: o que o nível trouxe é o que se procura. "All 20 levels" mostra na ordem do livro.
+//   - A tabela e o alternador à vista são pedido do dono (DDL-0493): no DDL-0486 os dois tinham virado botões.
 //   - O nome da feature é texto do livro: leva `data-entries`, como o EntryContent (a restrição aos anões da
 //     Battlerager do SCAG tem um travessão no nome, que não é texto nosso; o lint da U1 só cobra o nosso, DDL-0354).
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
-import { classFeatureLevels, classTable, isLongFeature } from '../../engine/classProgression';
+import { classFeatureLevels, isLongFeature } from '../../engine/classProgression';
 import useSettingsStore from '../../store/settingsStore';
 import Button from '../common/Button';
+import SegmentedControl from '../common/SegmentedControl';
 import EntryContent from '../common/EntryContent';
+import FeatureMark from '../common/FeatureMark';
 import ClassTableView from '../common/ClassTableView';
 import styles from './ClassProgression.module.css';
 import Icon from '../common/Icon';
 import Collapse from '../common/Collapse';
 import Tag from '../common/Tag';
 
+const VIEWS = [['next', 'Up to next level'], ['all', 'All 20 levels']];
+
 export default function ClassProgression({ db, classId, classObj, subclass, level }) {
-  const [all, setAll] = useState(false);
-  const [table, setTable] = useState(false);
+  const [view, setView] = useState('next');
   const texts = useSettingsStore((s) => s.classTexts);
   const setTexts = useSettingsStore((s) => s.setClassTexts);
 
   const levels = classFeatureLevels(db, classId, classObj, subclass);
   const got = levels.filter((l) => l.level <= level).reverse();
   const next = levels.find((l) => l.level > level);
-  const shown = all ? levels : [...got, ...(next ? [next] : [])];
+  const shown = view === 'all' ? levels : [...got, ...(next ? [next] : [])];
 
   return (
     <section className={styles.progression}>
@@ -46,13 +51,8 @@ export default function ClassProgression({ db, classId, classObj, subclass, leve
         <h3 className={styles.title}>Features</h3>
         {levels.length > 0 && <Button variant="link" onClick={() => setTexts(!texts)}>{texts ? 'Close all' : 'Open all'}</Button>}
       </div>
-      <div className={styles.acts}>
-        {classTable(classObj, subclass) && <Button onPage onClick={() => setTable((v) => !v)} aria-expanded={table}>{table ? 'Hide table' : 'Class table'}</Button>}
-        {levels.length > 0 && <Button onPage onClick={() => setAll((v) => !v)} aria-pressed={all}>{all ? 'Up to the next level' : 'All 20 levels'}</Button>}
-      </div>
-      <Collapse open={table}>
-        <ClassTableView classObj={classObj} subclass={subclass} level={level} />
-      </Collapse>
+      <ClassTableView classObj={classObj} subclass={subclass} level={level} />
+      {levels.length > 0 && <SegmentedControl className={styles.view} ariaLabel="Which levels to show" value={view} onChange={setView} options={VIEWS} />}
 
       {levels.length === 0 && <p className={styles.empty}>No features yet.</p>}
       {shown.map((l) => (
@@ -87,6 +87,7 @@ function FeatureCard({ feature, subclassName, open: start }) {
   return (
     <div className={sub ? `${styles.feature} ${styles.featureSub}` : styles.feature}>
       <button type="button" className={styles.featureHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <FeatureMark small name={feature.name} entries={feature.entries} />
         <span className={styles.featureName} data-entries>{feature.name}</span>
         {sub && <Tag tone="accent">{subclassName ?? 'Subclass'}</Tag>}
         <span className={open ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}><Icon name="chevron" /></span>

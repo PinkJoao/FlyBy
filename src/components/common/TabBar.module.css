@@ -10,8 +10,7 @@
  *   .stick: a barra gruda no alto ao rolar (celular e desktop, DDL-0306) (top: --tabbar-top). O fundo
  *     só aparece com ela presa, no alto ou no pé ([data-anchored], DDL-0488).
  *   .dock, .mark: a mesma barra presa também ao pé da tela (bottom: 0) enquanto o lugar dela está
- *     abaixo; [data-docked] lhe dá a borda de cima; .mark é o marcador de altura zero (DDL-0311), a linha do tempo por
- *     onde o que flutua no pé acompanha a barra (DockRide.module.css).
+ *     abaixo; [data-docked] lhe dá a borda de cima; .mark é o marcador de altura zero (DDL-0311).
  *
  * DECISÕES E ARMADILHAS
  *   - A .stick esmaece nas pontas (DDL-0342), como o topo compacto: uma máscara do transparente ao
@@ -150,5 +149,4 @@
 }
 .mark {
   height: 0;
-  view-timeline: --flyby-dock block;
 }

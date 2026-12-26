@@ -37,7 +37,6 @@ import { evalPrereq } from '../../engine/prereq';
 
 const ALL_ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const ABILITY_LABEL = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
-const ABILITY_ABBR = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };
 
 function inCategories(feat, categories) {
   const c = feat.category;
@@ -64,7 +63,7 @@ function boostableAbilities(feat) {
   return [...out];
 }
 
-/** O texto curto do bônus ("+1 Str or Dex"). */
+/** O texto curto do bônus ("+1 Strength or Dexterity"). */
 function boostText(feat) {
   if (hasFreeLegacyBonus(feat)) return '+1 any (legacy)';
   const parts = [];
@@ -73,11 +72,11 @@ function boostText(feat) {
       const c = entry.choose;
       const amount = c.amount ?? 1;
       const from = c.from ?? [];
-      const names = from.length === ALL_ABILITIES.length ? 'any' : from.map((a) => ABILITY_ABBR[a] ?? a).join(' or ');
+      const names = from.length === ALL_ABILITIES.length ? 'any' : from.map((a) => ABILITY_LABEL[a] ?? a).join(' or ');
       parts.push(`+${amount} ${names}${(c.count ?? 1) > 1 ? ` (×${c.count})` : ''}`);
     } else if (entry && typeof entry === 'object') {
       for (const [k, v] of Object.entries(entry)) {
-        if (ALL_ABILITIES.includes(k)) parts.push(`+${v} ${ABILITY_ABBR[k]}`);
+        if (ALL_ABILITIES.includes(k)) parts.push(`+${v} ${ABILITY_LABEL[k]}`);
       }
     }
   }

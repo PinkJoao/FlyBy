@@ -16,6 +16,7 @@
 //     `onChange(valor)` ('' ao limpar), `clearable` (padrão true), `ariaLabel`,
 //     `className`.
 //   fitsToggle(options): as opções cabem num alternador de colunas iguais.
+//   fitsGrid(options): de quatro a seis rótulos curtos, numa grade de três por linha (os seis atributos por extenso, DDL-0490).
 //
 // DECISÕES E ARMADILHAS
 //   - Uma opção que outra linha já usa vem DESABILITADA e à vista, não some:
@@ -23,8 +24,8 @@
 //     regra "liberdade com aviso" do §6.4 do manual).
 //   - Cabe num alternador: até 6 opções e o rótulo mais longo vezes o número de
 //     opções até 42 caracteres (as colunas são iguais; 42 é o que cabe em 327 px do
-//     celular). "Str" a "Cha" e "Intelligence | Wisdom | Charisma" cabem; os cinco
-//     agrupamentos do grimório não, e ficam Chips.
+//     celular). "Intelligence | Wisdom | Charisma" cabe; os seis atributos por extenso vão para a grade; os cinco
+//     agrupamentos do grimório não cabem em nenhuma, e ficam Chips.
 //   - Os Chips têm o tamanho normal, nunca o pequeno: o dono achou os pequenos
 //     pequenos demais para tocar (DDL-0307).
 //   - Para listas longas (mais de uns 8 itens) o lugar é o seletor, não isto.
@@ -39,6 +40,11 @@ function fitsToggle(options) {
   if (options.length < 2 || options.length > 6) return false;
   const longest = Math.max(...options.map((o) => String(o.label ?? '').length));
   return longest * options.length <= 42;
+}
+
+/** As opções cabem três por linha, em células iguais? (os seis atributos, por extenso) */
+function fitsGrid(options) {
+  return options.length > 3 && options.length <= 6 && options.every((o) => String(o.label ?? '').length <= 12);
 }
 
 /** A escolha: alternador quando obrigatória e cabe, senão Chips. */
@@ -56,8 +62,9 @@ export default function ChoiceChips({ options, value, onChange, clearable = true
       />
     );
   }
+  const row = !clearable && fitsGrid(options) ? styles.grid : styles.row;
   return (
-    <div className={className ? `${styles.row} ${className}` : styles.row} role="radiogroup" aria-label={ariaLabel}>
+    <div className={className ? `${row} ${className}` : row} role="radiogroup" aria-label={ariaLabel}>
       {options.map((o) => {
         const on = o.value === value;
         return (

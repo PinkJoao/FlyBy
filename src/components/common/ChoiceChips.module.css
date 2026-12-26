@@ -3,10 +3,26 @@
  * =============================================================================
  * CLASSES
  *   .row: os Chips numa linha que quebra.
+ *   .grid: três por linha, em células iguais (os seis atributos por extenso, DDL-0490); num lugar estreito, dois.
  * -------------------------------------------------------------------------- */
 
 .row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.grid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(86px, 30%), 1fr));
+  gap: 6px;
+}
+
+.grid > * {
+  justify-content: center;
+  min-height: 36px;
+  padding-inline: 4px;
+  font-size: var(--fs-meta);
 }

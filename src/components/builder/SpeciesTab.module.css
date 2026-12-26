@@ -3,14 +3,9 @@
  * =============================================================================
  * CLASSES
  *   .tab, .section, .head, .sectionTitle, .hint: a coluna e os blocos.
- *   .hero, .withArt, .art, .land, .emblem, .title, .heroActs, .onArt: o alto, com a arte do livro ou a paisagem.
  *   .facts: os números tocáveis.
  *   .lineages, .lineage, .on, .lineageArt, .lineageName, .lineageSays: as linhagens lado a lado. .links: Clear e Compare.
  *   .traits: os cartões dos traços (TraitCard).
- *
- * DECISÕES E ARMADILHAS
- *   - O texto sobre a arte é branco nos três temas, com o degradê escuro por baixo: a arte não muda com o tema.
- *   - A arte do livro tem a figura no alto: `object-position` puxa para cima, senão o rosto sai do quadro.
  * -------------------------------------------------------------------------- */
 
 .tab {
@@ -43,99 +38,6 @@
   margin: 0;
   color: var(--text-dim);
   font-size: var(--fs-body);
-}
-
-.hero {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-  height: 156px;
-  box-sizing: border-box;
-  padding: var(--space-3);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  color: #fff;
-}
-
-.withArt {
-  height: 210px;
-}
-
-.hero::after {
-  content: '';
-  position: absolute;
-  inset: 40% 0 0;
-  background: linear-gradient(transparent, rgba(8, 9, 14, 0.82));
-  pointer-events: none;
-}
-
-.art,
-.land {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.art {
-  padding: 0;
-  border: none;
-  background: #14151d;
-  cursor: zoom-in;
-}
-
-.art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 14%;
-}
-
-.emblem {
-  position: absolute;
-  top: 12px;
-  right: 18px;
-  font-size: 72px;
-  line-height: 0;
-  opacity: 0.9;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.6));
-}
-
-.title {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  text-shadow: 0 1px 8px #000;
-  pointer-events: none;
-}
-
-.title h3 {
-  margin: 0;
-  color: #fff;
-  font-size: 24px;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
-.heroActs {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  display: flex;
-  gap: var(--space-2);
-}
-
-button.onArt {
-  border-color: rgba(255, 255, 255, 0.35);
-  background: rgba(12, 13, 20, 0.74);
-  color: #fff;
 }
 
 .facts {

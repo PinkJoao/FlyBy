@@ -218,6 +218,7 @@
 //     turnEconomy conta a vez pela chave do membro. O membro que toma iniciativa própria na vez dele leva a vez junto.
 // -----------------------------------------------------------------------------
 
+import { abilityName } from './abilityNames';
 import { d20Test, rollFormula, rollParts } from './dice';
 import { adjustDamage, concentrationDc, saveDamage, traitFor } from './playHealth';
 import {
@@ -1015,7 +1016,7 @@ export function memberSave({ name, ability, dc, bonus, view = {}, rng }) {
   const rolls = d20Test({ parts: [{ label: 'Save bonus', formula: num(bonus) }, ...applied.parts], ...d20Options({ applied }), rng: rngFor({}, rng) });
   const saved = !applied.autoFail && rolls.total >= num(dc);
   const how = applied.autoFail ? 'fails automatically' : `${rolls.total} vs DC ${num(dc)}, ${saved ? 'saved' : 'failed'}`;
-  return { rolls, saved, line: `${name}: ${ability.toUpperCase()} save ${how}${applied.labels.length ? ` (${applied.labels.map((l) => l.replace(/: automatic failure$/i, '')).join(', ')})` : ''}` };
+  return { rolls, saved, line: `${name}: ${abilityName(ability)} save ${how}${applied.labels.length ? ` (${applied.labels.map((l) => l.replace(/: automatic failure$/i, '')).join(', ')})` : ''}` };
 }
 
 /**
@@ -1603,7 +1604,7 @@ export function playerNoteEvent({ state, player, what, text = '', targets = [], 
   const lines = [
     text,
     names.length ? `Target${names.length === 1 ? '' : 's'}: ${names.join(', ')}` : '',
-    n > 0 ? `${n}${type ? ` ${type}` : ''} damage${save ? `, DC ${num(save.dc)} ${save.ability.toUpperCase()} save for ${save.onSave === 'none' ? 'none' : 'half'}` : ''}` : '',
+    n > 0 ? `${n}${type ? ` ${type}` : ''} damage${save ? `, DC ${num(save.dc)} ${abilityName(save.ability)} save for ${save.onSave === 'none' ? 'none' : 'half'}` : ''}` : '',
     ...(hits?.payload.lines ?? (save ? creatures.map((t) => t.saveLine) : [])),
     marks.length ? `${effect.label} on ${creatures.map((t) => t.name).join(', ')}` : '',
   ].filter(Boolean);
@@ -1658,7 +1659,7 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
   const others = targets.filter((x) => !x.member && x.linked !== false).map((x) => x.name);
   const heals = mode === 'heal' ? parts.reduce((n, d) => n + d.amount, 0) : 0;
   if (text) lines.push(text);
-  if (mode === 'save' && save) lines.push(`DC ${num(save.dc)} ${String(save.ability).toUpperCase()} save${parts.length ? `, ${save.onSave === 'none' ? 'no damage' : 'half damage'} on a success` : ''}`);
+  if (mode === 'save' && save) lines.push(`DC ${num(save.dc)} ${abilityName(save.ability)} save${parts.length ? `, ${save.onSave === 'none' ? 'no damage' : 'half damage'} on a success` : ''}`);
   for (const tg of targets.filter((x) => x.member)) {
     const v = memberView(state, tg.member, tg.max);
     const o = outcomes[tg.member] ?? {};
@@ -1875,7 +1876,7 @@ export function offTurnReminders({ state, doc, order, statsOf, maxOf }) {
         const done = sinceTurn.some((e) => e.kind === 'repeatSave' && e.payload?.member === m && e.payload?.effect === mod.label);
         if (done) continue;
         const who = slotName({ unit: prev, member: m });
-        out.push({ kind: 'repeat', key: `repeat:${m}:${mod.label}`, label: `${who} · ${mod.label} save (${String(mod.repeat.ability).toUpperCase()} ${mod.repeat.dc})`, member: m, effect: mod.label, name: who });
+        out.push({ kind: 'repeat', key: `repeat:${m}:${mod.label}`, label: `${who} · ${mod.label} save (${abilityName(mod.repeat.ability)} ${mod.repeat.dc})`, member: m, effect: mod.label, name: who });
       }
     }
   }

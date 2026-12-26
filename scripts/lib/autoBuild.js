@@ -449,6 +449,7 @@ export function choiceCandidates(db, character, choiceId) {
     walkChoices(speciesChoices({ db, baseRace, raceObj, lineage: c.species.lineage, level: total, bag: c.species.choices }), c.species.choices, ctx, 'species', visit);
   }
   const originFeat = c.origin?.originFeat;
+  if (c.origin && !c.origin.background) visit({ id: 'origin-feat', kind: 'feat', pool: { type: 'feat', category: ['O'] } }, { picks: originFeat?.id ? [`${originFeat.id}|${originFeat.source}`] : [] }, {}, 'origin');
   const featData = originFeat?.id ? resolveFeat(db, `${originFeat.id}|${originFeat.source}`) : null;
   if (featData) walkChoices(featSubChoices(featData, total, originFeat.choices), originFeat.choices, ctx, 'origin-feat', visit);
   if (c.origin) walkChoices(originChoicesFor(c.origin, db), c.origin.choices, ctx, 'origin', visit);

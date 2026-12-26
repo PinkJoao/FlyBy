@@ -76,7 +76,7 @@ export function metaParts(entry) {
     return entry.raw.strength ? [kind, `Needs Str ${entry.raw.strength}`] : [kind];
   }
   if (!entry.raw && !entry.isCustom) return [];
-  const label = entry.groupLabel?.replace(/ Items$/, ' Item').replace(/([a-rt-z])s$/, '$1');
+  const label = entry.groupLabel?.replace(/ Items$/, ' Item').replace(/([^su])s$/, '$1');
   return label ? [label] : [];
 }
 

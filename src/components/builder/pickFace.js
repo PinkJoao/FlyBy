@@ -32,7 +32,7 @@ export function pickFace(kind, raw, { db, derived } = {}) {
   if (kind === 'skill' || kind === 'expertise') {
     const skill = derived?.skills?.[skillCode(raw.name)];
     const ability = skill?.ability ?? raw.ability;
-    return { ...base, mark: ABILITY_SHORT[ability] ?? null, sub: [ABILITY_FULL[ability], skill ? signed(skill.bonus) : null].filter(Boolean).join(', ') };
+    return { ...base, mark: ABILITY_SHORT[ability] ?? null, sub: [skill ? signed(skill.bonus) : null, ABILITY_FULL[ability]].filter(Boolean).join(' ') };
   }
   if (kind === 'tool') {
     const instrument = String(raw.type ?? '').startsWith('INS');

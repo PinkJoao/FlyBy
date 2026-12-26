@@ -441,7 +441,7 @@
   margin-top: var(--space-1);
   overflow: hidden;
   flex: none;
-  max-height: calc(var(--tag-rows, 1) * 16px + (var(--tag-rows, 1) - 1) * 4px);
+  max-height: calc(var(--tag-rows, 1) * 20px + (var(--tag-rows, 1) - 1) * 4px);
 }
 .badgesOne {
   flex-wrap: nowrap;

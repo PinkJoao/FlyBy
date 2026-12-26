@@ -31,6 +31,8 @@
 //     cresce. As medidas (fonte x entrelinha) espelham o SelectorPanel.module.css.
 //   - `text` (DDL-0486) reserva linhas para a frase que explica a opção (selector/blurb.js) e `wide` põe os cards em colunas
 //     mais largas (uma só no celular), porque uma frase não cabe em meia tela: perícia, ferramenta, idioma, talento, invocação.
+//   - TAG_ROW é a altura da Tag (20 px desde o DDL-0458): ficou em 16 e toda etiqueta de cartão saía cortada ao meio (DDL-0486);
+//     testing/ui/u0-tabs.spec.js mede as etiquetas na tela.
 //   - overflowSlots existe para o aviso em dev do SelectorPanel e para o teste: uma
 //     entity que passa a preencher uma peça sem reservá-la quebraria o padrão calada.
 // -----------------------------------------------------------------------------
@@ -47,9 +49,10 @@ export function cardShapeOf(entity) {
 
 const TITLE_LINE = 15 * 1.3;
 const SUB_LINE = 12 * 1.4;
-const META_LINE = 11 * 1.35;
+const META_LINE = 12 * 1.35;
 const TEXT_LINE = 13 * 1.4;
-const TAG_ROW = 16;
+/** A altura de uma fileira de etiquetas (a da Tag comum). */
+export const TAG_ROW = 20;
 const GAP = 3;
 
 /** A altura do corpo do card: a soma das peças que a forma reserva, com os espaços entre elas. */

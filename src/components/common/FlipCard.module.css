@@ -126,6 +126,17 @@
   text-overflow: ellipsis;
 }
 
+@container (max-width: 100px) {
+  .back {
+    padding: 0 4px 5px;
+  }
+
+  .turn {
+    gap: 1px;
+    letter-spacing: -0.4px;
+  }
+}
+
 .summary {
   flex: none;
   color: var(--text-h);

@@ -68,6 +68,14 @@
   background: var(--bg-soft);
 }
 
+@container (max-width: 100px) {
+  .card {
+    --stp-btn-size: 28px;
+    --stp-font-size: 17px;
+    --stp-padding: 1px;
+  }
+}
+
 .vertical {
   flex-direction: column-reverse;
 }

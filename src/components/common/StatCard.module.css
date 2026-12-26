@@ -8,6 +8,7 @@
  *   .row, .rowName, .rowValue: uma linha do verso; .rows: elas juntas. .track, .foothold: os passos do turno. .buttons, .button, .lit: os botões; .lit é o da proficiência. .pill, .foot, .link: o contador, a linha miúda e a que abre a janela.
  *
  * DECISÕES E ARMADILHAS
+ *   - No celular de 360 px o atributo tem 93 px: ali o nome do verso, os botões e o Stepper `.card` encolhem.
  *   - As alturas mínimas são as de antes: 92 px nos números, a do nome com dois números nos atributos.
  * -------------------------------------------------------------------------- */
 
@@ -114,6 +115,13 @@
   opacity: 0.32;
 }
 
+@container tile (max-width: 160px) {
+  .mark {
+    right: 8px;
+    font-size: 30px;
+  }
+}
+
 @container tile (max-width: 145px) {
   .mark {
     display: none;
@@ -121,6 +129,7 @@
 }
 
 .ability {
+  container: ability / inline-size;
   min-height: 98px;
 }
 
@@ -270,6 +279,16 @@
 .ability .button {
   flex-direction: column;
   flex-wrap: nowrap;
+}
+
+@container ability (max-width: 100px) {
+  .buttons {
+    gap: 4px;
+  }
+
+  .button {
+    padding: 2px 1px;
+  }
 }
 
 .lit {

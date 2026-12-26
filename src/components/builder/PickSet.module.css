@@ -7,6 +7,7 @@
  *   .token, .removable, .open, .remove: a fichinha, o corpo que abre o detalhe e o X.
  *   .mark: o emblema: o atributo da perícia, ou o ícone do tipo.
  *   .text, .name, .sub: o nome (até duas linhas) e a linha de contexto (uma).
+ *   .group, .inner: a escolhida que abre outras escolhas: ela no alto e as dela dentro do mesmo cartão, na linha inteira (DDL-0488).
  *   .add: o encaixe tracejado do que ainda falta.
  *
  * DECISÕES E ARMADILHAS
@@ -40,6 +41,26 @@
   border-radius: var(--radius-field);
   background: var(--accent-bg);
   color: var(--text-h);
+}
+
+.group {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-field);
+  background: var(--accent-bg);
+}
+
+.group > .token {
+  border: none;
+  background: none;
+}
+
+.inner {
+  margin: 0 var(--space-2) var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg);
 }
 
 .open {

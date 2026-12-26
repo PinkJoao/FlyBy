@@ -4,22 +4,20 @@
 // O QUE FAZ
 //   Um controle só (pílula com menos, valor e mais) no lugar de todos os pares de
 //   botões de step. Por props: valor, step, min, max, casas decimais, dígitos
-//   máximos, número editável ou só leitura, e ESTILO inteiro (fundo, borda, cores
-//   de cada parte, fonte, tamanho), que vira CSS custom properties: cada instância
-//   se tematiza sem CSS novo.
+//   máximos, número editável ou só leitura.
 //
 // FUNÇÕES
-//   buildStyle(props, extra): as props de estilo em CSS custom properties.
 //   clamp(n, min, max), round(n, decimals), fmt(n, decimals): a conta.
+//   roomFor(props): quantos caracteres o número reserva.
 //   Stepper(props): o controle. `size`: 'sm' (padrão, na linha de uma lista), 'md'
-//     (rodapé e linha de destaque: a altura de um controle, 40 px) 'lg' (painel) ou
-//     'card' (a pílula que ocupa o verso de um cartão, DDL-0484).
-//     `format(value)` muda o texto mostrado quando o número não é editável (o ND do editor da criatura anda por
-//     índice e mostra 1/2).
+//     (a altura de um controle, 40 px) ou 'lg' (painel). `block` ocupa a largura do lugar (o corpo de um cartão).
+//     `digits` reserva o lugar de um número grande (4 nos PV e nas moedas). `format(value)` muda o texto mostrado quando o número não é
+//     editável (o ND do editor da criatura anda por índice e mostra 1/2).
 //
 // DECISÕES E ARMADILHAS
-//   - Os tamanhos (DDL-0303, fase U1) são classes que só definem as variáveis
-//     --stp-*; uma prop de estilo da instância ainda vence, porque vai no style.
+//   - Um desenho só em todo o app (DDL-0488): muda o tamanho, nunca a cor, o raio ou a borda. Por isso não há prop de estilo.
+//   - O lugar do número sai do que ele pode ser: 2 dígitos no mínimo, `digits` quando pedido, os do `max` quando ele tem até 3, e o que
+//     estiver escrito agora. Com `format`, o texto mais comprido da faixa. Assim nada corta e a pílula quase nunca muda de largura.
 //   - No mínimo, com `onMinReached`, o menos chama o callback (remover o item do
 //     inventário); sem ele, fica desabilitado. `max` desabilita o mais.
 //   - O texto do input é local e ressincroniza quando o valor muda de fora (ajuste
@@ -32,39 +30,22 @@ import AnimatedNumber from './AnimatedNumber';
 import { useNumberMotion } from '../../hooks/useNumberMotion';
 import Icon from './Icon';
 
-const STYLE_VARS = {
-  bg: { var: '--stp-bg' },
-  border: { var: '--stp-border' },
-  radius: { var: '--stp-radius', px: true },
-  padding: { var: '--stp-padding', px: true },
-  gap: { var: '--stp-gap', px: true },
-  numberColor: { var: '--stp-num-color' },
-  plusColor: { var: '--stp-plus-color' },
-  minusColor: { var: '--stp-minus-color' },
-  fontSize: { var: '--stp-font-size', px: true },
-  fontWeight: { var: '--stp-font-weight' },
-  maxWidth: { var: '--stp-max-width', px: true },
-  height: { var: '--stp-height', px: true },
-  buttonSize: { var: '--stp-btn-size', px: true },
-  numberWidth: { var: '--stp-num-width', px: true },
-};
-
-function buildStyle(props, extra) {
-  const out = { ...extra };
-  for (const [key, cfg] of Object.entries(STYLE_VARS)) {
-    const v = props[key];
-    if (v == null) continue;
-    out[cfg.var] = cfg.px && typeof v === 'number' ? `${v}px` : String(v);
-  }
-  return out;
-}
-
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const round = (n, decimals) => {
   const f = 10 ** decimals;
   return Math.round(n * f) / f;
 };
 const fmt = (n, decimals) => (decimals > 0 ? Number(n).toFixed(decimals) : String(Math.round(n)));
+
+/** Quantos caracteres o número reserva. */
+function roomFor({ text, digits, min, max, step, format }) {
+  if (format) {
+    let longest = String(text).length;
+    for (let n = min, i = 0; n <= max && i < 60; n += step, i++) longest = Math.max(longest, String(format(n)).length);
+    return longest;
+  }
+  return Math.max(2, digits ?? 0, String(text).length, max <= 999 ? String(max).length : 0, min < 0 && Number.isFinite(min) ? String(min).length : 0);
+}
 
 export default function Stepper({
   value,
@@ -81,11 +62,9 @@ export default function Stepper({
   ariaLabel = 'Value',
   orientation = 'horizontal',
   size = 'sm',
+  block = false,
+  digits,
   className,
-  style,
-  bg, border, radius, padding, gap,
-  numberColor, plusColor, minusColor,
-  fontSize, fontWeight, maxWidth, height, buttonSize, numberWidth,
 }) {
   const [text, setText] = useState(fmt(value, decimals));
   const [prev, setPrev] = useState(value);
@@ -128,18 +107,15 @@ export default function Stepper({
   const minusDisabled = disabled || (value <= min && !onMinReached);
   const plusDisabled = disabled || value >= max;
 
-  const styleObj = buildStyle(
-    { bg, border, radius, padding, gap, numberColor, plusColor, minusColor, fontSize, fontWeight, maxWidth, height, buttonSize, numberWidth },
-    style,
-  );
-
+  const shown = format ? format(value) : fmt(value, decimals);
+  const room = roomFor({ text: editable ? text : shown, digits, min, max, step, format });
   const numberMotion = useNumberMotion(value);
-  const rootClass = [styles.stepper, size !== 'sm' && styles[size], orientation === 'vertical' && styles.vertical, className]
+  const rootClass = [styles.stepper, size !== 'sm' && styles[size], block && styles.block, orientation === 'vertical' && styles.vertical, className]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <div className={rootClass} style={styleObj}>
+    <div className={rootClass} style={{ '--stp-room': room }}>
       <button
         type="button"
         className={styles.minus}
@@ -164,7 +140,7 @@ export default function Stepper({
         />
       ) : (
         <AnimatedNumber value={value} className={styles.number}>
-          {format ? format(value) : fmt(value, decimals)}
+          {shown}
         </AnimatedNumber>
       )}
       <button

@@ -267,7 +267,7 @@
   .footRow > :only-child {
     min-height: 44px;
   }
-  .footStepper {
+  div.footStepper {
     --stp-height: 44px;
   }
   .layer {

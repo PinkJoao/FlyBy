@@ -1,34 +1,12 @@
 /* =============================================================================
- * PlayCards.module.css: os cards de condições e efeitos, além do de proficiências
+ * PlayCards.module.css: as listas de condições e efeitos
  * =============================================================================
  * CLASSES
- *   .summary, .warn: a linha embaixo do cabeçalho fechado (os nomes ativos) e o
- *     aviso da exaustão 6.
  *   .list, .row, .rowMain, .rowName, .rowNote: uma condição ou efeito por linha.
  *   .rowCtrl: os controles (tirar, o Button icon `xs`; o nível, o Stepper).
  *   .adds: a fila dos botões de acrescentar, no fim (o Chip `add`, DDL-0197).
  *   O nome da linha é um botão quando abre a regra (as condições).
- *
- * DECISÕES E ARMADILHAS
- *   - O resumo com o card fechado mostra os NOMES ativos: o jogador vê o que pesa
- *     sem abrir, e o card não cresce (uma linha, com reticências).
  * -------------------------------------------------------------------------- */
-
-.summary {
-  margin: -6px 16px 12px 62px;
-  font-size: var(--fs-meta);
-  color: var(--accent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.warn {
-  margin: -6px 16px 12px 62px;
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  color: var(--danger-text);
-}
 
 .list {
   list-style: none;

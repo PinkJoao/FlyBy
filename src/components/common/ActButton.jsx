@@ -1,5 +1,5 @@
 // =============================================================================
-// ActButton: o botão de uma janela de número (Hurt, Heal, Dash, Roll)
+// ActButton: o botão de uma janela de número ou de um cartão aberto (Hurt, Heal, Dash, Roll)
 // =============================================================================
 // O QUE FAZ
 //   O ícone, o rótulo e o valor à direita, no tom do que ele faz: a cura verde, o dano vermelho, o resto na cor de destaque (DDL-0121).

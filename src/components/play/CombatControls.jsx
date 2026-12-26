@@ -62,8 +62,7 @@
 //   - O número da rodada rola ao mudar (AnimatedNumber), e a barra do pé e o pod de volta sobem do pé ao surgir
 //     (motion-rise), como as gavetas (DDL-0413).
 //   - O "Back to combat" (CombatReturn) diz "Back to" e "combat" em duas linhas (DDL-0414): mais estreito, com a rodada ao
-//     lado. Ele e as colunas fixas sobem e descem por transição quando a barra de abas gruda no pé ou sai dele (o
-//     --dock-h muda de uma vez): antes pulavam.
+//     lado. Ele e as colunas fixas acompanham a barra de abas quando ela gruda no pé ou sai dele (DockRide.module.css).
 //   - Voltar uma vez (o ícone do Next turn espelhado) fica desligado quando não há para onde voltar (`canPrev`).
 // -----------------------------------------------------------------------------
 

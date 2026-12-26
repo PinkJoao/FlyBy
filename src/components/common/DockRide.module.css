@@ -1,0 +1,61 @@
+/* =============================================================================
+ * DockRide.module.css: o que flutua no pé da tela, junto da barra de abas
+ * =============================================================================
+ * CLASSES
+ *   .ride: o que mora no pé (a barra do jogo, os avisos). .rideTall: a coluna alta da esquerda, que a barra leva mais tempo para passar.
+ *   dock-ride, dock-ride-tall (keyframes): a viagem. dock-near, dock-low, dock-clear (keyframes): o mesmo esmaecer, com três nomes, para
+ *     recomeçar a cada troca de lugar.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Três tempos (DDL-0488), pelo data-dock do <html> (TabBar.jsx). Presa ao pé: em cima dela (--dock-h). Subindo: o `translate` segue a
+ *     rolagem pela linha do tempo do marcador da barra (--flyby-dock), pixel por pixel, como se fosse uma peça só com ela. Já passou: de volta
+ *     ao canto, esmaecendo, e nunca atravessando as abas.
+ *   - As distâncias são as constantes LOW e TALL do TabBar.jsx: mudar uma pede mudar a outra.
+ *   - `translate`, e não `transform`: os avisos usam o transform para se centrar.
+ * -------------------------------------------------------------------------- */
+
+:global(html[data-dock='clear']) .ride,
+:global(html[data-dock-tall='clear']) .rideTall {
+  animation: dock-clear var(--dur-enter) ease backwards;
+}
+
+:global(html[data-dock='docked']) .ride,
+:global(html[data-dock-tall='low']) .rideTall {
+  animation: dock-near var(--dur-enter) ease backwards;
+}
+
+:global(html[data-dock='low']) .ride {
+  animation: dock-low var(--dur-enter) ease backwards;
+}
+
+@supports (animation-timeline: view()) {
+  :global(html:is([data-dock='docked'], [data-dock='low'])) .ride {
+    animation: dock-near var(--dur-enter) ease backwards, dock-ride linear both;
+    animation-timeline: auto, --flyby-dock;
+    animation-range: normal, cover 0px cover 116px;
+  }
+
+  :global(html[data-dock-tall='low']) .rideTall {
+    animation: dock-near var(--dur-enter) ease backwards, dock-ride-tall linear both;
+    animation-timeline: auto, --flyby-dock;
+    animation-range: normal, cover 0px cover 270px;
+  }
+}
+
+@keyframes dock-ride {
+  from { translate: 0 0; }
+  to { translate: 0 -116px; }
+}
+@keyframes dock-ride-tall {
+  from { translate: 0 0; }
+  to { translate: 0 -270px; }
+}
+@keyframes dock-near {
+  from { opacity: 0; }
+}
+@keyframes dock-low {
+  from { opacity: 0; }
+}
+@keyframes dock-clear {
+  from { opacity: 0; }
+}

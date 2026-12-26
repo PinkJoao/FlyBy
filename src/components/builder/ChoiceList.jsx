@@ -13,7 +13,8 @@
 //     feat: um PickerField por slot; ao escolher um talento, RECURSA nas escolhas
 //       DELE logo abaixo (estilo Pathbuilder).
 //     optional feature com escolha própria (os cantrips e rituais do Pact of the
-//       Tome): recursa como o talento, num bloco nomeado abaixo dos chips.
+//       Tome): recursa como o talento, DENTRO do cartão da opção (`inner` do PickSet, DDL-0488): no fim da
+//       lista parecia do encaixe vazio.
 //   É um dos dois choke-points do app (DDL-0042): deriva o que precisa aqui, em vez
 //   de receber por prop de cada chamador.
 //
@@ -368,50 +369,44 @@ function OptionalFeatureChoice({ choice, entry, picks, onChange, db, owned, char
   };
   const setSub = (key, subBag) => onChange({ kind: 'optionalfeature', picks, sub: { ...(entry?.sub ?? {}), [key]: subBag } });
   const level = character ? totalLevel(character) : Infinity;
-  const withSubs = picks
-    .map((id, i) => {
-      const key = keys[i];
-      const raw = resolveOptionalFeature(db, id);
-      const taken = keys.filter((k, j) => j !== i && picks[j] === id).flatMap((k) => entry?.sub?.[k]?.cantripTarget?.picks ?? []);
-      const choices = raw ? withTargetOptions(parseChoices(raw, { level, bag: entry?.sub?.[key] ?? null }), { character, db, taken }) : [];
-      return { id, key, choices };
-    })
-    .filter((x) => x.choices.length > 0);
+  /** As escolhas que uma opção abre, ou null: moram dentro do cartão dela. */
+  const innerOf = (id, i) => {
+    const key = keys[i];
+    const raw = resolveOptionalFeature(db, id);
+    const taken = keys.filter((k, j) => j !== i && picks[j] === id).flatMap((k) => entry?.sub?.[k]?.cantripTarget?.picks ?? []);
+    const choices = raw ? withTargetOptions(parseChoices(raw, { level, bag: entry?.sub?.[key] ?? null }), { character, db, taken }) : [];
+    if (!choices.length) return null;
+    return (
+      <ChoiceList
+        choices={choices}
+        bag={entry?.sub?.[key] ?? {}}
+        db={db}
+        owned={owned}
+        character={character}
+        guided={guided}
+        spellsOwned={spellsOwned}
+        onChange={(subBag) => setSub(key, subBag)}
+      />
+    );
+  };
 
   return (
-    <div className={styles.featSlot}>
-      <PickSet
-        choiceId={choice.id}
-        db={db}
-        character={character}
-        count={choice.count}
-        items={picks.map((id, i) => ({ key: keys[i], label: nameOf(id), kind: 'optionalfeature', entity, raw: resolveOptionalFeature(db, id) ?? null }))}
-        adders={[{
-          key: 'optionalfeature',
-          label: `Add ${optionNoun(choice.label)}`,
-          entity,
-          initialFilterState: isInvocation ? PREREQ_MET_FILTER : undefined,
-          exclude: (raw) => picks.includes(`${raw.name}|${raw.source}`) && !isRepeatableOption(raw),
-        }]}
-        onPick={put}
-        onRemove={remove}
-      />
-      {withSubs.map(({ id, key, choices }) => (
-        <div key={key} className={styles.nested}>
-          <span className={styles.nestedTitle}>{nameOf(id)}{key !== id ? ` (${key.split('#')[1]})` : ''}</span>
-          <ChoiceList
-            choices={choices}
-            bag={entry?.sub?.[key] ?? {}}
-            db={db}
-            owned={owned}
-            character={character}
-            guided={guided}
-            spellsOwned={spellsOwned}
-            onChange={(subBag) => setSub(key, subBag)}
-          />
-        </div>
-      ))}
-    </div>
+    <PickSet
+      choiceId={choice.id}
+      db={db}
+      character={character}
+      count={choice.count}
+      items={picks.map((id, i) => ({ key: keys[i], label: nameOf(id), kind: 'optionalfeature', entity, raw: resolveOptionalFeature(db, id) ?? null, inner: innerOf(id, i) }))}
+      adders={[{
+        key: 'optionalfeature',
+        label: `Add ${optionNoun(choice.label)}`,
+        entity,
+        initialFilterState: isInvocation ? PREREQ_MET_FILTER : undefined,
+        exclude: (raw) => picks.includes(`${raw.name}|${raw.source}`) && !isRepeatableOption(raw),
+      }]}
+      onPick={put}
+      onRemove={remove}
+    />
   );
 }
 

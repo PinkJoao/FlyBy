@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { fitsSlot, slotLine, wornSlots } from './wornSlots';
+import { canEquip, fitsSlot, slotLine, wornSlots } from './wornSlots';
 
 const item = (uid, group, raw = {}, extra = {}) => ({ uid, name: uid, group, raw: { name: uid, ...raw }, quantity: 1, equipped: true, attuned: false, ...extra });
 
@@ -36,6 +36,19 @@ describe('os encaixes do que está em uso', () => {
     const out = wornSlots([item('x', 'weapon', { weapon: true, type: 'M' }, { equipped: false })], 3);
     expect(out.slots.every((s) => !s.entry)).toBe(true);
     expect(out.held.size).toBe(0);
+  });
+
+  it('veste o que não é arma nem armadura nem pede sintonia', () => {
+    const boots = item('boots', 'wondrous', { name: 'Boots of Elvenkind' });
+    const ring = item('ring', 'ring', {}, { equipped: false });
+    const robe = item('robe', 'gear', { name: 'Robe' }, { equipped: false });
+    const bag = item('bag', 'wondrous', { name: 'Bag of Holding' }, { equipped: false });
+    const bond = item('bond', 'ring', { reqAttune: true }, { equipped: false, required: true });
+    const out = wornSlots([boots, ring, robe, bag, bond], 3);
+    expect(out.worn.map((s) => s.entry?.uid ?? null)).toEqual(['boots', null]);
+    expect(out.also).toEqual([]);
+    expect([boots, ring, robe, bag, bond].map((e) => fitsSlot('worn', { ...e, equipped: false }))).toEqual([true, true, true, false, false]);
+    expect([ring, bag, bond, { ...ring, container: 'x' }].map(canEquip)).toEqual([true, true, false, false]);
   });
 
   it('só oferece o que cabe', () => {

@@ -2,90 +2,63 @@
  * Stepper.module.css: o stepper reutilizável
  * =============================================================================
  * CLASSES
- *   .stepper, .minus, .plus, .number: o stepper; .md e .lg são os tamanhos maiores e .card a pílula do verso de um cartão
- *     (rodapé e painel; o padrão é o pequeno, de linha), DDL-0303; .vertical põe o mais em cima e o
- *     menos embaixo (o DOM é menos, número, mais, então column-reverse).
+ *   .stepper, .minus, .plus, .number: o stepper; .md e .lg são os tamanhos maiores (o padrão é o pequeno, de linha), DDL-0303; .block
+ *     ocupa a largura do lugar; .vertical põe o mais em cima e o menos embaixo (o DOM é menos, número, mais, então column-reverse).
  *
  * DECISÕES E ARMADILHAS
- *   - Todo valor de estilo é uma custom property com fallback; cada instância
- *     sobrescreve o que precisar via props. O LevelControls espelha estes defaults.
+ *   - Um desenho só (DDL-0488): a cor, a borda e o raio são os do botão ao lado, e as classes de tamanho só mudam medidas. O
+ *     LevelControls e o AmountStepper repetem o desenho.
  *   - flex e line-height: 0 centram o glifo pela CAIXA (ignorando ascent e descent
  *     da fonte); senão o menos e o mais ficam baixos em relação ao número.
- *   - O .number tem piso de largura para 2 dígitos: espremido em card estreito
- *     (atributos no mobile), ele nunca some nem corta.
+ *   - O .number tem a largura do que pode ser escrito nele (--stp-room, do componente): 2, 3 ou 4 dígitos nunca cortam.
  * -------------------------------------------------------------------------- */
 
 .stepper {
+  --stp-height: 28px;
+  --stp-btn: 24px;
+  --stp-font: 13px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--stp-gap, 2px);
-  padding: var(--stp-padding, 2px);
-  height: var(--stp-height, auto);
-  max-width: var(--stp-max-width, none);
+  gap: 2px;
+  padding: 1px;
+  height: var(--stp-height);
+  flex: none;
   box-sizing: border-box;
-  background: var(--stp-bg, var(--bg));
-  border: 1px solid var(--stp-border, var(--border));
-  border-radius: var(--stp-radius, 9px);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
 }
 
 .md {
   --stp-height: var(--control-h);
-  --stp-btn-size: 30px;
-  --stp-font-size: 15px;
-  --stp-num-width: 3ch;
-  --stp-bg: var(--bg-soft);
-  --stp-radius: var(--radius-control);
+  --stp-btn: 32px;
+  --stp-font: 16px;
 }
 
 .lg {
   --stp-height: 52px;
-  --stp-btn-size: 40px;
-  --stp-font-size: 22px;
-  --stp-num-width: 3ch;
-  --stp-bg: var(--bg-soft);
-  --stp-radius: var(--radius-field);
+  --stp-btn: 44px;
+  --stp-font: 24px;
 }
 
-.card {
-  --stp-height: 40px;
-  --stp-btn-size: 32px;
-  --stp-font-size: 19px;
-  --stp-num-width: 3ch;
-  --stp-num-min: 2ch;
-  --stp-gap: 0px;
-  --stp-padding: 3px;
-  --stp-bg: var(--accent-bg);
-  --stp-border: var(--accent-border);
-  --stp-radius: 999px;
+.block {
   display: flex;
   width: 100%;
-}
-
-.card > .minus,
-.card > .plus {
-  border-radius: 50%;
-  background: var(--bg-soft);
-}
-
-@container (max-width: 100px) {
-  .card {
-    --stp-btn-size: 28px;
-    --stp-font-size: 17px;
-    --stp-padding: 1px;
-  }
+  min-width: 0;
 }
 
 .vertical {
   flex-direction: column-reverse;
+  height: auto;
 }
 
 .minus,
 .plus {
   composes: press from './Press.module.css';
   flex: none;
-  width: var(--stp-btn-size, 22px);
-  height: var(--stp-btn-size, 22px);
+  width: var(--stp-btn);
+  height: var(--stp-btn);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -94,17 +67,10 @@
   background: none;
   border-radius: 6px;
   font: inherit;
-  font-size: calc(var(--stp-btn-size, 22px) * 0.62);
+  font-size: calc(var(--stp-btn) * 0.58);
   line-height: 0;
+  color: var(--accent);
   cursor: pointer;
-}
-
-.minus {
-  color: var(--stp-minus-color, var(--accent));
-}
-
-.plus {
-  color: var(--stp-plus-color, var(--accent));
 }
 
 .minus:hover:not(:disabled),
@@ -119,19 +85,19 @@
 }
 
 .number {
-  flex: 1;
-  width: var(--stp-num-width, 2.5ch);
-  min-width: var(--stp-num-min, 2.4ch);
-  height: var(--stp-btn-size, 22px);
-  line-height: var(--stp-btn-size, 22px);
-  padding: 0 1px;
+  flex: 1 0 auto;
+  width: calc(var(--stp-room, 2) * 1ch + 4px);
+  height: var(--stp-btn);
+  padding: 0;
   border: none;
   background: none;
   text-align: center;
+  white-space: nowrap;
   font: inherit;
-  font-size: var(--stp-font-size, 13px);
-  font-weight: var(--stp-font-weight, 700);
-  color: var(--stp-num-color, var(--text-h));
+  font-size: var(--stp-font);
+  font-weight: 700;
+  line-height: var(--stp-btn);
+  color: var(--text-h);
   font-variant-numeric: tabular-nums;
   -moz-appearance: textfield;
 }
@@ -144,11 +110,11 @@
 
 .number:focus {
   outline: none;
-  color: var(--stp-plus-color, var(--accent));
+  color: var(--accent);
 }
 
 .number:disabled {
-  color: var(--stp-num-color, var(--text-h));
+  color: var(--text-h);
 }
 
 /* ATENÇÃO: a área de toque do Press só cresce na vertical aqui: para os lados ela cobria o número, que se digita. */

@@ -1,23 +1,41 @@
 /* =============================================================================
- * AlignmentPanel.module.css: as nove tendências
+ * AlignmentGrid.module.css: as nove tendências
  * =============================================================================
  * CLASSES
- *   .alignGrid, .alignBtn: a grade de 3x3 e cada botão.
+ *   .box: mede o lugar. .alignGrid, .alignBtn: a grade de 3x3 e cada botão. .code, .words: a sigla no cartão estreito, o nome no largo.
  *   .alignGood, .alignNeutral, .alignEvil: a tinta pelo eixo moral (azul, roxo, vermelho); .alignSel, a escolhida, em cor plena.
  * -------------------------------------------------------------------------- */
+
+.box {
+  container-type: inline-size;
+}
 
 .alignGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  padding: var(--space-1);
+}
+
+.words {
+  display: none;
+}
+
+@container (min-width: 210px) {
+  .code {
+    display: none;
+  }
+
+  .words {
+    display: block;
+    padding: 0 6px;
+  }
 }
 
 .alignBtn {
   composes: press from '../common/Press.module.css';
   width: 100%;
   min-width: 0;
-  min-height: 52px;
+  min-height: 42px;
   display: grid;
   place-items: center;
   font: inherit;

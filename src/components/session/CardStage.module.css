@@ -160,6 +160,7 @@
 }
 
 .corner {
+  composes: ride from '../common/DockRide.module.css';
   position: fixed;
   left: var(--space-3);
   bottom: calc(136px + env(safe-area-inset-bottom) + var(--dock-h, 0px));

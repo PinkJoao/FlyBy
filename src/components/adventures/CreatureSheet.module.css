@@ -5,7 +5,6 @@
  *   .sheet: a coluna da ficha. .chips: os membros de um grupo.
  *   .marks, .pipTap: a linha embaixo dos números: as lendárias em pips, "+ Condition" e "+ Effect".
  *   .spellText: o texto de um grupo de conjuração que lista as magias só em prosa (DDL-0379).
- *   .pair: Conditions e Effects lado a lado quando cabem dois de 300 px (pela largura da coluna, não da tela, DDL-0414).
  *   .panel: o conteúdo das abas, em coluna com o espaço entre as seções (coladas, a borda de uma sumia sob o cabeçalho
  *     da outra: Actions e Opportunity attack no Giant Boar, DDL-0414).
  *   .notes, .muted: as notas do mestre e as linhas de apoio.
@@ -51,13 +50,6 @@
 
 .pipTap:hover {
   border-color: var(--accent-border);
-}
-
-.pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: var(--space-3);
-  align-items: start;
 }
 
 .panel {

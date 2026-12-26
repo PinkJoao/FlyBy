@@ -7,10 +7,11 @@
  *   .main, .sub, .fill: as duas aparências e as abas que crescem para a linha.
  *   .tab, .on, .icon: a aba, a ativa e o ícone dela.
  *   .indicator, .still: o realce que desliza; .still na primeira medida.
- *   .stick: a barra gruda no alto ao rolar (celular e desktop, DDL-0306) (top: --tabbar-top), com o
- *     fundo quase opaco e desfocado (DDL-0304).
+ *   .stick: a barra gruda no alto ao rolar (celular e desktop, DDL-0306) (top: --tabbar-top). O fundo
+ *     só aparece com ela presa, no alto ou no pé ([data-anchored], DDL-0488).
  *   .dock, .mark: a mesma barra presa também ao pé da tela (bottom: 0) enquanto o lugar dela está
- *     abaixo; [data-docked] lhe dá a borda de cima; .mark é o marcador de altura zero (DDL-0311).
+ *     abaixo; [data-docked] lhe dá a borda de cima; .mark é o marcador de altura zero (DDL-0311), a linha do tempo por
+ *     onde o que flutua no pé acompanha a barra (DockRide.module.css).
  *
  * DECISÕES E ARMADILHAS
  *   - A .stick esmaece nas pontas (DDL-0342), como o topo compacto: uma máscara do transparente ao
@@ -131,10 +132,14 @@
   position: sticky;
   top: var(--tabbar-top, 0px);
   z-index: 20;
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
-  backdrop-filter: blur(10px);
+  transition: background-color var(--dur-tap) ease;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade, 0px), #000 calc(100% - var(--edge-fade, 0px)), transparent);
   mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade, 0px), #000 calc(100% - var(--edge-fade, 0px)), transparent);
+}
+
+.stick[data-anchored='true'] {
+  background-color: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(10px);
 }
 
 .dock {
@@ -145,4 +150,5 @@
 }
 .mark {
   height: 0;
+  view-timeline: --flyby-dock block;
 }

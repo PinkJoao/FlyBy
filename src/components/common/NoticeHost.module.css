@@ -13,6 +13,7 @@
  * -------------------------------------------------------------------------- */
 
 .host {
+  composes: ride from './DockRide.module.css';
   position: fixed;
   inset: auto 0 calc(18px + env(safe-area-inset-bottom) + var(--dock-h, 0px) + var(--foot-h, 0px));
   z-index: 1250;

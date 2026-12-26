@@ -190,8 +190,3 @@
   gap: var(--space-3);
 }
 
-.nestedTitle {
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  color: var(--text-muted);
-}

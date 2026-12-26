@@ -43,8 +43,6 @@ const METHOD_HELP = {
   manual: 'Type any scores you like for rolled stats or a custom spread.',
 };
 
-const STEPPER = { bg: 'var(--bg)', buttonSize: 26, fontSize: 15, numberColor: 'var(--text-h)', style: { width: '100%' } };
-
 export default function AbilitiesStep({ character, derived, onChange }) {
   const scores = character.scores;
   const method = character.scoreMethod?.type ?? 'manual';
@@ -119,7 +117,8 @@ export default function AbilitiesStep({ character, derived, onChange }) {
                   maxDigits={2}
                   onChange={(n) => setScore(a, n)}
                   ariaLabel={`Base ${ABILITY_FULL[a]}`}
-                  {...STEPPER}
+                  size="md"
+                  block
                 />
               )}
             </div>

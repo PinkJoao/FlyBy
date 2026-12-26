@@ -106,7 +106,7 @@ function Choice({ label, options, value, onChange }) {
   return (
     <div className={styles.choice}>
       <span className={styles.label}>{label}</span>
-      <SegmentedControl block role="radiogroup" ariaLabel={label} value={value} onChange={onChange} options={options.map((o) => [o.value, o.label])} />
+      <SegmentedControl spread role="radiogroup" ariaLabel={label} value={value} onChange={onChange} options={options.map((o) => [o.value, o.label])} />
       {hint && <span className={styles.hint}>{hint}</span>}
     </div>
   );

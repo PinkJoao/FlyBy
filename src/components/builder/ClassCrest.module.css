@@ -2,9 +2,9 @@
  * ClassCrest.module.css: o brasão de uma classe
  * =============================================================================
  * CLASSES
- *   .crest: a moldura na cor da classe (--hue); .open: o aberto, em duas colunas.
+ *   .crest: a moldura na cor da classe (--hue); .open: o inteiro; .other: o de uma classe que não é a aberta.
  *   .emblem, .name, .level: o desenho, o nome e o nível. .first, .missing: as fitas dos cantos.
- *   .heading, .about, .sub, .pending, .later, .foot, .change: as partes do aberto.
+ *   .heading, .about, .sub, .pending, .later, .foot: as partes do inteiro.
  *
  * DECISÕES E ARMADILHAS
  *   - A cor entra misturada ao fundo do tema (color-mix), e o texto usa as cores de sempre: lê-se igual nos três temas.
@@ -32,13 +32,30 @@
 }
 
 .open {
-  flex: 1 1 232px;
+  flex: 0 0 min(100%, 330px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
   justify-items: start;
   gap: 4px;
-  padding: 12px 12px 12px 88px;
+  padding: 14px 12px 12px 88px;
   cursor: default;
+}
+
+.open:only-child {
+  flex-basis: 100%;
+}
+
+.open[data-active='true']:not(:only-child) {
+  border-color: var(--accent);
+}
+
+.other {
+  cursor: pointer;
+}
+
+.other > :not(.first, .missing) {
+  opacity: 0.78;
 }
 
 .emblem {
@@ -51,11 +68,10 @@
 
 .open .emblem {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 16px;
   left: 12px;
   width: 64px;
-  font-size: 62px;
+  font-size: 58px;
 }
 
 .name {
@@ -148,9 +164,5 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-top: 4px;
-}
-
-button.change {
-  min-height: 40px;
+  margin: 6px 0 0 -76px;
 }

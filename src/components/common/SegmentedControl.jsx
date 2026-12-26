@@ -23,6 +23,9 @@
 //     em efeito), habilitando a transição (`data-ready="true"`) após o primeiro
 //     quadro para que o realce já nasça posicionado ao abrir o diálogo e deslize
 //     nas trocas seguintes.
+//   - `spread` ocupa a largura do lugar e reparte a sobra por igual entre as opções: cada palavra tem a mesma margem dos dois lados, e
+//     "Parchment" não fica colado na borda ao lado de um "Dark" com folga (DDL-0488). O realce é medido, como no modo variável, e os
+//     botões são observados também: trocar de tema troca a fonte, e a largura deles muda com a trilha parada.
 //   - Quando nenhuma opção está ativa (`activeIndex === -1`, como nos filtros
 //     opcionais de gênero e idade), o `.thumb` fica com `opacity: 0` e acende ao
 //     selecionar.
@@ -56,6 +59,7 @@ function normalizeOption(opt) {
  *   size?: 'sm' | 'md' | 'lg' | 'row',
  *   equal?: boolean,
  *   block?: boolean,
+ *   spread?: boolean,
  *   role?: 'group' | 'radiogroup',
  *   ariaLabel?: string,
  *   className?: string,
@@ -68,6 +72,7 @@ export default function SegmentedControl({
   size = 'md',
   equal = false,
   block = false,
+  spread = false,
   role = 'group',
   ariaLabel,
   className,
@@ -104,6 +109,7 @@ export default function SegmentedControl({
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(syncThumb);
       ro.observe(el);
+      for (const b of el.querySelectorAll('button')) ro.observe(b);
     }
 
     return () => {
@@ -118,7 +124,9 @@ export default function SegmentedControl({
     ? styles.block
     : equal
       ? styles.equal
-      : styles.auto;
+      : spread
+        ? styles.spread
+        : styles.auto;
 
   const rootClass = [styles.seg, sizeClass, layoutClass, className]
     .filter(Boolean)

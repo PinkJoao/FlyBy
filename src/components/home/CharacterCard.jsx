@@ -62,7 +62,7 @@ export default function CharacterCard({ character: c, view, seen, cards, live, i
       {cards && !grid && <span className={styles.meta}>{`In ${cards.map((x) => x.name).join(', ')}`}</span>}
     </span>
   );
-  const join = live && <Button size={reel ? 'lg' : 'sm'} variant="primary" block={grid || reel} className="motion-pop" title={`The session of ${live.name} is on`} onClick={onJoin}>Join</Button>;
+  const join = live && <Button size={reel ? 'lg' : grid ? 'sm' : undefined} variant="primary" block={grid || reel} className="motion-pop" title={`The session of ${live.name} is on`} onClick={onJoin}>Join</Button>;
   const more = <MenuButton buttonClassName={buttonClass({ icon: true, className: styles.square })} buttonTitle="Character options" items={items}><span aria-hidden="true"><Icon name="more" /></span></MenuButton>;
   const build = <Button icon className={styles.square} title="Build" aria-label={`Build ${name}`} onClick={onBuild}><Icon name="build" /></Button>;
 

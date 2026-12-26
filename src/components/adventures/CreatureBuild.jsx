@@ -41,7 +41,8 @@ import { DAMAGE_TYPES } from '../../engine/playEffects';
 import { ABILITY_FULL } from '../builder/labels';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
-import { AbilityCard, CardButton, CardFoot, CardLink, CardStepper, StatCard, StatGrid, StatTop } from '../common/StatCard';
+import ActButton from '../common/ActButton';
+import { AbilityCard, CardFoot, CardLink, CardStepper, StatCard, StatGrid, StatTop } from '../common/StatCard';
 import { PortraitPulse } from '../common/PortraitLife';
 import { creatureHue } from './creatureHue';
 import { CreatureHead, FactLine, LineRow, LineSection, SkillRow } from './CreatureParts';
@@ -118,7 +119,7 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
   };
   const changeHp = () => run(editHp({ average: hp.average ?? 1, formula: hp.formula ?? '', original: { average: raw.hp?.average ?? 1, formula: raw.hp?.formula ?? '' } }));
   const touched = (key) => patch[key] !== undefined;
-  /** A volta ao número do livro, no pé do verso. */
+  /** A volta ao número do livro, no pé do cartão. */
   const back = (key, value) => (touched(key) ? <CardLink title="Back to the original" onClick={() => write([[[key], undefined]])}>{`Back to ${value}`}</CardLink> : <CardFoot>as in the stat block</CardFoot>);
   const scale = async () => {
     const r = await editScale({ cr: crOf(shown), preview: (cr) => scaleChanges(raw, patch, cr, table) });
@@ -242,11 +243,10 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
             mark="heal"
             wave={hp.average}
             touched={touched('hp')}
-            back={(
+            body={(
               <>
-                <CardStepper value={hp.average ?? 1} min={1} max={9999} onChange={(n) => write([[['hp'], n === raw.hp?.average && hp.formula === raw.hp?.formula ? undefined : { ...hp, average: n }]])} ariaLabel="Hit points">
-                  <CardButton icon="hitDice" title="The hit dice" onClick={changeHp} />
-                </CardStepper>
+                <CardStepper value={hp.average ?? 1} min={1} max={9999} digits={4} onChange={(n) => write([[['hp'], n === raw.hp?.average && hp.formula === raw.hp?.formula ? undefined : { ...hp, average: n }]])} ariaLabel="Hit points" />
+                <ActButton icon="hitDice" label="Hit dice" onClick={changeHp} />
                 {back('hp', raw.hp?.average)}
               </>
             )}
@@ -258,7 +258,7 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
             mark="armorClass"
             wave={acOf(shown)}
             touched={touched('ac')}
-            back={(
+            body={(
               <>
                 <CardStepper value={acOf(shown)} min={1} max={99} onChange={(n) => write([[['ac'], n === acOf(raw) ? undefined : n]])} ariaLabel="Armor class" />
                 {back('ac', acOf(raw))}
@@ -273,10 +273,10 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
             mark="move"
             wave={speed}
             touched={touched('speed')}
-            back={(
+            body={(
               <>
                 <CardStepper value={speed} min={0} max={300} step={5} onChange={(n) => write([[['speed', 'walk'], n === feet(raw.speed?.walk) ? undefined : n]])} ariaLabel="Walking speed" />
-                <CardLink title="Fly, swim, climb and burrow" onClick={changeSpeed}>Other speeds</CardLink>
+                <ActButton icon="move" label="Other speeds" title="Fly, swim, climb and burrow" onClick={changeSpeed} />
               </>
             )}
           />

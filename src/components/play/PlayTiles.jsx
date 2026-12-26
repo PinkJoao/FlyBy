@@ -3,8 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Hit Points, Armor Class, Move e Initiative, com os cartões das fichas (common/StatCard). Os PV são o líquido no fundo do cartão e abrem a
-//   janela deles (DDL-0460); a CA vira e diz de onde vem; Move vira e mostra os deslocamentos ou, em combate, Move e Dash; a iniciativa
-//   rola, e rolar começa o combate.
+//   janela deles (DDL-0460); a CA cresce e diz de onde vem; Move cresce e mostra os deslocamentos e, em combate, Move e Dash (DDL-0488); a
+//   iniciativa rola, e rolar começa o combate.
 //
 // FUNÇÕES
 //   PlayTiles(props): os quatro cartões.
@@ -15,14 +15,13 @@
 //   - `data-flip` marca cada cartão pela identidade (tile-hp, tile-ac são os mesmos de Build): na troca de modo eles deslizam até o lugar novo.
 //   - Move e Dash só existem em combate (o movimento do turno nasce no Roll initiative). O rótulo é Move, não Walk: pode ser a nado ou em voo.
 //   - Um número mudado por condição ou efeito (CA, deslocamento) leva a cor de destaque.
-//   - A CA com mais partes do que o verso mostra (`ROOM`) abre a janela: nenhum cartão muda de altura por causa dela.
 // -----------------------------------------------------------------------------
 
 import { formatBonus } from '../../engine/math';
 import { SPEED_LABEL } from '../builder/labels';
 import LiquidFill from '../common/LiquidFill';
-import { CardButton, CardButtons, CardFoot, CardRows, MoveTrack, ROOM, StatCard, StatGrid } from '../common/StatCard';
-import { askNumber } from '../common/numberDialog';
+import ActButton from '../common/ActButton';
+import { CardRows, MoveTrack, StatCard, StatGrid } from '../common/StatCard';
 
 /** Os PV: o líquido no fundo, e a janela deles. */
 export function HpCard({ hp, note = null, onTap }) {
@@ -52,8 +51,7 @@ export function AcCard({ ac, baseAc, rows, empty = null }) {
       changed={ac !== baseAc}
       wave={ac ?? '-'}
       title="Where the armor class comes from"
-      back={rows.length <= ROOM ? <CardRows rows={rows} empty={empty} /> : null}
-      onTap={() => askNumber(`Armor Class ${ac ?? '-'}`, { rows })}
+      body={<CardRows rows={rows} empty={empty} />}
     />
   );
 }
@@ -72,16 +70,17 @@ export function MoveCard({ combat, speed, baseSpeed, speeds, moveLeft, onMove, o
       changed={speed !== baseSpeed || (combat && moveLeft < 0)}
       foot={combat && speed ? <MoveTrack left={moveLeft} speed={speed} /> : null}
       title="Your speeds, and your movement this turn in combat"
-      back={combat ? (
+      body={(
         <>
-          <CardButtons>
-            <CardButton label="Move" value={`${moveLeft} ft`} title="Move this turn (any speed)" onClick={onMove} />
-            <CardButton label="Dash" value={speed ? `+${speed}` : null} title="Dash: one more move this turn (uses the action)" onClick={onDash} />
-          </CardButtons>
-          {modes.length > 1 && <CardFoot>{modes.map((m) => `${SPEED_LABEL[m]} ${speeds[m].feet}`).join(', ')}</CardFoot>}
+          {combat && (
+            <>
+              <ActButton icon="move" label="Move" value={`${moveLeft} ft`} title="Move this turn (any speed)" onClick={onMove} />
+              <ActButton icon="dash" label="Dash" value={speed ? `+${speed}` : null} title="Dash: one more move this turn (uses the action)" onClick={onDash} />
+            </>
+          )}
+          <CardRows rows={rows} empty={empty} />
         </>
-      ) : rows.length <= ROOM ? <CardRows rows={rows} empty={empty} /> : null}
-      onTap={() => askNumber('Speed', { rows })}
+      )}
     />
   );
 }

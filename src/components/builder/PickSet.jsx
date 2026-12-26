@@ -12,7 +12,9 @@
 //   PickSet(props): a fila, o detalhe e o seletor.
 //
 // DECISÕES E ARMADILHAS
-//   - `items`: { key, label, kind, raw, entity, adder }; `adders`: { key, label, entity, exclude(raw, swap), heading,
+//   - `items`: { key, label, kind, raw, entity, adder, inner }: `inner` são as escolhas que a escolhida abre (o cantrip da Agonizing
+//     Blast), dentro do cartão dela, na linha inteira: nunca depois do encaixe vazio (DDL-0488).
+//     `adders`: { key, label, entity, exclude(raw, swap), heading,
 //     initialFilterState }. `onPick(raw, { adder, swap })` devolve se entrou (pode ser uma promessa, por causa do aviso de
 //     pré-requisito); `swap` é a chave da que se troca, ou null.
 //   - `adder?.key` no `pick` mesmo sem painel aberto: o compilador do React lê as dependências do fechamento na renderização.
@@ -97,15 +99,24 @@ export default function PickSet({ choiceId, db, character, count, items, adders,
 
   return (
     <div className={items.some((i) => i.kind === 'optionalfeature') || adders.some((a) => a.key === 'optionalfeature') ? `${styles.set} ${styles.wide}` : styles.set}>
-      {items.map((item) => (
-        <PickToken
-          key={item.key}
-          label={item.label}
-          face={pickFace(item.kind, item.raw, { db, derived })}
-          onOpen={item.raw ? () => look(item) : undefined}
-          onRemove={() => onRemove(item.key)}
-        />
-      ))}
+      {items.map((item) => {
+        const token = (
+          <PickToken
+            key={item.key}
+            label={item.label}
+            face={pickFace(item.kind, item.raw, { db, derived })}
+            onOpen={item.raw ? () => look(item) : undefined}
+            onRemove={() => onRemove(item.key)}
+          />
+        );
+        if (!item.inner) return token;
+        return (
+          <div key={item.key} className={styles.group} role="group" aria-label={item.label}>
+            {token}
+            <div className={styles.inner}>{item.inner}</div>
+          </div>
+        );
+      })}
       {items.length < count && adders.map((a) => (
         <PickAdd key={a.key} label={a.label} left={count - items.length} onClick={() => setOpen({ adder: a.key, swap: null })} />
       ))}

@@ -42,8 +42,6 @@ import { FootStepper, FootValue } from '../common/PreviewFoot';
 
 const idOf = (raw) => `${raw.name}|${raw.source}`;
 
-const SHOP_STEPPER = { bg: 'var(--bg-soft)', numberWidth: '3ch' };
-
 /** Um valor em cobre como texto em gp. */
 function gpText(copper) {
   return `${(copper / 100).toLocaleString()} gp`;
@@ -159,8 +157,6 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
         maxDigits={4}
         onChange={(n) => setCartQty(raw, n)}
         ariaLabel={`Quantity of ${raw.name}`}
-        bg="var(--bg)"
-        numberWidth="3ch"
       />
     </div>
   );
@@ -191,7 +187,7 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
                         {valueOf(raw) != null ? `${gpText(valueOf(raw))} each` : 'no price'}
                       </span>
                     </button>
-                    <Stepper value={qty} min={0} maxDigits={4} onChange={(n) => setCartQty(raw, n)} ariaLabel={`Quantity of ${raw.name}`} {...SHOP_STEPPER} />
+                    <Stepper value={qty} min={0} maxDigits={4} onChange={(n) => setCartQty(raw, n)} ariaLabel={`Quantity of ${raw.name}`} />
                     <span className={styles.cartRowLine}>
                       {valueOf(raw) != null ? gpText(costCopper(raw, qty)) : '-'}
                     </span>

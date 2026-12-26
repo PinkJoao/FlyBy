@@ -6,7 +6,7 @@
  *     altura de um controle de linha: busca, botão de ícone; DDL-0309).
  *   .auto, .equal, .block: o modo de colunas (ajustado ao texto, grade igual
  *     inline, e o .block: grade igual na largura do conteúdo, nunca mais larga que a
- *     linha).
+ *     linha). .spread: a largura do lugar, com a mesma margem em volta de cada palavra.
  *   .on, .thumb: o botão ativo e o realce deslizante que corre por trás.
  *
  * DECISÕES E ARMADILHAS
@@ -57,6 +57,18 @@
   max-width: 100%;
 }
 
+.spread {
+  display: flex;
+  width: 100%;
+}
+.spread button {
+  flex: 1 1 auto;
+  min-height: calc(var(--control-h) - 6px);
+  padding: 7px 6px;
+  line-height: 1.2;
+  font-weight: 600;
+}
+
 .lg {
   border-radius: var(--radius-field);
 }
@@ -89,7 +101,7 @@
   transition: color var(--dur-slide) var(--ease), background-color var(--dur-tap) ease;
 }
 
-.md button {
+.md:not(.spread) button {
   padding: 5px 11px;
   font-size: var(--fs-meta);
 }

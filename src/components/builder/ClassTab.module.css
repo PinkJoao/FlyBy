@@ -3,7 +3,7 @@
  * =============================================================================
  * CLASSES
  *   .tab, .section, .title: a coluna, os blocos e os títulos deles.
- *   .crests: os brasões; .many: com três ou mais, o aberto ocupa a linha inteira e vem antes.
+ *   .crests: os brasões num carrossel, na ordem da ficha; no celular o seguinte aparece na borda.
  *   .total: o nível total e o botão de outra classe. .notice: a classe que a fonte não tem.
  *   .left: o que falta escolher, numa moldura que o destaca.
  * -------------------------------------------------------------------------- */
@@ -29,17 +29,28 @@
 
 .crests {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.crests::-webkit-scrollbar {
+  display: none;
+}
+
+.crests > * {
+  scroll-snap-align: center;
+}
+
+@media (max-width: 760px) {
+  .crests > :not(:only-child) {
+    flex-basis: calc(100% - 34px);
+  }
 }
 
 .crests:empty {
   display: none;
-}
-
-.many > div {
-  order: -1;
-  flex-basis: 100%;
 }
 
 .total {

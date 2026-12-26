@@ -19,10 +19,10 @@
 //     valor verdadeiro, rola até o topo da aba aberta, como o toque na aba ativa; nasceu para a aba Turn, DDL-0388,
 //     que saiu no DDL-0407); o resto vai para o <nav> (data-tour e os data-flip da troca de modo).
 //   useIndicator(navRef, active, deps): a posição e a largura do realce.
-//   useDocked(markRef, navRef, on): se a barra está presa ao pé da tela; publica a altura em --dock-h.
+//   useDocked(markRef, navRef, on): se a barra está presa ao pé da tela; publica a altura em --dock-h e onde ela está em data-dock e
+//     data-dock-tall, no <html>, para o que flutua no pé (DockRide.module.css).
 //   useStickBelow(navRef, on): com `stick`, publica no pai da barra --stick-below, onde a barra presa no alto termina (o
 //     top dela mais a altura): o que gruda logo abaixo dela no conteúdo da aba (o topo do histórico, DDL-0414) lê dali.
-//   scrollParent(el): o ancestral que rola, a raiz do IntersectionObserver.
 //   scrollToTabTop(nav): rola até a barra (com `stick`) ficar no ponto em que gruda, o topo da aba aberta.
 //
 // DECISÕES E ARMADILHAS
@@ -47,11 +47,13 @@
 //     ANCESTRAL QUE ROLA (scrollParent): com a janela como raiz, o recorte do .main escondia o marcador
 //     acima e abaixo igualmente, e a margem não valia.
 //   - A primeira medida é antes da pintura: o observador só responde um quadro depois, e até lá os botões do jogo ficavam em cima das
-//     abas (o toque dado durante a viagem ia para o histórico, DDL-0480). Nessa primeira vez eles já nascem no lugar: a
-//     transição do `bottom` deles é terminada na hora.
-//   - Logo depois de soltar do pé, a barra passa pela faixa dos botões flutuantes: nos PODS px de baixo eles sobem mais, e só descem quando ela
-//     já passou (DDL-0484). Antes cobriam as abas nesse trecho.
-//   - Só a barra presa ao pé, ou nessa faixa, mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as
+//     abas (o toque dado nesse instante ia para o histórico, DDL-0480).
+//   - Logo depois de soltar do pé, a barra passa pela faixa dos botões flutuantes. Eles vão grudados nela, presos à mesma rolagem (a linha do
+//     tempo --flyby-dock do marcador), e só voltam ao canto, esmaecendo, quando ela já passou deles: LOW px para a barra do pé, TALL px para a
+//     coluna alta da esquerda (DDL-0488). Antes subiam 72 px de uma vez e desciam 117 voando. Sem a linha do tempo (Firefox), dão um passo
+//     só, esmaecendo, para cima da faixa.
+//   - O fundo só existe com a barra PRESA, no alto ou no pé (`data-anchored`, DDL-0488): no lugar dela, uma faixa sólida riscava o pergaminho.
+//   - Só a barra com `dock` mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as
 //     origens das magias) deixava o botão do histórico e o HUD do turno em cima das abas do rodapé.
 //   - Tocar na aba JÁ ATIVA de uma barra com `stick` rola até o topo da aba (scrollToTabTop): para cima
 //     quando a página está abaixo, para baixo quando está acima, até a barra ficar no ponto em que gruda
@@ -64,6 +66,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import useActiveInView from '../../hooks/useActiveInView';
+import useStuck, { scrollParent } from '../../hooks/useStuck';
 import { reducedMotion } from '../../motion';
 import Icon from './Icon';
 import styles from './TabBar.module.css';
@@ -92,14 +95,6 @@ function useIndicator(navRef, active, deps) {
   return box;
 }
 
-/** O ancestral que rola (o .main do app), ou null para a janela. */
-function scrollParent(el) {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
-  }
-  return null;
-}
-
 /** Rola até a barra (com `stick`) ficar no ponto em que gruda: o topo da aba aberta. */
 function scrollToTabTop(nav) {
   const stickTop = parseFloat(getComputedStyle(nav).top) || 0;
@@ -113,38 +108,50 @@ function scrollToTabTop(nav) {
   (root ?? window).scrollBy({ top: delta, behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
-const PODS = 72;
+const LOW = 116;
+const TALL = 270;
+const RIDES = typeof CSS !== 'undefined' && !!CSS.supports?.('animation-timeline: view()');
 
 /** Se a barra (com `dock`) está presa ao pé da tela: o lugar dela, marcado por `markRef`, está abaixo. */
 function useDocked(markRef, navRef, on) {
   const [docked, setDocked] = useState(false);
   const [low, setLow] = useState(false);
-  const born = useRef(true);
+  const [tall, setTall] = useState(false);
   useLayoutEffect(() => {
     const mark = markRef.current;
-    if (on && mark) setDocked(mark.getBoundingClientRect().top > (scrollParent(mark)?.getBoundingClientRect().bottom ?? window.innerHeight));
+    if (!on || !mark) return;
+    const over = mark.getBoundingClientRect().top - (scrollParent(mark)?.getBoundingClientRect().bottom ?? window.innerHeight);
+    setDocked(over > 0);
+    setLow(over > -LOW);
+    setTall(over > -TALL);
   }, [markRef, on]);
   useEffect(() => {
     const mark = markRef.current;
     if (!on || !mark || typeof IntersectionObserver === 'undefined') return undefined;
     const root = scrollParent(mark);
-    const io = new IntersectionObserver(([e]) => setDocked(!e.isIntersecting), { root, rootMargin: '100000px 0px 0px 0px' });
-    io.observe(mark);
-    const near = new IntersectionObserver(([e]) => setLow(!e.isIntersecting), { root, rootMargin: `100000px 0px -${PODS}px 0px` });
-    near.observe(mark);
-    return () => {
-      io.disconnect();
-      near.disconnect();
-    };
+    const seen = [[0, setDocked], [LOW, setLow], [TALL, setTall]].map(([px, set]) => {
+      const io = new IntersectionObserver(([e]) => set(!e.isIntersecting), { root, rootMargin: `100000px 0px -${px}px 0px` });
+      io.observe(mark);
+      return io;
+    });
+    return () => seen.forEach((io) => io.disconnect());
   }, [markRef, on]);
   useLayoutEffect(() => {
-    if (!docked && !low) return undefined;
+    if (!on) return undefined;
     const root = document.documentElement;
-    root.style.setProperty('--dock-h', `${(navRef.current?.offsetHeight ?? 0) + (docked ? 0 : PODS)}px`);
-    if (born.current) for (const a of document.getAnimations?.() ?? []) if (a.transitionProperty === 'bottom') a.finish();
-    born.current = false;
-    return () => root.style.removeProperty('--dock-h');
-  }, [docked, low, navRef]);
+    const near = low || docked;
+    root.dataset.dock = docked ? 'docked' : low ? 'low' : 'clear';
+    root.dataset.dockTall = docked || (RIDES ? tall : low) ? 'low' : 'clear';
+    const h = navRef.current?.offsetHeight ?? 0;
+    if (near) root.style.setProperty('--dock-h', `${h + (docked || RIDES ? 0 : LOW)}px`);
+    if (docked || (RIDES ? tall : low)) root.style.setProperty('--dock-tall', `${h + (docked || RIDES ? 0 : LOW)}px`);
+    return () => {
+      delete root.dataset.dock;
+      delete root.dataset.dockTall;
+      root.style.removeProperty('--dock-h');
+      root.style.removeProperty('--dock-tall');
+    };
+  }, [on, docked, low, tall, navRef]);
   return docked;
 }
 
@@ -176,6 +183,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
   }, [scrollSignal, stick]);
   const markRef = useRef(null);
   const docked = useDocked(markRef, navRef, stick && dock);
+  const stuck = useStuck(markRef, navRef, stick);
   useStickBelow(navRef, stick);
   useActiveInView(navRef, active);
   const box = useIndicator(navRef, active, [items.length, items.map((i) => `${i.label}${i.count ?? ''}`).join('|')]);
@@ -197,7 +205,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
     .join(' ');
   return (
     <>
-      <nav ref={navRef} className={cls} role="tablist" aria-label={ariaLabel} data-wheel-x="" data-docked={docked ? 'true' : undefined} {...rest}>
+      <nav ref={navRef} className={cls} role="tablist" aria-label={ariaLabel} data-wheel-x="" data-docked={docked ? 'true' : undefined} data-anchored={docked || stuck ? 'true' : undefined} {...rest}>
         {box && (
           <span
             className={box.ready ? styles.indicator : `${styles.indicator} ${styles.still}`}
@@ -223,7 +231,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
         ))}
         {trailing}
       </nav>
-      {stick && dock && <div ref={markRef} className={styles.mark} aria-hidden="true" />}
+      {stick && <div ref={markRef} className={styles.mark} aria-hidden="true" />}
     </>
   );
 }

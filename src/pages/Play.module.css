@@ -15,8 +15,7 @@
  *     o topo fora da rolagem (.sideHead) e não o usa. Numa caixa que rola com padding em cima, o sticky para abaixo dele e
  *     os cards apareciam na fresta: a caixa diz o padding em --scroll-pad (a zona do histórico do combate, a janela).
  *   .restGroup, .restBtn: Short rest e Long rest no lugar do controle de nível.
- *   .cardPair: Conditions e Effects lado a lado no desktop, abertos ou não, e um acima do
- *     outro no celular (DDL-0306).
+ *   .statusCard: o lugar de Conditions e Effects (DDL-0488).
  *   .status: a faixa de estado (a morte e o combate; só aparece com um deles).
  *   .formCard, .formTitle, .formNote: o aviso da forma no topo (Wild Shape, DDL-0195);
  *     o título não encolhe: sem espaço, o Revert (com a Tag do gasto) desce (DDL-0201).
@@ -243,6 +242,7 @@
 }
 
 .toast {
+  composes: ride from '../components/common/DockRide.module.css';
   position: fixed;
   left: 50%;
   bottom: calc(18px + env(safe-area-inset-bottom) + var(--dock-h, 0px) + var(--foot-h, 0px));
@@ -310,16 +310,6 @@
   color: var(--text-muted);
 }
 
-.cardPair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  align-items: start;
+.statusCard {
   margin-top: var(--space-3);
-}
-
-@media (max-width: 760px) {
-  .cardPair {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

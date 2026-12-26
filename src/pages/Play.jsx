@@ -301,7 +301,6 @@ import InventoryTab from '../components/play/InventoryTab';
 import SummonsTab from '../components/play/SummonsTab';
 import useRollDesk from '../hooks/useRollDesk';
 import { turnList } from '../engine/turnList';
-import card from '../components/builder/ProficienciesCard.module.css';
 import TurnSweep from '../components/play/TurnSweep';
 import RollResult from '../components/play/RollResult';
 import { damageText } from '../components/play/attackText';
@@ -328,8 +327,7 @@ import { rollOf } from '../engine/playChecks';
 import AbilityCards from '../components/play/AbilityCards';
 import PlayTiles from '../components/play/PlayTiles';
 import ProficienciesCard from '../components/builder/ProficienciesCard';
-import ConditionsCard from '../components/play/ConditionsCard';
-import EffectsCard from '../components/play/EffectsCard';
+import StatusCard from '../components/play/StatusCard';
 import { SKILL_LABEL } from '../components/builder/labels';
 import SelectorPanel from '../selector/SelectorPanel';
 import conditionEntity from '../selector/entities/condition';
@@ -1854,20 +1852,22 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, c
           onTool={rollTool}
         />
       </div>
-      <div className={`${styles.cardPair} ${card.side}`} data-tour={TUT.PLAY_CONDITIONS}>
-        <ConditionsCard
-          conditions={state.conditions}
-          concentration={state.concentration}
-          combat={state.combat}
-          inspiration={!!state.inspiration}
-          onInspiration={(v) => record(inspirationEvent({ state, catalog, value: v }))}
-          onAdd={addCondition}
-          onSet={setCondition}
-          onInfo={conditionInfo}
-          onConcentrationSave={askConcentrationSave}
-          onConcentrationEnd={endConcentration}
+      <div className={styles.statusCard} data-tour={TUT.PLAY_CONDITIONS}>
+        <StatusCard
+          conditions={{
+            conditions: state.conditions,
+            concentration: state.concentration,
+            combat: state.combat,
+            inspiration: !!state.inspiration,
+            onInspiration: (v) => record(inspirationEvent({ state, catalog, value: v })),
+            onAdd: addCondition,
+            onSet: setCondition,
+            onInfo: conditionInfo,
+            onConcentrationSave: askConcentrationSave,
+            onConcentrationEnd: endConcentration,
+          }}
+          effects={{ modifiers: state.modifiers, combat: state.combat, onAdd: addEffect, onAddCustom: () => addCustomEffect(), onRemove: removeEffect }}
         />
-        <EffectsCard modifiers={state.modifiers} combat={state.combat} onAdd={addEffect} onAddCustom={() => addCustomEffect()} onRemove={removeEffect} />
       </div>
 
       {(hp.current === 0 && hp.max > 0) || hp.death.dead ? (

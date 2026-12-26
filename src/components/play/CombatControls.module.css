@@ -30,7 +30,8 @@
  *   light-up, ready-ring (keyframes): os dois movimentos.
  * DECISÕES E ARMADILHAS
  *   - O que fica preso ao pé da tela soma --dock-h, a altura da barra de abas do rodapé
- *     (a TabBar com `dock`) enquanto ela está presa lá (DDL-0306, DDL-0311).
+ *     (a TabBar com `dock`) enquanto ela está presa lá (DDL-0306, DDL-0311), e a acompanha ao soltar
+ *     (DockRide.module.css, DDL-0488); a coluna da esquerda, alta, soma --dock-tall.
  *   - As colunas do celular ficam acima da faixa do aviso de rolagem (o toast, no
  *     centro de baixo) e respeitam a área segura; o fundo é translúcido com desfoque,
  *     para não esconder de todo o que passa por baixo.
@@ -50,7 +51,7 @@
   padding: 6px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
   backdrop-filter: blur(6px);
   box-shadow: var(--shadow);
 }
@@ -58,16 +59,17 @@
 .float {
   position: fixed;
   z-index: 25;
-  bottom: calc(84px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+  bottom: calc(84px + env(safe-area-inset-bottom) + var(--dock-tall, 0px));
   flex-direction: column;
-  transition: bottom var(--dur-slide) var(--ease);
 }
 
 .left {
+  composes: rideTall from '../common/DockRide.module.css';
   left: max(6px, env(safe-area-inset-left));
 }
 
 .right {
+  composes: ride from '../common/DockRide.module.css';
   right: max(6px, env(safe-area-inset-right));
 }
 
@@ -220,6 +222,7 @@
 }
 
 .summonsFloat {
+  composes: ride from '../common/DockRide.module.css';
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 66px + var(--dock-h, 0px));
   transform: translateX(-50%);
@@ -246,7 +249,7 @@
   font-weight: 600;
   cursor: pointer;
   pointer-events: auto;
-  transition: border-color var(--dur-tap) ease, bottom var(--dur-slide) var(--ease), scale var(--dur-tap) ease;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
 }
 
 .backPod:hover {
@@ -277,6 +280,7 @@
 }
 
 .bar {
+  composes: ride from '../common/DockRide.module.css';
   position: fixed;
   z-index: 25;
   left: max(8px, env(safe-area-inset-left));
@@ -287,7 +291,7 @@
   align-items: center;
   gap: var(--space-2);
   pointer-events: none;
-  transition: opacity var(--dur-tap) ease, bottom var(--dur-slide) var(--ease);
+  transition: opacity var(--dur-tap) ease;
 }
 
 .barRow {

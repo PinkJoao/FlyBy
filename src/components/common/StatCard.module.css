@@ -4,11 +4,12 @@
  * CLASSES
  *   .top: a coluna das duas grades. .box: mede o lugar. .tiles, .abilities: as grades.
  *   .tile: um número; .value, .text, .small, .label, .note, .changed: os textos; .mark: o ícone ao fundo.
- *   .ability, .name, .score, .mod: um atributo.
- *   .row, .rowName, .rowValue: uma linha do verso; .rows: elas juntas. .track, .foothold: os passos do turno. .buttons, .button, .lit: os botões; .lit é o da proficiência. .pill, .foot, .link: o contador, a linha miúda e a que abre a janela.
+ *   .ability, .name, .score, .mod, .modWord: um atributo.
+ *   .row, .rowName, .rowValue: uma linha da conta; .rows: elas juntas. .track, .foothold: os passos do turno. .buttons, .button, .lit: os botões; .lit é o da proficiência. .foot, .link: a linha miúda e a que abre a janela.
  *
  * DECISÕES E ARMADILHAS
- *   - No celular de 360 px o atributo tem 93 px: ali o nome do verso, os botões e o Stepper `.card` encolhem.
+ *   - No celular de 360 px o atributo tem 93 px: ali o nome do verso e os botões encolhem; o contador cabe inteiro.
+ *   - Os quatro grandes crescem (DDL-0488): `align-items: start`, para os vizinhos não esticarem junto com o aberto.
  *   - As alturas mínimas são as de antes: 92 px nos números, a do nome com dois números nos atributos.
  * -------------------------------------------------------------------------- */
 
@@ -30,6 +31,7 @@
 
 .tiles {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
 }
 
 .abilities {
@@ -50,17 +52,6 @@
 
 .tile {
   container: tile / inline-size;
-  min-height: 92px;
-}
-
-.tile > button,
-.tile > div > button {
-  padding: 10px 14px;
-  gap: 1px;
-}
-
-.tile > button {
-  min-height: 92px;
 }
 
 .value {
@@ -169,27 +160,40 @@
   color: var(--accent);
 }
 
+.modWord {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
 .rows {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
 }
 
 .row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 0 4px;
-  font-size: var(--fs-small);
-  line-height: 1.35;
+  gap: 8px;
+  padding: 6px 2px;
+  font-size: var(--fs-meta);
+  line-height: 1.3;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
 }
 
 .rowName {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text);
+}
+
+.rowName small {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
 }
 
 .rowValue {
@@ -298,24 +302,6 @@
 
 .lit strong {
   color: var(--accent);
-}
-
-.pill {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pill > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.pill .button {
-  flex: none;
-  width: 44px;
-  min-height: 40px;
 }
 
 .foot {

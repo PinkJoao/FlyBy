@@ -8,13 +8,11 @@
  *     apagado; .split no último de menos, o respiro do meio).
  *
  * DECISÕES E ARMADILHAS
- *   - Os botões dos lados têm a altura do número (52px): alvo de dedo folgado no
- *     celular, e o número nunca fica espremido entre eles.
+ *   - O menos, o número e o mais moram na MESMA moldura, como no Stepper (DDL-0488): é o tamanho grande dele. Os botões têm a altura do
+ *     número: alvo de dedo folgado no celular.
  *   - Os saltos dividem a largura em partes iguais (--jumps, do componente), com
  *     um respiro maior no meio separando os de menos dos de mais.
- *   - O menos e o mais na cor accent, como o Stepper comum: é o tamanho grande
- *     dele, com os saltos, e o mesmo desenho (DDL-0303, U1). O código fica à
- *     parte porque o valor aqui é TEXTO e o mínimo pode faltar.
+ *   - O código fica à parte do Stepper porque o valor aqui é TEXTO e o mínimo pode faltar.
  * -------------------------------------------------------------------------- */
 
 .stepper {
@@ -26,7 +24,16 @@
 .main {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) 52px;
-  gap: var(--space-2);
+  align-items: center;
+  height: 56px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+}
+
+.main:focus-within {
+  border-color: var(--accent-border);
 }
 
 .side,
@@ -34,9 +41,6 @@
   composes: press from '../common/Press.module.css';
   font: inherit;
   font-weight: 700;
-  border-radius: var(--radius-field);
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
   color: var(--text-h);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
@@ -44,19 +48,30 @@
 }
 
 .side {
-  height: 52px;
-  color: var(--accent);
   display: grid;
   place-items: center;
-  font-size: 22px;
+  height: 48px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  font-size: 25px;
   line-height: 0;
 }
 
-.side:hover:not(:disabled),
+.jump {
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  font-size: var(--fs-field);
+}
+
 .jump:hover:not(:disabled) {
   border-color: var(--accent-border);
 }
 
+.side:hover:not(:disabled),
 .side:active:not(:disabled),
 .jump:active:not(:disabled) {
   background: var(--accent-bg);
@@ -70,16 +85,16 @@
 
 .amount {
   min-width: 0;
-  height: 52px;
+  width: 100%;
+  height: 48px;
   box-sizing: border-box;
   font: inherit;
   font-size: 30px;
   font-weight: 700;
   text-align: center;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-field);
-  border: 1px solid var(--border);
-  background: var(--bg);
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--text-h);
   font-variant-numeric: tabular-nums;
   appearance: textfield;
@@ -94,7 +109,6 @@
 
 .amount:focus {
   outline: none;
-  border-color: var(--accent-border);
 }
 
 .jumps {
@@ -105,11 +119,6 @@
 
 .split {
   margin-right: 6px;
-}
-
-.jump {
-  height: 38px;
-  font-size: var(--fs-field);
 }
 
 .minus {

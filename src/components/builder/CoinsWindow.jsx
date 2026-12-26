@@ -104,7 +104,7 @@ export default function CoinsWindow({ currency, onChange, onClose }) {
                   min={0}
                   maxDigits={7}
                   size="md"
-                  numberWidth="7ch"
+                  digits={4}
                   onChange={(v) => onChange({ ...purse, [d]: v })}
                   ariaLabel={COIN_NAME[d]}
                 />

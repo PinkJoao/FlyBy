@@ -24,7 +24,8 @@
 //     do ajuste à mão (DDL-0202). `crystals` desenha em cristais a quantidade ou as cargas, até cinco (DDL-0486).
 //
 // DECISÕES E ARMADILHAS
-//   - Só grupos que se vestem ou empunham mostram o equipar.
+//   - Só o que se veste ou empunha mostra o equipar na linha (canEquip, wornSlots.js); o item maravilhoso que não é de vestir o tem no
+//     detalhe (DDL-0488).
 //   - O detalhe usa sempre a versão ATUAL da entrada; removida, ele fecha sozinho. É a
 //     moldura comum de preview (PreviewLayer, DDL-0296): o nome no topo, o contador, o
 //     valor, Attune e Equip no rodapé.
@@ -85,11 +86,10 @@ import { FootStepper, FootValue } from '../common/PreviewFoot';
 import Tag from '../common/Tag';
 import { sheetChanges } from '../../engine/sheetChanges';
 import { derivedOf } from './derivedOf';
-import { fitsSlot, wornSlots } from './wornSlots';
+import { canEquip, fitsSlot, isWearable, wornSlots } from './wornSlots';
 import WornBoard, { FitPicker } from './WornBoard';
 
 const NOTE_MS = 7000;
-const EQUIPPABLE_GROUPS = new Set(['weapon', 'armor', 'spellcastingFocus', 'tool', 'instrument']);
 
 /** Agrupa uma lista já ordenada por uma chave. */
 function groupRows(list, keyFn) {
@@ -492,7 +492,7 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
               {slotOf(infoEntry) && loose.some((e) => fitsSlot(slotOf(infoEntry).key, e)) && (
                 <Button onClick={() => setFit(slotOf(infoEntry))}>Swap</Button>
               )}
-              {EQUIPPABLE_GROUPS.has(infoEntry.group) && !infoEntry.container && (
+              {canEquip(infoEntry) && (
                 <Button variant={infoEntry.equipped ? 'primary' : 'default'} aria-pressed={!!infoEntry.equipped} onClick={() => toggleEquip(infoEntry)}>
                   {infoEntry.equipped ? <><Icon name="check" /> Equipped</> : 'Equip'}
                 </Button>
@@ -653,7 +653,7 @@ function CustomDetail({ entry, meta }) {
 }
 
 export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEquip = false, readOnly = false, onUse, rolls = [], usesLeft = null, onUsesLeft, crystals = null }) {
-  const canEquip = !readOnly && !hideEquip && EQUIPPABLE_GROUPS.has(entry.group);
+  const equips = !readOnly && !hideEquip && canEquip(entry) && (entry.group !== 'wondrous' || entry.equipped || isWearable(entry));
   const rarity = entry.rarity ?? null;
   const rarityColor = rarity ? RARITY_COLOR[rarity] : null;
   const meta = metaParts(entry);
@@ -715,7 +715,7 @@ export function ItemRow({ entry, thumb, onInfo, onEquip, onQty, onRemove, hideEq
             {r.label}
           </Button>
         ))}
-        {canEquip && <EquipToggle equipped={entry.equipped} onClick={onEquip} name={nameOf(entry)} />}
+        {equips && <EquipToggle equipped={entry.equipped} onClick={onEquip} name={nameOf(entry)} />}
       </div>
     </li>
   );

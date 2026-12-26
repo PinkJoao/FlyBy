@@ -92,7 +92,7 @@ export function HpEdit({ average, formula, original }) {
   const avg = averageOf(dice);
   return (
     <div className={styles.panel}>
-      <Row label="Hit points"><Stepper value={hp} min={1} max={9999} onChange={setHp} ariaLabel="Hit points" size="md" /></Row>
+      <Row label="Hit points"><Stepper value={hp} min={1} max={9999} onChange={setHp} ariaLabel="Hit points" size="md" digits={4} /></Row>
       <Block label="Hit dice">
         <input className={styles.input} value={dice} aria-label="Hit dice" onChange={(e) => { setDice(e.target.value); const n = averageOf(e.target.value); if (n) setHp(n); }} />
         {bad ? <span className={styles.bad}>{bad}</span> : avg != null && avg !== hp && <Button size="sm" onClick={() => setHp(avg)}>{`Use the average, ${avg}`}</Button>}
@@ -352,7 +352,7 @@ export function SpellsEdit({ draft, edited }) {
               <li key={`${r.tag}-${i}`}>
                 <span>{name}</span>
                 {r.mode === 'will' || r.mode === 'each'
-                  ? <Stepper value={r.mode === 'will' ? 0 : r.n} min={0} max={9} editable={false} format={(n) => (n ? `${n}/Day` : 'At will')} onChange={(n) => setRow(i, { ...r, mode: n ? 'each' : 'will', n })} ariaLabel={`Uses of ${name}`} size="sm" numberWidth={56} />
+                  ? <Stepper value={r.mode === 'will' ? 0 : r.n} min={0} max={9} editable={false} format={(n) => (n ? `${n}/Day` : 'At will')} onChange={(n) => setRow(i, { ...r, mode: n ? 'each' : 'will', n })} ariaLabel={`Uses of ${name}`} size="sm" />
                   : <span className={styles.note}>{r.n > 0 && r.mode !== 'recharge' ? `${r.n} ` : ''}{MODE_TEXT[r.mode]}</span>}
                 <Button size="sm" variant="link" onClick={() => setRow(i, null)} aria-label={`Remove ${name}`}>Remove</Button>
               </li>

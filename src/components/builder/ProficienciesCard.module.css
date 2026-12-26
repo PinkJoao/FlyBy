@@ -6,8 +6,6 @@
  *     o .icon é uma caixa justa ao glifo, para centralizar exato.
  *   .body, .section, .sectionTitle, .pills, .pill, .pillBonus, .empty: o corpo.
  *   .pillRoll, .pillDice: o item que rola, no play mode (botão com o dado).
- *   .side: um grupo de cards; no celular, os fechados e vazios (`data-empty`) dividem a linha, e o resto
- *     ocupa a largura toda (DDL-0461).
  * -------------------------------------------------------------------------- */
 
 .card {
@@ -148,40 +146,4 @@
   font-size: var(--fs-meta);
   color: var(--text-dim);
   line-height: 1.5;
-}
-
-@media (max-width: 760px) {
-  .side.side {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .side > * {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  .side > [data-empty] {
-    flex-basis: calc(50% - var(--space-3));
-  }
-  .side > [data-empty] .head {
-    position: relative;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0 9px;
-    padding: 9px 10px;
-  }
-  .side > [data-empty] .icon {
-    grid-row: 1 / 3;
-  }
-  .side > [data-empty] .chevron {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    font-size: 12px;
-  }
-  .side > [data-empty] .title,
-  .side > [data-empty] .bonusWrap {
-    grid-column: 2;
-    margin: 0;
-    line-height: 1.25;
-  }
 }

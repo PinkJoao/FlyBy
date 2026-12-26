@@ -133,8 +133,6 @@
 }
 
 button.onArt {
-  min-height: 40px;
-  min-width: 40px;
   border-color: rgba(255, 255, 255, 0.35);
   background: rgba(12, 13, 20, 0.74);
   color: #fff;

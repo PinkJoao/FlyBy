@@ -2,7 +2,7 @@
 // ClassTab: a aba de classe: os brasões, o que falta escolher, as escolhas e as features
 // =============================================================================
 // O QUE FAZ
-//   Um brasão por classe (ClassCrest), com a subclasse e o nível nele; a 1ª entrada é a ORIGINAL (define os saves). Depois, o que falta
+//   Um brasão por classe (ClassCrest), com a subclasse e o nível nele, lado a lado num carrossel, na ordem em que entraram (DDL-0488); a 1ª entrada é a ORIGINAL (define os saves). Depois, o que falta
 //   escolher, as escolhas feitas e as features por nível. As escolhas usam o ChoiceList e gravam em `cls.choices`; os descritores vêm de
 //   buildClassChoices, o mesmo builder que o wizard fatia por kind (DDL-0013). A classe com Wild Shape ganha as formas conhecidas
 //   (WildShapeForms, DDL-0195).
@@ -10,7 +10,8 @@
 // FUNÇÕES
 //   capitalize(s): o rótulo da classe (o id é minúsculo, TC-0016).
 //   useSettled(key, done): os ids das escolhas já feitas, que não voltam ao alto enquanto a aba está aberta.
-//   ClassTab(props): a aba; o "Remove" da classe original passa por removeOriginal (dentro dela).
+//   useCrestScroll(ref, idx, setIdx): o carrossel: a classe aberta sempre à vista, e a que o dedo deixou no meio passa a ser a aberta.
+//   ClassTab(props): a aba; o "Remove" passa por `remove`, e o da classe original por removeOriginal (dentro dela).
 //
 // DECISÕES E ARMADILHAS
 //   - O que falta vem primeiro (DDL-0486). A escolha que se completa desce para "Your choices"; a que o jogador desfaz fica onde está,
@@ -20,6 +21,8 @@
 //   - Multiclasse exige os atributos da classe nova e das que já tem: avisa e
 //     confirma, como nos talentos. A classe do próprio slot é ignorada (trocar não
 //     é multiclasse).
+//   - Os brasões nunca trocam de lugar ao abrir um: a ordem é a da ficha. Só muda de classe pela rolagem quando a aberta saiu da tela.
+//   - Remover está à vista, então pergunta antes: os níveis e as escolhas da classe vão junto.
 //   - REMOVER a classe original zera tudo dela; só uma TROCA direta
 //     mantém o nível. Senão a próxima classe herdaria o que veio da excluída.
 //   - Num multiclasse, remover a ORIGINAL pergunta qual das outras vira a original (DDL-0345):
@@ -30,7 +33,7 @@
 //     Trocar ou remover a subclasse descarta os picks `sub:`.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createClassEntry, totalLevel } from '../../schema/character';
 import { resolveClassObj, resolveSubclassObj, ownedFromDb } from '../../engine/resolve';
 import { parseClass } from '../../engine/classData';
@@ -42,6 +45,7 @@ import Button from '../common/Button';
 import Icon from '../common/Icon';
 import Invite from '../common/Invite';
 import SelectorPanel from '../../selector/SelectorPanel';
+import useActiveInView from '../../hooks/useActiveInView';
 import { showDetailPopup } from '../common/detailPopup';
 import { Crest, OpenCrest } from './ClassCrest';
 import ChoiceList from './ChoiceList';
@@ -70,11 +74,41 @@ function useSettled(key, done) {
   return new Set(ids);
 }
 
+/** O carrossel dos brasões: a classe que o dedo deixou no meio passa a ser a aberta. */
+function useCrestScroll(ref, idx, setIdx) {
+  useActiveInView(ref, idx);
+  useEffect(() => {
+    const row = ref.current;
+    if (!row) return undefined;
+    let timer = null;
+    const settle = () => {
+      const box = row.getBoundingClientRect();
+      const cards = [...row.children].map((el) => el.getBoundingClientRect());
+      const now = cards[idx];
+      if (!now || (now.left > box.left - now.width / 2 && now.right < box.right + now.width / 2)) return;
+      const mid = box.left + box.width / 2;
+      const far = (b) => Math.abs(b.left + b.width / 2 - mid);
+      setIdx(cards.reduce((best, b, i) => (far(b) < far(cards[best]) ? i : best), 0));
+    };
+    const onScroll = () => {
+      clearTimeout(timer);
+      timer = setTimeout(settle, 120);
+    };
+    row.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      row.removeEventListener('scroll', onScroll);
+    };
+  }, [ref, idx, setIdx]);
+}
+
 export default function ClassTab({ character, db, onChange, onWildShapeForms }) {
   const classes = character.classes ?? [];
   const [activeIdx, setActiveIdx] = useState(0);
   const [picking, setPicking] = useState(null);
   const idx = Math.min(activeIdx, classes.length - 1);
+  const crests = useRef(null);
+  useCrestScroll(crests, idx, setActiveIdx);
 
   const subclassLevel = character.rulesConfig?.subclassLevel ?? 3;
   const total = classes.reduce((sum, c) => sum + (c.level || 0), 0);
@@ -156,6 +190,18 @@ export default function ClassTab({ character, db, onChange, onWildShapeForms }) 
     setActiveIdx(0);
   };
 
+  const remove = async (i) => {
+    const original = classes[i].isOriginalClass || i === 0;
+    if (!original || !classes.some((x, n) => n !== i && x.classId)) {
+      const name = capitalize(classes[i].classId);
+      const n = classes[i].level;
+      const ok = await confirm({ title: `Remove ${name}?`, message: `Its ${n === 1 ? 'level' : `${n} levels`}, its choices and its spells leave the sheet.`, confirmLabel: 'Remove', danger: true });
+      if (!ok) return;
+    }
+    if (original) removeOriginal(i);
+    else removeClass(i);
+  };
+
   const c = classes[idx] ?? EMPTY;
   const classObj = c.classId ? resolveClassObj(db, c.classId, c.source) : null;
   const subObj = c.subclassId ? resolveSubclassObj(db, c.classId, c.subclassId, c.subclassSource) : null;
@@ -173,22 +219,31 @@ export default function ClassTab({ character, db, onChange, onWildShapeForms }) 
   const listProps = { bag: c.choices ?? {}, onChange: (ch) => updateClass(idx, { choices: ch }), db, owned, character };
   const missingIn = (cl) => unfilledClassChoices(db, character, cl).length + (cl.classId && cl.level >= subclassLevel && !cl.subclassId ? 1 : 0);
 
+  const subOf = (cl) => (cl.subclassId ? resolveSubclassObj(db, cl.classId, cl.subclassId, cl.subclassSource) : null);
+  const titleOf = (cl) => {
+    const obj = cl.classId ? resolveClassObj(db, cl.classId, cl.source) : null;
+    return (obj && parseClass(obj)?.subclassTitle) || 'Subclass';
+  };
   const aboutClass = async () => {
     const action = await showDetailPopup({ entity: classEntity, raw: classObj ?? { name: capitalize(c.classId), source: c.source }, db, actions: LOOK });
     if (action === 'change') setPicking('class');
-    else if (action === 'remove') {
-      if (c.isOriginalClass || idx === 0) removeOriginal(idx);
-      else removeClass(idx);
-    }
+    else if (action === 'remove') remove(idx);
   };
-  const aboutSubclass = async () => {
-    if (!subObj) {
+  const aboutSubclass = async (i) => {
+    setActiveIdx(i);
+    const cl = classes[i];
+    const raw = subOf(cl);
+    if (!raw) {
       setPicking('subclass');
       return;
     }
-    const action = await showDetailPopup({ entity: subEntity, raw: subObj, db, actions: LOOK });
+    const action = await showDetailPopup({ entity: makeSubclassEntity(cl.classId, titleOf(cl)), raw, db, actions: LOOK });
     if (action === 'change') setPicking('subclass');
-    else if (action === 'remove') clearSubclass(idx);
+    else if (action === 'remove') clearSubclass(i);
+  };
+  const changeClass = (i) => {
+    setActiveIdx(i);
+    setPicking('class');
   };
 
   return (
@@ -204,22 +259,27 @@ export default function ClassTab({ character, db, onChange, onWildShapeForms }) 
             onCancel={idx > 0 ? () => removeClass(idx) : undefined}
           />
         ) : null}
-        <div className={classes.length > 2 ? `${styles.crests} ${styles.many}` : styles.crests}>
+        <div ref={crests} className={styles.crests} data-wheel-x="">
           {classes.map((cl, i) => {
             const first = classes.length > 1 && i === 0;
-            if (i !== idx) return <Crest key={cl.uid} cls={cl} first={first} missing={missingIn(cl)} label={cl.classId ? `${capitalize(cl.classId)}, level ${cl.level}` : 'New class'} onClick={() => setActiveIdx(i)} />;
-            if (!cl.classId) return null;
+            if (!cl.classId) return classes.length > 1 ? <Crest key={cl.uid} cls={cl} first={first} label="New class" onClick={() => setActiveIdx(i)} /> : null;
+            const can = cl.level >= subclassLevel && !!resolveClassObj(db, cl.classId, cl.source);
             return (
               <OpenCrest
                 key={cl.uid}
                 cls={cl}
                 first={first}
-                subtitle={cl.subclassId ? subObj?.name ?? cl.subclassId : canSub ? `Choose your ${subTitle}` : `${subTitle} at level ${subclassLevel}`}
+                active={i === idx}
+                missing={missingIn(cl)}
+                pending={!cl.subclassId}
+                subtitle={cl.subclassId ? subOf(cl)?.name ?? cl.subclassId : can ? `Choose your ${titleOf(cl)}` : `${titleOf(cl)} at level ${subclassLevel}`}
                 max={MAX_TOTAL - (total - (cl.level || 0))}
+                onOpen={() => setActiveIdx(i)}
                 onAbout={aboutClass}
-                onChange={() => setPicking('class')}
-                onSubclass={canSub || cl.subclassId ? aboutSubclass : null}
-                onLevel={(n) => updateClass(idx, { level: n })}
+                onChange={() => changeClass(i)}
+                onRemove={() => remove(i)}
+                onSubclass={can || cl.subclassId ? () => aboutSubclass(i) : null}
+                onLevel={(n) => updateClass(i, { level: n })}
               />
             );
           })}

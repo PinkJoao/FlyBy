@@ -6,7 +6,7 @@
 //   ícone da classe: sem nenhum, a clareira espera. De noite no tema escuro, de manhã no claro, a tinta no pergaminho (DDL-0480).
 //
 // FUNÇÕES
-//   CampScene({ faces, className, night }): `faces` são { key, src, icon, hue }; cabem SEATS. `night`: de noite em qualquer tema e sem a lua, que é da
+//   CampScene({ faces, className, bare }): `faces` são { key, src, icon, hue }; cabem SEATS. `bare`: sem o esmaecido das bordas nem a lua, que é da
 //     cena do descanso (play/RestScene, DDL-0484).
 //
 // DECISÕES E ARMADILHAS
@@ -30,10 +30,10 @@ const PINES = [[30, 74, 58], [66, 70, 74], [108, 76, 50], [150, 72, 64], [188, 7
 const SPARKS = [0, 1, 2, 3, 4, 5, 6];
 
 /** O acampamento. */
-export default function CampScene({ faces = [], className = '', night = false }) {
+export default function CampScene({ faces = [], className = '', bare = false }) {
   const [flare, setFlare] = useState(0);
   return (
-    <div className={[styles.camp, night && styles.night, className].filter(Boolean).join(' ')} aria-hidden="true">
+    <div className={[styles.camp, bare && styles.bare, className].filter(Boolean).join(' ')} aria-hidden="true">
       <svg className={styles.land} viewBox="0 0 800 160" preserveAspectRatio="xMidYMax slice" focusable="false">
         <circle className={styles.halo} cx="520" cy="34" r="30" />
         <circle className={styles.sun} cx="520" cy="34" r="15" />

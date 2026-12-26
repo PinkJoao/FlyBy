@@ -3,8 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Os mesmos cartões do modo jogo (common/StatCard, DDL-0484), nos mesmos lugares: Hit Points, Armor Class, Speed e Alignment, e os seis
-//   atributos. O verso dos PV e o dos atributos têm o contador em pílula; o da CA e o do deslocamento dizem de onde vem o número; a
-//   tendência abre a janela dela.
+//   atributos. Os quatro grandes crescem (DDL-0488): os PV com o contador e os dados de vida, a CA e o deslocamento com a conta inteira, a
+//   tendência com as nove. O verso de um atributo soma: base (o contador) + bônus = total.
 //
 // FUNÇÕES
 //   StatsHeader(props): os cartões.
@@ -13,8 +13,7 @@
 //
 // DECISÕES E ARMADILHAS
 //   - O deslocamento é o do catálogo do jogo (as features e os itens que somam), com o valor adiado: a conta não segura a digitação.
-//   - HP: o contador muda o HP BASE (dados de vida mais ajuste manual), que vira o offset `hpBonus`. O botão ao lado abre a janela com
-//     os dados de cada classe, a Constituição, Roll e a volta à média.
+//   - HP: o contador muda o HP BASE (dados de vida mais ajuste manual), que vira o offset `hpBonus`.
 //   - `data-flip` marca cada cartão pela IDENTIDADE (tile-hp, ability-str): na troca para o modo jogo (pages/Character, DDL-0118) o que
 //     existe nos dois modos desliza para o lugar novo, e o resto aparece.
 // -----------------------------------------------------------------------------
@@ -24,9 +23,9 @@ import { ABILITIES } from '../../schema/character';
 import { formatBonus } from '../../engine/math';
 import { derivePlayCatalog } from '../../engine/playCatalog';
 import { TUT } from '../../tutorial/anchors';
-import { AbilityCard, CardButton, CardFoot, CardRows, CardStepper, ROOM, StatCard, StatGrid, StatTop } from '../common/StatCard';
-import { askNumber, openPanel } from '../common/numberDialog';
-import AlignmentPanel from './AlignmentPanel';
+import ActButton from '../common/ActButton';
+import { AbilityCard, CardFoot, CardRows, CardStepper, StatCard, StatGrid, StatTop } from '../common/StatCard';
+import AlignmentGrid from './AlignmentGrid';
 import { ABILITY_FULL, ALIGNMENT_LABEL, SPEED_LABEL } from './labels';
 
 const MIN_SCORE = 1;
@@ -64,26 +63,11 @@ function cap(s) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
-/** Os PV: o contador do valor base, e a janela com os dados de vida. */
+/** Os PV: o contador do valor base, de onde eles vêm, e os dados de vida. */
 function HpCard({ maxHp, classBreakdown, hpBonus, rolled, onRoll, onAverage, onChangeHpBonus }) {
   const named = classBreakdown.filter((c) => c.classId && c.hitDie);
   const conBonus = named.reduce((s, c) => s + (c.con ?? 0), 0);
   const base = named.reduce((s, c) => s + (c.base ?? 0), 0) + hpBonus;
-  const openDice = async () => {
-    const r = await askNumber(`Hit Points ${maxHp ?? 0}`, {
-      rows: [
-        ...named.map((c) => [cap(c.classId), c.base ?? 0, `${c.level}d${c.hitDie}`]),
-        ...(hpBonus ? [['Changed by hand', formatBonus(hpBonus)]] : []),
-        ['Constitution', formatBonus(conBonus)],
-      ],
-      acts: [
-        { value: 'roll', icon: 'dice', label: 'Roll the hit dice', title: 'Roll the hit dice of every level after the first' },
-        { value: 'average', icon: 'undo', label: 'Back to the average', disabled: !rolled && !hpBonus },
-      ],
-    });
-    if (r === 'roll') onRoll();
-    if (r === 'average') onAverage();
-  };
   return (
     <StatCard
       flip="tile-hp"
@@ -91,12 +75,19 @@ function HpCard({ maxHp, classBreakdown, hpBonus, rolled, onRoll, onAverage, onC
       label="Hit Points"
       mark="heal"
       wave={maxHp ?? 0}
-      back={named.length ? (
+      body={named.length ? (
         <>
-          <CardStepper value={base} min={0} maxDigits={3} onChange={(n) => onChangeHpBonus(n - base)} ariaLabel="Base hit points">
-            <CardButton icon="hitDice" title="Hit dice: where the hit points come from, and roll them" onClick={openDice} />
-          </CardStepper>
-          <CardFoot>{`Con ${formatBonus(conBonus)}`}</CardFoot>
+          <CardStepper value={base} min={0} maxDigits={4} digits={3} onChange={(n) => onChangeHpBonus(n - base)} ariaLabel="Base hit points" />
+          <CardFoot>Base, from the hit dice</CardFoot>
+          <CardRows
+            rows={[
+              ['Constitution', formatBonus(conBonus)],
+              ...named.map((c) => [cap(c.classId), `${c.level}d${c.hitDie}`]),
+              ...(hpBonus ? [['By hand', formatBonus(hpBonus), true]] : []),
+            ]}
+          />
+          <ActButton icon="dice" label="Roll dice" title="Roll the hit dice of every level after the first" onClick={onRoll} />
+          {(rolled || !!hpBonus) && <ActButton icon="undo" label="Average" title="Back to the average of the hit dice" onClick={onAverage} />}
         </>
       ) : <CardFoot>Add a class to track hit points.</CardFoot>}
     />
@@ -106,7 +97,6 @@ function HpCard({ maxHp, classBreakdown, hpBonus, rolled, onRoll, onAverage, onC
 /** A CA, e de onde ela vem. */
 function AcCard({ ac }) {
   const rows = (ac?.breakdown ?? []).map((b) => [b.label, b.note === 'dex' || b.note === 'item' ? formatBonus(b.value) : b.value]);
-  const fits = rows.length <= ROOM;
   return (
     <StatCard
       flip="tile-ac"
@@ -114,8 +104,7 @@ function AcCard({ ac }) {
       label="Armor Class"
       mark="armorClass"
       wave={ac?.total}
-      back={fits ? <CardRows rows={rows} empty="Equip armor or a shield to change AC." /> : null}
-      onTap={() => askNumber(`Armor Class ${ac.total}`, { rows })}
+      body={<CardRows rows={rows} empty="Equip armor or a shield to change AC." />}
     />
   );
 }
@@ -125,7 +114,6 @@ function SpeedCard({ character, db, derived }) {
   const shown = useDeferredValue(useMemo(() => ({ character, derived }), [character, derived]));
   const { speed, speeds } = useMemo(() => derivePlayCatalog(shown.character, db, { derived: shown.derived }).stats, [shown, db]);
   const modes = Object.keys(SPEED_LABEL).filter((m) => speeds?.[m]);
-  const fits = modes.length <= ROOM && !modes.some((m) => speeds[m].note);
   return (
     <StatCard
       flip="tile-move"
@@ -134,22 +122,17 @@ function SpeedCard({ character, db, derived }) {
       label="Speed"
       mark="move"
       wave={speed ?? '-'}
-      back={fits ? <CardRows rows={modes.map((m) => [SPEED_LABEL[m], `${speeds[m].feet} ft`])} empty="The species sets your speed." /> : null}
-      onTap={() => askNumber('Speed', { rows: modes.map((m) => [SPEED_LABEL[m], `${speeds[m].feet} ft`, speeds[m].note]) })}
+      body={<CardRows rows={modes.map((m) => [SPEED_LABEL[m], `${speeds[m].feet} ft`, false, speeds[m].note])} empty="The species sets your speed." />}
     />
   );
 }
 
 /** A tendência. */
 function AlignmentCard({ current, onSelect }) {
-  const choose = async () => {
-    const r = await openPanel('Alignment', <AlignmentPanel current={current} />);
-    if (r != null) onSelect(r);
-  };
-  return <StatCard flip="tile-align" text value={ALIGNMENT_LABEL[current] || 'Unaligned'} label="Alignment" mark="stepAlignment" onTap={choose} />;
+  return <StatCard flip="tile-align" text value={ALIGNMENT_LABEL[current] || 'Unaligned'} label="Alignment" mark="stepAlignment" body={<AlignmentGrid current={current} onSelect={onSelect} />} />;
 }
 
-/** Um atributo: o contador do valor base. */
+/** Um atributo: o contador do valor base, e a soma. */
 function ScoreCard({ ability, total, base, mod, onChange }) {
   return (
     <AbilityCard
@@ -159,7 +142,7 @@ function ScoreCard({ ability, total, base, mod, onChange }) {
       back={(
         <>
           <CardStepper value={base} min={MIN_SCORE} max={MAX_SCORE} maxDigits={2} onChange={onChange} ariaLabel={`Base ${ABILITY_FULL[ability]}`} />
-          <CardFoot>{total === base ? `modifier ${formatBonus(mod)}` : `total ${total} (${formatBonus(mod)})`}</CardFoot>
+          <CardFoot>{`${formatBonus(total - base)} bonus = `}<b>{total}</b></CardFoot>
         </>
       )}
     />

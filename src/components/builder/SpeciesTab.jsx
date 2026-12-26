@@ -73,8 +73,8 @@ function Hero({ name, lineage, art, onChange, onClear }) {
         {lineage && <span>{lineage}</span>}
       </div>
       <div className={styles.heroActs}>
-        <Button size="sm" className={styles.onArt} onClick={onChange}>Change</Button>
-        <Button size="sm" icon className={styles.onArt} onClick={onClear} aria-label="Clear" title="Remove the species"><Icon name="close" /></Button>
+        <Button className={styles.onArt} onClick={onChange}>Change</Button>
+        <Button icon className={styles.onArt} onClick={onClear} aria-label="Clear" title="Remove the species"><Icon name="close" /></Button>
       </div>
     </div>
   );

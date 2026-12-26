@@ -2,7 +2,7 @@
 // WornBoard: o que o personagem veste e segura, em encaixes
 // =============================================================================
 // O QUE FAZ
-//   As duas mãos, a armadura e as sintonias, lado a lado no alto da aba Inventory (DDL-0486). Tocar no ocupado abre o item; no vazio, a janela
+//   As duas mãos, a armadura, o que se veste (anéis, capas, botas; DDL-0488) e as sintonias, lado a lado no alto da aba Inventory (DDL-0486). Tocar no ocupado abre o item; no vazio, a janela
 //   só com o que cabe ali, cada item com o que ele mudaria na ficha. O que está em uso sem encaixe (um foco, a terceira arma) fica numa linha.
 //
 // FUNÇÕES
@@ -25,7 +25,7 @@ import { RARITY_COLOR, GROUP_ICONS, cap, metaParts, nameOf, thumbOf } from './in
 import { slotLine } from './wornSlots';
 import styles from './WornBoard.module.css';
 
-const KIND = { main: 'weapon', off: 'shield or one-handed weapon', armor: 'armor' };
+const KIND = { main: 'weapon', off: 'shield or one-handed weapon', armor: 'armor', worn: 'ring, cloak, boots or clothes to wear' };
 
 /** O que mudou, em pares. */
 export function ChangeLine({ changes, empty = null }) {
@@ -72,7 +72,7 @@ export default function WornBoard({ worn, attuned, max, db, onInfo, onEmpty, onB
   return (
     <section className={styles.board} aria-label="In use">
       <div className={styles.row}>
-        {worn.slots.map((s) => <Socket key={s.key} slot={s} main={main} db={db} onInfo={onInfo} onEmpty={onEmpty} />)}
+        {[...worn.slots, ...worn.worn].map((s) => <Socket key={s.key} slot={s} main={main} db={db} onInfo={onInfo} onEmpty={onEmpty} />)}
       </div>
       <button type="button" className={styles.bondHead} onClick={onBonds} title="Your bonds with magic items">
         Attunement <b className={attuned > max ? styles.tooMany : undefined}>{attuned} / {max}</b>
@@ -97,7 +97,8 @@ export default function WornBoard({ worn, attuned, max, db, onInfo, onEmpty, onB
 export function FitPicker({ slot, candidates, db, preview, onPick, onClose }) {
   const bond = slot.key.startsWith('bond');
   return (
-    <PreviewLayer onClose={onClose} title={bond ? 'Attune to an item' : slot.entry ? `Swap ${nameOf(slot.entry)}` : `Choose for: ${slot.label}`} z={120} maxWidth={480}>
+    <PreviewLayer onClose={onClose} title={bond ? 'Attune to an item' : slot.entry ? `Swap ${nameOf(slot.entry)}` : slot.key === 'worn' ? 'Wear an item' : `Choose for: ${slot.label}`} z={120} maxWidth={480}>
+      {slot.key === 'worn' && candidates.length > 0 && <p className={styles.help}>Items that need a bond are worn through Attunement.</p>}
       {bond && <p className={styles.help}>Some magic items only work after you bond with them. A bond takes a Short Rest.</p>}
       {candidates.length === 0 ? (
         <p className={styles.help}>{bond ? 'You carry no other item that needs a bond.' : `You carry no other ${KIND[slot.key]}.`} The Shop sells more.</p>

@@ -2,17 +2,17 @@
 // ClassCrest: o brasão de uma classe (DDL-0486)
 // =============================================================================
 // O QUE FAZ
-//   O emblema da classe na cor dela, o nome, a subclasse e o nível. O aberto ocupa a linha e tem o próprio contador; os fechados são botões,
-//   com quantas escolhas faltam. Serve à aba Class e à janela que pergunta qual classe muda de nível.
+//   O emblema da classe na cor dela, o nome, a subclasse e o nível. O inteiro, da aba Class, tem o próprio contador, "Change" e o remover,
+//   e há um por classe, lado a lado (DDL-0488); o pequeno é um botão, na janela que pergunta qual classe muda de nível.
 //
 // FUNÇÕES
 //   cap(s): o nome da classe com a maiúscula.
 //   Emblem(props): o desenho da classe, ou a inicial dela quando não temos um.
-//   Crest(props): o fechado. OpenCrest(props): o aberto.
+//   Crest(props): o pequeno. OpenCrest(props): o inteiro; `active` é a classe que a aba mostra embaixo, e tocar em outra a abre (`onOpen`).
 //
 // DECISÕES E ARMADILHAS
 //   - A cor vem de classHue e só decora: o nome está sempre escrito, e a classe que não conhecemos usa o matiz do app.
-//   - Tocar no nome abre a classe inteira, com "Change" e "Remove" no pé, como toda escolha (PickSet); "Change" também está à vista.
+//   - Tocar no nome abre a classe inteira, com "Change" e "Remove" no pé, como toda escolha (PickSet); os dois também estão à vista.
 // -----------------------------------------------------------------------------
 
 import { classIcon } from '../../selector/entities/class';
@@ -47,26 +47,34 @@ export function Crest({ cls, first = false, missing = 0, label, onClick }) {
   );
 }
 
-/** O brasão aberto: a classe, a subclasse e o nível. */
-export function OpenCrest({ cls, first, subtitle, max, onAbout, onChange, onSubclass, onLevel }) {
+/** O brasão inteiro de uma classe. */
+export function OpenCrest({ cls, first, missing = 0, active, subtitle, pending, max, onOpen, onAbout, onChange, onRemove, onSubclass, onLevel }) {
   const name = cap(cls.classId);
   return (
-    <div className={`${styles.crest} ${styles.open}`} style={{ '--hue': hueOf(cls.classId) }}>
+    <div className={active ? `${styles.crest} ${styles.open}` : `${styles.crest} ${styles.open} ${styles.other}`} style={{ '--hue': hueOf(cls.classId) }} data-active={active} data-crest={cls.classId} onClick={active ? undefined : onOpen}>
       {first && <span className={styles.first} title="The first class gives the saving throws and the starting proficiencies">First</span>}
+      {missing > 0 && !active && <span className={styles.missing}>{missing}</span>}
       <h3 className={styles.heading}>
-        <button type="button" className={styles.about} onClick={onAbout} title={`About ${name}`}>
+        <button
+          type="button"
+          className={styles.about}
+          onClick={active ? onAbout : undefined}
+          aria-label={active ? undefined : `${name}, level ${cls.level}${missing ? `, ${missing} left to choose` : ''}`}
+          title={active ? `About ${name}` : `Open ${name}`}
+        >
           <Emblem classId={cls.classId} />
           <span className={styles.name}>{name}</span>
         </button>
       </h3>
       {onSubclass ? (
-        <button type="button" className={cls.subclassId ? styles.sub : `${styles.sub} ${styles.pending}`} onClick={onSubclass}>{subtitle}</button>
+        <button type="button" className={pending ? `${styles.sub} ${styles.pending}` : styles.sub} onClick={onSubclass}>{subtitle}</button>
       ) : (
         <span className={styles.later}>{subtitle}</span>
       )}
       <div className={styles.foot}>
         <Stepper value={cls.level} min={1} max={max} maxDigits={2} onChange={onLevel} ariaLabel={`${name} level`} size="md" />
-        <Button size="sm" className={styles.change} onClick={onChange} aria-label={`Change ${name}`}>Change</Button>
+        <Button onClick={onChange} aria-label={`Change ${name}`}>Change</Button>
+        <Button icon onClick={onRemove} aria-label={`Remove ${name}`} title={`Remove ${name}`}><Icon name="trash" /></Button>
       </div>
     </div>
   );

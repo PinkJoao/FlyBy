@@ -25,8 +25,8 @@
 //   signed(n), clean(name), saveLabel(save), costOf(section): textos.
 //
 // DECISÕES E ARMADILHAS
-//   - Conditions e Effects são os cards do jogador (DDL-0373): o ConditionsCard sem níveis (a cena guarda a condição pelo nome) e
-//     o EffectsCard sem o efeito próprio. Vazios, somem: 88% dos monstros cabem numa tela sem eles (DDL-0469).
+//   - Conditions e Effects são o cartão do jogador (StatusCard, DDL-0373 e DDL-0488). Vazio, ele some: 88% dos monstros cabem numa tela
+//     sem ele (DDL-0469).
 //   - O histórico não é aba nem o último evento é um card: está na barra do pé e na coluna, e o "Roll damage" e o "Apply to"
 //     vêm no cartão do resultado (RollResult). Sobra na ficha só o teste de concentração que um dano pediu fora do combate.
 //   - O texto da ação fica na linha: sem ele o mestre abria uma janela por ação. O bloco inteiro está no menu ("Full stat block").
@@ -40,7 +40,7 @@
 //     pips e a recarga; cada magia com Attack e o dano quando a mecânica do play mode os acha, e Cast, que gasta o uso
 //     e começa a concentração (castSpellEvent). O traço com usos por dia (Legendary Resistance) ganha pips e "Use", e
 //     a Legendary Resistance também fica ao lado das ações lendárias.
-//   - A concentração (DDL-0378) é a linha do ConditionsCard do jogador: "Concentration" no seletor de condições pergunta
+//   - A concentração (DDL-0378) é a linha da ConditionsList do jogador: "Concentration" no seletor de condições pergunta
 //     no quê, o card tem o save (pergunta a CD) e o fim. Um efeito posto depois com o MESMO nome da magia em que algum
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
 //   - O arranjo de turno (`layout="turn"`, o centro da página de combate, DDL-0388 e DDL-0407) é a MESMA ficha, nunca uma
@@ -79,14 +79,14 @@
 
 import { useEffect, useState } from 'react';
 import Button from '../common/Button';
-import ConditionsCard from '../play/ConditionsCard';
-import EffectsCard from '../play/EffectsCard';
+import StatusCard from '../play/StatusCard';
 import { showFeatureText } from '../play/featureText';
 import { showDetailPopup } from '../common/detailPopup';
 import { ABILITY_FULL, SKILL_LABEL } from '../builder/labels';
 import AbilityCards from '../play/AbilityCards';
 import { AcCard, HpCard, MoveCard } from '../play/PlayTiles';
-import { CardButton, CardButtons, StatCard, StatGrid, StatTop } from '../common/StatCard';
+import ActButton from '../common/ActButton';
+import { StatCard, StatGrid, StatTop } from '../common/StatCard';
 import PortraitLife from '../common/PortraitLife';
 import { flareOf } from '../common/flareOf';
 import { creatureHue } from './creatureHue';
@@ -127,7 +127,6 @@ import { ask } from '../common/dialog';
 import { useData } from '../../data/dataContext';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
-import card from '../builder/ProficienciesCard.module.css';
 import { strikeTotal, turnMarks } from '../../engine/turnMarks';
 import { spaceOf } from '../../engine/creatureSize';
 import { askSize } from './sizeDialog';
@@ -493,7 +492,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
     ...v.conditions.map((name) => ({ id: conditionId(name) ?? name, label: name, onEnd: () => mark('condition', name, false) })),
   ];
   const flare = last && last.payload?.member === member && doc.cursor === doc.events.length ? flareOf(last) : null;
-  const hasConditions = v.conditions.length > 0 || v.exhaustion > 0 || !!v.concentration;
+  const hasStatus = v.conditions.length > 0 || v.exhaustion > 0 || !!v.concentration || effects.length > 0;
   const tag = (label, left, max, onClick) => (
     <button type="button" className={styles.pipTap} data-press onClick={onClick} aria-label={`${label}: ${left} of ${max} left`}><span>{label}</span><Pips shape="gem" left={left} max={max} label="" /></button>
   );
@@ -529,13 +528,13 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
             mark="dice"
             title={ownPlace ? 'Roll it, or give this one a place of its own' : 'Roll initiative'}
             onRoll={rollInitiative}
-            back={ownPlace ? (
-              <CardButtons>
-                <CardButton label="Roll" value={signed(stats.initiative)} title="An initiative check; the order does not change" roll={rollInitiative} />
+            body={ownPlace ? (
+              <>
+                <ActButton icon="dice" label="Roll" value={signed(stats.initiative)} title="An initiative check; the order does not change" onClick={(e) => rollInitiative(e.shiftKey)} />
                 {split
-                  ? <CardButton label="Rejoin" title={`${who} acts on the initiative of the group again`} onClick={() => actions.rejoin(group, member)} />
-                  : <CardButton label="Own turn" title={`A place of its own in the order for ${who}`} onClick={() => actions.split(group, member)} />}
-              </CardButtons>
+                  ? <ActButton icon="undo" label="Rejoin" title={`${who} acts on the initiative of the group again`} onClick={() => actions.rejoin(group, member)} />
+                  : <ActButton icon="plus" label="Own turn" title={`A place of its own in the order for ${who}`} onClick={() => actions.split(group, member)} />}
+              </>
             ) : null}
           />
         </StatGrid>
@@ -551,39 +550,32 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
         {stats.legendaryActions > 0 && tag('Legendary actions', legendaryLeft, stats.legendaryActions, legendaryLine)}
         {resist && tag('Legendary resistance', Math.max(0, resist.max - resist.used), resist.max, resistLine)}
         {due.map((a) => <Button key={a.label} size="sm" variant="primary" onClick={a.onClick}>{a.label}</Button>)}
-        {!hasConditions && <Chip add onClick={() => setPicker('condition')} title={`Add a condition to ${who}`}>Condition</Chip>}
-        {!effects.length && <Chip add onClick={() => setPicker('effect')} title={`Add an effect to ${who}`}>Effect</Chip>}
+        {!hasStatus && <Chip add onClick={() => setPicker('condition')} title={`Add a condition to ${who}`}>Condition</Chip>}
+        {!hasStatus && <Chip add onClick={() => setPicker('effect')} title={`Add an effect to ${who}`}>Effect</Chip>}
       </div>
 
-      {(hasConditions || effects.length > 0) && (
-      <div className={`${styles.pair} ${card.side}`}>
-        {hasConditions && <ConditionsCard
-          title={many ? `Conditions · ${who}` : 'Conditions'}
-          conditions={memberPlayState(v).conditions}
-          concentration={v.concentration}
-          combat={null}
-          onConcentrationSave={askConcentrationSave}
-          onConcentrationEnd={() => play.record(concentrationEvent({ state, member, name: who }))}
-          onAdd={() => setPicker('condition')}
-          onSet={(id, level) => {
-            if (id === 'exhaustion') return setExhaustion(level);
-            const name = v.conditions.find((c) => conditionId(c) === id);
-            if (name && !level) mark('condition', name, false);
+      {hasStatus && (
+        <StatusCard
+          who={many ? who : null}
+          conditions={{
+            conditions: memberPlayState(v).conditions,
+            concentration: v.concentration,
+            combat: null,
+            onConcentrationSave: askConcentrationSave,
+            onConcentrationEnd: () => play.record(concentrationEvent({ state, member, name: who })),
+            onAdd: () => setPicker('condition'),
+            onSet: (id, level) => {
+              if (id === 'exhaustion') return setExhaustion(level);
+              const name = v.conditions.find((c) => conditionId(c) === id);
+              if (name && !level) mark('condition', name, false);
+            },
+            onInfo: (id) => {
+              const c = conditionEntity.list(db).find((x) => conditionId(x.name) === id);
+              if (c) showDetailPopup({ entity: conditionEntity, raw: c, db });
+            },
           }}
-          onInfo={(id) => {
-            const c = conditionEntity.list(db).find((x) => conditionId(x.name) === id);
-            if (c) showDetailPopup({ entity: conditionEntity, raw: c, db });
-          }}
-        />}
-        {effects.length > 0 && <EffectsCard
-          title={many ? `Effects · ${who}` : 'Effects'}
-          modifiers={effects}
-          combat={combatNow}
-          onAdd={() => setPicker('effect')}
-          onAddCustom={() => addCustomEffect()}
-          onRemove={(e) => mark('effect', e, false)}
-        />}
-      </div>
+          effects={{ modifiers: effects, combat: combatNow, onAdd: () => setPicker('effect'), onAddCustom: () => addCustomEffect(), onRemove: (e) => mark('effect', e, false) }}
+        />
       )}
 
       <SkillRow skills={skills} onSkill={(code, quick) => roll('check', `${SKILL_LABEL[code]} check`, skills.find((k) => k.code === code).bonus, { ability: SKILL_ABILITY[code] }, quick)} />

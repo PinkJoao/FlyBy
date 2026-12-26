@@ -144,10 +144,6 @@
   padding: 12px 4px;
 }
 
-.choice > div {
-  width: 100%;
-}
-
 .subject > * + * {
   border-top: 1px solid var(--border);
 }
@@ -160,9 +156,5 @@
 
   .subject {
     width: min(400px, calc(100vw - 64px));
-  }
-
-  .choice button {
-    padding-inline: 4px;
   }
 }

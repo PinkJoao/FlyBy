@@ -7,10 +7,20 @@
  *
  * DECISÕES E ARMADILHAS
  *   - Só opacity e transform se mexem; as camadas do céu são desenhadas uma vez.
- *   - É um desenho com as cores dele, como o acampamento.
+ *   - É um desenho com as cores dele, como o acampamento, e com um céu por tema (DDL-0488): o chão é o mesmo do acampamento daquele tema.
  * -------------------------------------------------------------------------- */
 
 .scene {
+  --dusk: linear-gradient(#2a2350, #6b3f6d 52%, #d9774a 82%, #2a2030);
+  --evening: linear-gradient(#1a1b2b, #2b2440 60%, #3a2734 84%, #1a1c26);
+  --night: linear-gradient(#0b0d1c, #171933 60%, #231f38 84%, #14151f);
+  --dawn: linear-gradient(#5f7fc0, #e7a98a 58%, #ffd58f 82%, #3b3340);
+  --ground: #1a1c26;
+  --star: #fff;
+  --orb: #e9e4f5;
+  --orb-line: transparent;
+  --glow: rgba(233, 228, 245, 0.35);
+  --die: #ffd98a;
   --rest: calc(var(--dur-sweep) * 1.8);
   container-type: inline-size;
   position: fixed;
@@ -20,9 +30,33 @@
   padding: 0;
   overflow: hidden;
   border: none;
-  background: linear-gradient(#2a2350, #6b3f6d 52%, #d9774a 82%, #2a2030);
+  background: var(--dusk);
   cursor: pointer;
   animation: appear var(--dur-enter) ease backwards;
+}
+
+:global(:root[data-theme='light']) .scene {
+  --dusk: linear-gradient(#c3b7ea, #f0c2d4 52%, #ffd9b0 82%, #f1e7ea);
+  --evening: linear-gradient(#cfc8ee, #ead7ee 60%, #ffe3c8 84%, #f3ece6);
+  --night: linear-gradient(#7d80c6, #a9a4dc 60%, #cfc4ea 84%, #d8d3e8);
+  --dawn: linear-gradient(#bfe0fa, #ffe9d6 58%, #fff1c4 82%, #f3f1e6);
+  --ground: #dfe8dc;
+  --orb: #fffaf0;
+  --glow: rgba(255, 255, 255, 0.55);
+  --die: #8457b3;
+}
+
+:global(:root[data-theme='paper']) .scene {
+  --dusk: linear-gradient(#e6d2a4, #dfb27c 52%, #cf8f5a 82%, #d9c08f);
+  --evening: linear-gradient(#dcc79a, #e2c592 60%, #dcae78 84%, #dfcaa0);
+  --night: linear-gradient(#a98f62, #bfa676 60%, #cfb98a 84%, #d6c294);
+  --dawn: linear-gradient(#f6ebcf, #f4ddab 58%, #eec488 82%, #ead9b4);
+  --ground: #e6d6b2;
+  --star: #fbf3dc;
+  --orb: #f6ebcf;
+  --orb-line: #8a6b45;
+  --glow: rgba(246, 235, 207, 0.5);
+  --die: #7a3e12;
 }
 
 .scene:focus-visible {
@@ -31,7 +65,7 @@
 
 .short {
   --rest: calc(var(--dur-sweep) * 1.1);
-  background: linear-gradient(#1a1b2b, #2b2440 60%, #3a2734 84%, #1a1c26);
+  background: var(--evening);
 }
 
 .night,
@@ -41,12 +75,12 @@
 }
 
 .night {
-  background: linear-gradient(#0b0d1c, #171933 60%, #231f38 84%, #14151f);
+  background: var(--night);
   animation: night var(--rest) ease both;
 }
 
 .dawn {
-  background: linear-gradient(#5f7fc0, #e7a98a 58%, #ffd58f 82%, #3b3340);
+  background: var(--dawn);
   animation: dawn var(--rest) ease both;
 }
 
@@ -55,7 +89,7 @@
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--star);
   animation: night var(--rest) ease both;
 }
 
@@ -76,8 +110,10 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: #e9e4f5;
-  box-shadow: 0 0 34px 8px rgba(233, 228, 245, 0.35);
+  border: 1.5px solid var(--orb-line);
+  box-sizing: border-box;
+  background: var(--orb);
+  box-shadow: 0 0 34px 8px var(--glow);
 }
 
 .camp {
@@ -95,7 +131,7 @@
   right: 0;
   left: 0;
   height: 14vh;
-  background: #1a1c26;
+  background: var(--ground);
 }
 
 .die {
@@ -104,7 +140,7 @@
   left: 50%;
   display: grid;
   font-size: 30px;
-  color: #ffd98a;
+  color: var(--die);
   opacity: 0;
   animation: toss calc(var(--dur-big) * 1.3) ease-in calc(var(--dur-enter) + var(--i) * var(--dur-tap)) backwards;
 }

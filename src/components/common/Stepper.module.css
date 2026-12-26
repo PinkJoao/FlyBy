@@ -2,7 +2,7 @@
  * Stepper.module.css: o stepper reutilizável
  * =============================================================================
  * CLASSES
- *   .stepper, .minus, .plus, .number: o stepper; .md e .lg são os tamanhos maiores
+ *   .stepper, .minus, .plus, .number: o stepper; .md e .lg são os tamanhos maiores e .card a pílula do verso de um cartão
  *     (rodapé e painel; o padrão é o pequeno, de linha), DDL-0303; .vertical põe o mais em cima e o
  *     menos embaixo (o DOM é menos, número, mais, então column-reverse).
  *
@@ -45,6 +45,27 @@
   --stp-num-width: 3ch;
   --stp-bg: var(--bg-soft);
   --stp-radius: var(--radius-field);
+}
+
+.card {
+  --stp-height: 40px;
+  --stp-btn-size: 32px;
+  --stp-font-size: 19px;
+  --stp-num-width: 3ch;
+  --stp-num-min: 2ch;
+  --stp-gap: 0px;
+  --stp-padding: 3px;
+  --stp-bg: var(--accent-bg);
+  --stp-border: var(--accent-border);
+  --stp-radius: 999px;
+  display: flex;
+  width: 100%;
+}
+
+.card > .minus,
+.card > .plus {
+  border-radius: 50%;
+  background: var(--bg-soft);
 }
 
 .vertical {

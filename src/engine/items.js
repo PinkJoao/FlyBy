@@ -19,6 +19,7 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Itens "wondrous" não têm `type`, só a flag.
+//   - Sem fonte, vale o nome em qualquer uma: o kit inicial do mago dá o Spellbook como texto (`special`), e ele aparecia como "Unresolved" (DDL-0484).
 //   - resolveItemObj tenta a CAIXA diferente depois do casamento exato: o premade
 //     da Quillathe traz "Sprig of mistletoe", e sem isso o item perdia peso,
 //     preço e tipo (TC-0066). Por último, o OUTRO nome do mesmo item entre o
@@ -148,6 +149,7 @@ export function resolveItemObj(db, itemId, source) {
   const exact = items.find((i) => i.name === itemId && i.source === source);
   if (exact) return exact;
   const n = String(itemId ?? '').trim().toLowerCase();
+  if (!source) return bases.find((i) => i.name.toLowerCase() === n) ?? items.find((i) => i.name?.toLowerCase() === n) ?? null;
   const ci = (list, name = n) => list.find((i) => i.source === source && String(i.name).toLowerCase() === name);
   const alt = () => {
     for (const name of alternateNames(n)) {
@@ -169,7 +171,7 @@ export function deriveInventory(character, db) {
   const entries = [];
   let attunedCount = 0;
   for (const entry of character?.inventory ?? []) {
-    const raw = resolveItemObj(db, entry.itemId, entry.source);
+    const raw = entry.custom && !entry.source ? null : resolveItemObj(db, entry.itemId, entry.source);
     const custom = !raw ? (entry.custom ?? null) : null;
     const info = raw ? itemTypeInfo(raw) : custom ? customTypeInfo(custom) : itemTypeInfo(null);
     const attune = raw

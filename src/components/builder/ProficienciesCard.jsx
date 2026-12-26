@@ -59,6 +59,7 @@ export default function ProficienciesCard({ derived, onSave, onSkill, onTool, ex
   const senses = [
     ...Object.entries(derived.senses ?? {}).map(([k, ft]) => ({ name: `${k.charAt(0).toUpperCase()}${k.slice(1)} ${ft} ft.` })),
     ...(derived.senseNotes ?? []).map((s) => ({ name: s })),
+    ...(derived.skills?.prc ? [{ name: `Passive Perception ${10 + derived.skills.prc.bonus + (extra?.skills?.prc ?? 0)}` }] : []),
   ];
 
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

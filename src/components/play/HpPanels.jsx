@@ -46,7 +46,7 @@
 import PanelFoot from '../common/PanelFoot';
 import { useState } from 'react';
 import HpBar from '../common/HpBar';
-import { ActButton } from './PlayTiles';
+import ActButton from '../common/ActButton';
 import { useDialogClose } from '../common/dialogContext';
 import SegmentedControl from '../common/SegmentedControl';
 import AmountStepper from './AmountStepper';

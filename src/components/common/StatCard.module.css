@@ -1,0 +1,324 @@
+/* =============================================================================
+ * StatCard.module.css: os cartões do topo das fichas
+ * =============================================================================
+ * CLASSES
+ *   .top: a coluna das duas grades. .box: mede o lugar. .tiles, .abilities: as grades.
+ *   .tile: um número; .value, .text, .small, .label, .note, .changed: os textos; .mark: o ícone ao fundo.
+ *   .ability, .name, .score, .mod: um atributo.
+ *   .row, .rowName, .rowValue: uma linha do verso; .rows: elas juntas. .track, .foothold: os passos do turno. .buttons, .button, .lit: os botões; .lit é o da proficiência. .pill, .foot, .link: o contador, a linha miúda e a que abre a janela.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As alturas mínimas são as de antes: 92 px nos números, a do nome com dois números nos atributos.
+ * -------------------------------------------------------------------------- */
+
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.box {
+  container-type: inline-size;
+}
+
+.tiles,
+.abilities {
+  display: grid;
+  gap: 10px;
+}
+
+.tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.abilities {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@container (max-width: 519px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 639px) {
+  .abilities {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  container: tile / inline-size;
+  min-height: 92px;
+}
+
+.tile > button,
+.tile > div > button {
+  padding: 10px 14px;
+  gap: 1px;
+}
+
+.tile > button {
+  min-height: 92px;
+}
+
+.value {
+  position: relative;
+  font-size: clamp(19px, 6.9vw, 26px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.text {
+  max-width: 72%;
+  font-size: var(--fs-body);
+  line-height: 1.2;
+}
+
+.small {
+  font-size: 0.6em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.label {
+  position: relative;
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--text-dim);
+}
+
+.note {
+  position: relative;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--accent);
+}
+
+.changed {
+  color: var(--accent);
+}
+
+.mark {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  translate: 0 -50%;
+  font-size: 38px;
+  color: var(--text-muted);
+  opacity: 0.32;
+}
+
+@container tile (max-width: 145px) {
+  .mark {
+    display: none;
+  }
+}
+
+.ability {
+  min-height: 98px;
+}
+
+.ability > button,
+.ability > div > button {
+  align-items: center;
+  padding: 10px 6px 9px;
+  text-align: center;
+}
+
+.ability [data-flip-front] > :first-child {
+  top: auto;
+  right: 7px;
+  bottom: 7px;
+}
+
+.name {
+  max-width: 100%;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+.score {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text-h);
+}
+
+.mod {
+  font-size: var(--fs-field);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--accent);
+}
+
+.rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+}
+
+.rowName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.rowValue {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.row .changed {
+  color: var(--accent);
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 14px;
+  margin-top: 1px;
+  background: linear-gradient(90deg, var(--text-muted) 50%, transparent 50%) 0 6px / 9px 2px repeat-x;
+}
+
+.foothold {
+  position: absolute;
+  top: 0;
+  left: calc(var(--gone) * (100% - 15px));
+  display: grid;
+  border-radius: 50%;
+  background: var(--bg-soft);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--accent);
+  transition: left var(--dur-big) var(--ease);
+}
+
+.buttons {
+  flex: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.button {
+  composes: press from './Press.module.css';
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 0 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.button > :global(.icon) {
+  font-size: 17px;
+  color: var(--accent);
+}
+
+.button strong {
+  font-size: var(--fs-field);
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.ability .button {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.lit {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.lit strong {
+  color: var(--accent);
+}
+
+.pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.pill .button {
+  flex: none;
+  width: 44px;
+  min-height: 40px;
+}
+
+.foot {
+  font-size: var(--fs-label);
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.link {
+  composes: press from './Press.module.css';
+  flex: none;
+  min-height: 26px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  color: var(--accent);
+  cursor: pointer;
+}

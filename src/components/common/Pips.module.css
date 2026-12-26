@@ -3,7 +3,11 @@
  * =============================================================================
  * CLASSES
  *   .pips, .pip, .pipOn, .count: em bolinhas (a cheia é o que sobra), ou em número.
- *   .gem: o marcador em gema (losango) dos espaços de magia (DDL-0201).
+ *   .gem: o marcador em cristal (DDL-0201, DDL-0484); .lit: o que acabou de acender; .broke, .shard: o que acabou de quebrar.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O cristal é o ::before, recortado: o brilho e os estilhaços ficam fora do recorte.
+ *   - Vazio, o contorno é o mesmo recorte com o fundo por dentro (::after): uma borda não acompanha o clip-path.
  * -------------------------------------------------------------------------- */
 
 .pips {
@@ -17,6 +21,7 @@
 }
 
 .pip {
+  position: relative;
   width: 11px;
   height: 11px;
   border-radius: 50%;
@@ -29,19 +34,80 @@
 }
 
 .gem {
-  width: 9px;
-  height: 9px;
-  margin: 1px 2px;
-  border-radius: 2px;
-  transform: rotate(45deg);
+  --cut: polygon(50% 0, 100% 28%, 100% 70%, 50% 100%, 0 70%, 0 28%);
+  height: 15px;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+.gem::before,
+.gem::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: var(--cut);
+  background: var(--text-muted);
+}
+
+.gem::after {
+  inset: 1.5px;
+  background: var(--bg-soft);
 }
 
 .gem.pipOn {
-  box-shadow: 0 0 5px color-mix(in srgb, var(--accent) 55%, transparent);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+
+.gem.pipOn::before {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 55%, #fff) 0 34%, var(--accent) 34% 66%, color-mix(in srgb, var(--accent) 72%, #000) 66%);
+}
+
+.gem.pipOn::after {
+  inset: 0 0 auto;
+  height: 28%;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: color-mix(in srgb, var(--accent) 35%, #fff);
+}
+
+.lit {
+  animation: lit var(--dur-big) var(--ease) calc(var(--i) * var(--dur-tap)) backwards;
+}
+
+.broke {
+  animation: empty var(--dur-big) ease-out;
+}
+
+.shard {
+  position: absolute;
+  top: 5px;
+  left: 3px;
+  width: 5px;
+  height: 5px;
+  background: color-mix(in srgb, var(--accent) 70%, #fff);
+  clip-path: polygon(50% 0, 100% 100%, 0 70%);
+  opacity: 0;
+  transform: rotate(calc(var(--k) * 72deg));
+  animation: shard var(--dur-big) var(--ease);
 }
 
 .count {
   font-weight: 700;
   color: var(--text-h);
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes lit {
+  0% { opacity: 0.25; scale: 0.6; }
+  55% { opacity: 1; scale: 1.35; }
+}
+
+@keyframes empty {
+  0% { scale: 1.25; }
+}
+
+@keyframes shard {
+  0% { opacity: 1; transform: rotate(calc(var(--k) * 72deg)) translateY(-2px) rotate(0deg); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(calc(var(--k) * 72deg)) translateY(-17px) rotate(140deg) scale(0.6); }
 }

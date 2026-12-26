@@ -2,7 +2,7 @@
  * CampScene.module.css: o acampamento da tela inicial
  * =============================================================================
  * CLASSES
- *   .camp: a cena inteira, com as cores dela por tema. .land: o relevo.
+ *   .camp: a cena inteira, com as cores dela por tema; .night: as da noite em qualquer tema, sem a lua. .land: o relevo.
  *   .moon, .sun, .halo: a lua, ou o sol fora do tema escuro. .far, .pine, .near: os montes, os pinheiros e o chão.
  *   .tent, .flap, .log, .stone, .warm: a barraca, a lenha, as pedras e a luz no chão.
  *   .fire, .flameOut, .flameMid, .flameIn, .spark: o fogo e as faíscas. .flare: o fogo atiçado.
@@ -55,6 +55,30 @@
   --c-orb: #f1e4c6;
   --c-warm: rgba(190, 90, 20, 0.2);
   --c-line: #8a6b45;
+}
+
+:global(:root[data-theme]) .night {
+  --c-far: #221f35;
+  --c-pine: #1b2130;
+  --c-near: #1a1c26;
+  --c-tent: #4b3a63;
+  --c-flap: #2a2140;
+  --c-log: #5b3d2a;
+  --c-stone: #353846;
+  --c-orb: #e9e4f5;
+  --c-warm: rgba(255, 150, 60, 0.22);
+  --c-line: transparent;
+}
+.camp.night {
+  mask-image: none;
+}
+.night .warm {
+  filter: blur(9px);
+}
+.night .halo,
+.night .sun,
+.night .moon {
+  visibility: hidden;
 }
 
 .land {

@@ -19,14 +19,14 @@ import useDialogStore from '../../store/dialogStore';
 import DetailView from './DetailView';
 
 /** Abre o detalhe de `raw` com a config de `entity`; resolve a ação escolhida no rodapé, se houver. */
-export function showDetailPopup({ entity, raw, db, actions = [] }) {
+export function showDetailPopup({ entity, raw, db, actions = [], foil = null }) {
   if (!raw) return Promise.resolve(null);
   return useDialogStore.getState().open({
     variant: 'preview',
     kicker: entity?.title,
     source: raw.source,
     title: raw.name,
-    message: <DetailView entity={entity} raw={raw} db={db} capImage hideHeader />,
+    message: <DetailView entity={entity} raw={raw} db={db} capImage hideHeader foil={foil} />,
     dismissable: true,
     showClose: true,
     actions,

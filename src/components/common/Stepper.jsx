@@ -12,7 +12,8 @@
 //   buildStyle(props, extra): as props de estilo em CSS custom properties.
 //   clamp(n, min, max), round(n, decimals), fmt(n, decimals): a conta.
 //   Stepper(props): o controle. `size`: 'sm' (padrão, na linha de uma lista), 'md'
-//     (rodapé e linha de destaque: a altura de um controle, 40 px) ou 'lg' (painel).
+//     (rodapé e linha de destaque: a altura de um controle, 40 px) 'lg' (painel) ou
+//     'card' (a pílula que ocupa o verso de um cartão, DDL-0484).
 //     `format(value)` muda o texto mostrado quando o número não é editável (o ND do editor da criatura anda por
 //     índice e mostra 1/2).
 //

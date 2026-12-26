@@ -3,13 +3,14 @@
 // =============================================================================
 // O QUE FAZ
 //   A ficha do CreatureSheet com as mesmas peças (CreatureParts) na mesma ordem (DDL-0470): o que tem o tracejado se muda ao
-//   tocar, numa janela (creatureEdits). As mudanças vão para o patch (creaturePatch), separadas do bloco, e a peça mudada leva a
+//   tocar, no verso do cartão ou numa janela (creatureEdits). As mudanças vão para o patch (creaturePatch), separadas do bloco, e a peça mudada leva a
 //   marca "changed"; a janela dela devolve o original. Embaixo, as notas do mestre.
 //
 // FUNÇÕES
 //   CreatureBuild({ raw, patch, onChange, identity, sub, notes, onNotes, tools, spellsDb, bestiary }): `raw` é o bloco sem o patch; `onChange(patch)`
 //     é uma mudança (um passo do Undo); `tools` são os botões da página (Undo, Redo). Por dentro: write(ops), changeSlot(slot), addTo(field),
-//     changeSpells(gi), changeFact(key), changeSpeed(), scale(), copyFrom(other).
+//     changeSpells(gi), changeFact(key), changeSpeed(), changeHp(), scale(), copyFrom(other); stepScore(a, n) é o contador do atributo,
+//     touched(key) e back(key, value), a marca e a volta de um cartão.
 //   sameAsBook(item, key, value): o valor é o do bloco, e a mudança sai do patch. cap(s), feet(v), acOf(m): textos e números.
 //   NotesField({ value, onSave }): as notas, gravadas ao sair do campo.
 //
@@ -19,18 +20,19 @@
 //   - A janela das magias fecha para abrir a escolha de magia, e volta com o rascunho (o mesmo laço da ação do jogador, DDL-0394).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
 import Tag from '../common/Tag';
 import { ask, confirm } from '../common/dialog';
 import SelectorPanel from '../../selector/SelectorPanel';
 import spellEntity from '../../selector/entities/spell';
-import creatureEntity, { alignmentText } from '../../selector/entities/creature';
+import creatureEntity, { alignmentText, crValue } from '../../selector/entities/creature';
 import {
   DEFENSE_FIELDS, PATCH_FIELDS, SCORES, SPEEDS, addLine, applyCreaturePatch, bareName, crOf, dropLine, isEmptyPatch, lineEntries, patchSet, perDayOf, rechargeOf, slotsOf, tagValue,
 } from '../../engine/creaturePatch';
 import { creatureStats } from '../../engine/creature';
+import { formatBonus } from '../../engine/math';
 import { creatureSpells } from '../../engine/creatureSpells';
 import { applyChanges, casterAbility, crMedians, lineAbility, recalc, scaleChanges } from '../../engine/creatureMath';
 import { convertLine } from '../../engine/creatureCopy';
@@ -39,7 +41,10 @@ import { DAMAGE_TYPES } from '../../engine/playEffects';
 import { ABILITY_FULL } from '../builder/labels';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
-import { AbilityRow, CreatureHead, FactLine, LineRow, LineSection, NumberStrip, SkillRow } from './CreatureParts';
+import { AbilityCard, CardButton, CardFoot, CardLink, CardStepper, StatCard, StatGrid, StatTop } from '../common/StatCard';
+import { PortraitPulse } from '../common/PortraitLife';
+import { creatureHue } from './creatureHue';
+import { CreatureHead, FactLine, LineRow, LineSection, SkillRow } from './CreatureParts';
 import { editCopy, editHp, editKind, editLine, editLists, editNumbers, editScale, editScore, editSenses, editSkills, editSpells } from './creatureEdits';
 import { factsOf, numberOf, skillsOf } from './creatureFacts';
 import styles from './CreatureBuild.module.css';
@@ -75,6 +80,7 @@ function NotesField({ value, onSave }) {
 export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub = '', notes = '', onNotes, tools = null, spellsDb, bestiary = [] }) {
   const [picking, setPicking] = useState(null);
   const [copying, setCopying] = useState(false);
+  const steps = useRef(null);
   const copyDb = useMemo(() => ({ ...spellsDb, bestiary: { monster: bestiary } }), [spellsDb, bestiary]);
   useEffect(() => {
     const t = setTimeout(() => maybeStartTutorial('creature-edit'), 400);
@@ -89,6 +95,7 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
     if (r?.ops) write(r.ops);
   };
   const table = useMemo(() => crMedians(bestiary), [bestiary]);
+  const hp = shown.hp ?? {};
   const saves = Object.fromEntries(Object.entries(shown.save ?? {}).filter(([k]) => SCORES.includes(k)).map(([k, v]) => [k, numberOf(v)]));
   const mark = (...keys) => (keys.some((k) => patch[k] !== undefined) ? 'changed' : null);
 
@@ -101,6 +108,18 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
   const changeScore = (a) => run(editScore(ABILITY_FULL[a], {
     ability: a, score: shown[a] ?? 10, original: raw[a] ?? 10, saves, pb: numbers.pb, preview: (next) => recalc(raw, patch, next),
   }));
+  /** O contador do verso: a conta sai da ficha como estava antes do primeiro toque, então voltar ao número volta a ficha. */
+  const stepScore = (a, n) => {
+    const from = steps.current;
+    const start = from?.ability === a && from.last === patch ? from : { ability: a, patch, score: shown[a] ?? 10 };
+    const next = n === start.score ? start.patch : applyChanges(patchSet(start.patch, ['scores', a], n === (raw[a] ?? 10) ? undefined : n), recalc(raw, start.patch, { scores: { [a]: n } }).changes);
+    steps.current = { ...start, last: next };
+    onChange(next);
+  };
+  const changeHp = () => run(editHp({ average: hp.average ?? 1, formula: hp.formula ?? '', original: { average: raw.hp?.average ?? 1, formula: raw.hp?.formula ?? '' } }));
+  const touched = (key) => patch[key] !== undefined;
+  /** A volta ao número do livro, no pé do verso. */
+  const back = (key, value) => (touched(key) ? <CardLink title="Back to the original" onClick={() => write([[[key], undefined]])}>{`Back to ${value}`}</CardLink> : <CardFoot>as in the stat block</CardFoot>);
   const scale = async () => {
     const r = await editScale({ cr: crOf(shown), preview: (cr) => scaleChanges(raw, patch, cr, table) });
     if (r?.ops) onChange(applyChanges(patch, r.ops.map(([path, value]) => ({ path, value }))));
@@ -179,14 +198,7 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
 
   const groups = creatureSpells(stats, spellsDb);
   const line = [[stats.size.join(' or '), cap(stats.type)].filter(Boolean).join(' '), alignmentText(shown)].filter(Boolean).join(', ');
-  const hp = shown.hp ?? {};
   const speed = feet(shown.speed?.walk);
-  const cells = [
-    { key: 'hp', label: 'HP', name: 'Change the hit points', value: hp.average ?? 1, note: hp.formula, mark: mark('hp'), onClick: () => run(editHp({ average: hp.average ?? 1, formula: hp.formula ?? '', original: { average: raw.hp?.average ?? 1, formula: raw.hp?.formula ?? '' } })) },
-    { key: 'ac', label: 'AC', name: 'Change the armor class', value: acOf(shown), mark: mark('ac'), onClick: () => run(editNumbers('Armor class', { fields: [{ path: ['ac'], label: 'Armor class', value: acOf(shown), original: acOf(raw) }] })) },
-    { key: 'speed', label: 'Speed', name: 'Change the speed', value: speed, small: ' ft', mark: mark('speed'), onClick: changeSpeed },
-    { key: 'cr', label: 'CR', name: 'Change the challenge rating', value: crOf(shown), note: `PB +${numbers.pb}`, mark: mark('cr'), onClick: changeKind },
-  ];
   const sections = SECTIONS.map(([field, label]) => {
     let at = -1;
     const slots = slotsOf(raw, field, patch).map((slot) => {
@@ -201,6 +213,9 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
     <div className={styles.sheet} data-tour={TUT.CREATURE_EDIT}>
       <CreatureHead
         art={{ src: identity.image, icon: identity.icon }}
+        hue={creatureHue(stats.type)}
+        seed={`${raw.name}|${raw.source}`}
+        life={<PortraitPulse value={crValue(crOf(shown)) ?? 0} />}
         artLabel={identity.imageTitle}
         onArt={identity.onImage}
         name={identity.name}
@@ -217,11 +232,74 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
         {!isEmptyPatch(patch) && <Button size="sm" variant="link" onClick={() => onChange({})}>Back to the original</Button>}
       </div>
 
-      <NumberStrip cells={cells} edit />
-      <AbilityRow
-        abilities={SCORES.map((a) => ({ ability: a, score: shown[a] ?? 10, mod: stats.mods[a], save: saves[a] ?? stats.mods[a], saveProf: saves[a] != null && saves[a] !== stats.mods[a], mark: patch.scores?.[a] != null ? 'changed' : null }))}
-        onEdit={changeScore}
-      />
+      <StatTop>
+        <StatGrid>
+          <StatCard
+            flip="tile-hp"
+            value={hp.average ?? 1}
+            label="Hit Points"
+            note={hp.formula}
+            mark="heal"
+            wave={hp.average}
+            touched={touched('hp')}
+            back={(
+              <>
+                <CardStepper value={hp.average ?? 1} min={1} max={9999} onChange={(n) => write([[['hp'], n === raw.hp?.average && hp.formula === raw.hp?.formula ? undefined : { ...hp, average: n }]])} ariaLabel="Hit points">
+                  <CardButton icon="hitDice" title="The hit dice" onClick={changeHp} />
+                </CardStepper>
+                {back('hp', raw.hp?.average)}
+              </>
+            )}
+          />
+          <StatCard
+            flip="tile-ac"
+            value={acOf(shown)}
+            label="Armor Class"
+            mark="armorClass"
+            wave={acOf(shown)}
+            touched={touched('ac')}
+            back={(
+              <>
+                <CardStepper value={acOf(shown)} min={1} max={99} onChange={(n) => write([[['ac'], n === acOf(raw) ? undefined : n]])} ariaLabel="Armor class" />
+                {back('ac', acOf(raw))}
+              </>
+            )}
+          />
+          <StatCard
+            flip="tile-move"
+            value={speed}
+            small=" ft"
+            label="Speed"
+            mark="move"
+            wave={speed}
+            touched={touched('speed')}
+            back={(
+              <>
+                <CardStepper value={speed} min={0} max={300} step={5} onChange={(n) => write([[['speed', 'walk'], n === feet(raw.speed?.walk) ? undefined : n]])} ariaLabel="Walking speed" />
+                <CardLink title="Fly, swim, climb and burrow" onClick={changeSpeed}>Other speeds</CardLink>
+              </>
+            )}
+          />
+          <StatCard flip="tile-cr" value={crOf(shown)} label="Challenge" note={`Proficiency +${numbers.pb}`} mark="sparkles" wave={crOf(shown)} touched={touched('cr')} title="Change the challenge rating, the type and the size" onTap={changeKind} />
+        </StatGrid>
+        <StatGrid kind="abilities">
+          {SCORES.map((a) => (
+            <AbilityCard
+              key={a}
+              flip={`ability-${a}`}
+              ability={{ ability: a, score: shown[a] ?? 10, mod: stats.mods[a], note: `Save ${formatBonus(saves[a] ?? stats.mods[a])}` }}
+              wave={`${shown[a]} ${saves[a] ?? ''}`}
+              touched={patch.scores?.[a] != null}
+              back={(
+                <>
+                  <CardStepper value={shown[a] ?? 10} min={1} max={30} maxDigits={2} onChange={(n) => stepScore(a, n)} ariaLabel={ABILITY_FULL[a]} />
+                  <CardLink title={`${ABILITY_FULL[a]}: the saving throw, and what follows the score`} onClick={() => changeScore(a)}>{`Save ${formatBonus(saves[a] ?? stats.mods[a])}`}</CardLink>
+                </>
+              )}
+            />
+          ))}
+        </StatGrid>
+      </StatTop>
       <SkillRow skills={skillsOf(stats)} onEdit={() => run(editSkills({ skills: Object.fromEntries(Object.entries(shown.skill ?? {}).filter(([, v]) => typeof v !== 'object').map(([k, v]) => [k, numberOf(v)])), mods: stats.mods, pb: numbers.pb, edited: patch.skill !== undefined }))} />
       <FactLine facts={factsOf(stats).map(([l, t, k]) => [l, t, k, mark(...(k === 'immune' ? ['immune', 'conditionImmune'] : k === 'senses' ? ['senses', 'passive'] : k === 'speed' ? [] : [k]))])} onEdit={changeFact} />
 

@@ -4,6 +4,7 @@
  * CLASSES
  *   .token: o círculo (o tamanho vem em --token). .ally, .foe: a borda de cada lado.
  *   .face: a imagem, com o rosto (o alto dela) à vista. .tap: o que abre a imagem grande.
+ *   .wound, .bloodied, .down: o risco de quem está ferido ou caído.
  * -------------------------------------------------------------------------- */
 
 .token {
@@ -12,6 +13,7 @@
   box-sizing: border-box;
   width: var(--token);
   height: var(--token);
+  position: relative;
   padding: 0;
   overflow: hidden;
   border: 2px solid var(--border);
@@ -39,4 +41,20 @@
 
 .tap {
   cursor: pointer;
+}
+
+.wound {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #ff5d5d;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1px #000);
+}
+
+.down .face {
+  filter: grayscale(1) brightness(0.55);
 }

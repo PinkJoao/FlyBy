@@ -2,19 +2,19 @@
 // CreatureParts: as peças da ficha de um monstro ou NPC, iguais em Build, em Play e no combate
 // =============================================================================
 // O QUE FAZ
-//   A leitura do bloco numa ficha só (DDL-0469): o que muda entre os modos é o que o toque faz. Em Play a célula rola ou abre a
-//   janela dela; em Build abre a mudança.
+//   A leitura do bloco numa ficha só (DDL-0469): o que muda entre os modos é o que o toque faz. Os números e os atributos são os cartões do
+//   personagem (common/StatCard, DDL-0484).
 //
 // FUNÇÕES
-//   CreatureHead({ art, side, onArt, artLabel, name, onName, nameLabel, placeholder, sub, source, aside }): a imagem, o nome e a linha
-//     do bloco; com `onName` o nome é um campo.
-//   NumberStrip({ cells, edit, tour }): a faixa dos números, uma célula por `{ key, label, value, small, note, bar, tone, mark, title, onClick }`.
-//   AbilityRow({ abilities, onCheck, onSave, onEdit }): os seis atributos; em cima o teste, embaixo a salvaguarda, roxa com
-//     proficiência. Com `onEdit` a célula inteira é um botão só.
+//   CreatureHead({ art, hue, seed, size, side, onArt, artLabel, life, name, onName, nameLabel, placeholder, sub, source, aside }): o retrato em cena
+//     (LivePortrait, com a vida dele em `life`), o nome e a linha do bloco; com `onName` o nome é um campo.
 //   SkillRow({ skills, onSkill, onEdit }): as perícias que rolam, `{ code, label, bonus }`.
 //   FactLine({ facts, onEdit }): defesas, sentidos, idiomas e o resto do bloco numa frase, em pares [rótulo, texto, chave].
 //   LineRow({ name, tags, entries, pips, acts, onName, mark, removed, onEdit }): uma ação, um traço ou uma magia: o nome, os botões e o texto.
 //   LineSection({ title, aside, children, onAdd, addLabel, addText }): o quadro de um custo, com as linhas dentro.
+//   Lit({ value, children }): um número que acende ao mudar (useWave).
+//   Claws({ made, total }): os golpes do Multiattack, uma garra riscada para cada um que já foi. RechargeDie({ roll }): o dado de recarga da
+//     vez, que cai com o número; `roll` é { total, back, id }.
 //   ClampText({ entries, lines }): o texto em três linhas, e "More" quando ele passa disso.
 //   Mark({ kind }): "changed" ou "new", ao lado do que o mestre mudou.
 //
@@ -27,14 +27,14 @@
 // -----------------------------------------------------------------------------
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ABILITY_FULL } from '../builder/labels';
+import useWave from '../../hooks/useWave';
 import { formatBonus } from '../../engine/math';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
 import SourceTag from '../common/SourceTag';
 import Tag from '../common/Tag';
-import Token from '../common/Token';
+import LivePortrait from '../common/LivePortrait';
 import RollButton from '../play/RollButton';
 import rows from '../builder/SpellbookTab.module.css';
 import styles from './CreatureParts.module.css';
@@ -45,10 +45,10 @@ export function Mark({ kind }) {
 }
 
 /** A imagem, o nome e a linha do bloco. */
-export function CreatureHead({ art, side = null, onArt = null, artLabel = '', name, onName = null, nameLabel, placeholder, sub, source, aside = null }) {
+export function CreatureHead({ art, hue, seed, size = 88, side = null, onArt = null, artLabel = '', life = null, name, onName = null, nameLabel, placeholder, sub, source, aside = null }) {
   return (
     <div className={styles.head}>
-      <Token art={art} size={52} side={side} onClick={onArt} label={artLabel} />
+      <LivePortrait round size={size} src={art?.src} icon={art?.icon} hue={hue} seed={seed} side={side} onClick={onArt} title={artLabel}>{life}</LivePortrait>
       <div className={styles.title}>
         {onName ? (
           <input className={styles.nameField} value={name} onChange={(e) => onName(e.target.value)} placeholder={placeholder} aria-label={nameLabel} />
@@ -60,48 +60,29 @@ export function CreatureHead({ art, side = null, onArt = null, artLabel = '', na
   );
 }
 
-/** A faixa dos números. */
-export function NumberStrip({ cells, edit = false, tour }) {
+/** Um número que acende ao mudar. */
+function Lit({ value, children }) {
+  const ref = useRef(null);
+  useWave(ref, value);
+  return <strong ref={ref}>{children}</strong>;
+}
+
+/** As garras do Multiattack. */
+export function Claws({ made, total }) {
+  if (!total) return null;
   return (
-    <div className={edit ? `${styles.strip} ${styles.edit}` : styles.strip} data-tour={tour}>
-      {cells.map((c) => (
-        <button key={c.key} type="button" className={styles.cell} data-press onClick={c.onClick} title={c.title} aria-label={`${c.name ?? c.label}: ${c.say ?? c.value}`}>
-          <span className={c.tone ? `${styles.value} ${styles.toned}` : styles.value}>{c.value}{c.small && <small>{c.small}</small>}</span>
-          <span className={styles.label}>{c.label}</span>
-          {c.note && <span className={styles.note}>{c.note}</span>}
-          {c.bar}
-          <Mark kind={c.mark} />
-        </button>
+    <span className={styles.claws} data-claws="" role="img" aria-label={`${Math.min(made, total)} of ${total} attacks made this turn`}>
+      {Array.from({ length: total }, (_, i) => (
+        <svg key={i} className={i < made ? styles.clawed : undefined} viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M8 3L5 23M15 3l-3 20M22 3l-3 20" /></svg>
       ))}
-    </div>
+    </span>
   );
 }
 
-/** Os seis atributos. */
-export function AbilityRow({ abilities, onCheck, onSave, onEdit = null }) {
-  return (
-    <div className={onEdit ? `${styles.abilities} ${styles.edit}` : styles.abilities} role="group" aria-label="Abilities">
-      {abilities.map((a) => {
-        const name = ABILITY_FULL[a.ability];
-        const label = <span className={styles.label}>{a.ability.toUpperCase()} {a.score}</span>;
-        const save = <span className={a.saveProf ? `${styles.save} ${styles.prof}` : styles.save}>save {formatBonus(a.save)}</span>;
-        if (onEdit) {
-          return (
-            <button key={a.ability} type="button" className={a.mark ? `${styles.ability} ${styles.touched}` : styles.ability} data-press onClick={() => onEdit(a.ability)} title={a.mark ? 'Changed from the original' : undefined} aria-label={`Change ${name}: ${a.score}${a.mark ? ', changed' : ''}`}>
-              <span className={styles.half}>{label}<span className={styles.value}>{formatBonus(a.mod)}</span></span>
-              <span className={styles.half}>{save}</span>
-            </button>
-          );
-        }
-        return (
-          <div key={a.ability} className={styles.ability}>
-            <RollButton className={styles.half} title={`${name} check`} onRoll={(quick) => onCheck(a.ability, quick)}>{label}<span className={styles.value}>{formatBonus(a.mod)}</span></RollButton>
-            <RollButton className={styles.half} title={`${name} saving throw`} onRoll={(quick) => onSave(a.ability, quick)}>{save}</RollButton>
-          </div>
-        );
-      })}
-    </div>
-  );
+/** O dado de recarga da vez. */
+export function RechargeDie({ roll }) {
+  if (!roll) return null;
+  return <span key={roll.id} className={roll.back ? `${styles.die} ${styles.dieBack}` : styles.die} role="img" aria-label={`Recharge rolled ${roll.total}: ${roll.back ? 'ready again' : 'still spent'}`}>{roll.total}</span>;
 }
 
 /** As perícias que rolam. */
@@ -111,7 +92,7 @@ export function SkillRow({ skills, onSkill, onEdit = null }) {
     <div className={styles.skills} role="group" aria-label="Skills">
       {skills.map((s) => (
         <RollButton key={s.code} className={styles.skill} title={onEdit ? 'Change the skills' : `${s.label} check`} onRoll={(quick) => (onEdit ? onEdit() : onSkill(s.code, quick))}>
-          {s.label} <strong>{formatBonus(s.bonus)}</strong>
+          {s.label} <Lit value={s.bonus}>{formatBonus(s.bonus)}</Lit>
         </RollButton>
       ))}
       {onEdit && !skills.length && <button type="button" className={styles.skill} onClick={onEdit}>No skills</button>}
@@ -176,9 +157,11 @@ export function ClampText({ entries, lines = 3 }) {
 
 /** Uma ação, um traço ou uma magia. */
 export function LineRow({ name, tags = null, entries = null, pips = null, acts = [], onName, nameTitle, mark = null, removed = false, onEdit = null }) {
+  const ref = useRef(null);
+  useWave(ref, onEdit ? JSON.stringify(entries) : undefined);
   const title = <span className={removed ? `${styles.lineName} ${styles.gone}` : styles.lineName}>{name}</span>;
   return (
-    <li className={removed ? `${styles.line} ${styles.dim}` : styles.line}>
+    <li ref={ref} className={removed ? `${styles.line} ${styles.dim}` : styles.line}>
       <div className={styles.lineHead}>
         {onName ? <button type="button" className={styles.nameTap} onClick={onName} title={nameTitle ?? `About ${name}`}>{title}</button> : title}
         {tags}

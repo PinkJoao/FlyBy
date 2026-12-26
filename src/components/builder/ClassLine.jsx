@@ -13,7 +13,7 @@ import { classSummary, totalLevel } from '../../schema/character';
 import { useData } from '../../data/dataContext';
 import { resolveClassObj } from '../../engine/resolve';
 import useDialogStore from '../../store/dialogStore';
-import sheet from './StatsHeader.module.css';
+import { NumberRow } from '../common/NumberPanel';
 import styles from './ClassLine.module.css';
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -25,13 +25,7 @@ function LevelList({ classes, db }) {
       {classes.map((c) => {
         const faces = resolveClassObj(db, c.classId, c.source)?.hd?.faces;
         return (
-          <div className={sheet.breakRow} key={c.uid ?? c.classId}>
-            <span className={sheet.bName}>
-              {cap(c.classId)}
-              {c.subclassId && <em className={sheet.bSub}>{c.subclassId}</em>}
-            </span>
-            <span className={sheet.bVal}>Level {c.level}{faces ? ` · ${c.level}d${faces}` : ''}</span>
-          </div>
+          <NumberRow key={c.uid ?? c.classId} name={cap(c.classId)} sub={c.subclassId} value={`Level ${c.level}${faces ? ` · ${c.level}d${faces}` : ''}`} />
         );
       })}
     </div>

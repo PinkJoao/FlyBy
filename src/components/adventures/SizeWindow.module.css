@@ -1,0 +1,32 @@
+/* =============================================================================
+ * SizeWindow.module.css: a janela do tamanho de uma criatura
+ * =============================================================================
+ * CLASSES
+ *   .box: a janela. .scene: o desenho, que cresce ao abrir. .note: o espaço, por extenso.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O desenho tem as cores dele, iguais nos três temas: é o mesmo que os jogadores recebem.
+ * -------------------------------------------------------------------------- */
+
+.box {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.scene {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-card, 14px);
+  animation: grow var(--dur-big) var(--ease);
+}
+
+.note {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+@keyframes grow {
+  from { opacity: 0; transform: scale(0.9); }
+}

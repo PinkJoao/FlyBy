@@ -15,7 +15,8 @@
 //     abaixo da tocada.
 // -----------------------------------------------------------------------------
 
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { DUR, play } from '../../motion';
 import styles from './RoleplayField.module.css';
 import Icon from './Icon';
 import Button from './Button';
@@ -52,22 +53,31 @@ export default function RoleplayField({ label, value, placeholder, onRandom, onC
   const commit = (arr) => onChange(arr.join('\n'));
 
   const setAt = (i, text) => commit(entries.map((e, j) => (j === i ? text : e)));
+  const latest = useRef(setAt);
+  useEffect(() => {
+    latest.current = setAt;
+  });
   const removeAt = (i) => {
     const next = entries.filter((_, j) => j !== i);
     commit(next.length ? next : ['']);
   };
   const addAfter = (i) => commit([...entries.slice(0, i + 1), '', ...entries.slice(i + 1)]);
-  const rerollAt = (i) => {
+  const box = useRef(null);
+  const rerollAt = async (i) => {
     const s = onRandom?.();
-    if (s) setAt(i, s);
+    if (!s) return;
+    const card = box.current?.querySelectorAll('[data-trait]')[i];
+    await play(card, [{ transform: 'perspective(700px)' }, { transform: 'perspective(700px) rotateX(90deg)' }], { duration: DUR.exit, easing: 'ease-in' })?.finished.catch(() => {});
+    latest.current(i, s);
+    play(card, [{ transform: 'perspective(700px) rotateX(-90deg)' }, { transform: 'perspective(700px)' }], { duration: DUR.enter });
   };
 
   return (
-    <div className={styles.rpField}>
+    <div ref={box} className={styles.rpField}>
       <span className={styles.fieldLabel}>{label}</span>
       {entries.map((text, i) => (
         <div className={styles.rpRow} key={i}>
-          <div className={styles.rpInputWrap}>
+          <div className={styles.rpInputWrap} data-trait="">
             <AutoTextarea
               className={styles.rpInput}
               rows={1}

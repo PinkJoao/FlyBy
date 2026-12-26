@@ -1,0 +1,133 @@
+/* =============================================================================
+ * RestScene.module.css: o descanso como uma cena
+ * =============================================================================
+ * CLASSES
+ *   .scene: a tela inteira, no entardecer; .long, .short: o longo e o curto. .night, .star, .dawn: a noite que passa e o amanhecer.
+ *   .orbit, .moon: a lua cruzando o céu. .camp: o acampamento no pé. .die: um Hit Die indo ao fogo.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Só opacity e transform se mexem; as camadas do céu são desenhadas uma vez.
+ *   - É um desenho com as cores dele, como o acampamento.
+ * -------------------------------------------------------------------------- */
+
+.scene {
+  --rest: calc(var(--dur-sweep) * 1.8);
+  container-type: inline-size;
+  position: fixed;
+  inset: 0;
+  z-index: 1240;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: linear-gradient(#2a2350, #6b3f6d 52%, #d9774a 82%, #2a2030);
+  cursor: pointer;
+  animation: appear var(--dur-enter) ease backwards;
+}
+
+.scene:focus-visible {
+  outline: none;
+}
+
+.short {
+  --rest: calc(var(--dur-sweep) * 1.1);
+  background: linear-gradient(#1a1b2b, #2b2440 60%, #3a2734 84%, #1a1c26);
+}
+
+.night,
+.dawn {
+  position: absolute;
+  inset: 0;
+}
+
+.night {
+  background: linear-gradient(#0b0d1c, #171933 60%, #231f38 84%, #14151f);
+  animation: night var(--rest) ease both;
+}
+
+.dawn {
+  background: linear-gradient(#5f7fc0, #e7a98a 58%, #ffd58f 82%, #3b3340);
+  animation: dawn var(--rest) ease both;
+}
+
+.star {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  animation: night var(--rest) ease both;
+}
+
+.orbit {
+  position: absolute;
+  left: 50%;
+  bottom: -20cqw;
+  width: 0;
+  height: min(80vh, 90cqw);
+  transform-origin: 50% 100%;
+  animation: orbit var(--rest) ease-in-out both;
+}
+
+.moon {
+  position: absolute;
+  top: 0;
+  left: -21px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e9e4f5;
+  box-shadow: 0 0 34px 8px rgba(233, 228, 245, 0.35);
+}
+
+.camp {
+  position: absolute;
+  right: 0;
+  bottom: 12vh;
+  left: 0;
+  scale: 1.25;
+}
+
+.camp::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  right: 0;
+  left: 0;
+  height: 14vh;
+  background: #1a1c26;
+}
+
+.die {
+  position: absolute;
+  bottom: 44px;
+  left: 50%;
+  display: grid;
+  font-size: 30px;
+  color: #ffd98a;
+  opacity: 0;
+  animation: toss calc(var(--dur-big) * 1.3) ease-in calc(var(--dur-enter) + var(--i) * var(--dur-tap)) backwards;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+@keyframes night {
+  0%, 8% { opacity: 0; }
+  34%, 60% { opacity: 1; }
+  88%, 100% { opacity: 0; }
+}
+@keyframes dawn {
+  0%, 58% { opacity: 0; }
+  92%, 100% { opacity: 1; }
+}
+@keyframes orbit {
+  from { transform: rotate(-52deg); }
+  to { transform: rotate(52deg); }
+}
+@keyframes toss {
+  0% { opacity: 0; transform: translate(calc(-60px + var(--i) * 10px), -170px) rotate(0deg); }
+  20% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-15px, 0) rotate(420deg) scale(0.5); }
+}

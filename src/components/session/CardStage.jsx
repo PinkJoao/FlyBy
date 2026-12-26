@@ -33,6 +33,7 @@
 
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { buzz } from '../../haptics';
 import { READ_MS, RENEW_MS } from '../../session/beats';
 import { tellWatch } from '../../store/sessionStore';
 import { useBackLayer, useLayersOpen } from '../../hooks/useBack';
@@ -160,7 +161,7 @@ function Table({ card, place, onLater, watch }) {
   const seen = usePageSeen();
   const ms = card.pass && !held && seen ? card.ms ?? READ_MS : null;
   useEffect(() => {
-    navigator.vibrate?.(60);
+    buzz(60);
   }, []);
   useEffect(() => {
     if (ms == null) return undefined;

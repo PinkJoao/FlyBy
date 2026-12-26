@@ -30,12 +30,14 @@ import { registerSW } from 'virtual:pwa-register'
 import App from './App.jsx'
 import UpdateOverlay from './components/common/UpdateOverlay'
 import useSettingsStore from './store/settingsStore'
+import { applyMotion } from './motion'
 import { applyTheme, watchSystemTheme } from './theme'
 import { installWheelToHorizontal } from './wheelScroll'
 import { installSearchShortcut } from './searchShortcut'
 import { installAppUpdates } from './appUpdate'
 
 applyTheme(useSettingsStore.getState().theme)
+applyMotion(useSettingsStore.getState().motion)
 watchSystemTheme(() => useSettingsStore.getState().theme)
 installWheelToHorizontal()
 installSearchShortcut()

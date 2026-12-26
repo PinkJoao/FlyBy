@@ -12,12 +12,15 @@
 //     nem snapshot, sem meta); a armadura leva a Força que pede ("Needs Str 15", DDL-0345).
 //   thumbOf(entry, db): a imagem custom, senão a arte que o item tem ou herda
 //     (itemThumb: a própria, a do modelo, a do base), senão null (o ícone do grupo).
+//   foilOf(rarity, group): a cor e o ícone da carta de um item mágico (FoilCard), ou null.
 //   GROUP_ICONS: o ícone de cada grupo (ITEM_GROUP_ICONS da entity de item).
 // -----------------------------------------------------------------------------
 
 import { ITEM_GROUP_ICONS, itemThumb } from '../../selector/entities/item';
 
 export const RARITY_ORDER = ['artifact', 'legendary', 'very rare', 'rare', 'uncommon', 'common', 'none'];
+
+export const foilOf = (rarity, group) => (RARITY_COLOR[rarity] ? { color: RARITY_COLOR[rarity], icon: GROUP_ICONS[group] ?? GROUP_ICONS.other } : null);
 
 export const RARITY_COLOR = {
   uncommon: 'var(--rarity-uncommon)',

@@ -49,7 +49,9 @@
 //   - A primeira medida é antes da pintura: o observador só responde um quadro depois, e até lá os botões do jogo ficavam em cima das
 //     abas (o toque dado durante a viagem ia para o histórico, DDL-0480). Nessa primeira vez eles já nascem no lugar: a
 //     transição do `bottom` deles é terminada na hora.
-//   - Só a barra presa ao pé mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as
+//   - Logo depois de soltar do pé, a barra passa pela faixa dos botões flutuantes: nos PODS px de baixo eles sobem mais, e só descem quando ela
+//     já passou (DDL-0484). Antes cobriam as abas nesse trecho.
+//   - Só a barra presa ao pé, ou nessa faixa, mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as
 //     origens das magias) deixava o botão do histórico e o HUD do turno em cima das abas do rodapé.
 //   - Tocar na aba JÁ ATIVA de uma barra com `stick` rola até o topo da aba (scrollToTabTop): para cima
 //     quando a página está abaixo, para baixo quando está acima, até a barra ficar no ponto em que gruda
@@ -111,9 +113,12 @@ function scrollToTabTop(nav) {
   (root ?? window).scrollBy({ top: delta, behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
+const PODS = 72;
+
 /** Se a barra (com `dock`) está presa ao pé da tela: o lugar dela, marcado por `markRef`, está abaixo. */
 function useDocked(markRef, navRef, on) {
   const [docked, setDocked] = useState(false);
+  const [low, setLow] = useState(false);
   const born = useRef(true);
   useLayoutEffect(() => {
     const mark = markRef.current;
@@ -125,16 +130,21 @@ function useDocked(markRef, navRef, on) {
     const root = scrollParent(mark);
     const io = new IntersectionObserver(([e]) => setDocked(!e.isIntersecting), { root, rootMargin: '100000px 0px 0px 0px' });
     io.observe(mark);
-    return () => io.disconnect();
+    const near = new IntersectionObserver(([e]) => setLow(!e.isIntersecting), { root, rootMargin: `100000px 0px -${PODS}px 0px` });
+    near.observe(mark);
+    return () => {
+      io.disconnect();
+      near.disconnect();
+    };
   }, [markRef, on]);
   useLayoutEffect(() => {
-    if (!docked) return undefined;
+    if (!docked && !low) return undefined;
     const root = document.documentElement;
-    root.style.setProperty('--dock-h', `${navRef.current?.offsetHeight ?? 0}px`);
+    root.style.setProperty('--dock-h', `${(navRef.current?.offsetHeight ?? 0) + (docked ? 0 : PODS)}px`);
     if (born.current) for (const a of document.getAnimations?.() ?? []) if (a.transitionProperty === 'bottom') a.finish();
     born.current = false;
     return () => root.style.removeProperty('--dock-h');
-  }, [docked, navRef]);
+  }, [docked, low, navRef]);
   return docked;
 }
 

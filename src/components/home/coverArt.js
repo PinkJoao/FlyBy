@@ -6,7 +6,9 @@
 //   hora do dia, o sol ou a lua e três camadas de relevo (DDL-0480).
 //
 // FUNÇÕES
-//   landscapeOf(name): { kind, sky, orb, stars, layers }, com os caminhos prontos numa tela de W x H.
+//   landscapeOf(name, hue): { kind, sky, orb, stars, layers }, com os caminhos prontos numa tela de W x H; com `hue`, a noite nas cores
+//     desse matiz (o fundo do retrato na ficha, DDL-0484).
+//   nightOf(hue): as cores de uma noite nesse matiz.
 //   seedOf(text), dice(seed): o número do nome e o sorteio que ele dá, sempre igual.
 //   r1(n): uma casa decimal, para o caminho ficar curto.
 //   ridge(roll, base, height, steps): um relevo de morros. peaks(...): de picos. wood(...): de pinheiros. towers(...): de torres.
@@ -99,12 +101,17 @@ function towers(roll, base, height) {
   return `${d}H${W}V${H}z`;
 }
 
+/** As cores de uma noite num matiz. */
+const nightOf = (h) => ({
+  top: `hsl(${h} 46% 13%)`, low: `hsl(${h} 44% 40%)`, far: `hsl(${h} 34% 29%)`, mid: `hsl(${h} 38% 20%)`, near: `hsl(${h} 42% 12%)`, orb: `hsl(${h} 70% 91%)`, night: true,
+});
+
 /** A paisagem de um nome. */
-export function landscapeOf(name) {
+export function landscapeOf(name, hue = null) {
   const seed = seedOf(name);
   const roll = dice(seed);
   const kind = PLACES.find(([, words]) => words.test(name))?.[0] ?? KINDS[Math.floor(roll() * KINDS.length)];
-  const hour = kind === 'dunes' ? HOURS[2 + Math.floor(roll() * 3)] : HOURS[Math.floor(roll() * HOURS.length)];
+  const hour = hue != null ? nightOf(hue) : kind === 'dunes' ? HOURS[2 + Math.floor(roll() * 3)] : HOURS[Math.floor(roll() * HOURS.length)];
   const far = { peaks, sea: ridge, wood: peaks, dunes: ridge, towers: ridge }[kind];
   const mid = { peaks, sea: null, wood, dunes: ridge, towers }[kind];
   const near = { peaks: wood, sea: ridge, wood, dunes: ridge, towers: ridge }[kind];

@@ -1,0 +1,52 @@
+/* =============================================================================
+ * LiquidFill.module.css: os pontos de vida como um líquido
+ * =============================================================================
+ * CLASSES
+ *   .glass: o quadro. .ok, .mid, .low: a cor do corte. .body: o líquido. .wave: a superfície, só enquanto se mexe.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A cor é fraca de propósito: o número por cima precisa do contraste nos três temas.
+ * -------------------------------------------------------------------------- */
+
+.glass {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ok { --liquid: var(--success); }
+.mid { --liquid: var(--warning); }
+.low { --liquid: var(--danger); }
+
+.body {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--liquid) 20%, transparent);
+  transition: translate calc(var(--dur-big) * 1.6) var(--ease), background-color var(--dur-big) ease;
+}
+
+.wave {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 200%;
+  height: 7px;
+  opacity: 0;
+  animation: wave calc(var(--dur-sweep) * 1.2) ease-out;
+}
+
+.wave path {
+  fill: color-mix(in srgb, var(--liquid) 20%, transparent);
+}
+
+@keyframes wave {
+  0% { opacity: 0; transform: translateX(0); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%); }
+}
+
+:global(:root[data-motion='calm']) .body {
+  transition: none;
+}

@@ -16,6 +16,7 @@
 //   downloadPortrait(src, filename): baixa o retrato (data-URL ou de outro domínio).
 //
 // DECISÕES E ARMADILHAS
+//   - `lifeRef` é o lugar sobre o retrato em que o modo jogo põe os golpes, as marcas e os medalhões (PortraitLife, DDL-0484). Em Build ele fica vazio.
 //   - O retrato grava o crédito do artista (`portraitCredit`, portraitChoice):
 //     link do Reddit colado vira a imagem com o autor; upload e imagem colada o
 //     zeram. O visualizador mostra "Art: u/autor" e "View post" (DDL-0137).
@@ -56,12 +57,13 @@ import ClassLine from './ClassLine';
 import IdentityBlock from './IdentityBlock';
 import styles from '../../pages/Builder.module.css';
 import { portraitIcon } from '../common/portraitIcon';
+import { classHue } from '../home/classHue';
 
 /**
  * O bloco de identidade.
- * @param {{ character: object, save: Function, slotRef: Function }} props
+ * @param {{ character: object, save: Function, slotRef: Function, lifeRef?: Function }} props
  */
-export default function CharacterIdentity({ character, save, slotRef }) {
+export default function CharacterIdentity({ character, save, slotRef, lifeRef }) {
   const cards = useCards(character.id);
   const fileRef = useRef(null);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -135,6 +137,9 @@ export default function CharacterIdentity({ character, save, slotRef }) {
         imageTitle={character.meta.portrait ? 'View portrait' : 'Add a portrait'}
         onImage={character.meta.portrait ? openViewer : openPicker}
         imageExtra={<input ref={fileRef} type="file" accept="image/*" hidden onChange={onPortraitFile} />}
+        hue={classHue(character)}
+        seed={character.id}
+        life={<div ref={lifeRef} />}
         name={character.meta.name}
         onName={rename}
         placeholder="Character name"

@@ -122,7 +122,8 @@ import StatStrip from '../common/StatStrip';
 import ListControls from '../common/ListControls';
 import TabBar from '../common/TabBar';
 import SearchField from '../common/SearchField';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
+import { useFlash } from '../../hooks/useWave';
 import DetailView from '../common/DetailView';
 import SelectorPanel from '../../selector/SelectorPanel';
 import { confirm, ask } from '../common/dialog';
@@ -870,8 +871,10 @@ function SpellThumb({ src, school, tint = null, alt }) {
   );
 }
 
-export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePrepared, onAssign, assignDisabled, onCast, castLabel = 'Cast', castDisabled = false, usesLeft = null, costTags = null }) {
+export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePrepared, onAssign, assignDisabled, onCast, castLabel = 'Cast', castDisabled = false, usesLeft = null, costTags = null, flash = null }) {
   const raw = entry.raw;
+  const ref = useRef(null);
+  useFlash(ref, flash, spellTint(raw) ?? 'var(--accent)');
   const meta = [schoolName(raw.school), castingTimeLabel(raw), rangeLabel(raw)].filter(Boolean);
   const cast = castTypeLabel(entry);
   const highlight = entry.granted || arcanum;
@@ -880,7 +883,7 @@ export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePre
     .filter(Boolean)
     .join(' ');
   return (
-    <li className={rowClass}>
+    <li ref={ref} className={rowClass}>
       <button type="button" className={styles.rowHit} onClick={onInfo} title={`About ${raw.name}`}>
         <SpellThumb src={thumb} school={raw.school} tint={spellTint(raw)} alt="" />
         <span className={styles.rowText}>

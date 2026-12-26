@@ -69,6 +69,7 @@ import { useSwipeNav } from '../hooks/useSwipeNav';
 import { maybeStartTutorial } from '../store/tutorialStore';
 import { TUT } from '../tutorial/anchors';
 import LevelControls from '../components/builder/LevelControls';
+import LevelCards from '../components/wizard/LevelCards';
 import LevelUpWizard from '../components/wizard/LevelUpWizard';
 import { buildFixupSteps, firstClassWithFixup } from '../components/wizard/fixupSteps';
 import { guidancePendencies, guidanceActive } from '../components/wizard/guidancePendencies';
@@ -141,6 +142,7 @@ export function BuilderInner({ character, db, save, derived, activeTab, setActiv
   const setIdentity = (patch) => save({ ...character, identity: { ...character.identity, ...patch } });
 
   const [overlay, setOverlay] = useState(null);
+  const [levelled, setLevelled] = useState(null);
 
   const setClasses = (classes) => {
     const subLevel = character.rulesConfig?.subclassLevel ?? 3;
@@ -360,9 +362,14 @@ export function BuilderInner({ character, db, save, derived, activeTab, setActiv
           classUid={overlay.classUid}
           levelUp={overlay.toLevel ? { toLevel: overlay.toLevel } : undefined}
           onClose={() => setOverlay(null)}
+          onDone={() => {
+            if (overlay.toLevel) setLevelled(overlay);
+            setOverlay(null);
+          }}
           onRevert={revertLevelUp}
         />
       )}
+      {levelled && <LevelCards character={character} db={db} classUid={levelled.classUid} toLevel={levelled.toLevel} onClose={() => setLevelled(null)} />}
     </>
   );
 }

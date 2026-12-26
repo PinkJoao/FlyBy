@@ -1,0 +1,78 @@
+/* =============================================================================
+ * ActButton.module.css: o botão de uma janela de número
+ * =============================================================================
+ * CLASSES
+ *   .act, .actIcon, .actLabel, .actValue: o botão; estreito, o valor desce para baixo do rótulo (flex-wrap, à direita, DDL-0415).
+ *   .heal, .hurt, .neutral: o tom (a variável --tone).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O valor não quebra ("25 ft") (DDL-0414).
+ * -------------------------------------------------------------------------- */
+
+.act {
+  composes: press from './Press.module.css';
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 2px;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px 6px 6px;
+  font: inherit;
+  text-align: left;
+  border-radius: var(--radius-field);
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--border));
+  background: color-mix(in srgb, var(--tone) 9%, var(--bg-soft));
+  color: var(--text-h);
+  cursor: pointer;
+  transition: background var(--dur-tap) ease, border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
+}
+
+.act:hover:not(:disabled) {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, var(--bg-soft));
+}
+
+.act:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.actIcon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  font-size: var(--fs-lead);
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+
+.actLabel {
+  font-size: clamp(12px, 3.4vw, 14px);
+  font-weight: 700;
+}
+
+.actValue {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: clamp(12px, 3.4vw, 14px);
+  font-weight: 700;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+
+.heal {
+  --tone: var(--success);
+}
+
+.hurt {
+  --tone: var(--danger);
+}
+
+.neutral {
+  --tone: var(--accent);
+}

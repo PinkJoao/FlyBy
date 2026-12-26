@@ -10,7 +10,6 @@
 //   askStartCombat(props), askPlayer(props), askApply(props): os três painéis.
 //   askTurn({ title, rows, slotLabel, used, markable }): a lista de um gasto do turno do monstro (TurnPickPanel, DDL-0453).
 //   askTargets({ title, note, aim }): em quem uma ação de monstro pega (AimPanel, DDL-0452).
-//   askNumber(title, { rows, note, acts }): um número da ficha da criatura (NumberPanel, DDL-0469).
 //   showStatBlock(raw): o bloco inteiro, como no livro, na janela de prévia.
 //   askSave({ name }): a salvaguarda pedida a um jogador ligado (session/SendPanels, DDL-0446).
 //   askPlayerAction(props): a janela por etapas de uma ação do jogador (PlayerActionPanel, DDL-0394), com o gasto no título.
@@ -25,8 +24,8 @@
 
 import { SavePanel } from '../session/SendPanels';
 import useDialogStore from '../../store/dialogStore';
+import { openPanel } from '../common/numberDialog';
 import TurnPickPanel from './TurnPickPanel';
-import NumberPanel from './NumberPanel';
 import EntryContent from '../common/EntryContent';
 import { statBlockEntries } from '../../selector/entities/creature';
 import { AimPanel, ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
@@ -34,19 +33,6 @@ import PlayerActionPanel from './PlayerActionPanel';
 import CheckTotalsPanel from './CheckTotalsPanel';
 import InfluencePanel from './InfluencePanel';
 import { ECONOMY_NAME } from './composerDraft';
-
-/** Abre um painel num diálogo; resolve com o que o painel fechar, ou null. */
-function openPanel(title, content) {
-  return useDialogStore.getState().open({
-    variant: 'menu',
-    title,
-    message: content,
-    dismissable: true,
-    showClose: true,
-    dismissValue: null,
-    maxWidth: 440,
-  });
-}
 
 /** A iniciativa dos jogadores antes do combate. */
 export function askStartCombat(props) {
@@ -101,10 +87,6 @@ export function askApply({ title = 'Apply to', ...props }) {
   return openPanel(title, <ApplyPanel {...props} />);
 }
 
-/** Um número da ficha da criatura; resolve com o `value` do botão, ou null. */
-export function askNumber(title, props) {
-  return openPanel(title, <NumberPanel {...props} />);
-}
 
 /** O bloco inteiro, como no livro. */
 export function showStatBlock(raw) {

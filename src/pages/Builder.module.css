@@ -9,9 +9,7 @@
  *     margin-left: auto o empurra à direita, no mobile empilha sob o nome.
  *   .guideBtn, .guideBtnAlert, .guideBadge: o botão do guia; tema accent com
  *     pendência, e o contador no canto. A caixa é a do Button icon; só o glifo é maior (28 px).
- *   .identity, .portraitWrap, .portrait, .nameWrap, .name, .sub: retrato e nome;
- *     .portraitFilled assume a PROPORÇÃO natural da foto (sem corte), com altura
- *     máxima.
+ *   .identity, .portraitWrap, .nameWrap, .name, .sub: retrato e nome (o retrato é o common/LivePortrait);
  *   .nameRule: o filete de decor.css sob o nome, só com a identidade empilhada e centrada (até
  *     560 px; ao lado do retrato o nome fica alinhado ao início e o filete ficaria torto, DDL-0312).
  *   .tabBar: o espaço acima da barra de abas (a TabBar comum, DDL-0303); ela vai de
@@ -87,42 +85,6 @@ button.guideBtnAlert {
   position: relative;
   flex: none;
   max-width: 100%;
-}
-
-.portrait {
-  composes: press from '../components/common/Press.module.css';
-  width: 88px;
-  height: 88px;
-  flex: none;
-  border-radius: var(--radius-layer);
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
-  color: var(--text);
-  display: grid;
-  place-items: center;
-  font-size: 30px;
-  cursor: pointer;
-  overflow: hidden;
-  padding: 0;
-}
-
-.portrait:hover {
-  border-color: var(--accent-border);
-}
-
-.portraitFilled {
-  width: auto;
-  height: auto;
-  max-width: 100%;
-}
-
-.portraitFilled img {
-  display: block;
-  max-height: 180px;
-  max-width: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
 }
 
 .nameWrap {

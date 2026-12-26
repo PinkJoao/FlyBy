@@ -18,6 +18,7 @@
  *   .equipRadio, .equipDot, .equipRadioOn: o toggle de equipar, SÓ o círculo (área
  *     de toque 28px, dote 16px; preenchido = equipado).
  *   Detalhe do item (a moldura comum PreviewLayer, DDL-0296)
+ *   .worn: o que vestir o item mudou na ficha.
  *   .infoUnresolved: o item que não casou com o catálogo.
  *   .custom*: o detalhe de um item CUSTOM (importado, sem entrada no catálogo).
  *   .contents*: o mini-inventário do contêiner, no corpo do detalhe.
@@ -397,4 +398,30 @@
 .pickerQty {
   font-weight: 500;
   color: var(--text-muted);
+}
+
+.worn {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 var(--space-3);
+}
+
+.worn:empty {
+  display: none;
+}
+
+.worn span {
+  padding: 5px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--accent-bg);
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.worn strong {
+  font-size: var(--fs-body);
+  color: var(--text-h);
 }

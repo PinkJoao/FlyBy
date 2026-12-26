@@ -41,6 +41,7 @@ import AnimatedNumber from '../common/AnimatedNumber';
 import HpBar from '../common/HpBar';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
+import { woundWord } from '../../engine/sessionTable';
 import Token from '../common/Token';
 import { memberOf, memberView, sideOf } from '../../engine/sceneState';
 import { paperMarks } from '../../engine/paper';
@@ -108,7 +109,7 @@ export default function InitiativeList({ order, state, turn, turnMember = null, 
           <div key={u.id} data-motion-key={u.id} className={styles.unit}>
             <button type="button" className={cls} onClick={() => onPick(u, null)} aria-current={acting ? 'true' : undefined}>
               <span className={styles.ini}>{state.initiative[u.id] ?? '-'}</span>
-              <Token art={u.art} size={34} side={sideOf(state, u)} className={styles.face} />
+              <Token art={u.art} size={34} side={sideOf(state, u)} className={styles.face} wound={single ? woundWord(single) : null} hp={single?.current ?? null} />
               <span className={styles.name}>
                 {u.name}{group ? ` x${u.members.length}` : ''}
                 {u.kind === 'player' ? <Tag>Player</Tag> : u.kind === 'npc' ? <Tag>NPC</Tag> : null}

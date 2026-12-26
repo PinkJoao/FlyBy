@@ -16,6 +16,7 @@
 import { useRef } from 'react';
 import useActiveInView from '../../hooks/useActiveInView';
 import HpBar from '../common/HpBar';
+import { woundWord } from '../../engine/sessionTable';
 import Token from '../common/Token';
 import styles from './OrderStrip.module.css';
 
@@ -39,7 +40,7 @@ export default function OrderStrip({ items, label, tour, onPick = null, bars = f
           data-shown={x.shown ? 'true' : undefined}
         >
           <span className={styles.stripLine}>
-            {x.art && <Token art={x.art} size={26} side={x.side} />}
+            {x.art && <Token art={x.art} size={26} side={x.side} wound={bars && x.v ? woundWord(x.v) : bars ? x.word : null} hp={bars ? x.v?.current ?? null : null} />}
             {x.init != null && <span className={styles.stripInit}>{x.init}</span>}
             <span className={x.you ? `${styles.stripName} ${styles.stripYou}` : styles.stripName}>{x.name}</span>
             {x.dot && <span className={styles.stripDot} title={x.dot} />}

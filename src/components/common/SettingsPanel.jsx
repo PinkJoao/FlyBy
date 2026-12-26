@@ -4,7 +4,7 @@
 // O QUE FAZ
 //   A janela Settings do menu do app (DDL-0464): seis assuntos, cada um dizendo como está agora. No celular, tocar num deles abre a
 //   janelinha dele por cima, com a volta; no computador, os assuntos ficam à esquerda e o conteúdo à direita.
-//     Appearance: o tema. Dice and rolls: "Roll at once", a animação, os dados físicos, os sons e a munição.
+//     Appearance: o tema, o movimento das fichas e a vibração. Dice and rolls: "Roll at once", a animação, os dados físicos, os sons e a munição.
 //     Characters: o guia para personagens novos, os tutoriais e a janela do histórico de jogo.
 //     Session: a tela acesa, "Ask me first" e o que a mesa vê das rolagens. Game data: a fonte, atualizar e o link da mesa.
 //     Experimental: "Features in development" e, com ele ligado, os personagens de teste e o Session test.
@@ -75,6 +75,11 @@ const PHYSICAL = [
   { value: 'all', label: 'All', hint: 'Type every die you rolled at the table', state: 'you roll every die' },
 ];
 
+const MOTION = [
+  { value: 'full', label: 'Full', hint: 'The sheet answers to what happens: the portrait, the cards, the slots', state: 'full motion' },
+  { value: 'calm', label: 'Calm', hint: 'Only colors and numbers change on the sheet', state: 'calm' },
+];
+
 const HISTORY_EVENTS = [100, 500, 2000].map((n) => ({ value: n, label: String(n) }));
 const HISTORY_DAYS = [7, 30, 90].map((n) => ({ value: n, label: String(n), hint: 'Older actions leave the history and can no longer be undone' }));
 
@@ -133,7 +138,7 @@ function useStates() {
   const tutorials = useTutorialStore((t) => t.enabled);
   const { source } = useData();
   return {
-    appearance: chosen(THEME_CHOICES, s.theme).label,
+    appearance: `${chosen(THEME_CHOICES, s.theme).label}, ${chosen(MOTION, s.motion).state}`,
     dice: `${chosen(ANIMATION, s.diceAnimation).state}, ${chosen(PHYSICAL, s.physicalDice).state}`,
     characters: `${chosen(GUIDANCE, s.guidance).state}, tutorials ${tutorials ? 'on' : 'off'}`,
     session: `Screen ${s.keepAwake ? 'stays on' : 'can turn off'}, rolls ${s.shareRolls ? 'shared' : 'private'}`,
@@ -155,7 +160,13 @@ function Subject({ id }) {
   };
   return (
     <div className={styles.subject}>
-      {id === 'appearance' && <Choice label="Theme" options={THEME_CHOICES.map((t) => ({ value: t.value, label: t.short ?? t.label, hint: t.hint }))} value={s.theme} onChange={s.setTheme} />}
+      {id === 'appearance' && (
+        <>
+          <Choice label="Theme" options={THEME_CHOICES.map((t) => ({ value: t.value, label: t.short ?? t.label, hint: t.hint }))} value={s.theme} onChange={s.setTheme} />
+          <Choice label="Motion on the sheets" options={MOTION} value={s.motion} onChange={s.setMotion} />
+          <Switch name="haptics" label="Vibration" hint="A short buzz on damage, a natural 20 and a table request, on devices that can" />
+        </>
+      )}
       {id === 'dice' && (
         <>
           <Switch name="rollAtOnce" label="Roll at once" hint="One tap rolls, unless there is something to choose. Adjust it on the result card" />

@@ -15,6 +15,7 @@
 //     vale onde caiu, e rolar a página não o fecha. Fechar não perde o passo: ele continua no histórico.
 //   - Uma janela ou um cartão da mesa que abre por cima o fecha: nunca há dois resultados na tela. Por isso ele entra na pilha do voltar
 //     como cartão, e conta os outros.
+//   - O 20 natural acende o número em dourado, e o 1 o faz tremer; o celular vibra no 20 (haptics, DDL-0484).
 //   - Nasce escondido enquanto o dado ou a janela da rolagem ainda sai da tela.
 // -----------------------------------------------------------------------------
 
@@ -84,6 +85,7 @@ export default function RollResult({ event, steps = [], onAdjust = null, onUndo 
 
   const { rolls = {}, payload, kind } = event;
   const critical = rolls.isCritical || payload?.critical;
+  const d20 = kind !== 'damageRoll' && (rolls.isCritical ? 'top' : rolls.isFumble ? 'low' : null);
   const run = (fn) => () => {
     onClose();
     fn();
@@ -96,7 +98,7 @@ export default function RollResult({ event, steps = [], onAdjust = null, onUndo 
         <span className={styles.title}>{event.label}</span>
         {event.rows ? <AttackRows rows={event.rows} run={run} /> : (
           <>
-            <strong className={styles.total}>{rolls.total}</strong>
+            <strong className={d20 ? `${styles.total} ${styles[d20]}` : styles.total}>{rolls.total}</strong>
             <span className={styles.dice}>{diceOf(event)}</span>
           </>
         )}

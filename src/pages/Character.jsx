@@ -31,7 +31,7 @@
 //   - O topo NÃO remonta na troca. O MENU é um só nos dois modos (CharacterMenu,
 //     DDL-0120: o que não mexe na jogatina não muda entre eles); a coluna do
 //     histórico é do jogo e entra por portal no lugar que esta página reserva
-//     (`sideSlot`).
+//     (`sideSlot`), como a vida do retrato (`lifeSlot`, DDL-0484).
 //   - A TROCA de modo só anima o que muda (DDL-0118). Cada pedaço marcado com
 //     `data-flip` tem uma identidade (tile-hp, ability-str, tabs); antes da troca a
 //     página guarda onde cada um estava (snapshot), e depois (flip): o que existe
@@ -272,6 +272,7 @@ export default function Character() {
   const [sheetTab, setSheetTab] = usePlaced('sheet', 'Species');
   const derived = useMemo(() => (character ? deriveFromDb(character, db) : null), [character, db]);
   const [levelSlot, setLevelSlot] = useState(null);
+  const [lifeSlot, setLifeSlot] = useState(null);
   const [guideRequest, setGuideRequest] = useState(0);
   const [sideSlot, setSideSlot] = useState(null);
   const [compactSlot, setCompactSlot] = useState(null);
@@ -349,7 +350,7 @@ export default function Character() {
         <GuestStrip characterId={character.id} />
         <CampaignStrip character={character} />
         <div ref={setIdentityEl}>
-          <CharacterIdentity character={character} save={save} slotRef={setLevelSlot} />
+          <CharacterIdentity character={character} save={save} slotRef={setLevelSlot} lifeRef={setLifeSlot} />
         </div>
         <div key={mode}>
           {play ? (
@@ -359,6 +360,7 @@ export default function Character() {
               derived={derived}
               sideSlot={sideSlot}
               levelSlot={levelSlot}
+              lifeSlot={lifeSlot}
               compactSlot={compactSlot}
               compactEnd={compactEnd}
             />

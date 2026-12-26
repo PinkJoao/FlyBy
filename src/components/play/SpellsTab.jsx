@@ -77,9 +77,9 @@ function rawIndex(origin) {
 
 /**
  * A aba de magias do jogo.
- * @param {{ catalog: object, state: object, derived: object, db: object, onCast: Function, activeOf?: Function, onUse?: Function }} props
+ * @param {{ catalog: object, state: object, derived: object, db: object, onCast: Function, activeOf?: Function, onUse?: Function, cast?: { id: any, spellKey: string }|null }} props
  */
-export default function SpellsTab({ catalog, state, derived, db, onCast, onResource, activeOf = () => false, onUse = null }) {
+export default function SpellsTab({ catalog, state, derived, db, onCast, onResource, activeOf = () => false, onUse = null, cast = null }) {
   const origins = (catalog.spells ?? []).filter((o) => o.spells.length);
   const [originKey, setOriginKey] = useState(origins[0]?.key ?? null);
   const [query, setQuery] = useState('');
@@ -183,6 +183,7 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
                         key={s.key}
                         entry={entry}
                         arcanum={!!s.arcanum}
+                        flash={cast?.spellKey === s.key ? cast.id : null}
                         thumb={imgUrl(spellEntity.fluff(entry.raw, db)?.images?.[0]?.href)}
                         onInfo={() => {
                           const label = onUse && activeOf(s) ? 'Use' : 'Cast';

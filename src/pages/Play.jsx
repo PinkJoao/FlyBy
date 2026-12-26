@@ -40,7 +40,7 @@
 // FUNÇÕES
 //   PlayInner(props): o modo jogo, com o personagem garantido (quem carrega é a
 //     pages/Character); os descansos e a coluna do histórico entram por portal nos
-//     lugares dela (`levelSlot`, `sideSlot`).
+//     lugares dela (`levelSlot`, `sideSlot`, e `lifeSlot`: os golpes, as marcas e os medalhões sobre o retrato, DDL-0484).
 //     roll(build, dialog, quick): pergunta (ou não), rola, grava e mostra; o gasto dos
 //       extras ligados (Peerless Skill, Eldritch Smite) vai no mesmo evento.
 //     rollTest(test, name, quick), rollAttack(attack, quick, spend),
@@ -348,7 +348,13 @@ import useSettingsStore from '../store/settingsStore';
 import D20Overlay from '../dice3d/D20Overlay';
 import DiceTrayOverlay from '../dice3d/DiceTrayOverlay';
 import sheetPage from './Builder.module.css';
-import sheetHeader from '../components/builder/StatsHeader.module.css';
+import { calm } from '../motion';
+import RestScene from '../components/play/RestScene';
+import { classHue } from '../components/home/classHue';
+import { portraitIcon } from '../components/common/portraitIcon';
+import PortraitLife from '../components/common/PortraitLife';
+import { flareOf } from '../components/common/flareOf';
+import { StatTop } from '../components/common/StatCard';
 import styles from './Play.module.css';
 import Tag from '../components/common/Tag';
 import useDialogStore from '../store/dialogStore';
@@ -448,7 +454,7 @@ function HistoryHead({ onUndo, onRedo, onClear, canUndo, canRedo, canClear, last
 // ATENÇÃO: as condições do XPHB que incluem Incapacitated (a regra do Wild Shape acaba com ela).
 const INCAPACITATING = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 
-export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot, compactEnd }) {
+export function PlayInner({ character, derived, sideSlot, levelSlot, lifeSlot, compactSlot, compactEnd }) {
   const { db } = useData();
   const { play, catalog, baseCatalog, bestiary, formBlock } = usePlaySheet({ character, db, derived });
   const acts = useTableActs(character.id);
@@ -477,6 +483,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
     canNext: tabIndex < tabs.length - 1,
   });
   const [toast, setToast] = useState(null);
+  const [rest, setRest] = useState(null);
+  /** A cena do descanso; resolve quando ela acaba (na hora, com a ficha quieta). */
+  const restScene = (scene) => (calm() ? Promise.resolve() : new Promise((done) => setRest({ ...scene, done })));
   const dialogOpen = useDialogStore((s) => s.dialogs.length > 0);
   const noticed = useNoticeStore((s) => !!s.notice);
   /** Desfaz ou refaz e avisa se um item do inventário não pôde voltar. */
@@ -720,7 +729,9 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       if (!go) return;
     }
     const r = await askShortRest({ catalog, state });
-    if (r) record(shortRestEvent({ state, catalog, spends: r.spends }));
+    if (!r) return;
+    await restScene({ kind: 'short', dice: r.spends.length });
+    record(shortRestEvent({ state, catalog, spends: r.spends }));
   };
 
   /** O Pact of the Blade: vincular uma arma que carrega, invocar uma, ou desfazer o vínculo (ação bônus). */
@@ -1296,6 +1307,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
       confirmLabel: 'Finish long rest',
     });
     if (!ok) return;
+    await restScene({ kind: 'long' });
     record(event);
     for (const rule of restProficiencies(catalog)) {
       const skills = Object.keys(SKILL_LABEL);
@@ -1744,6 +1756,11 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
   const lastApplied = play.doc && play.doc.cursor > 0 ? play.doc.events[play.doc.cursor - 1] : null;
   const nextUndone = play.doc && play.doc.cursor < play.doc.events.length ? play.doc.events[play.doc.cursor] : null;
 
+  const flare = lastApplied && !nextUndone && !rollShow ? flareOf(lastApplied) : null;
+  const medals = [
+    ...(state.concentration ? [{ id: 'concentration', label: `concentration on ${state.concentration.name}`, onEnd: endConcentration }] : []),
+    ...conditionList(state).ids.map((id) => ({ id, label: id.replace(/^./, (c) => c.toUpperCase()), onEnd: () => setCondition(id, 0) })),
+  ];
   const checks = catalog.checks;
   const testExtra = shownTestExtra(state, catalog);
   const wildLevel = state.form?.kind === 'wildShape' ? (character.classes ?? []).map((c) => wildShapeOf(db, c)).find(Boolean)?.level ?? 0 : 0;
@@ -1774,6 +1791,21 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
         compactSlot,
       )}
       {compactEnd && createPortal(<CompactStat label="AC" value={effectiveAc(catalog, state) ?? '-'} />, compactEnd)}
+      {rest && (
+        <RestScene
+          kind={rest.kind}
+          dice={rest.dice}
+          face={{ key: character.id, src: character.meta.portrait, icon: portraitIcon(character), hue: classHue(character) }}
+          onDone={() => {
+            setRest(null);
+            rest.done();
+          }}
+        />
+      )}
+      {lifeSlot && play.state && createPortal(
+        <PortraitLife hp={hp} ward={(state.modifiers ?? []).some((m) => Number(m.ac) > 0)} medals={medals} flare={flare} feel />,
+        lifeSlot,
+      )}
       {levelSlot && createPortal(
         <div className={styles.restGroup} data-flip="slot-mode" data-flip-morph="">
           <button type="button" className={styles.restBtn} onClick={shortRest}>Short rest</button>
@@ -1790,7 +1822,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
         </section>
       )}
 
-      <div className={sheetHeader.header}>
+      <StatTop>
         <PlayTiles
           hp={hp}
           initiative={checks.initiative.bonus + fixedRollBonus(state, catalog, rollOf(catalog, { type: 'initiative' }))}
@@ -1811,7 +1843,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
         />
 
         <AbilityCards abilities={checks.abilities.map((a) => ({ ...a, save: a.save + (testExtra.saves[a.ability] ?? 0) }))} onCheck={checkAbility} onSave={saveAbility} dataTour={TUT.PLAY_ABILITIES} />
-      </div>
+      </StatTop>
 
       <div className={sheetPage.stack} data-flip="profs">
         <ProficienciesCard
@@ -1885,7 +1917,7 @@ export function PlayInner({ character, derived, sideSlot, levelSlot, compactSlot
           )}
 
           {activeTab === 'Spells' && (
-            <SpellsTab catalog={catalog} state={state} derived={derived} db={db} onCast={castSpell} onResource={adjustByHand} activeOf={(s) => isZoneSpell(s, catalog) && !!activeZone(state, s)} onUse={useZone} />
+            <SpellsTab catalog={catalog} state={state} derived={derived} db={db} onCast={castSpell} onResource={adjustByHand} activeOf={(s) => isZoneSpell(s, catalog) && !!activeZone(state, s)} onUse={useZone} cast={lastApplied?.kind === 'cast' && !nextUndone ? { id: lastApplied.id, spellKey: lastApplied.payload?.spellKey } : null} />
           )}
 
           {activeTab === 'Summons' && (

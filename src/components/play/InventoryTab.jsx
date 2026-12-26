@@ -38,7 +38,7 @@ import itemEntity from '../../selector/entities/item';
 import { showDetailPopup } from '../common/detailPopup';
 import Collapse from '../common/Collapse';
 import Icon from '../common/Icon';
-import { nameOf, thumbOf } from '../builder/inventoryDisplay';
+import { foilOf, nameOf, thumbOf } from '../builder/inventoryDisplay';
 import { ItemRow } from '../builder/InventoryTab';
 import styles from '../builder/InventoryTab.module.css';
 import { TUT } from '../../tutorial/anchors';
@@ -83,7 +83,7 @@ export default function InventoryTab({ catalog, state, inventory, db, onUse, onC
         entry={entry}
         thumb={thumbOf(entry, db)}
         readOnly
-        onInfo={() => entry.raw && showDetailPopup({ entity: itemEntity, raw: entry.raw, db, actions: steps.map((x, i) => ({ label: x.label, value: `s${i}`, tone: x.tone })) }).then((v) => steps[Number(String(v ?? '').slice(1) || -1)]?.run())}
+        onInfo={() => entry.raw && showDetailPopup({ entity: itemEntity, raw: entry.raw, db, foil: foilOf(entry.rarity, entry.group), actions: steps.map((x, i) => ({ label: x.label, value: `s${i}`, tone: x.tone })) }).then((v) => steps[Number(String(v ?? '').slice(1) || -1)]?.run())}
         onUse={use}
         rolls={rolls}
         usesLeft={charge ? `${remainingOf(state, charge.key, charge.max)}/${charge.max}` : null}

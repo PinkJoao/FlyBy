@@ -139,13 +139,13 @@ const sheet = {
     {
       anchor: TUT.SHEET_TILES,
       title: 'Key numbers',
-      body: 'Hit Points, Armor Class, Speed and Alignment. Tap any tile to expand it - see the breakdown, roll HP, or set your alignment. The class line under the name opens the levels.',
+      body: 'Hit Points, Armor Class, Speed and Alignment. Tap a tile to turn it over and see what makes the number; tap again to turn it back. Hit Points and Alignment open a window. The class line under the name opens the levels.',
       placement: 'bottom',
     },
     {
       anchor: TUT.SHEET_ABILITIES,
       title: 'Ability scores',
-      body: 'Your six abilities, each with its total and modifier. Tap a card to set the base score - bonuses from your species and background fold in automatically.',
+      body: 'Your six abilities, each with its total and modifier. Tap a card to turn it over and set the base score; tap again to turn it back. Bonuses from your species and background are added for you.',
       placement: 'bottom',
     },
     {
@@ -364,8 +364,8 @@ const playStart = {
       anchor: TUT.PLAY_STATS,
       title: 'Hit points, initiative and movement',
       body: {
-        desktop: 'Click Hit points to take damage or heal in one click; Hurt, Heal and Hit dice there do the rest. Roll initiative starts combat. Move opens your speeds and, in combat, Move and Dash. Armor Class shows what makes it up.',
-        mobile: 'Tap Hit points to take damage or heal in one tap; Hurt, Heal and Hit dice there do the rest. When you scroll, they stay at the top. Roll initiative starts combat. Move opens your speeds and, in combat, Move and Dash. Armor Class shows what makes it up.',
+        desktop: 'Click Hit points to take damage or heal in one click; Hurt, Heal and Hit dice there do the rest. Roll initiative starts combat. Move and Armor Class turn over: your speeds with Move and Dash, and what makes up your AC.',
+        mobile: 'Tap Hit points to take damage or heal in one tap; Hurt, Heal and Hit dice there do the rest. When you scroll, they stay at the top. Roll initiative starts combat. Move and Armor Class turn over: your speeds with Move and Dash, and what makes up your AC.',
       },
       placement: 'bottom',
     },
@@ -373,8 +373,8 @@ const playStart = {
       anchor: TUT.PLAY_ABILITIES,
       title: 'Checks and saves',
       body: {
-        desktop: 'Click an ability to open it. Check asks which skill (or none) and shows every bonus that applies; Save rolls the saving throw. In Proficiencies, a save, skill or tool rolls when you click it.',
-        mobile: 'Tap an ability to open it. Check asks which skill (or none) and shows every bonus that applies; Save rolls the saving throw. In Proficiencies, a save, skill or tool rolls when you tap it.',
+        desktop: 'Click an ability to turn it over. Check asks which skill (or none) and shows every bonus that applies; Save rolls the saving throw. In Proficiencies, a save, skill or tool rolls when you click it.',
+        mobile: 'Tap an ability to turn it over, and again to turn it back. Check asks which skill (or none) and shows every bonus that applies; Save rolls the saving throw. In Proficiencies, a save, skill or tool rolls when you tap it.',
       },
       placement: 'bottom',
     },
@@ -631,7 +631,7 @@ const creaturePlay = {
     {
       anchor: TUT.CREATURE_TILES,
       title: 'A monster in play',
-      body: 'Tap a number to use it: the hit points take damage and healing, the initiative rolls, the armor class says where it comes from. A group shows each member above; what you do goes to the one you picked.',
+      body: 'Tap a number to use it: the hit points take damage and healing, the initiative rolls, the armor class and the abilities turn over. The size under the name opens it to scale. A group shows each member above; what you do goes to the one you picked.',
       placement: 'bottom',
     },
     {

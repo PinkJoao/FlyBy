@@ -1,0 +1,196 @@
+/* =============================================================================
+ * PortraitLife.module.css: o que o jogo faz no retrato
+ * =============================================================================
+ * CLASSES
+ *   .life: a camada por cima do retrato; `data-life` diz ok, half ou zero. .round: o token redondo.
+ *   .cuts: as três marcas. .ward: o anel. .stamp: o carimbo. .hurt, .heal: o número que sobe, e as luzes da cura.
+ *   .medals, .medal, .focus, .more: os medalhões; .focus é a concentração.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A camada não recebe toque, só os medalhões: o toque no retrato abre a imagem.
+ *   - Sem cor a zero: quem perde a cor é a imagem do LivePortrait, achada pela caixa em volta (`data-stage`).
+ *   - Os medalhões descem até a metade para fora da moldura, no espaço que já existia entre o retrato e o nome.
+ * -------------------------------------------------------------------------- */
+
+.life {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+:global([data-stage]):has(> [data-life='zero']) :global([data-tilt-face]) > :not([data-flash]),
+:global([data-stage]):has(> * > [data-life='zero']) :global([data-tilt-face]) > :not([data-flash]) {
+  filter: grayscale(1) brightness(0.62);
+}
+
+.cuts {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cuts path {
+  fill: none;
+  stroke: #ff4d4d;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.85));
+  transition: stroke-dashoffset var(--dur-big) var(--ease), opacity var(--dur-tap) ease;
+}
+
+[data-life='half'] > .cuts path,
+[data-life='zero'] > .cuts path {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.cuts path:nth-child(2) {
+  transition-delay: var(--dur-tap);
+}
+
+.cuts path:nth-child(3) {
+  transition-delay: var(--dur-enter);
+}
+
+.ward {
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--info);
+  border-radius: calc(var(--radius-layer) + 6px);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--info) 45%, transparent);
+  animation: ward var(--dur-enter) var(--ease) backwards;
+}
+
+.round > .ward {
+  border-radius: 50%;
+}
+
+.stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  rotate: -14deg;
+  padding: 1px 8px;
+  border: 2.5px solid #f0525a;
+  border-radius: 6px;
+  background: rgba(15, 15, 20, 0.8);
+  color: #ff8d92;
+  font-size: var(--fs-field);
+  font-weight: 800;
+  animation: stamp var(--dur-enter) var(--ease) backwards;
+}
+
+.hurt,
+.heal {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  translate: -50% 0;
+  color: #fff;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  -webkit-text-stroke: 5px #16171d;
+  paint-order: stroke;
+  animation: rise calc(var(--dur-big) * 2.4) var(--ease) forwards;
+}
+
+.hurt {
+  color: #ff8d92;
+}
+
+.heal {
+  color: #7fe8a8;
+}
+
+.heal i {
+  position: absolute;
+  top: 90px;
+  left: calc(50% + (var(--i) - 2.5) * 24px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7fe8a8;
+  box-shadow: 0 0 8px #7fe8a8;
+  opacity: 0;
+  animation: mote calc(var(--dur-big) * 2) var(--ease) calc(var(--i) * var(--dur-tap) / 2) backwards;
+}
+
+.round .hurt,
+.round .heal {
+  font-size: 26px;
+}
+
+.medals {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  display: flex;
+  gap: 5px;
+  translate: -50% 0;
+}
+
+.medal {
+  composes: press from './Press.module.css';
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid var(--warning);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--warning);
+  font-size: 19px;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: medal var(--dur-enter) var(--ease) backwards;
+}
+
+.focus {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.more {
+  align-self: center;
+  min-width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+
+@keyframes rise {
+  0% { opacity: 0; transform: translateY(14px) scale(0.6); }
+  18% { opacity: 1; transform: translateY(0) scale(1.15); }
+  65% { opacity: 1; transform: translateY(-14px); }
+  100% { opacity: 0; transform: translateY(-30px); }
+}
+@keyframes mote {
+  0% { opacity: 0; transform: translateY(0); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-120px); }
+}
+@keyframes ward {
+  from { opacity: 0; transform: scale(1.12); }
+}
+@keyframes stamp {
+  from { opacity: 0; transform: scale(1.8); }
+}
+@keyframes medal {
+  from { opacity: 0; transform: translateY(6px) scale(0.6); }
+}

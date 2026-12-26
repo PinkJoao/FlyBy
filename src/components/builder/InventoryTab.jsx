@@ -14,6 +14,7 @@
 //   groupRows(list, keyFn): agrupa uma lista ordenada (null é seção única).
 //   InventoryTab(props): a aba. Por dentro, moveInto guarda e tira.
 //   EquipToggle(props): o radio de equipar.
+//   WornChanges({ before, after }): o que vestir (ou tirar) o item mudou na ficha (DDL-0484).
 //   CustomDetail(props): o detalhe de um item custom (HTML do Foundry).
 //   ItemRow(props): uma linha. Exportada para a aba Inventory do play mode, que passa
 //     `readOnly` (sem quantidade nem equipar: só o "x3"), `onUse` (o botão de usar), `rolls` (os botões da arma)
@@ -66,7 +67,7 @@ import EquipmentShop from './EquipmentShop';
 import ItemSpells from './ItemSpells';
 import ItemPickerModal from './ItemPickerModal';
 import {
-  RARITY_COLOR, GROUP_ICONS, cap, rarityRank, nameOf, metaParts, thumbOf,
+  RARITY_COLOR, GROUP_ICONS, foilOf, cap, rarityRank, nameOf, metaParts, thumbOf,
 } from './inventoryDisplay';
 import styles from './InventoryTab.module.css';
 import Icon from '../common/Icon';
@@ -79,6 +80,7 @@ import PreviewLayer from '../common/PreviewLayer';
 import Button from '../common/Button';
 import { FootStepper, FootValue } from '../common/PreviewFoot';
 import Tag from '../common/Tag';
+import { sheetChanges } from '../../engine/sheetChanges';
 
 const EQUIPPABLE_GROUPS = new Set(['weapon', 'armor', 'spellcastingFocus', 'tool', 'instrument']);
 
@@ -133,6 +135,7 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
   const [infoUid, setInfoUid] = useState(null);
   const [collapsed, setCollapsed] = useState(() => new Set());
   const [picker, setPicker] = useState(null);
+  const [worn, setWorn] = useState(null);
   const [topWindow, setTopWindow] = useState(null);
   const imgFileRef = useRef(null);
 
@@ -182,7 +185,10 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
     setPicker(null);
   };
 
-  const toggleEquip = (entry) => updateEntry(entry.uid, { equipped: !entry.equipped });
+  const toggleEquip = (entry) => {
+    setWorn({ uid: entry.uid, derived });
+    updateEntry(entry.uid, { equipped: !entry.equipped });
+  };
   const toggleAttune = async (entry) => {
     if (!entry.attuned) {
       const reason = unmetAttunement(attunedCount, entry.raw, attunementMax, { character, db, derived });
@@ -195,6 +201,7 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
         if (!ok) return;
       }
     }
+    setWorn({ uid: entry.uid, derived });
     updateEntry(entry.uid, { attuned: !entry.attuned });
   };
 
@@ -442,12 +449,14 @@ export default function InventoryTab({ character, db, derived, onChange, onChang
             </>
           }
         >
+          {worn?.uid === infoEntry.uid && <WornChanges before={worn.derived} after={derived} />}
           {infoEntry.raw ? (
             <DetailView
               entity={itemEntity}
               raw={infoEntry.raw}
               db={db}
               capImage
+              foil={foilOf(infoEntry.rarity, infoEntry.group)}
               hideHeader
               customImg={infoEntry.customImg}
               onImgClick={() => openItemImage(!!infoEntry.customImg)}
@@ -561,6 +570,16 @@ function EquipToggle({ equipped, onClick, name }) {
     >
       <span className={styles.equipDot} aria-hidden="true" />
     </button>
+  );
+}
+
+/** O que vestir (ou tirar) o item mudou na ficha. */
+function WornChanges({ before, after }) {
+  const list = sheetChanges(before, after);
+  return (
+    <p className={styles.worn} role="status">
+      {list.map((c) => <span key={c.key} className="motion-pop">{c.label} <s>{c.from}</s> <strong>{c.to}</strong></span>)}
+    </p>
   );
 }
 

@@ -3,10 +3,10 @@
 // =============================================================================
 // O QUE FAZ
 //   A ficha da criatura, o bloco lido pelo núcleo (creatureStats), no arranjo do DDL-0469, com as peças do CreatureParts:
-//   - a imagem, o nome e a linha do bloco; num grupo, os membros em chips (o escolhido recebe o PV, as condições e os gastos);
-//   - a faixa PV, CA, deslocamento e iniciativa: cada célula abre a janela do número;
+//   - o retrato em cena com a vida dele (LivePortrait, PortraitLife), o nome e a linha do bloco; num grupo, os membros em chips (o escolhido recebe o PV, as condições e os gastos);
+//   - os cartões do personagem (DDL-0484): PV, CA, deslocamento e iniciativa, e os seis atributos que viram e mostram Check e Save;
 //   - as lendárias em pips, "+ Condition" e "+ Effect"; os cards de condições e efeitos só quando há algum;
-//   - os seis atributos (teste em cima, salvaguarda embaixo), as perícias, e o resto do bloco numa frase;
+//   - as perícias, e o resto do bloco numa frase;
 //   - as abas: Actions (por custo, com o texto na linha, e os traços no fim), Spells quando conjura e Notes quando há notas.
 //     Com uma aba só não há barra.
 //   Desde a M4 a ficha é CONTROLADA: o estado vem do documento de jogo (engine/sceneState) e cada
@@ -17,7 +17,7 @@
 //     imagem; `layout` "turn" é a ficha do centro da página de combate (DDL-0388, DDL-0407). Por dentro: target, roll, changeHp,
 //     recordHurt, recordHeal, mark, setExhaustion,
 //     addCustomEffect, pickEffectSource, linkConcentration, startConcentration, askConcentrationSave, saveOf, move(dash);
-//     as janelas dos números: showAc, showSpeed, showInitiative, legendaryLine, resistLine.
+//     as janelas dos números: legendaryLine, resistLine.
 //     Os botões do turno (DDL-0453): pickTurn(slot) abre a lista do gasto e faz a linha escolhida; castFromTurn(row), takeBasic(name).
 //   ActionRow(props): uma ação do bloco, com as rolagens.
 //   SpellRow(props), TraitRow(props), levelLabel(level): uma magia de um grupo de conjuração, um traço, o círculo.
@@ -84,14 +84,18 @@ import EffectsCard from '../play/EffectsCard';
 import { showFeatureText } from '../play/featureText';
 import { showDetailPopup } from '../common/detailPopup';
 import { ABILITY_FULL, SKILL_LABEL } from '../builder/labels';
-import { AbilityRow, CreatureHead, FactLine, LineRow, LineSection, NumberStrip, SkillRow } from './CreatureParts';
-import { SPEEDS, factsOf, numberOf, skillsOf } from './creatureFacts';
-import parts from './CreatureParts.module.css';
+import AbilityCards from '../play/AbilityCards';
+import { AcCard, HpCard, MoveCard } from '../play/PlayTiles';
+import { CardButton, CardButtons, StatCard, StatGrid, StatTop } from '../common/StatCard';
+import PortraitLife from '../common/PortraitLife';
+import { flareOf } from '../common/flareOf';
+import { creatureHue } from './creatureHue';
+import { Claws, CreatureHead, FactLine, LineRow, LineSection, SkillRow, RechargeDie } from './CreatureParts';
+import { factsOf, numberOf, skillsOf } from './creatureFacts';
 import useArtViewer from '../../hooks/useArtViewer';
 import CombatSection from './CombatSection';
 import Chip from '../common/Chip';
 import EntryContent from '../common/EntryContent';
-import HpBar from '../common/HpBar';
 import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
 import useTabSwipe from '../../hooks/useTabSwipe';
@@ -100,7 +104,8 @@ import useMediaQuery from '../../hooks/useMediaQuery';
 import { PHONE_QUERY } from '../../breakpoints';
 import { turnChoices } from '../../engine/creatureTurn';
 import { TurnHud } from '../play/CombatControls';
-import { askNumber, askTurn } from './sceneDialogs';
+import { askTurn } from './sceneDialogs';
+import { askNumber } from '../common/numberDialog';
 import { askHeal, askHp, askHurt, askModifier, askMove } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
@@ -123,6 +128,10 @@ import { useData } from '../../data/dataContext';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
 import card from '../builder/ProficienciesCard.module.css';
+import { strikeTotal, turnMarks } from '../../engine/turnMarks';
+import { spaceOf } from '../../engine/creatureSize';
+import { askSize } from './sizeDialog';
+import parts from './CreatureParts.module.css';
 import styles from './CreatureSheet.module.css';
 import page from '../../pages/Adventure.module.css';
 
@@ -137,7 +146,7 @@ const clean = (name) => String(name ?? '').replace(/\s*[{]@recharge[^}]*[}]/g, '
 const saveLabel = (save) => `DC ${save.dc ?? '?'} ${save.ability.slice(0, 1).toUpperCase()}${save.ability.slice(1, 3)} save`;
 
 /** Uma ação do bloco: o texto, e os botões do que ela rola ou gasta. */
-function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onSaves, onUse, onRecharge, onMulti }) {
+function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onSaves, onUse, onRecharge, onMulti, claws = null, die = null }) {
   const name = clean(action.name);
   const blocked = (action.recharge && spent) || (action.perDay && used >= action.perDay);
   const damage = action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
@@ -161,9 +170,11 @@ function ActionRow({ action, section, sectionLabel, source, spent, used, onAttac
       onName={preview}
       entries={action.text}
       acts={buttons}
-      pips={action.perDay > 0 ? <Pips left={Math.max(0, action.perDay - (used ?? 0))} max={action.perDay} label={`${name}: uses per day`} /> : null}
+      pips={action.perDay > 0 ? <Pips shape="gem" left={Math.max(0, action.perDay - (used ?? 0))} max={action.perDay} label={`${name}: uses per day`} /> : null}
       tags={(
         <>
+          {claws}
+          {action.recharge && <><Pips shape="gem" left={spent ? 0 : 1} max={1} label={spent ? 'Spent until it recharges' : 'Ready'} /><RechargeDie roll={die} /></>}
           {action.recharge && <Tag tone={spent ? 'danger' : undefined}>{spent ? 'Spent' : action.recharge === 6 ? 'Recharge 6' : `Recharge ${action.recharge}-6`}</Tag>}
           {action.save && !saves && <Tag>{saveLabel(action.save)}</Tag>}
         </>
@@ -200,7 +211,7 @@ function SpellRow({ row, group, db, left, onCast, onAttack, onDamage }) {
       nameTitle={`About ${row.name}`}
       onName={preview}
       acts={buttons}
-      pips={row.use?.max && !row.use.pool ? <Pips left={Math.max(0, left ?? row.use.max)} max={row.use.max} label={`${row.name}: uses per day`} /> : null}
+      pips={row.use?.max && !row.use.pool ? <Pips shape="gem" left={Math.max(0, left ?? row.use.max)} max={row.use.max} label={`${row.name}: uses per day`} /> : null}
       tags={(
         <>
           {levelLabel(row.level) && <Tag>{levelLabel(row.level)}</Tag>}
@@ -224,7 +235,7 @@ function TraitRow({ trait, source, used, onUse }) {
       onName={() => showFeatureText({ name, section: 'Trait', source, entries: trait.entries }, null, acts.filter((a) => !a.disabled))}
       entries={trait.entries}
       acts={acts}
-      pips={perDay ? <Pips left={Math.max(0, perDay - used)} max={perDay} label={`${name}: uses per day`} /> : null}
+      pips={perDay ? <Pips shape="gem" left={Math.max(0, perDay - used)} max={perDay} label={`${name}: uses per day`} /> : null}
     />
   );
 }
@@ -260,10 +271,12 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
 
   const xp = creatureXp(raw);
   const line = [
-    [stats.size.join(' or '), stats.type ? String(stats.type).replace(/^./, (c) => c.toUpperCase()) : ''].filter(Boolean).join(' '),
     stats.cr != null && `CR ${stats.cr} (${xp.toLocaleString('en-US')} XP)`,
     stats.pb != null && `PB ${signed(stats.pb)}`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean);
+  const kind = [stats.size.join(' or '), stats.type ? String(stats.type).replace(/^./, (c) => c.toUpperCase()) : ''].filter(Boolean).join(' ');
+  const hue = creatureHue(stats.type);
+  const openSize = spaceOf(stats.size) ? () => askSize({ sizes: stats.size, name: group.name, art: group.art, hue }) : null;
 
   const target = () => ({ member, name: who, max: group.max, defenses: group.defenses });
   const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, view: v, quick, ...extra, payload: { member, ...(extra.payload ?? {}) } });
@@ -356,6 +369,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
   const sections = [['actions', 'Actions'], ['bonus', 'Bonus Actions'], ['reactions', 'Reactions'], ['legendary', 'Legendary Actions']]
     .filter(([k]) => stats[k]?.length);
   const doc = play.doc;
+  const marks = combatNow ? turnMarks(doc, member, group.id) : { strikes: 0, recharges: {} };
   const last = doc && doc.cursor > 0 ? doc.events[doc.cursor - 1] : null;
   /** A concentração que o último dano pôs em dúvida: fora do combate não há a faixa de lembretes. */
   const due = !turnLayout && last ? actions.actionsOf(last).filter((a) => a.label.startsWith('Concentration')) : [];
@@ -449,34 +463,11 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
   const rollInitiative = (quick) => roll('initiative', 'initiative', stats.initiative, {}, quick);
 
   const acFrom = effects.filter((m) => Number(m.ac) || Number(m.acMin));
-  const showAc = () => askNumber(`Armor Class ${eff.ac ?? acBase ?? '-'}`, {
-    rows: [['Stat block', stats.ac.text || acBase || '-'], ...acFrom.map((m) => [m.label, Number(m.ac) ? signed(Number(m.ac)) : `at least ${m.acMin}`])],
-  });
-  const showSpeed = async () => {
-    const r = await askNumber(combatNow ? `${moveLeft} ft left this turn` : 'Speed', {
-      rows: SPEEDS.filter((k) => eff.speeds[k] != null).map((k) => [k.replace(/^./, (c) => c.toUpperCase()), `${eff.speeds[k].feet} ft${eff.speeds[k].feet !== eff.speeds[k].base ? ` (${eff.speeds[k].base} in the stat block)` : ''}`]),
-      acts: combatNow ? [
-        { value: 'move', icon: 'move', label: 'Move', side: `${moveLeft} ft`, title: 'Move this turn (any speed)' },
-        { value: 'dash', icon: 'dash', label: 'Dash', side: walk ? `+${walk}` : null, title: 'One more move this turn (uses the action)' },
-      ] : [],
-    });
-    if (r) move(r === 'dash');
-  };
-  const showInitiative = async (e) => {
-    if (!unit || !many) return rollInitiative(!!e?.shiftKey);
-    const r = await askNumber(`Initiative ${initiative ?? ''}`.trim(), {
-      acts: [
-        { value: 'roll', icon: 'dice', label: 'Roll', side: signed(stats.initiative), title: 'An initiative check; the order does not change' },
-        split
-          ? { value: 'rejoin', icon: 'group', label: 'Back to the group', title: `${who} acts on the initiative of the group again` }
-          : { value: 'split', icon: 'dice', label: 'Own initiative', title: `A place of its own in the order for ${who}` },
-      ],
-    });
-    if (r === 'roll') return rollInitiative(false);
-    if (r === 'split') return actions.split(group, member);
-    if (r === 'rejoin') return actions.rejoin(group, member);
-    return null;
-  };
+  const acText = String(stats.ac.text ?? '');
+  const acRows = [
+    [acText.match(/[(](.+)[)]/)?.[1]?.replace(/^./, (c) => c.toUpperCase()) ?? 'Stat block', acBase ?? '-'],
+    ...acFrom.map((m) => [m.label, Number(m.ac) ? signed(Number(m.ac)) : `at least ${m.acMin}`, true]),
+  ];
   const legendaryLine = async () => {
     const r = await askNumber(`${legendaryLeft} of ${stats.legendaryActions} legendary actions left`, {
       note: 'They come back at the start of its turn.',
@@ -495,37 +486,66 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
     });
     if (r) spendTrait(resist.trait, resistIndex);
   };
-  const walkBase = eff.speeds.walk?.base ?? walk;
-  const cells = [
-    {
-      key: 'hp', label: v.temp > 0 ? `HP · +${v.temp} temp` : v.down ? 'HP · down' : 'HP', name: 'Hit Points', value: v.current, small: `/${v.max}`, say: `${v.current} of ${v.max}`,
-      title: 'Take damage or heal', onClick: changeHp, bar: v.max > 0 ? <HpBar key={member} v={v} className={parts.bar} /> : null,
-    },
-    { key: 'ac', label: 'AC', name: 'Armor Class', value: eff.ac ?? acBase ?? '-', tone: eff.ac != null && acBase != null && eff.ac !== acBase, title: 'Where the armor class comes from', onClick: showAc },
-    { key: 'speed', label: combatNow ? 'Feet left' : 'Speed', value: combatNow ? moveLeft : walk, small: combatNow ? null : ' ft', tone: walk !== walkBase, title: 'The speeds, and the movement this turn in combat', onClick: showSpeed },
-    { key: 'initiative', label: 'Initiative', value: initiative ?? signed(stats.initiative), small: initiative != null ? ` ${signed(stats.initiative)}` : null, title: unit && many ? 'Roll it, or give this one a place of its own' : 'Roll initiative', onClick: showInitiative },
+  const ownPlace = unit && many;
+  const medals = [
+    ...(v.concentration ? [{ id: 'concentration', label: `concentration on ${v.concentration.name}`, onEnd: () => play.record(concentrationEvent({ state, member, name: who })) }] : []),
+    ...(v.exhaustion ? [{ id: 'exhaustion', label: 'Exhaustion', onEnd: () => setExhaustion(0) }] : []),
+    ...v.conditions.map((name) => ({ id: conditionId(name) ?? name, label: name, onEnd: () => mark('condition', name, false) })),
   ];
+  const flare = last && last.payload?.member === member && doc.cursor === doc.events.length ? flareOf(last) : null;
   const hasConditions = v.conditions.length > 0 || v.exhaustion > 0 || !!v.concentration;
   const tag = (label, left, max, onClick) => (
-    <button type="button" className={styles.pipTap} data-press onClick={onClick} aria-label={`${label}: ${left} of ${max} left`}><span>{label}</span><Pips left={left} max={max} label="" /></button>
+    <button type="button" className={styles.pipTap} data-press onClick={onClick} aria-label={`${label}: ${left} of ${max} left`}><span>{label}</span><Pips shape="gem" left={left} max={max} label="" /></button>
   );
 
   return (
     <div className={styles.sheet}>
       <CreatureHead
         art={group.art}
+        hue={hue}
+        seed={`${raw.name}|${raw.source}`}
+        size={turnLayout ? 66 : 88}
+        life={<PortraitLife key={member} round hp={v} ward={acFrom.some((m) => Number(m.ac) > 0)} medals={medals} flare={flare} stamp="Slain" />}
         side={turnLayout ? sideOf(state, group) : null}
         artLabel={turnLayout || group.art?.src ? `View ${who}` : 'Add a picture'}
         onArt={identity.onImage ?? (group.art?.src ? () => showArt(raw, { img: group.img, name: who }) : null)}
         name={turnLayout ? who : group.name}
         source={stats.source}
-        sub={line}
+        sub={<>{openSize ? <button type="button" className={parts.sizeTap} onClick={openSize} title="Its size beside a person">{kind}</button> : kind}{line.map((x) => ` · ${x}`)}</>}
         aside={(!phone && hud) || joinButton || menu ? <>{!phone && hud}{joinButton}{menu}</> : null}
       />
       {phone && hud}
       {!turnLayout && many && memberChips}
 
-      <NumberStrip cells={cells} tour={turnLayout ? undefined : TUT.CREATURE_TILES} />
+      <StatTop>
+        <StatGrid key={member} tour={turnLayout ? undefined : TUT.CREATURE_TILES}>
+          <HpCard hp={v} note={v.down ? 'Down' : null} onTap={changeHp} />
+          <AcCard ac={eff.ac ?? acBase} baseAc={acBase} rows={acRows} />
+          <MoveCard combat={!!combatNow} speed={walk} baseSpeed={eff.speeds.walk?.base ?? walk} speeds={eff.speeds} moveLeft={moveLeft} onMove={() => move(false)} onDash={() => move(true)} />
+          <StatCard
+            value={initiative ?? signed(stats.initiative)}
+            small={initiative != null ? ` ${signed(stats.initiative)}` : null}
+            label={initiative != null ? 'Initiative' : 'Roll initiative'}
+            mark="dice"
+            title={ownPlace ? 'Roll it, or give this one a place of its own' : 'Roll initiative'}
+            onRoll={rollInitiative}
+            back={ownPlace ? (
+              <CardButtons>
+                <CardButton label="Roll" value={signed(stats.initiative)} title="An initiative check; the order does not change" roll={rollInitiative} />
+                {split
+                  ? <CardButton label="Rejoin" title={`${who} acts on the initiative of the group again`} onClick={() => actions.rejoin(group, member)} />
+                  : <CardButton label="Own turn" title={`A place of its own in the order for ${who}`} onClick={() => actions.split(group, member)} />}
+              </CardButtons>
+            ) : null}
+          />
+        </StatGrid>
+        <AbilityCards
+          checkRolls
+          abilities={abilityRows}
+          onCheck={(ab, quick) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab }, quick)}
+          onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)}
+        />
+      </StatTop>
 
       <div className={styles.marks}>
         {stats.legendaryActions > 0 && tag('Legendary actions', legendaryLeft, stats.legendaryActions, legendaryLine)}
@@ -566,7 +586,6 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
       </div>
       )}
 
-      <AbilityRow abilities={abilityRows} onCheck={(ab, quick) => roll('check', `${ABILITY_FULL[ab]} check`, stats.mods[ab], { ability: ab }, quick)} onSave={(ab, quick) => roll('save', `${ABILITY_FULL[ab]} save`, saveOf(ab), { ability: ab }, quick)} />
       <SkillRow skills={skills} onSkill={(code, quick) => roll('check', `${SKILL_LABEL[code]} check`, skills.find((k) => k.code === code).bonus, { ability: SKILL_ABILITY[code] }, quick)} />
       <FactLine facts={factsOf(stats)} />
 
@@ -594,6 +613,8 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
                       onSaves={() => actions.callSaves(attackKey)}
                       onUse={() => play.record(spendEvent({ member, name: who, action: named, section: key, index: i, reaction: key === 'reactions' }))}
                       onRecharge={() => play.record(rechargeEvent({ member, name: who, action: named, key: `recharge:${key}:${i}` }))}
+                      claws={combatNow && key === 'actions' && plan?.index === i ? <Claws made={marks.strikes} total={strikeTotal(plan, marks.strikes)} /> : null}
+                      die={marks.recharges[`recharge:${key}:${i}`]}
                       onMulti={key === 'actions' && plan?.index === i ? (e) => actions.rollMultiattack({ member, name: who, stats, plan, view: v, quick: !!e?.shiftKey }) : null}
                     />
                   );
@@ -639,7 +660,8 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
                   <Tag tone={tone}>{g.legendary ? `${costLabel} ${g.legendary}` : costLabel}</Tag>
                   {g.dc != null && <Tag>{`DC ${g.dc}`}</Tag>}
                   {g.attack != null && <Tag>{`${signed(g.attack)} to hit`}</Tag>}
-                  {g.pool && <Pips left={poolLeft} max={g.pool.max} label={`${g.name}: uses${g.pool.rest ? ' per long rest' : ' per day'}`} />}
+                  {g.pool && <Pips shape="gem" left={poolLeft} max={g.pool.max} label={`${g.name}: uses${g.pool.rest ? ' per long rest' : ' per day'}`} />}
+                  {g.recharge && <><Pips shape="gem" left={rechargeSpent ? 0 : 1} max={1} label={rechargeSpent ? 'Spent until it recharges' : 'Ready'} /><RechargeDie roll={marks.recharges[g.recharge.key]} /></>}
                   {g.recharge && <Tag tone={rechargeSpent ? 'danger' : undefined}>{rechargeSpent ? 'Spent' : g.recharge.value === 6 ? 'Recharge 6' : `Recharge ${g.recharge.value}-6`}</Tag>}
                   {rechargeSpent && (
                     <Button size="xs" onClick={() => play.record(rechargeEvent({ member, name: who, action: { name: g.name, recharge: g.recharge.value }, key: g.recharge.key }))}>Roll recharge</Button>

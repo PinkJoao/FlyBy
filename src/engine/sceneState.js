@@ -1354,7 +1354,7 @@ export function rechargeEvent({ member, name, action, key, rng, now = new Date()
     label: `${name}: ${action.name} recharge`,
     rolls: { total: roll.total, parts: [{ label: `Recharge ${action.recharge === 6 ? '6' : `${action.recharge}-6`}`, formula: '1d6', total: roll.total, groups: roll.groups }] },
     ops: back ? [{ op: 'restore', member, key }] : [],
-    payload: { lines: [back ? 'Ready again' : 'Still spent'], member },
+    payload: { lines: [back ? 'Ready again' : 'Still spent'], member, recharges: [{ member, key, total: roll.total, back }] },
   }, now);
 }
 
@@ -1429,6 +1429,7 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
   const ops = [{ op: 'combat', round, turn: next.id, member: slot.member }];
   const parts = [];
   const lines = [];
+  const recharged = [];
   const stats = next.kind === 'player' ? null : statsOf(next);
   const acting = slot.member ? [slot.member] : [];
   for (const member of acting) {
@@ -1447,6 +1448,7 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
         const back = roll.total >= r.recharge;
         parts.push({ label: `${who}: ${r.name}`, formula: '1d6', total: roll.total, groups: roll.groups });
         lines.push(`${who}: ${r.name} ${back ? 'recharged' : 'still spent'} (${roll.total})`);
+        recharged.push({ member, key: r.key, total: roll.total, back });
         if (back) ops.push({ op: 'restore', member, key: r.key });
       }
       if (v.spent.reaction) ops.push({ op: 'restore', member, key: 'reaction' });
@@ -1476,7 +1478,7 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
     label: `${slotName(slot)}'s turn`,
     rolls: parts.length ? { parts } : null,
     ops,
-    payload: { round, turn: next.id, member: slot.member, lines: [wrap && at !== -1 ? `Round ${round}` : '', ...lines].filter(Boolean) },
+    payload: { round, turn: next.id, member: slot.member, ...(recharged.length ? { recharges: recharged } : {}), lines: [wrap && at !== -1 ? `Round ${round}` : '', ...lines].filter(Boolean) },
   }, now);
 }
 

@@ -1,0 +1,139 @@
+/* =============================================================================
+ * FlipCard.module.css: um cartão que vira no próprio lugar
+ * =============================================================================
+ * CLASSES
+ *   .card: a caixa. .on: virado. .inner: o que gira. .face, .front, .back: as duas faces, na mesma célula. .touched: mudado do original.
+ *   .glow: a luz de quem acabou de mudar (useWave).
+ *   .corner: o sinal de que vira. .turn, .name, .summary: a faixa do nome no verso, que desvira.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A `visibility` tem transição: ela fica visível a volta inteira, e a face só some no fim.
+ *   - A faixa do nome tem 40 px de toque (o ::after do Press), por cima do que há de vazio em volta.
+ * -------------------------------------------------------------------------- */
+
+.card {
+  position: relative;
+  min-width: 0;
+  perspective: 700px;
+}
+
+.inner {
+  display: grid;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform var(--dur-big) var(--ease);
+}
+
+.on > .inner {
+  transform: rotateX(180deg);
+}
+
+.face {
+  composes: card from './Card.module.css';
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.front {
+  composes: press from './Press.module.css';
+  justify-content: center;
+  margin: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: visibility var(--dur-big), scale var(--dur-tap) ease, background-color var(--dur-tap) ease;
+}
+
+.front:hover {
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--bg-soft));
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+  pointer-events: none;
+}
+
+.touched {
+  border-color: var(--accent);
+}
+
+.back {
+  visibility: hidden;
+  gap: 2px;
+  padding: 0 6px 5px;
+  border-color: var(--accent-border);
+  transform: rotateX(180deg);
+  transition: visibility var(--dur-big);
+  cursor: pointer;
+}
+
+.on > .inner > .front {
+  visibility: hidden;
+}
+
+.on > .inner > .back {
+  visibility: visible;
+}
+
+.corner {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  display: grid;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.turn {
+  composes: press from './Press.module.css';
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 26px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.turn > :global(.icon) {
+  flex: none;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.summary {
+  flex: none;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+:global(:root[data-motion='calm']) .inner,
+:global(:root[data-motion='calm']) .front,
+:global(:root[data-motion='calm']) .back {
+  transition: none;
+}

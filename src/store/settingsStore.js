@@ -34,6 +34,8 @@
 //   keepAwake: a tela acesa enquanto uma sessão conectada está aberta (DDL-0444); ligada por padrão.
 //   askFirst: o que o mestre manda espera o jogador aceitar (DDL-0446); desligado por padrão.
 //   shareRolls, dmRolls: a mesa vê o que a ficha rola (ligado) e o que o mestre rola (desligado), DDL-0448.
+//   motion: o movimento das fichas (src/motion.js, DDL-0484): 'full' (o padrão) ou 'calm' (só as cores e os números).
+//   haptics: vibrar no dano, no 20 e no cartão da sessão (src/haptics.js); ligado por padrão.
 //   diceSound: os sons dos dados e dos críticos (src/dice3d/sounds.js, DDL-0157);
 //   ligado por padrão.
 //   selectorView: o modo de exibição escolhido por tipo de seletor ({ class: 'cards',
@@ -51,18 +53,20 @@
 //     desenvolvimento; setDiceAnimation(value) muda a animação dos dados;
 //     setDiceSound(on) liga ou desliga os sons deles; setPhysicalDice(value) os
 //     dados da mesa; setTrackAmmo(on) a contagem de munição; setKeepAwake(on) a tela acesa na sessão; setSelectorView(type,
-//     view) lembra o modo de um tipo de seletor; setRosterSort(side, sort) a ordem da tela inicial; setHomeMode(mode) o lado da Home;
+//     view) lembra o modo de um tipo de seletor; setRosterSort(side, sort) a ordem da tela inicial; setHomeMode(mode) o lado da Home; setMotion(value) o
+//     movimento das fichas; setHaptics(on) a vibração;
 //     setDmMode(mode) o último modo do mestre.
 // -----------------------------------------------------------------------------
 
 import { create } from 'zustand';
+import { applyMotion } from '../motion';
 import { applyTheme } from '../theme';
 import { normalizePdfOptions } from '../pdf/pdfOptions';
 import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, rosterSort: { characters: null, campaigns: null }, homeMode: 'characters', dmMode: 'build' };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, motion: 'full', haptics: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, selectorView: {}, rosterSort: { characters: null, campaigns: null }, homeMode: 'characters', dmMode: 'build' };
 
 function load() {
   try {
@@ -82,7 +86,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, rosterSort: state.rosterSort, homeMode: state.homeMode, dmMode: state.dmMode }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, motion: state.motion === 'calm' ? 'calm' : 'full', haptics: state.haptics !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, selectorView: state.selectorView ?? {}, rosterSort: state.rosterSort, homeMode: state.homeMode, dmMode: state.dmMode }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -102,6 +106,19 @@ const useSettingsStore = create((set, get) => ({
     set({ theme });
     persist(get());
     applyTheme(theme);
+  },
+
+  /** O movimento das fichas: 'full' ou 'calm'. */
+  setMotion: (motion) => {
+    set({ motion });
+    persist(get());
+    applyMotion(motion);
+  },
+
+  /** Liga ou desliga a vibração. */
+  setHaptics: (on) => {
+    set({ haptics: !!on });
+    persist(get());
   },
 
   /** Grava as opções da ficha PDF (normalizadas). */

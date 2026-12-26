@@ -37,6 +37,7 @@ import { imgUrl } from './media';
 import styles from './DetailView.module.css';
 import Icon from './Icon';
 import Chip from './Chip';
+import FoilCard from './FoilCard';
 import Collapse from './Collapse';
 import { metaChip } from './metaChip';
 import { trimEntries } from '../../selector/teaser';
@@ -70,6 +71,7 @@ export default function DetailView({
   hideImage = false,
   hideMeta = false,
   skip = null,
+  foil = null,
 }) {
   const fluff = raw ? (entity?.fluff?.(raw, db) ?? null) : null;
   const image = fluff?.images?.find((i) => i.href);
@@ -108,24 +110,25 @@ export default function DetailView({
       ]
     : undefined;
 
+  const framed = (image) => (foil ? <FoilCard {...foil}>{image}</FoilCard> : image);
+
   return (
     <div className={styles.detail}>
       {hideImage ? null : editable ? (
-        displaySrc && imgOk ? (
-          <button
-            type="button"
-            className={styles.imgButton}
-            onClick={() => showImageViewer(gallery, 0, editableActions)}
-            title="View image"
-          >
-            <img className={imgClass} src={displaySrc} alt={raw.name} loading="lazy" onError={() => setImgOk(false)} />
-          </button>
-        ) : (
-          <Chip add icon="addImage" className={styles.imgAdd} onClick={onImgClick}>Add image</Chip>
-        )
-      ) : (
-        gallery.length > 0 && <ImageCarousel images={gallery} capped={capImage} alt={raw.name} />
-      )}
+        <>
+          {framed(displaySrc && imgOk ? (
+            <button
+              type="button"
+              className={styles.imgButton}
+              onClick={() => showImageViewer(gallery, 0, editableActions)}
+              title="View image"
+            >
+              <img className={imgClass} src={displaySrc} alt={raw.name} loading="lazy" onError={() => setImgOk(false)} />
+            </button>
+          ) : null)}
+          {!(displaySrc && imgOk) && <Chip add icon="addImage" className={styles.imgAdd} onClick={onImgClick}>Add image</Chip>}
+        </>
+      ) : framed(gallery.length > 0 ? <ImageCarousel images={gallery} capped={capImage} alt={raw.name} /> : null)}
 
       {!hideHeader && <h3 className={styles.name}>{raw.name}</h3>}
       {!hideHeader && raw.source && (

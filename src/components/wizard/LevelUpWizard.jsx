@@ -10,7 +10,7 @@
 //   preenchido, ele fecha sozinho.
 //
 // FUNÇÕES
-//   cap(s): texto.
+//   cap(s): texto. Com tudo preenchido chama `onDone` (as cartas do nível, DDL-0484); e também ao sair com "Keep it".
 //   LevelUpWizard(props): o guia, no painel grande comum (LargePanel, DDL-0313): tela cheia
 //     a 760 px ou menos, cartão de até 860 por 900 px acima; não fecha com toque fora.
 // -----------------------------------------------------------------------------
@@ -43,9 +43,10 @@ const SCREENS = {
  * @param {string} props.classUid
  * @param {() => void} props.onClose
  * @param {{ toLevel: number }} [props.levelUp]
+ * @param {() => void} [props.onDone] tudo preenchido (sem ela, `onClose`)
  * @param {() => void} [props.onRevert]
  */
-export default function LevelUpWizard({ character, db, save, classUid, onClose, levelUp, onRevert }) {
+export default function LevelUpWizard({ character, db, save, classUid, onClose, onDone = onClose, levelUp, onRevert }) {
   // ATENÇÃO: força a classe ao nível alvo; o save é assíncrono e o store pode estar um tick atrás.
   const effChar = useMemo(
     () =>
@@ -60,8 +61,8 @@ export default function LevelUpWizard({ character, db, save, classUid, onClose, 
   const steps = buildFixupSteps(db, effChar, classUid, derived);
 
   useEffect(() => {
-    if (steps.length === 0) onClose();
-  }, [steps.length, onClose]);
+    if (steps.length === 0) onDone();
+  }, [steps.length, onDone]);
 
   const renderStep = (step, sctx) => {
     const Screen = SCREENS[step.id];
@@ -86,8 +87,10 @@ export default function LevelUpWizard({ character, db, save, classUid, onClose, 
       dismissValue: null,
     });
     if (choice == null) return;
-    if (choice === 'revert') onRevert?.();
-    onClose();
+    if (choice === 'revert') {
+      onRevert?.();
+      onClose();
+    } else onDone();
   };
 
   useBackLayer(steps.length > 0, onExit);
@@ -103,7 +106,7 @@ export default function LevelUpWizard({ character, db, save, classUid, onClose, 
         db={db}
         onChange={save}
         title={levelUp ? `Level ${levelUp.toLevel}` : cap(cls?.classId)}
-        onFinish={onClose}
+        onFinish={onDone}
         onExit={onExit}
         renderStep={renderStep}
         showReview={false}

@@ -27,6 +27,14 @@ describe('os avisos dos outros', () => {
     expect(watchLife(reacted[0])).toBe(READ_MS);
   });
 
+  it('escolhendo a reação, o prazo para; fechou sem usar, ele volta inteiro', () => {
+    const open = seeWatch([], { id: 'a', who: 'Aria', ms: 8000 });
+    const choosing = seeWatch(open, { id: 'a', ms: null, choosing: true });
+    expect(choosing).toMatchObject([{ who: 'Aria', ms: null, choosing: true }]);
+    expect(seeWatch(choosing, { id: 'a', ms: 8000 })).toMatchObject([{ ms: 8000, choosing: false }]);
+    expect(seeWatch(choosing, { id: 'a', end: 'reacted', what: 'Shield' })).toMatchObject([{ end: 'reacted', what: 'Shield' }]);
+  });
+
   it('o fim de um aviso que não se conhece não cria nada', () => {
     expect(seeWatch([], { id: 'x', end: 'reacted' })).toEqual([]);
   });

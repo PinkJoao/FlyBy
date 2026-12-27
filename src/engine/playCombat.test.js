@@ -15,7 +15,7 @@ import { describe, it, expect } from 'vitest';
 import { sequenceRng } from './dice';
 import { emptyPlayState, applyOp } from './playState';
 import {
-  roundsOf, costOfActivation, startCombatEvent, joinFightEvent, nextTurnEvent, endCombatEvent, economyOp, withRounds, movementLeft, moveEvent, dashEvent, readyEvent, readiedReactionEvent,
+  roundsOf, costOfActivation, startCombatEvent, joinFightEvent, nextTurnEvent, endCombatEvent, economyOp, withRounds, movementLeft, moveEvent, standFeet, standUpEvent, dashEvent, readyEvent, readiedReactionEvent,
 } from './playCombat';
 import { effectiveSpeeds } from './playEffects';
 import { castEvent } from './playCast';
@@ -99,6 +99,18 @@ describe('movimento', () => {
     expect(s2.combat.used).toEqual({ move: 20, dash: 1, action: true });
     expect(movementLeft(run(s2, moveEvent({ state: s2, feet: 45, speed: 30 })), 30)).toBe(-5);
     expect(run(s2, nextTurnEvent({ state: s2 })).combat.used).toEqual({});
+  });
+
+  it('levantar custa metade do Speed, ou os pés que a feature diz, e tira o Prone', () => {
+    expect(standFeet(35)).toBe(17);
+    expect(standFeet(30, [{ entries: ['When you have the {@condition Prone|XPHB} condition, you can right yourself with only 5 feet of movement.'] }])).toBe(5);
+    expect(standFeet(0)).toBeNull();
+    const s0 = st({ combat: { round: 1, used: { move: 10 } }, conditions: { prone: 1 } });
+    const e = standUpEvent({ state: s0, feet: 15, speed: 30 });
+    expect(e.payload.left).toBe(5);
+    const s1 = run(s0, e);
+    expect(s1.conditions.prone ?? 0).toBe(0);
+    expect(movementLeft(s1, 30)).toBe(5);
   });
 
   it('fora de combate não grava nada; os deslocamentos sentem a exaustão e o Grappled', () => {

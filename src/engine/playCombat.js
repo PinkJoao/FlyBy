@@ -25,6 +25,7 @@
 //   moveEvent(args), dashEvent(args): andar e o Dash (que pode já andar `feet`
 //     pés no mesmo evento, e gasta o `cost` dado: a ação, a Bonus Action do
 //     Cunning Action, ou nada quando uma feature já gastou).
+//   standFeet(speed, features): os pés que levantar custa. standUpEvent(args): levanta, tira o Prone e gasta os pés.
 //   readyEvent(args), readiedReactionEvent(args): o Ready (gasta o custo e guarda o
 //     gatilho em `used.readied`) e o gatilho acontecendo (gasta a reação).
 //
@@ -46,6 +47,8 @@
 //     vezes): o "Next turn" o zera junto com a ação. O Dash marca a ação (quem usa
 //     o Cunning Action desmarca à mão e marca o bônus). Andar mais do que sobra
 //     é permitido e aparece negativo (liberdade com aviso).
+//   - Levantar custa metade do Speed, para baixo, ou os pés que uma feature diz (Athlete, Drunken Master: 5), lidos do
+//     texto dela. Com Speed 0 a regra não deixa levantar: `standFeet` dá null e a linha da condição explica.
 //   - O gatilho do Ready mora em `used.readied`: o "Next turn" zera `used` e ele
 //     some junto, como manda a regra (vale até o começo do seu próximo turno).
 //   - Fora de combate, nada disso pesa: durações por rodada só nascem em combate,
@@ -55,7 +58,7 @@
 import { d20Test } from './dice';
 import { makeEvent } from './playState';
 import { bonusParts, rngFor, d20Options, testParts } from './playActions';
-import { endConcentrationOps } from './playEffects';
+import { conditionEvent, endConcentrationOps } from './playEffects';
 import { plainText } from './playFeatures';
 
 export const ECONOMY = ['action', 'bonus', 'reaction'];
@@ -181,6 +184,21 @@ export function moveEvent({ state, feet, speed, now = new Date() }) {
   const ops = state.combat ? [{ op: 'combat', value: { ...state.combat, used: { ...used, move } } }] : [];
   const left = (speed ?? 0) * (1 + (used.dash ?? 0)) - move;
   return makeEvent('combat', { label: `Moved ${feet} ft`, ops, payload: { moved: Number(feet), left } }, now);
+}
+
+const CHEAP_STAND = /(?:right yourself with only|stand up by spending|standing up uses only) (\d+) feet/i;
+
+/** Os pés que levantar custa: metade do Speed ou os de uma feature, o que for menor; null com Speed 0. */
+export function standFeet(speed, features = []) {
+  if (!(speed > 0)) return null;
+  const cheap = features.map((f) => Number(plainText(f.entries ?? []).match(CHEAP_STAND)?.[1])).filter((n) => n > 0);
+  return Math.min(Math.floor(speed / 2), ...cheap);
+}
+
+/** Levantar: o Prone acaba e os pés saem do turno. */
+export function standUpEvent({ state, feet, speed, now = new Date() }) {
+  const move = moveEvent({ state, feet, speed, now });
+  return { ...move, label: 'Stood up', ops: [...conditionEvent({ state, id: 'prone', level: 0, now }).ops, ...move.ops] };
 }
 
 /** O Dash: mais um deslocamento neste turno, gastando a ação; `feet` já anda junto. */

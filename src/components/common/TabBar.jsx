@@ -19,9 +19,9 @@
 //     valor verdadeiro, rola até o topo da aba aberta, como o toque na aba ativa; nasceu para a aba Turn,
 //     que saiu); o resto vai para o <nav> (data-tour e os data-flip da troca de modo).
 //   useIndicator(navRef, active, deps): a posição e a largura do realce.
-//   useDocked(markRef, navRef, on): se a barra está presa ao pé da tela; publica a altura dela em --dock-h, no <html>, presa ou não, e a liga
-//     ao que flutua no pé (watchDock).
-//   useStickBelow(navRef, on): com `stick`, publica no pai da barra --stick-below, onde a barra presa no alto termina (o
+//   useDocked(markRef, navRef, on): se a barra está presa ao pé da tela; publica a altura dela em --dock-h, no <html>, e quanto o que flutua
+//     no pé desce sem ela lá (--dock-down).
+//   useStickBelow(navRef, markRef, on): com `stick`, publica no pai da barra --stick-below, onde a barra presa no alto termina (o
 //     top dela mais a altura): o que gruda logo abaixo dela no conteúdo da aba (o topo do histórico) lê dali.
 //   scrollToTabTop(nav): rola até a barra (com `stick`) ficar no ponto em que gruda, o topo da aba aberta.
 //
@@ -47,8 +47,10 @@
 //     acima e abaixo igualmente, e a margem não valia.
 //   - A primeira medida é antes da pintura: o observador só responde um quadro depois, e até lá os botões do jogo ficavam em cima das
 //     abas (o toque dado nesse instante ia para o histórico).
-//   - Logo depois de soltar do pé, a barra passa pela faixa dos botões flutuantes. Eles ficam parados e somem enquanto ela cruza
-//     (dockRiders.js). Subir junto com ela, como, parecia defeito: grudavam na barra por um momento.
+//   - Logo depois de soltar do pé, a barra passa pela faixa dos botões flutuantes. Eles descem ao pé num movimento só, sempre à vista, e
+//     ela passa por trás. Subir junto com ela e sumir enquanto ela cruza pareciam defeito.
+//   - O marcador tem a largura de --hud-room: quando o HUD da luta nasce no topo (TurnHud), o ponto em que a barra gruda desce, e só a
+//     mudança de tamanho do marcador avisa quem mede (useStuck, useStickBelow).
 //   - O fundo só existe com a barra PRESA, no alto ou no pé (`data-anchored`): no lugar dela, uma faixa sólida riscava o pergaminho.
 //   - Só a barra com `dock` mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as
 //     origens das magias) deixava o botão do histórico e o HUD do turno em cima das abas do rodapé.
@@ -65,7 +67,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import useActiveInView from '../../hooks/useActiveInView';
 import useStuck, { scrollParent } from '../../hooks/useStuck';
 import { reducedMotion } from '../../motion';
-import { watchDock } from './dockRiders';
 import Icon from './Icon';
 import styles from './TabBar.module.css';
 
@@ -126,17 +127,19 @@ function useDocked(markRef, navRef, on) {
     if (!on || !nav) return undefined;
     const root = document.documentElement;
     root.style.setProperty('--dock-h', `${nav.offsetHeight}px`);
-    const leave = watchDock(nav, scrollParent(nav));
-    return () => {
-      leave();
-      root.style.removeProperty('--dock-h');
-    };
+    return () => root.style.removeProperty('--dock-h');
   }, [on, navRef]);
+  useLayoutEffect(() => {
+    if (!on || docked) return undefined;
+    const root = document.documentElement;
+    root.style.setProperty('--dock-down', 'var(--dock-h)');
+    return () => root.style.removeProperty('--dock-down');
+  }, [on, docked]);
   return docked;
 }
 
 /** Com `stick`, publica no pai da barra onde ela termina quando presa no alto (--stick-below). */
-function useStickBelow(navRef, on) {
+function useStickBelow(navRef, markRef, on) {
   useLayoutEffect(() => {
     const nav = navRef.current;
     const host = nav?.parentElement;
@@ -145,11 +148,12 @@ function useStickBelow(navRef, on) {
     set();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set);
     ro?.observe(nav);
+    if (markRef.current) ro?.observe(markRef.current);
     return () => {
       ro?.disconnect();
       host.style.removeProperty('--stick-below');
     };
-  }, [navRef, on]);
+  }, [navRef, markRef, on]);
 }
 
 /** A barra de abas: `main` (página) ou `sub` (dentro de uma aba). */
@@ -164,7 +168,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
   const markRef = useRef(null);
   const docked = useDocked(markRef, navRef, stick && dock);
   const stuck = useStuck(markRef, navRef, stick);
-  useStickBelow(navRef, stick);
+  useStickBelow(navRef, markRef, stick);
   useActiveInView(navRef, active);
   const box = useIndicator(navRef, active, [items.length, items.map((i) => `${i.label}${i.count ?? ''}`).join('|')]);
   const goTo = useRef(false);
@@ -185,7 +189,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
     .join(' ');
   return (
     <>
-      <nav ref={navRef} className={cls} role="tablist" aria-label={ariaLabel} data-wheel-x="" data-docked={docked ? 'true' : undefined} data-anchored={docked || stuck ? 'true' : undefined} {...rest}>
+      <nav ref={navRef} className={cls} role="tablist" data-floats={dock ? '' : undefined} aria-label={ariaLabel} data-wheel-x="" data-docked={docked ? 'true' : undefined} data-anchored={docked || stuck ? 'true' : undefined} {...rest}>
         {box && (
           <span
             className={box.ready ? styles.indicator : `${styles.indicator} ${styles.still}`}

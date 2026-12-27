@@ -11,12 +11,11 @@
  *   .panel: o conteúdo das janelas do convite e da sessão. .groupTitle: o título de um grupo de cartões. .meta: o texto pequeno e apagado.
  *   .session: um cartão da sessão (a mesa da campanha, a janela Session). .tableText: o estado e os rostos nele.
  *   .faces, .face, .faceName, .dim: os rostos do grupo, e quem ainda não entrou. .full: todos entraram, com a contagem. .links: os botões de texto.
- *   .strip, .stripRow, .stripText: a faixa no topo da ficha do jogador, com a linha
- *     do estado e a ordem do combate (OrderStrip); .stale: a ordem de antes de a ligação cair.
+ *   .strip, .stripText, .stripActions: a faixa no topo da ficha do jogador fora do combate: o estado da ligação e os botões.
  *   .ask, .askText, .askName, .askActions: um pedido para entrar. .float: os pedidos por cima de qualquer página.
  *   .sends: os botões do que o mestre manda à ficha.
  *   .picks, .picked: a escolha do personagem. .seat, .seatBar, .seatText, .away: um jogador ligado, e o que não responde.
- *   .shared, .feed, .feedText, .feedTotal: o alternador do histórico, e as rolagens da mesa, uma por linha.
+ *   .shared, .feed, .feedText, .feedTotal, .feedTurn: o alternador do histórico, e o que acontece na mesa, uma linha por vez; .feedTurn é o divisor de cada vez.
  *   .lesson: o caminho para o tutorial da sessão, na entrada.
  *   .log: o que aconteceu, uma linha por vez.
  *
@@ -210,25 +209,19 @@
 }
 
 .strip {
-  flex-direction: column;
-  align-items: stretch;
-  flex-wrap: nowrap;
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
 }
 
-.stripRow {
+.stripActions {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.stale {
-  opacity: 0.45;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 
 .stripText {
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -348,6 +341,13 @@
   gap: 8px;
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
+}
+
+.feed > .feedTurn {
+  padding: 12px 0 4px;
+  border-bottom: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
 }
 
 .feedText {

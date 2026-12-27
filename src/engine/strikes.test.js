@@ -10,7 +10,8 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { attackOutcome, conditionsIn, hostileFirst, outcomeLine, readStruck, strikeAct, strikesOf } from './strikes';
+import { applyEffects, woundedByAim } from './playEffects';
+import { attackOutcome, conditionsIn, damageExtras, damageText, hostileFirst, outcomeLine, readStruck, strikeAct, strikesOf, sureDamage, traitEdges } from './strikes';
 
 const KEY = 'm:Ogre|XMM#1|actions:0';
 const attack = (id, total = 18, more = {}) => ({ id, kind: 'attack', label: 'Ogre 1: Greatclub', payload: { member: 'm:Ogre|XMM#1', attackKey: KEY, name: 'Greatclub', aims: ['p:1'] }, rolls: { total, ...more } });
@@ -18,6 +19,22 @@ const damage = (id, of, more = {}) => ({ id, kind: 'damageRoll', label: 'x', pay
 const docOf = (...events) => ({ events, cursor: events.length });
 
 describe('os golpes dos monstros', () => {
+  it('o dano que o texto condiciona fica fora do acerto até o mestre o ligar', () => {
+    const gore = [{ formula: '2d6 + 3', type: 'piercing' }, { formula: '2d6', type: 'piercing', condition: 'If the boar moved 20+ feet straight toward it' }];
+    expect(sureDamage(gore)).toEqual([gore[0]]);
+    expect(damageText(gore)).toBe('2d6 + 3 piercing (+ 2d6 piercing)');
+    expect(damageExtras(gore)).toEqual([expect.objectContaining({ defaultOn: false, part: { label: 'Piercing', formula: '2d6' }, note: gore[1].condition })]);
+  });
+
+  it('a vantagem do ferido: o próprio Bloodied e o alvo que não está inteiro', () => {
+    const boar = { traits: [{ name: 'Bloodied Fury', entries: ['The boar has {@variantrule Advantage|XPHB} on melee attack rolls while it is {@variantrule Bloodied|XPHB}.'] }] };
+    expect(traitEdges(boar, { current: 7, max: 42 })[0]).toMatchObject({ adv: 1, defaultOn: true });
+    expect(traitEdges(boar, { current: 42, max: 42 })[0].defaultOn).toBe(false);
+    const shark = traitEdges({ traits: [{ name: 'Blood Frenzy', entries: ["The sahuagin has Advantage on attack rolls against any creature that doesn't have all its Hit Points."] }] }, { current: 5, max: 5 });
+    const aim = { targets: [{ key: 'a', hurt: true }, { key: 'b', hurt: false }] };
+    expect(['a', 'b'].map((k) => applyEffects(woundedByAim(shark, aim, [k])).advantage)).toEqual([1, 0]);
+  });
+
   it('o d20 contra a CA, com o 20 e o 1 naturais', () => {
     expect(attackOutcome({ total: 16 }, 16)).toBe('hit');
     expect(attackOutcome({ total: 15 }, 16)).toBe('miss');

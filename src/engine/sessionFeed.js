@@ -1,19 +1,27 @@
 // =============================================================================
-// sessionFeed: as rolagens da mesa, à vista de todos
+// sessionFeed: o que acontece na mesa, à vista de todos
 // =============================================================================
 // O QUE FAZ
-//   Resume um evento rolado numa linha ("Longsword, 18 to hit") para os outros aparelhos, e guarda as últimas da mesa.
+//   Resume um evento rolado numa linha ("Longsword, 18 to hit") para os outros aparelhos, conta em palavras o que mudou na luta, e guarda as
+//   últimas da mesa, para quem espera a vez acompanhar.
 //
 // FUNÇÕES
 //   rollOf(event): { id, label, what, total, mark } ou null, se o evento não rolou nada que se mostre.
-//   readRoll(raw): uma linha recebida, conferida, ou null.
+//   strikeNews({ name, attack, targets, outcome }), askNews(ask): o golpe de um monstro, e o que o mestre mandou a uma ficha, em palavras; null se não se conta.
+//   tableNews(prev, next): as linhas do que mudou de uma mesa para a outra: a vez, quem entrou, quem caiu ou sangra, as condições. A da vez tem `turn`.
+//   newsFor(feed, table): as da faixa de quem espera, com "You" no lugar do nome dele e sem as rolagens dele.
+//   readRoll(raw): uma linha recebida, conferida, ou null: uma rolagem (`total`) ou uma notícia (`text`).
 //   addRoll(feed, roll): as últimas da mesa, da mais nova para a mais velha; `gone` tira a linha.
 //   Por dentro: text(v, max): um texto curto, sem quebras de linha.
 //
 // DECISÕES E ARMADILHAS
+//   - As notícias dizem só o que a mesa já vê: acertou, errou, como alguém está. Nunca a CA nem os PV de quem não é jogador.
+//   - O que uma versão antiga manda sem `text` segue valendo, e ela ignora as linhas que não conhece.
 //   - Vai só o resultado: os bônus e os dados de cada parte ficam na ficha de quem rolou.
 //   - Rolar de novo ou refazer manda a mesma linha com o mesmo id: ela troca, não repete.
 // -----------------------------------------------------------------------------
+
+import { ABILITY_NAME } from './playChecks';
 
 const WHAT = { check: '', attack: 'to hit', damageRoll: 'damage', healRoll: 'healing', use: '', deathSave: '', concentrationCheck: '' };
 const MARKS = ['critical', 'natural 1'];
@@ -31,10 +39,68 @@ export function rollOf(event) {
   return { id: event.id, label: event.label, what: attack ? 'to hit' : WHAT[event.kind], total, mark: critical ? 'critical' : fumble ? 'natural 1' : null };
 }
 
+/** O golpe de um monstro, em palavras, ou null. */
+export function strikeNews({ name, attack, targets, outcome }) {
+  const verb = { hit: 'hits', crit: 'critically hits', miss: 'misses' }[outcome];
+  return verb && targets.length ? { who: name, text: `${verb} ${targets.join(', ')}${attack ? ` with ${attack}` : ''}` } : null;
+}
+
+/** O que um pedido do mestre faz a um jogador, em palavras; as condições a mesa conta, e um teste é só dele. */
+export function askNews(ask) {
+  const from = ask.from ? ` from ${ask.from}` : '';
+  switch (ask.what) {
+    case 'damage': return `took ${ask.amount} ${ask.type ? `${ask.type} ` : ''}damage${from}`;
+    case 'heal': return `healed ${ask.amount} HP${from}`;
+    case 'temp': return `got ${ask.amount} temporary HP${from}`;
+    case 'effect': return `got ${ask.modifier.label}`;
+    case 'save': return `must roll a ${ABILITY_NAME[ask.ability]} save${ask.from ? ` against ${ask.from}` : ''}`;
+    default: return null;
+  }
+}
+
+/** O que mudou de uma mesa para a outra. */
+export function tableNews(prev, next) {
+  if (!next?.fight) return [];
+  const same = prev?.fight === next.fight;
+  const at = `${next.fight}|${next.round}|${next.turn}`;
+  const acting = next.rows.find((r) => r.key === next.turn) ?? null;
+  const news = [];
+  for (const row of same ? next.rows : []) {
+    const old = prev.rows.find((r) => r.key === row.key);
+    const say = (what) => news.push({ id: `${at}|${row.key}|${what}`, who: row.name, text: what });
+    if (!old) {
+      say('joins the fight');
+      continue;
+    }
+    if (row.word !== old.word) {
+      if (row.word === 'Down') say('is down');
+      else if (old.word === 'Down') say('is back up');
+      else if (row.word === 'Bloodied') say('is Bloodied');
+    }
+    for (const c of row.conditions.filter((x) => !old.conditions.includes(x))) say(`is ${c}`);
+    for (const c of old.conditions.filter((x) => !row.conditions.includes(x))) say(`is no longer ${c}`);
+  }
+  if (acting && (!same || prev.turn !== next.turn || prev.round !== next.round)) news.push({ id: at, who: acting.name, text: `Round ${next.round}`, turn: true });
+  return news;
+}
+
+/** As linhas de quem espera a vez. */
+export function newsFor(feed, table) {
+  const me = table?.rows.find((r) => r.key === table.you)?.name ?? null;
+  const you = (r) => {
+    if (r.who === me) return { ...r, who: 'You', ...(r.text ? { text: r.text.replace(/^is /, 'are ') } : {}) };
+    return r.text?.includes(me) ? { ...r, text: r.text.replace(me, 'you') } : r;
+  };
+  return feed.filter((r) => r.who !== 'You').map((r) => (me ? you(r) : r));
+}
+
+/** Uma linha que chegou, conferida. */
 export function readRoll(raw) {
   const id = text(raw?.id, 64);
   if (!id) return null;
   if (raw.gone) return { id, gone: true };
+  const said = text(raw.text, 160);
+  if (said) return { id, who: text(raw.who, 60), text: said };
   const label = text(raw.label, 80);
   if (!label || !Number.isFinite(raw.total)) return null;
   return { id, label, what: text(raw.what, 12), total: Math.trunc(Math.max(-999, Math.min(9999, raw.total))), mark: MARKS.includes(raw.mark) ? raw.mark : null, who: text(raw.who, 60) };

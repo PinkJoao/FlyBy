@@ -11,9 +11,11 @@
 //   histórico a gasta.
 //
 // FUNÇÕES
-//   ConditionsList(props): a lista.
+//   ConditionsList(props): a lista. standNote(stand): o custo de levantar, por extenso.
 //
 // DECISÕES E ARMADILHAS
+//   - O Prone em combate ganha "Stand up": `stand` traz os pés que custa (null com Speed 0), os que sobram e o
+//     que fazer. Fora do combate não há deslocamento a gastar, e o X basta.
 //   - A criatura do mestre usa a mesma lista a cena guarda o nível da exaustão e aplica o redutor, então o
 //     stepper vale lá também. `levels={false}` fica para quem não guarda o nível (a lista não promete o que não se aplica).
 //   - O texto do que a condição faz sai dos MESMOS campos que as rolagens usam
@@ -37,12 +39,19 @@ import Toggle from '../common/Toggle';
 import card from '../builder/ProficienciesCard.module.css';
 import styles from './PlayCards.module.css';
 
+/** O que levantar custa agora. */
+function standNote({ feet, left }) {
+  if (feet == null) return "Speed 0: standing up isn't possible";
+  return `Standing up costs ${feet} ft of movement${left < feet ? ` (${Math.max(0, left)} ft left this turn)` : ''}`;
+}
+
 /**
  * A lista das condições.
  * @param {{ conditions: object, concentration: object|null, combat: object|null, onAdd: Function, onSet: Function,
- *   onInfo: Function, onConcentrationSave: Function, onConcentrationEnd: Function }} props
+ *   onInfo: Function, onConcentrationSave: Function, onConcentrationEnd: Function,
+ *   stand?: { feet: number|null, left: number, onStand: Function }|null }} props
  */
-export default function ConditionsList({ conditions, concentration, combat, inspiration = false, onInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, levels = true, noteOf = null, nameOf = conditionName }) {
+export default function ConditionsList({ conditions, concentration, combat, inspiration = false, onInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, levels = true, stand = null, noteOf = null, nameOf = conditionName }) {
   const listRef = useRef(null);
   useListMotion(listRef);
   const active = Object.entries(conditions ?? {}).filter(([, level]) => level > 0);
@@ -73,19 +82,22 @@ export default function ConditionsList({ conditions, concentration, combat, insp
         )}
         {active.map(([id, level]) => {
           const c = CONDITIONS[id];
+          const up = id === 'prone' ? stand : null;
           return (
             <li key={id} data-motion-key={id} className={styles.row}>
               <div className={styles.rowMain}>
                 <button type="button" className={styles.rowName} onClick={() => onInfo(id)}>{nameOf(id)}</button>
                 {[...conditionLines(c, level, levels), ...(noteOf?.(id) ? [noteOf(id)] : [])].map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
+                {up && <span className={styles.rowNote}>{standNote(up)}</span>}
               </div>
               <div className={styles.rowCtrl}>
+                {up?.feet != null && <Button size="sm" onClick={up.onStand}>Stand up</Button>}
                 {levels && c?.levels ? (
                   <>
                     <Stepper value={level} min={0} max={c.levels} editable={false} onChange={(n) => onSet(id, n)} ariaLabel={`${nameOf(id)} level`} />
                   </>
                 ) : (
-                  <Button icon size="xs" onClick={() => onSet(id, 0)} aria-label={`End ${nameOf(id)}`} title="End it">
+                  <Button icon size={up?.feet != null ? 'sm' : 'xs'} onClick={() => onSet(id, 0)} aria-label={`End ${nameOf(id)}`} title="End it">
                     <Icon name="close" />
                   </Button>
                 )}

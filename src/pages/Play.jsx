@@ -136,6 +136,8 @@
 //     slotInfo, pickSlot(slot): o que a ação, a bônus e a reação pagam, e o toque nos
 //       botões de combate (CombatControls).
 //     rollInitiative(quick): o tile: fora de combate começa um; nele, só rola.
+//     react(): a reação a um golpe da mesa: usou uma ou desistiu.
+//     standUp(): levanta do Prone gastando os pés.
 //     moveFeet(dash): o Move e o Dash do card de movimento (quantos pés).
 //     rollTool(name): o teste de uma ferramenta, com o atributo escolhido.
 //   withOps(event, ops): o evento com operações a mais na frente (o gasto de Focus
@@ -260,7 +262,6 @@ import FoldedSheet from '../components/common/FoldedSheet';
 import { acRows } from '../components/common/acRows';
 import { pageTop } from '../components/common/pageTop';
 import TabBar from '../components/common/TabBar';
-import { rideRef } from '../components/common/dockRiders';
 import { WIDE_QUERY } from '../breakpoints';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -287,13 +288,13 @@ import { featureUseOf, riderSpendOps } from '../engine/playFeatureRolls';
 import { inspirationEvent, rerollOptions, rerollEvent, rerollDiceOptions, rerollDiceEvent, rerollableDice } from '../engine/playRerolls';
 import { castWays, castEvent, spellAttackOf, healParts, spellHealEvent, castTriggers, spellRecallEvent, slotRegainEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula } from '../engine/playCast';
 import {
-  rollEffects, applyEffects, featureModifier, effectiveAc, effectiveSpeed, effectiveSpeeds, effectiveSenses, conditionEvent, modifierEvent, removeModifierEvent, conditionId, sourceModifier, makeModifier, effectiveDefenses, conditionList, fixedRollBonus, attackRollContext, defaultGrip, spellModifier, spellEffectChoice, spellEffectReplacesRoll, castOnceEffects,
+  rollEffects, applyEffects, featureModifier, effectiveAc, effectiveSpeed, effectiveSpeeds, effectiveSenses, conditionEvent, modifierEvent, removeModifierEvent, conditionId, sourceModifier, makeModifier, effectiveDefenses, conditionList, fixedRollBonus, attackRollContext, defaultGrip, spellModifier, spellEffectChoice, spellEffectReplacesRoll, castOnceEffects, woundedEffects,
 } from '../engine/playEffects';
 import { testParts, rollTestEvent, rollAttackEvent, damageParts, rollDamageEvent, canCrit, withDiceMax } from '../engine/playActions';
 import { itemUseEvent, ammoOps, itemCostOf, healOf, replicateEvent, storeSpellEvent, takeStoredOp } from '../engine/playInventory';
 import {
   ECONOMY, startCombatEvent, nextTurnEvent, endCombatEvent, economyEvent, economyOp, costOfActivation, withRounds, roundsOf,
-  movementLeft, moveEvent, dashEvent, readyEvent, readiedReactionEvent,
+  movementLeft, moveEvent, standFeet, standUpEvent, dashEvent, readyEvent, readiedReactionEvent,
 } from '../engine/playCombat';
 import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice } from '../components/play/playDialogs';
 import RestLearnPanel from '../components/play/RestLearnPanel';
@@ -328,6 +329,7 @@ import Icon from '../components/common/Icon';
 import { alert, ask, confirm, problem } from '../components/common/dialog';
 import { missingCreature, rollProblem } from '../problems';
 import useTutorialStore, { maybeStartTutorial } from '../store/tutorialStore';
+import { clearSpot } from '../components/common/clearSpot';
 import { TUT } from '../tutorial/anchors';
 import { ABILITY_FULL } from '../components/builder/labels';
 import { rollOf } from '../engine/playChecks';
@@ -349,7 +351,7 @@ import useNoticeStore from '../store/noticeStore';
 import { noteSeen } from '../store/rosterStore';
 import { classSummary, totalLevel } from '../schema/character';
 import useCharacterStore from '../store/characterStore';
-import useSessionStore, { sayInitiative, setTodo } from '../store/sessionStore';
+import useSessionStore, { endReacting, sayInitiative, setTodo } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 import D20Overlay from '../dice3d/D20Overlay';
 import DiceTrayOverlay from '../dice3d/DiceTrayOverlay';
@@ -602,6 +604,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     setToast(final.rolls ? null : toastOf(final));
     const conflicts = play.record(final);
     acts.tell(final);
+    endReacting(final.label);
     if (conflicts?.length) alert({ title: 'Not applied to the character', message: 'The character does not have that much, so the item or coins were left as they are.' });
     return final;
   };
@@ -1584,7 +1587,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         note: [attack.save ? `The target makes a DC ${attack.save.dc} ${ABILITY_FULL[attack.save.ability] ?? ''} saving throw` : '', attackNotes(attack, catalog)].filter(Boolean).join('. '),
       },
       quick,
-      [...castOnceEffects(rollEffects(state, catalog, attackRollContext(attack, 'damage', catalog)), castUsed), ...itemExtraEffects(attack)],
+      [...castOnceEffects(rollEffects(state, catalog, attackRollContext(attack, 'damage', catalog)), castUsed), ...woundedEffects(attack), ...itemExtraEffects(attack)],
       spend ? cost : null,
     );
 
@@ -1671,6 +1674,10 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     record(dash ? withOps(dashEvent({ state, speed, feet: r.feet, cost }), extraOps) : moveEvent({ state, feet: r.feet, speed }));
   };
 
+  const walkSpeed = effectiveSpeed(catalog, state) ?? 0;
+  const standCost = standFeet(walkSpeed, catalog.featureList);
+  const standUp = () => record(standUpEvent({ state, feet: standCost, speed: walkSpeed }));
+
   const inventoryUsable = derived.inventory;
   const actionCtx = useMemo(() => actionContext(catalog, state, inventoryUsable), [catalog, state, inventoryUsable]);
   const basicActions = useMemo(() => basicActionList(catalog, state, actionCtx), [catalog, state, actionCtx]);
@@ -1682,7 +1689,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const takeAction = async (item) => {
     const rule = (db?.actions?.action ?? []).find((a) => a.name === item.name && a.source === 'XPHB') ?? null;
     const r = await askAction({ item, ctx: actionCtx, catalog, state, rule });
-    if (r) doAction(item, r);
+    if (r) await doAction(item, r);
   };
 
   /** Faz o que se escolheu numa ação básica (`r`: { cost, kind, ... }). */
@@ -1695,22 +1702,20 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const extra = [...(viaEvent?.ops ?? []), ...featureModifierOps(state, effect)];
     const cost = ECONOMY.includes(r.cost.cost) ? r.cost.cost : null;
     const step = r.kind === 'attack' && item.name === 'Attack' && !r.cost.via ? attackStepOp(catalog, state) : null;
-    if (r.kind === 'attack' && step) attackOrDamage(r.attack, r.roll, null, [...extra, step]);
-    else if (r.kind === 'attack' && item.name === 'Two-Weapon Fighting') attackOrDamage(offhandAttack(r.attack, catalog), r.roll, String(r.attack.mastery ?? '').toLowerCase() === 'nick' ? 'attack' : cost ?? 'bonus', extra);
-    else if (r.kind === 'attack') attackOrDamage(r.attack, r.roll, cost ?? 'action', extra);
-    else if (r.kind === 'spell') castSpell(r.origin, r.spell);
-    else if (r.kind === 'charge') spendCharge(r.resource, cost);
-    else if (r.kind === 'item') consumeItem(r.entry);
-    else if (r.kind === 'skill') rollTest({ type: 'skill', id: r.skill }, r.name, false, cost, extra);
-    else if (r.kind === 'dash') moveFeet(true, cost, extra);
-    else if (r.kind === 'ready') record(withOps(readyEvent({ state, trigger: r.trigger, cost }), extra));
-    else if (r.kind === 'readiedReaction') record(readiedReactionEvent({ state }));
-    else if (r.kind === 'endConcentration') endConcentration();
-    else if (viaEvent) record(withOps(viaEvent, extra.slice(viaEvent.ops.length)), cost);
-    else {
-      const basic = item.action.activities[0];
-      applyFeature(item.action, { ...basic, activation: { ...basic.activation, type: r.cost.cost } });
-    }
+    if (r.kind === 'attack' && step) return attackOrDamage(r.attack, r.roll, null, [...extra, step]);
+    if (r.kind === 'attack' && item.name === 'Two-Weapon Fighting') return attackOrDamage(offhandAttack(r.attack, catalog), r.roll, String(r.attack.mastery ?? '').toLowerCase() === 'nick' ? 'attack' : cost ?? 'bonus', extra);
+    if (r.kind === 'attack') return attackOrDamage(r.attack, r.roll, cost ?? 'action', extra);
+    if (r.kind === 'spell') return castSpell(r.origin, r.spell);
+    if (r.kind === 'charge') return spendCharge(r.resource, cost);
+    if (r.kind === 'item') return consumeItem(r.entry);
+    if (r.kind === 'skill') return rollTest({ type: 'skill', id: r.skill }, r.name, false, cost, extra);
+    if (r.kind === 'dash') return moveFeet(true, cost, extra);
+    if (r.kind === 'ready') return record(withOps(readyEvent({ state, trigger: r.trigger, cost }), extra));
+    if (r.kind === 'readiedReaction') return record(readiedReactionEvent({ state }));
+    if (r.kind === 'endConcentration') return endConcentration();
+    if (viaEvent) return record(withOps(viaEvent, extra.slice(viaEvent.ops.length)), cost);
+    const basic = item.action.activities[0];
+    return applyFeature(item.action, { ...basic, activation: { ...basic.activation, type: r.cost.cost } });
   };
 
   /** O dano (ou a cura) que segue uma rolagem de ataque. */
@@ -1742,18 +1747,25 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const pickSlot = async (slot) => {
     const r = await askSlot({ slotLabel: SLOT_LABEL[slot], list: turnList(slot, slotInfo[slot], actionCtx, catalog, state), catalog, state });
     if (!r) return;
-    if (r.kind === 'basic') takeAction(r.item);
-    else if (r.kind === 'attack') doAction(r.item, { kind: 'attack', cost: r.item.costs.find((c) => c.available) ?? r.item.costs[0], attack: r.attack, roll: r.roll });
-    else if (r.kind === 'spell') castSpell(r.origin, r.spell, slot);
-    else if (r.kind === 'feature') applyFeature(r.action, r.activity);
+    if (r.kind === 'basic') await takeAction(r.item);
+    else if (r.kind === 'attack') await doAction(r.item, { kind: 'attack', cost: r.item.costs.find((c) => c.available) ?? r.item.costs[0], attack: r.attack, roll: r.roll });
+    else if (r.kind === 'spell') await castSpell(r.origin, r.spell, slot);
+    else if (r.kind === 'feature') await applyFeature(r.action, r.activity);
     else if (r.kind === 'mark') record(economyEvent({ state, cost: slot, used: true }));
   };
+
+  /** A reação a um golpe: usada, o `record` conta qual; fechada sem usar, o cartão volta. */
+  const react = async () => {
+    await pickSlot('reaction');
+    endReacting();
+  };
+  useEffect(() => () => endReacting(), []);
 
   useEffect(() => {
     if (!todo || !play.state) return;
     setTodo(null);
     if (todo === 'initiative') startCombat(false);
-    else if (todo === 'reaction') queueMicrotask(() => pickSlot('reaction'));
+    else if (todo === 'reaction') queueMicrotask(react);
     else if (todo.concentration) rollConcentration(todo.concentration);
     else if (todo.damage) {
       const e = play.doc.events.find((x) => x.id === todo.damage.id);
@@ -1896,6 +1908,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
             onInspiration: (v) => record(inspirationEvent({ state, catalog, value: v })),
             onAdd: addCondition,
             onSet: setCondition,
+            stand: state.combat ? { feet: standCost, left: movementLeft(state, walkSpeed), onStand: standUp } : null,
             onInfo: conditionInfo,
             onConcentrationSave: askConcentrationSave,
             onConcentrationEnd: endConcentration,
@@ -2088,7 +2101,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         />
       )}
       {toast && !dialogOpen && !noticed && (
-        <button key={toast.id} ref={rideRef} data-note="" type="button" className={`${styles.toast} motion-pop`} onClick={() => { setToast(null); if (!wide) setHistoryOpen(true); }}>
+        <button key={toast.id} ref={clearSpot} type="button" className={`${styles.toast} motion-pop`} onClick={() => { setToast(null); if (!wide) setHistoryOpen(true); }}>
           <span className={styles.toastLabel}>{toast.label}</span>
           <span className={styles.toastTotal}>{toastNumber(toast)}</span>
           {(toast.rolls?.isCritical || toast.payload?.critical) && (

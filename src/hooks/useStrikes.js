@@ -23,8 +23,9 @@ import { attackOutcome, hostileFirst, outcomeLine, strikesOf } from '../engine/s
 import { creatureSpells } from '../engine/creatureSpells';
 import { sideOf } from '../engine/sceneState';
 import { sentOf } from '../engine/sessionAct';
+import { strikeNews } from '../engine/sessionFeed';
 import { useData } from '../data/dataContext';
-import { sayStruck } from '../store/sessionStore';
+import { sayStruck, spreadNews } from '../store/sessionStore';
 import useStrikeStore, { addStrike, aimLast, closeStrike, ruleStrike } from '../store/strikeStore';
 
 const groupIdOf = (member) => String(member).replace(/#\d+$/, '');
@@ -39,10 +40,13 @@ export default function useStrikes({ play, state, cast, targets }) {
   };
   const targetOf = (key) => targets.find((t) => t.key === key);
 
-  /** Avisa o jogador ligado que foi alvo. */
+  /** Avisa o jogador ligado que foi alvo, e a mesa do golpe. */
   const tell = (act, member, outcome) => {
-    for (const t of act.targets.map(targetOf)) {
-      if (t?.linked && outcome) sayStruck(t.characterId, { id: act.id, key: member, name: nameOf(member), attack: act.name, total: act.total, ac: t.ac ?? null, outcome });
+    const on = act.targets.map(targetOf).filter(Boolean);
+    const news = strikeNews({ name: nameOf(member), attack: act.name, targets: on.map((t) => t.name), outcome });
+    if (news) spreadNews({ id: `${act.id}|strike`, ...news });
+    for (const t of on) {
+      if (t.linked && outcome) sayStruck(t.characterId, { id: act.id, key: member, name: nameOf(member), attack: act.name, total: act.total, ac: t.ac ?? null, outcome });
     }
   };
 

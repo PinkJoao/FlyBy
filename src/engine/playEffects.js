@@ -42,6 +42,8 @@
 //       versátil e na Lance) começa ligado só nessa empunhadura.
 //     fixedRollBonus(state, catalog, roll): os efeitos ligados que são número fixo; a lista
 //       de ataques soma (o arco do ranger com Archery dizia +7, e o diálogo rolava +9).
+//     woundedEffects(attack), woundedByAim(effects, aim, keys): o dado do alvo ferido (Toll the Dead) e se ele entra pelos
+//       alvos da mesa: a ferida que o jogador já vê decide sozinha.
 //     DAMAGE_TYPES: os 13 tipos de dano (o Petrified e o tipo opcional do Hurt).
 //     effectiveAc(catalog, state), effectiveSpeed(catalog, state): CA e
 //       deslocamento com condições e modificadores.
@@ -178,7 +180,7 @@ export const CONDITIONS = {
   paralyzed: { name: 'Paralyzed', includes: ['incapacitated'], speedZero: true, autoFail: ['str', 'dex'], notes: ['Hits from within 5 feet are critical'] },
   petrified: { name: 'Petrified', includes: ['incapacitated'], speedZero: true, autoFail: ['str', 'dex'], resistAll: true },
   poisoned: { name: 'Poisoned', attack: 'dis', check: 'dis' },
-  prone: { name: 'Prone', attack: 'dis', notes: ['Attacks from within 5 feet have Advantage against you'] },
+  prone: { name: 'Prone', attack: 'dis', notes: ['Attacks from within 5 feet have Advantage against you', 'You can only crawl, and each foot costs 1 extra foot'] },
   restrained: { name: 'Restrained', attack: 'dis', speedZero: true, saveDis: ['dex'], notes: ['Attacks against you have Advantage'] },
   stunned: { name: 'Stunned', includes: ['incapacitated'], autoFail: ['str', 'dex'], notes: ['Attacks against you have Advantage'] },
   unconscious: { name: 'Unconscious', includes: ['incapacitated', 'prone'], speedZero: true, autoFail: ['str', 'dex'], notes: ['Hits from within 5 feet are critical'] },
@@ -603,6 +605,7 @@ export function applyEffects(effects, enabledIds = null) {
     labels: on.map((e) => e.label),
     spends: on.filter((e) => e.spend).map((e) => e.spend),
     twice: on.some((e) => e.twice),
+    dice: on.find((e) => e.dice)?.dice ?? null,
     diceMin: on.reduce((m, e) => (e.diceMin ? Math.max(m ?? 0, e.diceMin) : m), null),
     forgo: on.reduce((s, e) => s + (e.forgo ?? 0), 0),
     forgoableMin: on.reduce((m, e) => (e.forgoableMin ? Math.max(m ?? 0, e.forgoableMin) : m), null),
@@ -610,6 +613,20 @@ export function applyEffects(effects, enabledIds = null) {
     elven: on.some((e) => e.elven),
     oncePerCast: on.filter((e) => e.oncePerCast).map((e) => e.id),
   };
+}
+
+/** O dado que a magia troca num alvo ferido, como efeito da rolagem (Toll the Dead). */
+export function woundedEffects(attack) {
+  const dice = attack?.damage?.wounded;
+  return dice ? [{ id: 'wounded', label: 'The target is missing Hit Points', source: attack.name, dice, wounded: true, note: `${dice} instead of ${attack.damage.dice}`, defaultOn: false }] : [];
+}
+
+/** Os efeitos que dependem do alvo ferido, ligados ou não pelo que a mesa sabe dos alvos escolhidos; sem saber, ficam como estão. */
+export function woundedByAim(effects, aim, keys) {
+  const known = (aim?.targets ?? []).filter((t) => keys.includes(t.key) && t.hurt != null);
+  if (!known.length) return effects ?? [];
+  const hurt = known.some((t) => t.hurt);
+  return (effects ?? []).map((e) => (e.wounded ? { ...e, defaultOn: hurt } : e));
 }
 
 /** Numa magia de várias rolagens de dano, o extra de "one damage roll of that spell" já usado sai desligado, com a nota. */

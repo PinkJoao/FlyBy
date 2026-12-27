@@ -28,6 +28,7 @@
 //   recordStrike(at, event, more): grava a rolagem com os alvos, que vira um cartão (useStrikes, no `strikes` do objeto). callSaves(attackKey, make): uma ação que
 //     só pede salvaguarda; `make` dá o evento no lugar do gasto comum (a magia).
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i". signed(n): "+3".
+//   hurtOf(vitals): se faltam PV a um jogador ligado.
 //   damagePartsOf(damage): as partes de um dano, para a janela de rolar.
 //
 // DECISÕES E ARMADILHAS
@@ -107,6 +108,7 @@ import { WIDE_QUERY } from '../breakpoints';
 import { ABILITY_NAME } from '../engine/playChecks';
 import useRollDesk from './useRollDesk';
 import useStrikes from './useStrikes';
+import { damageExtras, sureDamage, traitEdges } from '../engine/strikes';
 import useSessionStore, { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 
@@ -120,6 +122,9 @@ export function splitKey(attackKey) {
   const [section, index] = attackKey.slice(at + 1).split(':');
   return { member, section, index: Number(index), group: member.replace(/#\d+$/, '') };
 }
+
+/** Faltam PV a um jogador ligado? null sem saber. */
+const hurtOf = (vitals) => (vitals ? vitals.hp < vitals.max : null);
 
 /** As partes de um dano, para a janela de rolar. */
 const damagePartsOf = (damage) => damage.map((d) => ({ label: d.type ? `${d.type[0].toUpperCase()}${d.type.slice(1)}` : 'Damage', formula: d.formula }));
@@ -145,10 +150,10 @@ export default function useSceneActions({ play, cast }) {
   const turnMember = current ? turnMemberOf(state, current, cast.maxOf) : null;
 
   const targets = state ? cast.groups.flatMap((g) => {
-    if (g.kind === 'player') return [{ key: g.id, name: g.name, linked: !!seats[g.characterId], characterId: g.characterId, art: g.art, side: 'ally', ac: seats[g.characterId]?.vitals?.ac ?? null }];
+    if (g.kind === 'player') return [{ key: g.id, name: g.name, linked: !!seats[g.characterId], characterId: g.characterId, art: g.art, side: 'ally', ac: seats[g.characterId]?.vitals?.ac ?? null, hurt: hurtOf(seats[g.characterId]?.vitals) }];
     return g.members.map((m) => {
       const v = memberView(state, m, g.max);
-      return v.down ? null : { ...cast.target(g, m), key: m, hp: g.max ? `${v.current}/${v.max}` : '', art: g.art, side: sideOf(state, g), ac: (g.stats ? memberEffective(g.stats, v).ac : null) ?? g.ac ?? null };
+      return v.down ? null : { ...cast.target(g, m), key: m, hp: g.max ? `${v.current}/${v.max}` : '', hurt: g.max ? v.current < v.max : null, art: g.art, side: sideOf(state, g), ac: (g.stats ? memberEffective(g.stats, v).ac : null) ?? g.ac ?? null };
     }).filter(Boolean);
   }) : [];
 
@@ -332,7 +337,8 @@ export default function useSceneActions({ play, cast }) {
    */
   const rollTest = async ({ title, label, kind, bonus, ability, view = {}, payload = {}, quick = false, reaction = null, spend = [] }) => {
     const marks = { exhaustion: view.exhaustion ?? 0, modifiers: view.modifiers ?? [] };
-    const effects = memberRollEffects(view.conditions ?? [], { kind, ability }, marks);
+    const edges = kind === 'attack' && payload.member ? traitEdges(groupOf(payload.member)?.stats, view) : [];
+    const effects = [...memberRollEffects(view.conditions ?? [], { kind, ability }, marks), ...edges];
     const aim = kind === 'attack' && payload.attackKey ? strikes.aimAt(payload.member) : null;
     const name = reaction && !/opportunity attack/i.test(label) ? `${label} (reaction)` : label;
     await rollWith(
@@ -359,7 +365,7 @@ export default function useSceneActions({ play, cast }) {
       option = plan.options[Number(r.values.option)] ?? option;
     }
     const marks = { exhaustion: view.exhaustion ?? 0, modifiers: view.modifiers ?? [] };
-    const effects = memberRollEffects(view.conditions ?? [], { kind: 'attack' }, marks);
+    const effects = [...memberRollEffects(view.conditions ?? [], { kind: 'attack' }, marks), ...traitEdges(stats, view)];
     const steps = attackSteps(option);
     const aim = strikes.aimAt(member, { steps: steps.map((x) => (x.of > 1 ? `${x.name} (${x.n} of ${x.of})` : x.name)) });
     const bonuses = [...new Set(steps.map((s) => stats.actions[s.index].attack?.bonus ?? 0))];
@@ -398,19 +404,20 @@ export default function useSceneActions({ play, cast }) {
     const view = memberView(state, k.member, group.max);
     const { modifiers } = view;
     const aim = strikes.aimAt(k.member, { many: !action.attack, fixed: hit?.act.targets ?? null });
-    const types = action.damage.map((d) => d.type).filter(Boolean);
-    const effects = memberRollEffects([], { kind: 'damage', types }, { modifiers });
+    const sure = sureDamage(action.damage);
+    const types = sure.map((d) => d.type).filter(Boolean);
+    const effects = [...memberRollEffects([], { kind: 'damage', types }, { modifiers }), ...damageExtras(action.damage)];
     const usable = action.recharge ? `recharge:${k.section}:${k.index}` : action.perDay ? `day:${k.section}:${k.index}` : null;
     const uses = [
       ...(usable && !action.attack && (action.perDay || !view.spent[usable]) ? [{ op: 'spend', member: k.member, key: usable }] : []),
       ...(k.section === 'reactions' && !view.spent.reaction ? [reactionOp(k.member)] : []),
     ];
     await rollWith(
-      { dialog: { title: name, kind: 'damage', parts: damagePartsOf(action.damage), rollData: {}, defaultCritical: critical, canCrit: !!action.attack }, effects, aim, quick },
+      { dialog: { title: name, kind: 'damage', parts: damagePartsOf(sure), rollData: {}, defaultCritical: critical, canCrit: !!action.attack }, effects, aim, quick },
       (options, how) => {
         const event = damageRollEvent({
           label: name,
-          damage: action.damage,
+          damage: sure,
           critical: !!options.critical,
           modifiers,
           options,

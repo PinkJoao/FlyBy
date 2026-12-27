@@ -20,7 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import { sequenceRng } from './dice';
 import {
-  applySceneEvent, splitEvent, turnMemberOf, creatureMoveEvent, emptySceneState, memberMoveLeft, memberOf, nextTurnEvent, previousTurnEvent, sceneGroups,
+  applySceneEvent, splitEvent, turnMemberOf, creatureMoveEvent, creatureStandEvent, markEvent, emptySceneState, memberMoveLeft, memberOf, nextTurnEvent, previousTurnEvent, sceneGroups,
   startCombatEvent, testEvent, turnEconomy,
 } from './sceneState';
 
@@ -55,6 +55,13 @@ describe('creatureMoveEvent', () => {
     expect(memberMoveLeft(memberOf(state, OGRE), 40)).toBe(25);
     expect(doc.events[1].kind).toBe('move');
     expect(doc.events[1].payload).toMatchObject({ member: OGRE, moved: 15, left: 25 });
+  });
+
+  it('stands up: the Prone ends and half the speed is spent', () => {
+    const { state, doc } = run(start, (s) => markEvent({ state: s, member: OGRE, name: 'Ogre', what: 'condition', mark: 'Prone', on: true }), (s) => creatureStandEvent({ state: s, member: OGRE, name: 'Ogre', feet: 20, speed: 40 }));
+    expect(memberOf(state, OGRE).conditions).toEqual([]);
+    expect(memberMoveLeft(memberOf(state, OGRE), 40)).toBe(20);
+    expect(doc.events[2].label).toBe('Ogre: stood up');
   });
 
   it('adds one more speed with the Dash, and the Dash marks the action', () => {

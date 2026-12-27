@@ -61,14 +61,13 @@
 //   - O número da rodada rola ao mudar (AnimatedNumber), e a barra do pé e o pod de volta sobem do pé ao surgir
 //     (motion-rise), como as gavetas.
 //   - O "Back to combat" (CombatReturn) diz "Back to" e "combat" em duas linhas: mais estreito, com a rodada ao
-//     lado. Ele e as colunas fixas ficam parados e somem enquanto a barra de abas passa por eles (`rideRef`, dockRiders.js).
+//     lado. Ele e as colunas fixas ficam parados, sempre à vista, e a barra de abas passa por trás (o sumiço parecia defeito).
 //   - Voltar uma vez (o ícone do Next turn espelhado) fica desligado quando não há para onde voltar (`canPrev`).
 // -----------------------------------------------------------------------------
 
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import AnimatedNumber from '../common/AnimatedNumber';
-import { rideRef } from '../common/dockRiders';
 import Icon from '../common/Icon';
 import styles from './CombatControls.module.css';
 
@@ -120,7 +119,7 @@ export function TurnHud({ slots, onPick, float = false }) {
     );
   });
   if (!float) return <span className={styles.hud} role="group" aria-label="Turn">{buttons}</span>;
-  return createPortal(<div ref={rideRef} className={`${styles.pod} ${styles.float} ${styles.left} motion-page`} role="group" aria-label="Turn">{buttons}</div>, document.body);
+  return createPortal(<div data-floats="" className={`${styles.pod} ${styles.float} ${styles.left} motion-page`} role="group" aria-label="Turn">{buttons}</div>, document.body);
 }
 
 /** A rodada atual (`className` acerta a altura onde ela fica numa linha de controles). */
@@ -164,7 +163,7 @@ function TurnButtons({ onNextTurn, onEndCombat, session = null, ready = false, s
 export function CombatFloat({ available, round = null, onPick, dataTour, summons = [] }) {
   return createPortal(
     <>
-      <div key={round} ref={rideRef} className={`${styles.pod} ${styles.float} ${styles.left} ${styles.lighting}`} data-tour={dataTour}>
+      <div key={round} data-floats="" className={`${styles.pod} ${styles.float} ${styles.left} ${styles.lighting}`} data-tour={dataTour}>
         {SLOTS.map((s) => (
           <SlotButton key={s.slot} {...s} available={!!available[s.slot]} onPick={onPick} />
         ))}
@@ -249,7 +248,7 @@ export function CombatBar({ onHistory, undo, aside = null, turn = null, session 
     return () => root.style.removeProperty('--foot-h');
   }, []);
   return createPortal(
-    <div ref={rideRef} className={quiet ? `${styles.bar} ${styles.quiet}` : `${styles.bar} motion-rise`}>
+    <div data-floats="" className={quiet ? `${styles.bar} ${styles.quiet}` : `${styles.bar} motion-rise`}>
       {back && <BackPod back={back} />}
       <div className={styles.barRow}>
         <HistoryPod onHistory={onHistory} undo={undo} tour={historyTour} />
@@ -286,7 +285,7 @@ export function TurnDock({ round, ready = false, onNextTurn, onPrev, canPrev, on
  */
 export function CombatReturn({ round, label, onClick }) {
   return createPortal(
-    <button ref={rideRef} type="button" className={`${styles.pod} ${styles.backPod} ${styles.float} ${styles.right} ${styles.returnPod} motion-rise`} onClick={onClick} title={label}>
+    <button data-floats="" type="button" className={`${styles.pod} ${styles.backPod} ${styles.float} ${styles.right} ${styles.returnPod} motion-rise`} onClick={onClick} title={label}>
       <RoundBadge round={round} compact />
       <span className={styles.backTwo}>
         <span>Back to</span>
@@ -320,7 +319,7 @@ export function CombatDock({ available, round = null, ready = false, onPick, onN
 /** A linha dos summons no controle de turno: quem age depois de você. */
 function SummonsLine({ summons, float = false }) {
   return (
-    <span ref={float ? rideRef : undefined} className={float ? `${styles.summons} ${styles.float} ${styles.summonsFloat} motion-page` : styles.summons} title={summons.map((s) => `${s.label}: ${s.note}`).join('\n')}>
+    <span data-floats={float ? '' : undefined} className={float ? `${styles.summons} ${styles.float} ${styles.summonsFloat} motion-page` : styles.summons} title={summons.map((s) => `${s.label}: ${s.note}`).join('\n')}>
       Then: {summons.map((s) => s.label).join(', ')}
     </span>
   );

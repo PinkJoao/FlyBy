@@ -160,10 +160,11 @@
 }
 
 .corner {
-  composes: ride from '../common/DockRide.module.css';
   position: fixed;
   left: var(--space-3);
   bottom: calc(136px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+  translate: 0 var(--dock-down, 0px);
+  transition: translate var(--dur-slide) var(--ease);
   z-index: 95;
   display: flex;
   flex-direction: column;

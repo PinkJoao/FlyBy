@@ -20,6 +20,8 @@
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
+import { damageParts } from './playActions';
+import { applyEffects, woundedByAim, woundedEffects } from './playEffects';
 import {
   consumeAmount,
   evalUses, scaleValues, scaleRollData, actorResources, weaponAttacks, unarmedStrike, cantripAttacks,
@@ -164,6 +166,20 @@ describe('ataques', () => {
 });
 
 describe('spellMechanics', () => {
+  it('o Toll the Dead troca o d8 pelo d12 num alvo ferido', () => {
+    const toll = {
+      name: 'Toll the Dead', level: 0, damageInflict: ['necrotic'], savingThrow: ['wisdom'],
+      scalingLevelDice: [{ label: 'Necrotic damage', scaling: { 1: '1d8', 5: '2d8', 11: '3d8' } }, { label: 'Necrotic damage to wounded creature', scaling: { 1: '1d12', 5: '2d12', 11: '3d12' } }],
+      entries: ['The target must succeed on a Wisdom saving throw or take {@damage 1d8} Necrotic damage. If the target is missing any of its {@variantrule Hit Points|XPHB}, it instead takes {@damage 1d12} Necrotic damage.'],
+    };
+    expect(spellMechanics(toll, 11).damage).toEqual({ dice: '3d8', types: ['necrotic'], wounded: '3d12' });
+    const attack = { name: toll.name, damage: spellMechanics(toll, 11).damage };
+    const effects = woundedEffects(attack);
+    const aim = { targets: [{ key: 'a', hurt: true }, { key: 'b', hurt: false }, { key: 'c', hurt: null }] };
+    const dice = (keys) => damageParts(attack, { applied: applyEffects(woundedByAim(effects, aim, keys)) })[0].formula;
+    expect([dice(['a']), dice(['b']), dice(['c']), dice([])]).toEqual(['3d12', '3d8', '3d8', '3d8']);
+  });
+
   it('lê ataque, save, dano, cura e upcast do dado', () => {
     expect(spellMechanics({
       level: 3, damageInflict: ['fire'], savingThrow: ['dexterity'],

@@ -29,6 +29,7 @@
 //     o dado de cada; a Lance: montado com uma mão ou a pé com duas).
 //   RollPanel(props): o conteúdo do diálogo.
 //     changeGrip(next): troca a empunhadura e liga ou desliga os efeitos que dependem dela.
+//     changeAim(keys): troca os alvos e liga ou desliga o dado do alvo ferido (Toll the Dead).
 //     submit(e): fecha com as opções.
 //
 // DECISÕES E ARMADILHAS
@@ -64,6 +65,7 @@ import { useEffect, useRef, useState } from 'react';
 import { validateFormula, resolveMode, resolveRefs } from '../../engine/dice';
 import DamageTypePicker from './DamageTypePicker';
 import { forgoDice, withDiceMin } from '../../engine/playActions';
+import { woundedByAim } from '../../engine/playEffects';
 import { useDialogClose } from '../common/dialogContext';
 import SegmentedControl from '../common/SegmentedControl';
 import useSettingsStore from '../../store/settingsStore';
@@ -97,9 +99,9 @@ function gripOptions(hands, oneDice, twoDice) {
 }
 
 /** A fórmula que vai ser rolada, em texto ("2d20kh + 5 + 1d4"). */
-function previewFormula({ kind, parts, versatileDice, rollData }, { mode, bonus, critical, versatile, rerollOnes, elven, twice, diceMin }) {
+function previewFormula({ kind, parts, versatileDice, rollData }, { mode, bonus, critical, versatile, rerollOnes, elven, twice, diceMin, swap }) {
   const list = (parts ?? []).map((p, i) => {
-    const base = i === 0 && versatile && versatileDice ? versatileDice : String(p.formula);
+    const base = i === 0 && swap ? swap : i === 0 && versatile && versatileDice ? versatileDice : String(p.formula);
     const f = shownFormula(i === 0 && diceMin && kind !== 'd20' ? withDiceMin(base, diceMin, rollData) : base, rollData);
     return i === 0 && twice && kind !== 'd20' ? `max(${f}, ${f})` : f;
   });
@@ -161,6 +163,12 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
     const follow = effects.filter((e) => e.grip);
     setEffectIds((ids) => [...ids.filter((id) => !follow.some((e) => e.id === id)), ...follow.filter((e) => e.grip === next).map((e) => e.id)]);
   };
+  /** Troca os alvos; o dado do alvo ferido acompanha o que a mesa sabe deles. */
+  const changeAim = (keys) => {
+    setAt(keys);
+    const follow = woundedByAim(effects.filter((e) => e.wounded), aim, keys);
+    if (follow.length && keys.length) setEffectIds((ids) => [...ids.filter((id) => !follow.some((e) => e.id === id)), ...follow.filter((e) => e.defaultOn).map((e) => e.id)]);
+  };
   const shieldWarning = gripHands && grip === 'two' && shield && !shield.handsFree ? `Your ${shield.name} is equipped: holding the weapon with two hands needs it off` : '';
 
   /** Fecha com as opções escolhidas. */
@@ -175,13 +183,13 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
       <p className={styles.formula}>
         {previewFormula(
           { kind, parts: [...parts, ...on.filter((e) => e.part).map((e) => (forgo && e.part.forgoable ? { ...e.part, formula: forgoDice(e.part.formula, forgo, rollData) } : e.part))], versatileDice, rollData },
-          { mode: netMode, bonus, critical, versatile, rerollOnes: on.some((e) => e.rerollOnes), elven: on.some((e) => e.elven), twice: on.some((e) => e.twice), diceMin: on.reduce((m, e) => (e.diceMin ? Math.max(m ?? 0, e.diceMin) : m), null) },
+          { mode: netMode, bonus, critical, versatile, rerollOnes: on.some((e) => e.rerollOnes), elven: on.some((e) => e.elven), twice: on.some((e) => e.twice), swap: on.find((e) => e.dice)?.dice ?? null, diceMin: on.reduce((m, e) => (e.diceMin ? Math.max(m ?? 0, e.diceMin) : m), null) },
         )}
       </p>
       {start && <p className={styles.note}>The dice you rolled stay. Only what you add is rolled now.</p>}
       {note && <p className={styles.note}>{note}</p>}
 
-      {aim && !applyHeal && <AimField aim={aim} value={at} onChange={setAt} />}
+      {aim && !applyHeal && <AimField aim={aim} value={at} onChange={changeAim} />}
 
       {effects.length > 0 && (
         <div className={styles.effects}>

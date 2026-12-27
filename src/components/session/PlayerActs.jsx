@@ -141,7 +141,7 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
       if (hit) {
         ruleAct(item, 'hit');
         const said = resultText(act.name, logOf({ ...draft, hits: act.critical ? draft.hits : Object.fromEntries(draft.chosen.map((k) => [k, 'hit'])) }, targets)) ?? `${act.name}: hit`;
-        sayResult(from, `${said}. Roll the damage`, hitOfAct(act, act.critical ? 'crit' : 'hit', chosen));
+        sayResult(from, said, hitOfAct(act, act.critical ? 'crit' : 'hit', chosen), 'Roll the damage');
         return;
       }
       if (creatures.length) run(() => actions.applyPlayer(unit, logOf({ ...draft, hits: Object.fromEntries(draft.chosen.map((k) => [k, 'miss'])) }, targets), item));

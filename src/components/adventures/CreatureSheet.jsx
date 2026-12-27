@@ -122,9 +122,10 @@ import { multiattackPlan } from '../../engine/multiattack';
 import { creatureXp } from '../../engine/encounterXp';
 import { SKILL_ABILITY } from '../../engine/proficiency';
 import { conditionId, featureModifier, sourceModifier, spellEffectChoice } from '../../engine/playEffects';
-import { roundsOf, withRounds } from '../../engine/playCombat';
+import { roundsOf, standFeet, withRounds } from '../../engine/playCombat';
+import { damageText } from '../../engine/strikes';
 import {
-  castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective,
+  castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, creatureStandEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective,
   memberLabel, memberMoveLeft, memberPlayState, memberView, rechargeEvent, spendEvent,
   sideOf,
 } from '../../engine/sceneState';
@@ -153,7 +154,7 @@ const saveLabel = (save) => `DC ${save.dc ?? '?'} ${abilityName(save.ability)} s
 function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onSaves, onUse, onRecharge, onMulti, claws = null, die = null }) {
   const name = clean(action.name);
   const blocked = (action.recharge && spent) || (action.perDay && used >= action.perDay);
-  const damage = action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
+  const damage = damageText(action.damage);
   const saves = onSaves && action.save?.dc && !action.damage.length && !action.attack;
   const buttons = [
     ...(onMulti ? [{ key: 'multi', label: 'Roll attacks', run: onMulti, primary: true, title: 'Roll every attack of the Multiattack' }] : []),
@@ -196,7 +197,7 @@ const levelLabel = (level) => (level === 0 ? 'Cantrip' : level != null ? `Level 
 function SpellRow({ row, group, stats, db, left, onCast, onAttack, onDamage }) {
   const action = row.action;
   const blocked = left === 0;
-  const damage = (action?.damage ?? []).map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
+  const damage = damageText(action?.damage);
   const buttons = [
     ...(action?.attack ? [{ key: 'attack', label: `Attack ${signed(action.attack.bonus)}`, run: onAttack }] : []),
     ...(damage ? [{ key: 'damage', label: damage, run: onDamage, title: `Roll ${damage}` }] : []),
@@ -364,6 +365,8 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
     const r = await askMove({ dash, speed: walk, left: moveLeft, cost: dash ? 'action' : null });
     if (r) play.record(creatureMoveEvent({ state, member, name: who, feet: r.feet, speed: walk, dash }));
   };
+  const standCost = standFeet(walk);
+  const standUp = () => play.record(creatureStandEvent({ state, member, name: who, mark: v.conditions.find((c) => conditionId(c) === 'prone'), feet: standCost, speed: walk }));
   const acBase = stats.ac.value ?? null;
   const saveOf = (ab) => (stats.saves?.[ab] != null ? numberOf(stats.saves[ab]) : stats.mods[ab]);
   const abilityRows = ABILITIES.map((ab) => ({ ability: ab, score: stats.scores[ab], mod: stats.mods[ab], save: saveOf(ab), saveProf: stats.saves?.[ab] != null }));
@@ -591,6 +594,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
             combat: null,
             onConcentrationSave: askConcentrationSave,
             onConcentrationEnd: () => play.record(concentrationEvent({ state, member, name: who })),
+            stand: combatNow ? { feet: standCost, left: moveLeft, onStand: standUp } : null,
             onAdd: () => setPicker('condition'),
             onSet: (id, level) => {
               if (id === 'exhaustion') return setExhaustion(level);

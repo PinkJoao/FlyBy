@@ -361,7 +361,7 @@ export function spellAttackOf(origin, spell, level = spell.level) {
     spellClass: origin.classId ?? null,
     attack: spell.mechanics?.attack ? { bonus: origin.attackBonus ?? 0 } : null,
     save: spell.mechanics?.save ? { ability: spell.mechanics.save, dc: origin.saveDc } : null,
-    damage: d?.dice ? { dice: d.grows === false ? d.dice : diceWithUpcast(d.dice, spell, level), ...(d.more ? { extra: d.more.map((x) => ({ label: spell.name, type: x.type, formula: x.grows ? diceWithUpcast(x.dice, spell, level) : x.dice })) } : {}), bonus: d.addMod ? origin.abilityMod ?? 0 : 0, types: d.types ?? [], ...(d.typeOptions ? { typeOptions: d.typeOptions } : {}) } : null,
+    damage: d?.dice ? { dice: d.grows === false ? d.dice : diceWithUpcast(d.dice, spell, level), ...(d.more ? { extra: d.more.map((x) => ({ label: spell.name, type: x.type, formula: x.grows ? diceWithUpcast(x.dice, spell, level) : x.dice })) } : {}), bonus: d.addMod ? origin.abilityMod ?? 0 : 0, types: d.types ?? [], ...(d.typeOptions ? { typeOptions: d.typeOptions } : {}), ...(d.wounded ? { wounded: d.wounded } : {}) } : null,
     versatile: null,
   };
 }

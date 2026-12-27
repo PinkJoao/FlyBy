@@ -2,11 +2,11 @@
 // sessionFeed.test: as rolagens da mesa
 // =============================================================================
 // O QUE FAZ
-//   Prova o resumo de cada tipo de rolagem, a leitura do que chega, e a lista: trocar, tirar e o limite.
+//   Prova o resumo de cada tipo de rolagem, a leitura do que chega, a lista (trocar, tirar e o limite) e as notícias da luta em palavras.
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { addRoll, readRoll, rollOf } from './sessionFeed';
+import { addRoll, askNews, newsFor, readRoll, rollOf, strikeNews, tableNews } from './sessionFeed';
 
 describe('as rolagens da mesa', () => {
   it('resume o que foi rolado, e só isso', () => {
@@ -32,5 +32,34 @@ describe('as rolagens da mesa', () => {
     expect(addRoll(feed, { id: 'b', gone: true }).map((r) => r.id)).toEqual(['a']);
     for (let i = 0; i < 80; i += 1) feed = addRoll(feed, { id: `n${i}`, total: i });
     expect(feed).toHaveLength(60);
+  });
+});
+
+describe('as notícias da luta', () => {
+  const row = (key, name, word = 'Unhurt', conditions = []) => ({ key, name, word, conditions });
+  const table = (turn, round, rows) => ({ fight: 'f', turn, round, you: 'p', rows });
+
+  it('o golpe e o que chegou à ficha, sem CA nem total', () => {
+    expect(strikeNews({ name: 'Ogre 1', attack: 'Greatclub', targets: ['Aria'], outcome: 'hit' })).toEqual({ who: 'Ogre 1', text: 'hits Aria with Greatclub' });
+    expect(strikeNews({ name: 'Ogre 1', attack: 'Greatclub', targets: ['Aria'], outcome: null })).toBeNull();
+    expect(askNews({ what: 'damage', amount: 13, type: 'piercing', from: 'Ogre 1' })).toBe('took 13 piercing damage from Ogre 1');
+    expect(askNews({ what: 'save', ability: 'dex', dc: 15, from: 'Ogre 1' })).toBe('must roll a Dexterity save against Ogre 1');
+    expect(askNews({ what: 'condition', condition: 'prone', level: 1 })).toBeNull();
+  });
+
+  it('o que mudou de uma mesa para a outra', () => {
+    const one = table('p', 1, [row('p', 'Aria'), row('o', 'Ogre 1'), row('w', 'Wolf', 'Hurt', ['Prone'])]);
+    const two = table('o', 1, [row('p', 'Aria'), row('o', 'Ogre 1', 'Bloodied', ['Poisoned']), row('w', 'Wolf', 'Down'), row('x', 'Bat')]);
+    expect(tableNews(one, two).map((n) => `${n.who} ${n.text}`)).toEqual(['Ogre 1 is Bloodied', 'Ogre 1 is Poisoned', 'Wolf is down', 'Wolf is no longer Prone', 'Bat joins the fight', 'Ogre 1 Round 1']);
+    expect(tableNews(two, two)).toEqual([]);
+    expect(tableNews(null, one)).toMatchObject([{ who: 'Aria', turn: true }]);
+    expect(tableNews(one, { ...one, fight: null })).toEqual([]);
+  });
+
+  it('a faixa fala com o jogador, sem repetir o que ele rolou', () => {
+    const feed = [{ id: 'a', who: 'You', total: 3 }, { id: 'b', who: 'Aria', text: 'took 3 damage' }, { id: 'c', who: 'Bram', total: 5 }];
+    expect(newsFor(feed, table('p', 1, [row('p', 'Aria')])).map((r) => r.who)).toEqual(['You', 'Bram']);
+    expect(newsFor([{ id: 'd', who: 'Ogre 1', text: 'hits Aria with Greatclub' }, { id: 'e', who: 'Aria', text: 'is down' }], table('p', 1, [row('p', 'Aria')])).map((r) => `${r.who} ${r.text}`)).toEqual(['Ogre 1 hits you with Greatclub', 'You are down']);
+    expect(readRoll({ id: 'b', who: 'Bram', text: ' is down ' })).toEqual({ id: 'b', who: 'Bram', text: 'is down' });
   });
 });

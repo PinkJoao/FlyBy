@@ -699,7 +699,7 @@ const sessionOrder = {
     {
       anchor: TUT.SESSION_ORDER,
       title: 'The order of the fight',
-      body: 'Who acts now is lit, and you are marked You. On your turn, End turn shows up here. When you attack, choose the target: whether it hit comes back to you.',
+      body: 'The bar follows you as you scroll: who acts now, the last thing that happened and who comes next. Tap it for the whole fight. When you attack, choose the target: whether it hit comes back to you.',
       placement: 'bottom',
     },
   ],

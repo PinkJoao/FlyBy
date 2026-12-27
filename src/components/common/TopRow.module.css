@@ -68,6 +68,7 @@
 }
 
 .row[data-lifted]:has(~ [data-anchored]:not([data-docked]), ~ * [data-anchored]:not([data-docked]))::before {
+  bottom: calc(-1 * var(--hud-room, 0px));
   border-bottom-color: transparent;
 }
 

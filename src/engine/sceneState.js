@@ -96,6 +96,7 @@
 //       reação), lido do histórico, para o marcador da página de combate. economyOf(event, groups): o gasto de
 //       um card ([{ actor, kind }]); `lastKind` dá o gasto do ataque de mesma chave (o card de dano). keyParts(key, member):
 //       o membro e a seção de uma chave "membro|seção:i".
+//     creatureStandEvent(opts): o Stand up dela, que tira o Prone e gasta metade do Speed.
 //     memberMoveLeft(view, speed), creatureMoveEvent(opts): o Move e o Dash de um monstro ou NPC na vez dele, como os do
 //       jogador (os pés que sobram, e o card de andar ou correr, que gasta a ação no Dash); previousTurnEvent(opts): volta uma
 //       vez na ordem.
@@ -1467,6 +1468,12 @@ export function creatureMoveEvent({ state, member, name, feet, speed, dash = fal
     ops,
     payload: { member, moved, left, ...(dash ? { dash: true, economy: 'action' } : {}) },
   }, now);
+}
+
+/** Um monstro ou NPC levanta: o Prone acaba e os pés saem da vez dele. `mark` é o nome da condição como está no membro. */
+export function creatureStandEvent({ state, member, name, mark = 'Prone', feet, speed, now = new Date() }) {
+  const e = creatureMoveEvent({ state, member, name, feet, speed, now });
+  return { ...e, label: `${name}: stood up`, ops: [{ op: 'condition', member, name: mark, on: false }, ...e.ops] };
 }
 
 /**

@@ -125,7 +125,7 @@ button.guideBtnAlert {
 }
 
 .tabBar {
-  --tabbar-top: 55px;
+  --tabbar-top: calc(55px + var(--hud-room, 0px));
   margin-inline: calc(-1 * var(--bar-bleed, 24px));
   padding-inline: var(--bar-bleed, 24px);
 }

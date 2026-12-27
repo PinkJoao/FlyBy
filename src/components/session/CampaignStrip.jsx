@@ -25,13 +25,11 @@ export default function CampaignStrip({ character }) {
   const open = useOpenOnes(cards, busy);
   return cards.filter((c) => open.includes(c.secret)).map((c) => (
     <section key={c.secret} className={styles.strip} aria-label={`Session of ${c.name}`}>
-      <div className={styles.stripRow}>
-        <span className={styles.stripText} role="status">
-          <span className={`${styles.dot} ${styles.on}`} aria-hidden="true" />
-          <span>The session of {c.name} is on.</span>
-        </span>
-        <Button size="sm" variant="primary" onClick={() => joinSession(character, c.secret)}>Join</Button>
-      </div>
+      <span className={styles.stripText} role="status">
+        <span className={`${styles.dot} ${styles.on}`} aria-hidden="true" />
+        <span>The session of {c.name} is on.</span>
+      </span>
+      <Button size="sm" variant="primary" onClick={() => joinSession(character, c.secret)}>Join</Button>
     </section>
   ));
 }

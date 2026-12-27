@@ -2,7 +2,7 @@
 // SharedHistory: o histórico de quem joga e o da mesa, no mesmo lugar
 // =============================================================================
 // O QUE FAZ
-//   Numa sessão, põe por cima do histórico um alternador: o próprio, ou "Table", com as últimas rolagens de todos.
+//   Numa sessão, põe por cima do histórico um alternador: o próprio, ou "Table", com o que todos rolaram e fizeram (FeedList).
 //
 // FUNÇÕES
 //   SharedHistory({ mine, host, children }): `mine` é o nome do próprio ("You", "Scene"); `host` diz de que lado se lê; `children`, o
@@ -17,23 +17,13 @@
 import { useState } from 'react';
 import useSessionStore from '../../store/sessionStore';
 import SegmentedControl from '../common/SegmentedControl';
-import Tag from '../common/Tag';
+import FeedList from './FeedList';
 import styles from './Session.module.css';
 
-/** As rolagens da mesa. */
+/** O que aconteceu na mesa. */
 function TableFeed({ feed }) {
-  if (!feed.length) return <p className={styles.meta}>Nobody rolled yet. What the table rolls shows up here.</p>;
-  return (
-    <ul className={styles.feed} aria-label="Rolls of the table">
-      {feed.map((r) => (
-        <li key={r.id}>
-          <span className={styles.feedText}><b>{r.who}</b> {r.label}</span>
-          {r.mark && <Tag tone={r.mark === 'critical' ? 'success' : 'danger'}>{r.mark === 'critical' ? 'Critical' : 'Natural 1'}</Tag>}
-          <span className={styles.feedTotal}>{r.total}{r.what && <small> {r.what}</small>}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  if (!feed.length) return <p className={styles.meta}>Nothing yet. What the table rolls and does shows up here.</p>;
+  return <FeedList feed={feed} label="Rolls of the table" />;
 }
 
 export default function SharedHistory({ mine, host = false, children }) {

@@ -204,7 +204,7 @@ export function canCrit(attack) {
 export function damageParts(attack, options = {}) {
   const d = attack.damage;
   if (!d) return [];
-  const picked = options.versatile && attack.versatile ? attack.versatile : d.dice;
+  const picked = options.applied?.dice ?? (options.versatile && attack.versatile ? attack.versatile : d.dice);
   const floor = options.applied?.diceMin;
   const dice = picked && floor ? withDiceMin(picked, floor, options.data) : picked;
   const twice = dice && options.applied?.twice;

@@ -46,6 +46,8 @@ describe('session', () => {
     expect(readMessage({ t: 'watch', id: 'a', by: 'Ogre 1', ms: 8000 })).toEqual({ t: 'watch', id: 'a', by: 'Ogre 1', who: null, ms: 8000, end: null });
     expect(readMessage({ t: 'watch', id: 'a', who: 'Aria', ms: null, end: 'reacted' })).toMatchObject({ who: 'Aria', ms: null, end: 'reacted' });
     expect(readMessage({ t: 'watch', id: 'a', end: 'danced' }).end).toBeNull();
+    expect(readMessage({ t: 'watch', id: 'a', choosing: true })).toMatchObject({ choosing: true, ms: null });
+    expect(readMessage({ t: 'watch', id: 'a', end: 'reacted', what: 'Shield' })).toMatchObject({ end: 'reacted', what: 'Shield' });
     expect(readMessage({ t: 'watch', ms: 8000 })).toBeNull();
   });
 

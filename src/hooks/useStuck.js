@@ -41,6 +41,7 @@ export default function useStuck(markRef, ref, on = true) {
     };
     const ro = new ResizeObserver(watch);
     ro.observe(el);
+    ro.observe(mark);
     return () => {
       ro.disconnect();
       io?.disconnect();

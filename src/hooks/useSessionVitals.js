@@ -9,7 +9,8 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Compara pelo texto: a tela refaz os objetos a cada desenho, e a ligação só leva o que mudou.
-//   - Entrar na sessão com a ficha aberta também publica: por isso o estado da sessão está entre os gatilhos.
+//   - Entrar na sessão com a ficha aberta também publica: por isso o estado da sessão está entre os gatilhos. O gatilho é a entrada (`visit`), e não
+//     só o personagem: quem troca de uma mesa para outra com a mesma ficha é o mesmo personagem numa ligação nova, que ainda não sabe nada dele.
 // -----------------------------------------------------------------------------
 
 import { useEffect } from 'react';
@@ -18,9 +19,9 @@ import useSessionStore, { publishVitals } from '../store/sessionStore';
 
 /** Publica os sinais quando mudam. */
 export default function useSessionVitals(characterId, ready, now) {
-  const mine = useSessionStore((s) => s.guest?.characterId === characterId);
+  const visit = useSessionStore((s) => (s.guest?.characterId === characterId ? s.guest.visit : null));
   const text = JSON.stringify(vitalsOf(now));
   useEffect(() => {
-    if (mine && ready) publishVitals(characterId, JSON.parse(text));
-  }, [mine, ready, characterId, text]);
+    if (visit && ready) publishVitals(characterId, JSON.parse(text));
+  }, [visit, ready, characterId, text]);
 }

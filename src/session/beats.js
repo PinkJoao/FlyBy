@@ -8,7 +8,7 @@
 //   READ_MS: o que só se lê (errou). REACT_MS: o que ainda se pode reagir ou desfazer. readTime(lines): o tempo de um aviso, maior se o texto é longo.
 //   RENEW_MS, STALE_MS: de quanto em quanto um aviso sem prazo diz que segue aberto, e quando se deixa de acreditar nele.
 //   seeWatch(list, w): a lista com um aviso que abriu, mudou ou acabou. { id, who, ms, end }: `ms` null é sem prazo; `end` é 'passed' (some), ou
-//     'reacted' e 'undone', que ficam à vista por READ_MS.
+//     'reacted' (com `what`, a reação) e 'undone', que ficam à vista por READ_MS. `choosing`: escolhe uma reação, e o prazo para.
 //   watchLife(w): por quanto tempo ele fica na lista sem notícia.
 //   Por dentro: `n`, um número novo a cada notícia, que recomeça a barra e o prazo.
 //
@@ -38,7 +38,7 @@ export function seeWatch(list, w) {
   if (w.end && (!old || old.end)) return list;
   if (w.end === 'passed') return rest;
   n += 1;
-  return [...rest, { ...old, ...w, end: w.end ?? null, n }];
+  return [...rest, { ...old, ...w, choosing: !!w.choosing, end: w.end ?? null, n }];
 }
 
 /** Por quanto tempo um aviso fica na lista sem notícia. */

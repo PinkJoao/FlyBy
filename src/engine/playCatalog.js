@@ -51,6 +51,7 @@
 //       Weapon, Flame Blade, Bigby's Hand, Mordenkainen's Sword, Conjure Fey), e os tipos vêm do
 //       par do texto quando o dado não traz `damageInflict` (Holy Star of Mystra: Force or Radiant). A cura sem
 //       `{@dice}` lê o número fixo da frase (FIXED_HEAL: o Heal do SRD, "restoring 70 Hit Points", que não curava), sem as tags (o "Hit Points" vem marcado como regra).
+//     woundedDice(raw, level): o dado do alvo a que faltam PV (`damage.wounded`; o Toll the Dead).
 //     damagePairs(raw): os pares de dado e tipo do texto; o que vem JUNTO do primeiro ("and", "plus") vai em `damage.more` e entra na
 //       rolagem (Flame Strike, Ice Storm e Meteor Swarm rolavam só o primeiro), e `grows` diz qual dado o círculo maior aumenta (o Ice Knife
 //       aumenta o frio, não o perfurante). upcastSteps(raw): os círculos do Spirit Shroud, que cresce a cada dois (`upcastAt`).
@@ -682,8 +683,9 @@ function atLeastOneDie(formula) {
 }
 
 /** O dado de um cantrip no nível do personagem ("2d10"). */
-function scaledDice(raw, level) {
-  const list = Array.isArray(raw?.scalingLevelDice) ? raw.scalingLevelDice : raw?.scalingLevelDice ? [raw.scalingLevelDice] : [];
+function scaledDice(raw, level, wounded = false) {
+  const all = Array.isArray(raw?.scalingLevelDice) ? raw.scalingLevelDice : raw?.scalingLevelDice ? [raw.scalingLevelDice] : [];
+  const list = all.filter((e) => /wounded/i.test(e?.label ?? '') === wounded);
   const scaling = (list.find((e) => !/\{\{/.test(JSON.stringify(e?.scaling ?? {}))) ?? list[0])?.scaling;
   if (!scaling) return null;
   const steps = Object.keys(scaling).map(Number).filter((n) => n <= level).sort((a, b) => b - a);
@@ -693,6 +695,12 @@ function scaledDice(raw, level) {
 /** O primeiro dado de dano citado no texto ({@damage 1d10}). */
 function textDice(raw) {
   return JSON.stringify(raw?.entries ?? []).match(/\{@damage ([^}|]+)/)?.[1] ?? null;
+}
+
+/** O dado que troca o da magia num alvo a que faltam PV (Toll the Dead: 1d12 no lugar de 1d8), ou null. */
+function woundedDice(raw, level) {
+  const said = JSON.stringify(raw?.entries ?? []).match(/missing any[^.]*instead takes \{@damage ([^}|]+)/i)?.[1];
+  return said ? scaledDice(raw, level, true) ?? said : null;
 }
 
 /** O primeiro dado de cura citado no texto ({@dice 2d8}), ou o número fixo da frase (Heal: 70). */
@@ -782,6 +790,7 @@ export function spellMechanics(raw, level) {
   const pair = !raw?.damageInflict?.length ? text.match(TYPE_PAIR) : null;
   const types = raw?.damageInflict ?? (pair ? [pair[1], pair[2]].map((t) => t.toLowerCase()) : []);
   const dice = raw?.level === 0 ? scaledDice(raw, level) ?? textDice(raw) : textDice(raw);
+  const wounded = woundedDice(raw, level);
   const healing = (raw?.miscTags ?? []).includes('HL') ? textHealDice(raw) : null;
   const addMod = /spellcasting ability modifier/i.test(JSON.stringify(raw?.entries ?? []));
   const pairs = damagePairs(raw);
@@ -789,7 +798,7 @@ export function spellMechanics(raw, level) {
   return {
     attack: raw?.spellAttack?.[0] ?? null,
     save: raw?.savingThrow?.[0] ? raw.savingThrow[0].slice(0, 3) : null,
-    damage: types.length ? { dice, types, ...(pair ? { typeOptions: types } : spellTypeOptions(raw) ? { typeOptions: spellTypeOptions(raw) } : {}), ...(damageAddsMod(raw, dice) ? { addMod: true } : {}), ...(damageLater(raw) ? { later: true } : {}), ...(more.length ? { more } : {}), ...(pairs[0]?.grows === false ? { grows: false } : {}) } : null,
+    damage: types.length ? { dice, types, ...(wounded ? { wounded } : {}), ...(pair ? { typeOptions: types } : spellTypeOptions(raw) ? { typeOptions: spellTypeOptions(raw) } : {}), ...(damageAddsMod(raw, dice) ? { addMod: true } : {}), ...(damageLater(raw) ? { later: true } : {}), ...(more.length ? { more } : {}), ...(pairs[0]?.grows === false ? { grows: false } : {}) } : null,
     heal: healing ? { dice: healing, addMod } : null,
     upcast: raw?.level > 0 ? upcastDice(raw) : null,
     ...(upcastSteps(raw) ? { upcastAt: upcastSteps(raw) } : {}),
@@ -809,6 +818,7 @@ export function cantripAttacks(spellcasting, level) {
       if (!raw.damageInflict?.length || (!attack && !save)) continue;
       seen.add(raw.name);
       const originKey = origin.key ?? origin.uid ?? origin.label;
+      const wounded = woundedDice(raw, level);
       out.push({
         key: `spell:${originKey}|${raw.name}`,
         kind: 'cantrip',
@@ -819,7 +829,7 @@ export function cantripAttacks(spellcasting, level) {
         spellClass: origin.classId ?? null,
         attack: attack ? { bonus: origin.attackBonus ?? null } : null,
         save: attack ? null : { ability: save.slice(0, 3), dc: origin.saveDc ?? null },
-        damage: { dice: scaledDice(raw, level) ?? textDice(raw) ?? '', types: raw.damageInflict },
+        damage: { dice: scaledDice(raw, level) ?? textDice(raw) ?? '', types: raw.damageInflict, ...(wounded ? { wounded } : {}) },
         rangeText: rangeLabel(raw),
       });
     }

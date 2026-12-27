@@ -7,7 +7,7 @@
 //   o tempo que resta e sai sozinho. No mesmo canto, o que ainda espera a resposta de outro aparelho.
 //
 // FUNÇÕES
-//   CardStage({ cards, watches }): `watches` são os avisos abertos nos outros aparelhos (session/beats); `cards` é a fila: { id, build } ou o cartão pronto; só o da vez é montado. Um cartão: { id, title, faces
+//   CardStage({ cards, watches, tells }): `tells` é o que se conta a quem espera sem cartão nesta tela (a reação sendo escolhida); `watches` são os avisos abertos nos outros aparelhos (session/beats); `cards` é a fila: { id, build } ou o cartão pronto; só o da vez é montado. Um cartão: { id, title, faces
 //     ([{ art, side, name }], quem fez primeiro), word, tone ('good' ou 'bad'), lines, hp ({ from, to, max }), later (com o botão "Later"), buttons
 //     ([{ label, onClick, primary, busy }]), chips ([{ label, on, onClick }]), extra (um botão pequeno no corpo: { label, onClick }), pass (some sozinho:
 //     faz isto depois de `ms`, ou de READ_MS), note (uma etiqueta sobre o título: de quando é), items ([{ text, onUndo }], linhas com um Undo cada), watch (quem deve saber do prazo: { id, to, by }, store tellWatch), about (o id do aviso de outro aparelho que se
@@ -43,7 +43,6 @@ import Chip from '../common/Chip';
 import HpBar from '../common/HpBar';
 import Icon from '../common/Icon';
 import { PreviewFrame } from '../common/PreviewLayer';
-import { rideRef } from '../common/dockRiders';
 import Token from '../common/Token';
 import styles from './CardStage.module.css';
 
@@ -71,16 +70,16 @@ const usePageSeen = () => useSyncExternalStore(onSeen, () => document.visibility
 
 /** Conta a quem espera que um aviso está aberto; sem prazo, repete. */
 function Wait({ spec, ms = null }) {
-  const { id, to = null, by = null } = spec;
+  const { id, to = null, by = null, choosing = false } = spec;
   useEffect(() => {
-    const tell = () => tellWatch({ id, to, by, ms });
+    const tell = () => tellWatch({ id, to, by, ms, choosing });
     tell();
     const t = ms == null ? setInterval(tell, RENEW_MS) : null;
     return () => {
       clearInterval(t);
       tellWatch({ id, to, by, end: 'passed' });
     };
-  }, [id, to, by, ms]);
+  }, [id, to, by, ms, choosing]);
   return null;
 }
 
@@ -101,7 +100,7 @@ export function Countdown({ ms }) {
 
 /** Um aviso aberto no aparelho de outra pessoa. */
 function Watch({ w }) {
-  const text = w.end === 'reacted' ? `${w.who} uses a reaction` : w.end === 'undone' ? `${w.who} took it back` : w.ms == null ? `Waiting for ${w.who}` : `${w.who} can react`;
+  const text = w.end === 'reacted' ? `${w.who} uses ${w.what ?? 'a reaction'}` : w.end === 'undone' ? `${w.who} took it back` : w.choosing ? `${w.who} is choosing a reaction` : w.ms == null ? `Waiting for ${w.who}` : `${w.who} can react`;
   return (
     <span className={styles.watch} role="status">
       {text}
@@ -218,7 +217,7 @@ function Table({ card, place, onLater, watch }) {
 
 /** Os avisos dos outros, numa frase por quem falta e uma por quem tem prazo. */
 function Watches({ list }) {
-  const open = list.filter((w) => !w.end && w.ms == null);
+  const open = list.filter((w) => !w.end && w.ms == null && !w.choosing);
   const names = [...new Set(open.map((w) => w.who))].join(', ');
   return (
     <>
@@ -230,7 +229,7 @@ function Watches({ list }) {
 
 const NONE = [];
 
-export default function CardStage({ cards, watches = NONE }) {
+export default function CardStage({ cards, watches = NONE, tells = NONE }) {
   const [later, setLater] = useState([]);
   const free = [useLayersOpen() > 0, useTyping()].every((x) => !x);
   const waiting = cards.filter((c) => !later.includes(c.id));
@@ -242,13 +241,14 @@ export default function CardStage({ cards, watches = NONE }) {
   const others = watches.filter((w) => w !== about);
   const pill = cards.length > 0 && !card && !settling;
   const waits = cards.filter((c) => c.waits);
-  if (!cards.length && !watches.length) return null;
+  if (!cards.length && !watches.length && !tells.length) return null;
   return createPortal(
     <>
       {waits.map((c) => <Wait key={c.waits.id} spec={c.waits} />)}
+      {tells.map((t) => <Wait key={t.id} spec={t} />)}
       {card && <Table key={card.id} card={card} watch={about} place={waiting.length > 1 ? `1 of ${waiting.length}` : undefined} onLater={() => setLater((l) => [...l, card.id])} />}
       {(others.length > 0 || pill) && (
-        <div ref={rideRef} className={styles.corner}>
+        <div data-floats="" className={styles.corner}>
           <Watches list={others} />
           {pill && (
             <button type="button" className={`${styles.pill} motion-rise`} onClick={() => setLater([])}>

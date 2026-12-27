@@ -21,6 +21,8 @@
 //   - O que espera o jogador vem antes do que já foi feito: uma salvaguarda não fica atrás de um OK.
 //   - O golpe e o que mudou na ficha saem sozinhos (session/beats), e quem agiu vê o mesmo prazo na tela dele (`watch`); a reação e o Undo
 //     seguem na ficha. O dano que quebra a concentração espera, porque pede uma rolagem.
+//   - Quem abriu as reações não corre contra o relógio: o cartão sai, o mestre lê "is choosing a reaction", e fechar sem usar
+//     nenhuma traz o cartão de volta com o tempo inteiro.
 //   - O pedido a rolar diz a quem espera que ele está aberto (`waits`).
 // -----------------------------------------------------------------------------
 
@@ -31,7 +33,7 @@ import { askText } from '../../engine/sessionAsk';
 import useCharacterStore from '../../store/characterStore';
 import { showImageViewer } from '../../store/imageViewerStore';
 import { REACT_MS, readTime } from '../../session/beats';
-import useSessionStore, { dropHits, dropStrucks, sawPicture, sayAnswer, setAsk, setTodo, tellWatch } from '../../store/sessionStore';
+import useSessionStore, { dropHits, dropStrucks, sawPicture, sayAnswer, setAsk, setTodo, startReacting, tellWatch } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import CardStage from './CardStage';
 
@@ -77,7 +79,7 @@ function struckCard({ id, key, name, attack, total, ac, outcome }, look, react) 
     tone: miss ? 'good' : 'bad',
     lines: [`${attack ? `${attack}: ` : ''}${total}${ac != null ? ` against your AC ${ac}` : ' to hit'}`],
     pass: drop,
-    ...(miss ? {} : { ms: REACT_MS, watch, buttons: [{ label: 'Use a reaction', onClick: () => { tellWatch({ ...watch, end: 'reacted' }); drop(); react(); } }, { label: 'OK', primary: true, onClick: drop }] }),
+    ...(miss ? {} : { ms: REACT_MS, watch, buttons: [{ label: 'Use a reaction', onClick: () => { startReacting(watch); react(); } }, { label: 'OK', primary: true, onClick: drop }] }),
   };
 }
 
@@ -182,7 +184,7 @@ export default function PlayerCalls() {
     },
     ...asks.filter((a) => !a.done).map(asked),
     ...hits.map((h) => hitCard(h, look, () => { setTodo({ damage: { id: h.id, critical: h.outcome === 'crit' } }); open(); })),
-    ...strucks.map((s) => struckCard(s, look, () => { setTodo('reaction'); open(); })),
+    ...strucks.filter((s) => s.id !== guest.reacting?.id).map((s) => struckCard(s, look, () => { setTodo('reaction'); open(); })),
     away.length > 0 && backCard(away, me, open),
     ...asks.filter((a) => a.done && !away.includes(a)).map(asked),
     picture?.seen === false && {
@@ -194,5 +196,5 @@ export default function PlayerCalls() {
       buttons: [{ label: 'Not now', onClick: sawPicture }, { label: 'View', primary: true, onClick: () => { sawPicture(); showImageViewer([{ src: picture.src, alt: 'From the DM' }]); } }],
     },
   ].filter(Boolean);
-  return <CardStage cards={cards} watches={guest.watches} />;
+  return <CardStage cards={cards} watches={guest.watches} tells={guest.reacting ? [{ ...guest.reacting, choosing: true }] : undefined} />;
 }

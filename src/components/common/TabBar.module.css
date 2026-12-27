@@ -147,5 +147,6 @@
   box-shadow: inset 0 1px 0 var(--border);
 }
 .mark {
+  width: var(--hud-room, 0px);
   height: 0;
 }

@@ -1,0 +1,99 @@
+/* =============================================================================
+ * StoryTab.module.css: a aba Story do modo de jogo
+ * =============================================================================
+ * CLASSES
+ *   .tab, .section, .head: a coluna, os dois blocos e o título com a linha de apoio.
+ *   .box, .grid: os traços, dois a dois quando cabem. .read, .name: um cartão de leitura e o nome dele.
+ *   .empty: nada escrito ainda.
+ * -------------------------------------------------------------------------- */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.head h3 {
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.box {
+  container-type: inline-size;
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@container (min-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.read {
+  composes: card from '../common/Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.read p {
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--fs-field);
+  line-height: 1.5;
+  color: var(--text-h);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.name > :global(.icon) {
+  font-size: 18px;
+  color: var(--accent);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.empty p {
+  margin: 0;
+}

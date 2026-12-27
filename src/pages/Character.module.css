@@ -1,0 +1,86 @@
+/* =============================================================================
+ * Character.module.css: o que a página do personagem soma à página da ficha
+ * =============================================================================
+ * CLASSES
+ *   .shell, .withSide, .side: a página e, no jogo, a coluna do histórico.
+ *   .playPage: o espaço de baixo a mais no jogo (o aviso da última rolagem).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A página é o .page da ficha (Builder.module.css), 760px centrados; tudo aqui
+ *     é o que vem em volta dela.
+ *   - A COLUNA DO HISTÓRICO (360px) aparece a partir de 1140px, o WIDE_QUERY do
+ *     Play.jsx (ATENÇÃO: os dois números andam juntos). De 1140 a 1559px não há
+ *     sobra dos dois lados: a página vai para a esquerda e a coluna fica ao lado, e a linha
+ *     do topo passa por cima das duas (--row-out), com o Build | Play no centro da tela como na ficha. A partir de
+ *     1560px (760 + duas vezes 384 de coluna e respiro, mais a barra de rolagem) a
+ *     página fica CENTRADA no mesmo lugar dos dois modos e a coluna ocupa a sobra
+ *     da direita: trocar de modo não mexe nela. Ali a coluna do meio é FIXA em 760px
+ *     e as dos lados têm mínimo de 384: com minmax(0, 760px) a grade encolhia a
+ *     página e alargava a esquerda, e a página andava 77px na troca.
+ *   - Na grade, a página PREENCHE a coluna (width 100%, margin 0): o .page da ficha
+ *     tem margin auto, e numa grade a margem automática desliga o esticar; a página
+ *     encolhia ao conteúdo (622px) e centrava dentro da coluna.
+ *   - Com a coluna do histórico, a linha do topo e a barra de abas transbordam só 8 px da página
+ *     (`--bar-bleed`, 24 px sem ela): a coluna fica colada na página, e com 24 px as duas barras chegavam
+ *     até a borda dela e quase encostavam no título e nos botões do histórico.
+ *   - .shell .playPage tem duas classes para ganhar das regras de
+ *     uma classe só do Builder.module.css, sem depender da ordem dos arquivos.
+ * -------------------------------------------------------------------------- */
+
+.shell .playPage {
+  padding-bottom: 96px;
+}
+
+.side {
+  display: none;
+}
+
+@media (min-width: 1140px) {
+  .withSide {
+    --bar-bleed: 8px;
+    --row-out: 360px;
+    --side-top: 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 760px) 360px;
+    justify-content: center;
+    align-items: start;
+  }
+
+  .withSide > :first-child {
+    width: 100%;
+    margin: 0;
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: sticky;
+    top: var(--side-top);
+    margin-top: 80px;
+    padding-right: var(--space-5);
+    /* ATENÇÃO: sem folga embaixo: a lista do histórico vai até a base da tela. */
+    max-height: calc(100vh - var(--side-top));
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 1560px) {
+  .withSide {
+    --row-out: 0px;
+    --side-top: 24px;
+    grid-template-columns: minmax(384px, 1fr) 760px minmax(384px, 1fr);
+    justify-content: stretch;
+  }
+
+  .withSide > :first-child {
+    grid-column: 2;
+  }
+
+  .withSide .side {
+    grid-column: 3;
+    width: 360px;
+    margin-top: var(--space-5);
+    justify-self: start;
+  }
+}

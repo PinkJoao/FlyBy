@@ -1,0 +1,124 @@
+/* =============================================================================
+ * Stepper.module.css: o stepper reutilizável
+ * =============================================================================
+ * CLASSES
+ *   .stepper, .minus, .plus, .number: o stepper; .md e .lg são os tamanhos maiores (o padrão é o pequeno, de linha); .block
+ *     ocupa a largura do lugar; .vertical põe o mais em cima e o menos embaixo (o DOM é menos, número, mais, então column-reverse).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Um desenho só: a cor, a borda e o raio são os do botão ao lado, e as classes de tamanho só mudam medidas. O
+ *     LevelControls e o AmountStepper repetem o desenho.
+ *   - flex e line-height: 0 centram o glifo pela CAIXA (ignorando ascent e descent
+ *     da fonte); senão o menos e o mais ficam baixos em relação ao número.
+ *   - O .number tem a largura do que pode ser escrito nele (--stp-room, do componente): 2, 3 ou 4 dígitos nunca cortam.
+ * -------------------------------------------------------------------------- */
+
+.stepper {
+  --stp-height: 28px;
+  --stp-btn: 24px;
+  --stp-font: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 1px;
+  height: var(--stp-height);
+  flex: none;
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+}
+
+.md {
+  --stp-height: var(--control-h);
+  --stp-btn: 32px;
+  --stp-font: 16px;
+}
+
+.lg {
+  --stp-height: 52px;
+  --stp-btn: 44px;
+  --stp-font: 24px;
+}
+
+.block {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.vertical {
+  flex-direction: column-reverse;
+  height: auto;
+}
+
+.minus,
+.plus {
+  composes: press from './Press.module.css';
+  flex: none;
+  width: var(--stp-btn);
+  height: var(--stp-btn);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 6px;
+  font: inherit;
+  font-size: calc(var(--stp-btn) * 0.58);
+  line-height: 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.minus:hover:not(:disabled),
+.plus:hover:not(:disabled) {
+  background: var(--accent-bg);
+}
+
+.minus:disabled,
+.plus:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.number {
+  flex: 1 0 auto;
+  width: calc(var(--stp-room, 2) * 1ch + 4px);
+  height: var(--stp-btn);
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: center;
+  white-space: nowrap;
+  font: inherit;
+  font-size: var(--stp-font);
+  font-weight: 700;
+  line-height: var(--stp-btn);
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+
+.number::-webkit-outer-spin-button,
+.number::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.number:focus {
+  outline: none;
+  color: var(--accent);
+}
+
+.number:disabled {
+  color: var(--text-h);
+}
+
+/* ATENÇÃO: a área de toque do Press só cresce na vertical aqui: para os lados ela cobria o número, que se digita. */
+.minus::after,
+.plus::after {
+  width: 100%;
+}

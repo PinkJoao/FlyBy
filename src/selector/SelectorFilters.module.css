@@ -1,0 +1,172 @@
+/* =============================================================================
+ * SelectorFilters.module.css: os filtros do painel
+ * =============================================================================
+ * CLASSES
+ *   .filters, .open: a coluna; no celular, a gaveta que sobe. .grabber, .grabberBar: o puxador dela.
+ *   .head, .headRow, .legend, .dotInc, .dotExc, .clear, .apply: o cabeçalho parado; Apply só existe na gaveta.
+ *   .list, .group, .chips, .none: os grupos, na parte que rola.
+ *   .quick, .quickChip: a faixa dos filtros à mão.
+ * -------------------------------------------------------------------------- */
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+}
+
+.grabber {
+  display: none;
+}
+
+.head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 8px;
+}
+
+.headRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.headRow .clear {
+  flex: none;
+}
+
+.headRow .apply {
+  display: none;
+  flex: none;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--fs-label);
+  color: var(--text-dim);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.dotInc,
+.dotExc {
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.dotInc {
+  background: var(--accent);
+}
+
+.dotExc {
+  background: var(--danger);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+.group {
+  margin-bottom: 18px;
+}
+
+.group h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-meta);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.none {
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.quick {
+  flex: none;
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 9px 12px 3px;
+  scrollbar-width: none;
+}
+
+.quick .quickChip {
+  flex: none;
+  min-height: 38px;
+  padding-inline: 14px;
+}
+
+@media (max-width: 760px) {
+  .filters {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 10;
+    height: 70svh;
+    border-top: 1px solid var(--border);
+    border-right: none;
+    border-radius: 16px 16px 0 0;
+    background: var(--bg);
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform var(--dur-slide) var(--ease), visibility var(--dur-slide) step-end;
+  }
+
+  .open {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform var(--dur-slide) var(--ease);
+  }
+
+  .grabber {
+    display: block;
+    flex: none;
+    padding: 10px 16px 6px;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .grabber:active {
+    cursor: grabbing;
+  }
+
+  .grabberBar {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto;
+    border-radius: 999px;
+    background: var(--border);
+  }
+
+  .head {
+    padding-top: 6px;
+  }
+
+  .headRow .apply {
+    display: inline-flex;
+  }
+}

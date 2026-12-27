@@ -1,0 +1,128 @@
+/* =============================================================================
+ * ActionsTab.module.css: os cards das ações básicas do play mode
+ * =============================================================================
+ * CLASSES
+ *   .tab, .hint, .grid: a aba, o aviso de que a ação já foi e a grade dos cards.
+ *   .card, .spent, .title, .icon, .name, .costs, .readied: um card (apagado quando nada
+ *     sobra no turno), o ícone ao lado do nome, as pílulas de custo (a gasta, apagada) e o gatilho
+ *     guardado do Ready.
+ *   .otherHead, .chev, .chevOpen: o cabeçalho do grupo "Other", recolhível.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O card é o mesmo cartão do play mode (--bg-soft, borda, raio 10) e a pílula é
+ *     o Chip do app; só o apagado do "gasto" é daqui.
+ *   - Duas colunas no celular, mais no desktop (auto-fill de 150px): os nomes cabem
+ *     numa linha e as pílulas quebram embaixo.
+ * -------------------------------------------------------------------------- */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hint {
+  margin: 0;
+  padding: 0 2px;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-2);
+}
+
+.card {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-tap) ease, opacity var(--dur-tap) ease, scale var(--dur-tap) ease;
+}
+
+.card:hover {
+  border-color: var(--accent-border);
+}
+
+.spent {
+  opacity: 0.55;
+}
+
+.title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 34px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-field);
+  background: var(--accent-bg);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.name {
+  line-height: 1.2;
+  font-size: var(--fs-field);
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.costs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.readied {
+  font-size: var(--fs-small);
+  color: var(--accent);
+}
+
+.otherHead {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  padding: 6px 2px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.chev {
+  display: inline-flex;
+  transition: transform var(--dur-slide) var(--ease);
+}
+
+.chevOpen {
+  transform: rotate(180deg);
+}

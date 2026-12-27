@@ -1,0 +1,53 @@
+/* =============================================================================
+ * PersonalityStep.module.css: as páginas da personalidade
+ * =============================================================================
+ * CLASSES
+ *   .own, .text: o texto da pessoa e o botão das cartas.
+ *   .alignment, .creed: a grade das tendências e a frase da escolhida.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - `.creed` guarda a altura da frase mais longa: escolher outra não move nada.
+ * -------------------------------------------------------------------------- */
+
+.own {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.text {
+  composes: textarea from '../../common/Field.module.css';
+}
+
+.alignment {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.creed {
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-height: 128px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text);
+  font-size: var(--fs-field);
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.creed b {
+  color: var(--text-h);
+}
+
+.creed q {
+  font-style: italic;
+}
+
+.creed span {
+  color: var(--text-dim);
+}

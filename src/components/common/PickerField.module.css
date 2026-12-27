@@ -1,0 +1,94 @@
+/* =============================================================================
+ * PickerField.module.css: o campo que abre o seletor
+ * =============================================================================
+ * CLASSES
+ *   .field, .trigger, .name, .source, .ph, .clearX: o campo.
+ *   .infoBtn: o botão (i), a descrição do item selecionado.
+ *   .lockBtn: o cadeado do campo travado, no lugar do X;
+ *   .locked: o campo travado (o talento do background pronto): sem ponteiro, fundo
+ *     transparente.
+ *   .about: a frase que diz o que é o escolhido, embaixo do campo.
+ *   .infoMuted: a descrição que falta; a descrição abre na moldura comum
+ *     (PreviewLayer).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O campo e os dois botões têm a altura padrão dos controles (--control-h): o
+ *     campo media 48 px e os botões 44 de largura, então os de ícone não ficavam quadrados.
+ *   - Sem capitalize no nome: todo caller passa o nome REAL da entidade
+ *     (ou um id já capitalizado), e capitalizar de novo quebra as
+ *     partículas ("Pass without Trace").
+ * -------------------------------------------------------------------------- */
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.trigger {
+  composes: press from './Press.module.css';
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--fs-field);
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-radius: var(--radius-field);
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+/* ATENÇÃO: sem text-transform: capitalize: os nomes já chegam com a grafia real. */
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source {
+  margin-left: auto;
+  color: var(--text);
+  font-size: var(--fs-body);
+  flex: none;
+}
+
+.locked {
+  cursor: default;
+  background: transparent;
+  border-style: dashed;
+}
+
+.ph {
+  color: var(--text-dim);
+}
+
+.about {
+  margin: 6px 0 0;
+  max-width: 60ch;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.infoMuted {
+  opacity: 0.5;
+}
+
+button.infoBtn {
+  color: var(--accent);
+}
+button.clearX:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger-text);
+}
+
+button.lockBtn {
+  color: var(--text-muted);
+}

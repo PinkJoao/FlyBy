@@ -1,0 +1,230 @@
+/* =============================================================================
+ * PickSet.module.css: as fichinhas das escolhas feitas e o encaixe do que falta
+ * =============================================================================
+ * CLASSES
+ *   .set: a grade, de duas em duas no celular; numa coluna estreita (uma sub-escolha de sub-escolha), uma embaixo da outra.
+ *   .wide: as que se explicam por uma frase (invocação, metamagia): a linha inteira no celular, com duas linhas de texto.
+ *   .token, .removable, .open, .remove: a fichinha, o corpo que abre o detalhe e o X.
+ *   .mark: o emblema: o ícone do atributo da perícia, ou o do tipo.
+ *   .text, .name, .sub: o nome (até duas linhas) e a linha de contexto (uma).
+ *   .group, .inner: a escolhida que abre outras escolhas: ela no alto e as dela dentro do mesmo cartão, na linha inteira.
+ *   .folded, .innerFoot: o resumo de quando estão completas, com Edit, e o Done que as dobra. .lock: o cadeado no lugar do X.
+ *   .add: o encaixe tracejado do que ainda falta.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Duas por linha só a partir de 158 px cada: abaixo disso "Performance" e "Investigation" quebravam no meio da palavra.
+ *   - No celular a caixa de dentro (.inner) tem menos margem: um alternador de três atributos precisa dessa largura.
+ *   - Todas têm a mesma altura mínima (52 px): a área de toque passa de 40 px e as linhas da grade ficam iguais.
+ * -------------------------------------------------------------------------- */
+
+.set {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr));
+  gap: var(--space-2);
+}
+
+.wide {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+}
+
+.wide .sub {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.token {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 52px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-field);
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+.group {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-field);
+  background: var(--accent-bg);
+}
+
+.group > .token {
+  border: none;
+  background: none;
+}
+
+.inner {
+  margin: 0 var(--space-2) var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.folded {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.folded > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.folded > button,
+.innerFoot > button {
+  flex: none;
+}
+
+.innerFoot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+
+.lock:hover {
+  background: none;
+  color: var(--text-h);
+}
+
+.open {
+  composes: press from '../common/Press.module.css';
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.removable .open {
+  padding-right: 0;
+}
+
+button.open {
+  cursor: pointer;
+}
+
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+}
+
+.name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.sub {
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.remove {
+  flex: none;
+  width: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 0 var(--radius-field) var(--radius-field) 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  cursor: pointer;
+  transition: background-color var(--dur-tap) ease, color var(--dur-tap) ease;
+}
+
+.remove:hover {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+  color: var(--danger-text);
+}
+
+.add {
+  composes: press from '../common/Press.module.css';
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 1.5px dashed var(--accent-border);
+  border-radius: var(--radius-field);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.add > svg {
+  flex: none;
+  font-size: 18px;
+}
+
+.add:hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.open:focus-visible,
+.remove:focus-visible,
+.add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.token:only-child {
+  grid-column: 1 / -1;
+  max-width: 420px;
+}
+
+@media (max-width: 760px) {
+  .inner {
+    margin: 0 var(--space-1) var(--space-1);
+    padding: var(--space-3) var(--space-2);
+  }
+}

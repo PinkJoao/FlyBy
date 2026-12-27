@@ -1,0 +1,198 @@
+// =============================================================================
+// PlayerCalls: o que acontece com o jogador na mesa, no centro da tela dele
+// =============================================================================
+// O QUE FAZ
+//   Os cartões do jogador, em fila (CardStage), sobre qualquer página: a iniciativa que o mestre pede; o ataque dele que acertou, com
+//   "Roll damage", ou errou; o ataque de um monstro nele, com "Use a reaction"; o dano, a cura e as condições já feitos na ficha, com a barra de PV e Undo; a salvaguarda e o teste a
+//   rolar; e a imagem que o mestre mostra. Os botões abrem a ficha em jogo, e ela faz.
+//
+// FUNÇÕES
+//   PlayerCalls(): os cartões, ou nada.
+//   hitCard(hit, look, roll): o resultado de um ataque. struckCard(struck, look, react): o ataque de um monstro nele. askCard(item, opts): o de um pedido; `open` leva à ficha em jogo, para rolar. doneCard(item, base, act): o do que já foi feito. backCard(items, act): o resumo do que esperava por ele.
+//   lookOf(guest, me): o retrato de alguém da mesa pela chave da linha ou pelo nome.
+//   capital(text): com a primeira letra maiúscula.
+//
+// DECISÕES E ARMADILHAS
+//   - A rolagem é da ficha (os bônus, os efeitos, o dado na tela): aqui só se deixa o recado, que o Play lê.
+//   - O cartão do acerto fica até o dano ser rolado (de qualquer lugar da ficha): fechar a janela da rolagem o traz de volta.
+//   - O que a ficha faz sozinha vale em qualquer página (SessionSheet): o cartão só conta o que mudou.
+//   - O que esperava enquanto ele estava fora vem num cartão só, com um Undo por linha; o que pede uma rolagem ou um OK continua à parte.
+//   - Recusar um pedido conta ao mestre: nada some calado.
+//   - O que espera o jogador vem antes do que já foi feito: uma salvaguarda não fica atrás de um OK.
+//   - O golpe e o que mudou na ficha saem sozinhos (session/beats), e quem agiu vê o mesmo prazo na tela dele (`watch`); a reação e o Undo
+//     seguem na ficha. O dano que quebra a concentração espera, porque pede uma rolagem.
+//   - O pedido a rolar diz a quem espera que ele está aberto (`waits`).
+// -----------------------------------------------------------------------------
+
+import { useLocation, useNavigate } from 'react-router-dom';
+import { CONDITIONS, conditionLines } from '../../engine/playEffects';
+import { ABILITY_NAME } from '../../engine/playChecks';
+import { askText } from '../../engine/sessionAsk';
+import useCharacterStore from '../../store/characterStore';
+import { showImageViewer } from '../../store/imageViewerStore';
+import { REACT_MS, readTime } from '../../session/beats';
+import useSessionStore, { dropHits, dropStrucks, sawPicture, sayAnswer, setAsk, setTodo, tellWatch } from '../../store/sessionStore';
+import useSettingsStore from '../../store/settingsStore';
+import CardStage from './CardStage';
+
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** O retrato de alguém da mesa. */
+function lookOf(guest, me) {
+  const rows = guest.table?.rows ?? [];
+  return (id) => {
+    const row = rows.find((r) => r.key === id) ?? rows.find((r) => r.name === id);
+    if (!row) return null;
+    return row.key === guest.table.you ? me : { name: row.name, side: row.side === 'other' ? null : row.side, art: { src: guest.faces?.[row.face] ?? null, icon: row.side === 'foe' ? 'creatureMonstrosity' : 'portrait' } };
+  };
+}
+
+/** O resultado de um ataque. */
+function hitCard(hit, look, roll) {
+  const { id, name, outcome, total, targets } = hit;
+  const drop = () => dropHits((h) => h.id === id);
+  const on = targets.map((t) => t.name).join(', ');
+  const miss = outcome === 'miss';
+  return {
+    id: `hit|${id}`,
+    title: `Your ${name} ${miss ? 'misses' : 'hits'}${on ? ` ${on}` : ''}`,
+    faces: [look(null), ...targets.map((t) => look(t.key))].filter(Boolean),
+    word: miss ? 'Miss' : outcome === 'crit' ? 'Critical hit' : 'Hit',
+    tone: miss ? 'bad' : 'good',
+    lines: [total != null && `${total} to hit`],
+    ...(miss ? { pass: drop } : { later: true, buttons: [{ label: 'Roll damage', primary: true, onClick: roll }], extra: { label: 'No damage this time', onClick: drop } }),
+  };
+}
+
+/** O ataque de um monstro no jogador. */
+function struckCard({ id, key, name, attack, total, ac, outcome }, look, react) {
+  const drop = () => dropStrucks((s) => s.id === id);
+  const miss = outcome === 'miss';
+  const watch = { id, by: name };
+  return {
+    id: `struck|${id}|${outcome}`,
+    title: `${name} ${miss ? 'misses' : 'hits'} you`,
+    faces: [look(key), look(null)].filter(Boolean),
+    word: miss ? 'Miss' : outcome === 'crit' ? 'Critical hit' : 'Hit',
+    tone: miss ? 'good' : 'bad',
+    lines: [`${attack ? `${attack}: ` : ''}${total}${ac != null ? ` against your AC ${ac}` : ' to hit'}`],
+    pass: drop,
+    ...(miss ? {} : { ms: REACT_MS, watch, buttons: [{ label: 'Use a reaction', onClick: () => { tellWatch({ ...watch, end: 'reacted' }); drop(); react(); } }, { label: 'OK', primary: true, onClick: drop }] }),
+  };
+}
+
+/** O que já foi feito na ficha. */
+function doneCard({ id, ask, done, hp }, base, act, open) {
+  const failed = ask.what === 'save' && !/: saved/.test(done.text);
+  const lines = ask.what === 'condition' ? (ask.level > 0 ? conditionLines(CONDITIONS[ask.condition], ask.level) : [])
+    : ask.what === 'effect' ? ask.modifier.notes ?? []
+      : hp && ask.what === 'heal' ? [] : done.text.split('. ');
+  const watch = { id, by: ask.from || null };
+  return {
+    ...base,
+    word: ask.what === 'save' ? (failed ? 'Failed' : 'Saved') : capital(askText(ask)),
+    tone: failed || ask.what === 'damage' ? 'bad' : ask.what === 'heal' || ask.what === 'save' ? 'good' : null,
+    lines,
+    hp,
+    ...(done.dc ? { later: true } : { pass: () => setAsk(id), ms: readTime(lines), watch }),
+    buttons: [
+      { label: 'Undo', onClick: () => { tellWatch({ ...watch, end: 'undone' }); setAsk(id, { back: 'you' }); } },
+      { label: 'OK', primary: !done.dc, onClick: () => setAsk(id) },
+      ...(done.dc ? [{ label: `Concentration, DC ${done.dc}`, primary: true, onClick: () => { setTodo({ concentration: done.dc }); setAsk(id); open(); } }] : []),
+    ],
+  };
+}
+
+/** O que aconteceu enquanto ele estava fora. */
+function backCard(items, me, open) {
+  const hps = items.filter((a) => a.hp).map((a) => a.hp);
+  const from = [...new Set(items.map((a) => a.ask.from || 'the DM'))];
+  const lines = items.map((a) => `${capital(askText(a.ask))}${a.ask.from ? `, from ${a.ask.from}` : ''}${a.ask.what === 'save' ? `: ${/: saved/.test(a.done.text) ? 'saved' : 'failed'}, the DM rolled for you` : ''}`);
+  const due = items.find((a) => a.done.dc);
+  const clear = () => items.forEach((a) => setAsk(a.id));
+  return {
+    id: `back|${items[0].away}`,
+    title: 'While you were away',
+    faces: [me],
+    lines: from.length === 1 && from[0] === 'the DM' ? ['The DM sent this to your sheet.'] : [],
+    items: items.map((a, i) => ({ key: a.id, text: lines[i], onUndo: () => setAsk(a.id, { back: 'you' }) })),
+    hp: hps.length ? { from: hps[0].from, to: hps.at(-1).to, max: hps.at(-1).max } : null,
+    ...(due ? { later: true } : { pass: clear, ms: readTime(lines) }),
+    buttons: [
+      { label: 'OK', primary: !due, onClick: clear },
+      ...(due ? [{ label: `Concentration, DC ${due.done.dc}`, primary: true, onClick: () => { setTodo({ concentration: due.done.dc }); setAsk(due.id, { done: { ...due.done, dc: null } }); open(); } }] : []),
+    ],
+  };
+}
+
+/** Um pedido do mestre, ou null se a ficha o faz sozinha. */
+function askCard(item, { me, look, open, askFirst }) {
+  const { id, ask, done } = item;
+  const from = ask.from || 'The DM';
+  const act = (patch) => () => {
+    setAsk(id, patch);
+    open();
+  };
+  const base = { id: `ask|${id}`, title: `From ${ask.from || 'the DM'}`, faces: [look(ask.from), me].filter(Boolean) };
+  if (done) return doneCard(item, base, act, open);
+  base.waits = { id: `ask|${id}`, by: ask.from || null };
+  if (ask.what === 'save') {
+    const stake = ask.amount ? `${ask.amount} ${ask.type ? `${ask.type} ` : ''}damage on a failure, ${ask.onSave === 'none' ? 'none' : 'half'} on a success. Your sheet takes it for you.` : 'The result goes straight to the DM.';
+    return { ...base, title: `${from}: roll a ${ABILITY_NAME[ask.ability]} save`, word: `DC ${ask.dc}`, lines: [stake], later: true, buttons: [{ label: 'Roll the save', primary: true, onClick: act({ go: true }) }] };
+  }
+  if (ask.what === 'check') {
+    return { ...base, title: `${from} asks for a check`, word: ask.skill, lines: ['The result goes straight to the DM.'], later: true, buttons: [{ label: 'Roll', primary: true, onClick: act({ go: true }) }], extra: { label: 'Not now', onClick: () => { setAsk(id); sayAnswer(`${askText(ask)}: not now`); } } };
+  }
+  if (!askFirst) return null;
+  return {
+    ...base,
+    word: capital(askText(ask)),
+    lines: ['Waiting for your OK.'],
+    buttons: [
+      { label: 'Refuse', onClick: () => { setAsk(id); sayAnswer(`refused ${askText(ask)}`); } },
+      { label: 'Apply', primary: true, onClick: () => setAsk(id, { go: true }) },
+    ],
+  };
+}
+
+export default function PlayerCalls() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const guest = useSessionStore((s) => s.guest);
+  const askFirst = useSettingsStore((s) => s.askFirst);
+  const portrait = useCharacterStore((s) => s.characters.find((c) => c.id === guest?.characterId)?.meta?.portrait);
+  if (!guest?.characterId) return null;
+  const sheet = `/play/${guest.characterId}`;
+  const open = () => pathname !== sheet && navigate(sheet);
+  const me = { name: 'You', side: 'ally', art: { src: portrait, icon: 'portrait' } };
+  const see = lookOf(guest, me);
+  const look = (id) => (id == null ? me : see(id));
+  const { hits = [], strucks = [], picture } = guest;
+  const asks = (guest.asks ?? []).filter((a) => a.ask && !a.back);
+  const asked = (a) => askCard(a, { me, look: (name) => (name ? see(name) : null), open, askFirst });
+  const away = askFirst ? [] : asks.filter((a) => a.away && a.done && (a.ask.what !== 'save' || a.total != null));
+  const cards = [
+    guest.table?.call && !guest.answered && {
+      id: `call|${guest.table.fight ?? guest.table.round}`,
+      title: 'Roll for initiative',
+      faces: [me],
+      lines: ['The DM is starting a combat. The total goes straight to the order.'],
+      later: true,
+      buttons: [{ label: 'Roll initiative', primary: true, onClick: () => { setTodo('initiative'); open(); } }],
+    },
+    ...asks.filter((a) => !a.done).map(asked),
+    ...hits.map((h) => hitCard(h, look, () => { setTodo({ damage: { id: h.id, critical: h.outcome === 'crit' } }); open(); })),
+    ...strucks.map((s) => struckCard(s, look, () => { setTodo('reaction'); open(); })),
+    away.length > 0 && backCard(away, me, open),
+    ...asks.filter((a) => a.done && !away.includes(a)).map(asked),
+    picture?.seen === false && {
+      id: `picture|${picture.id}`,
+      title: 'The DM shows you a picture',
+      pass: sawPicture,
+      ms: REACT_MS,
+      lines: ['You can open it again from the session bar.'],
+      buttons: [{ label: 'Not now', onClick: sawPicture }, { label: 'View', primary: true, onClick: () => { sawPicture(); showImageViewer([{ src: picture.src, alt: 'From the DM' }]); } }],
+    },
+  ].filter(Boolean);
+  return <CardStage cards={cards} watches={guest.watches} />;
+}

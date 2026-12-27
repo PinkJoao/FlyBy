@@ -1,0 +1,148 @@
+/* =============================================================================
+ * Builder.module.css: a página da ficha
+ * =============================================================================
+ * CLASSES
+ *   .page: a página; quem a monta é a pages/Character, com a linha do topo (common/TopRow).
+ *   .levelSlot: o stepper de nível no bloco de identidade; no desktop o
+ *     margin-left: auto o empurra à direita, no mobile empilha sob o nome.
+ *   .guideBtn, .guideBtnAlert, .guideBadge: o botão do guia; tema accent com
+ *     pendência, e o contador no canto. A caixa é a do Button icon; só o glifo é maior (28 px).
+ *   .identity, .portraitWrap, .nameWrap, .name, .sub: retrato e nome (o retrato é o common/LivePortrait);
+ *   .nameRule: o filete de decor.css sob o nome, só com a identidade empilhada e centrada (até
+ *     560 px; ao lado do retrato o nome fica alinhado ao início e o filete ficaria torto).
+ *     Empilhada, a .nameWrap ocupa a largura toda: o NameDice mede a dele para a letra do nome caber.
+ *   .tabBar: o espaço acima da barra de abas (a TabBar comum); ela vai de
+ *     borda a borda e gruda sob a linha do topo, no celular e no desktop (55 px: a linha de 56 menos
+ *     um, TopRow.module.css). O transbordo é `--bar-bleed` (24 px; 8 com o
+ *     histórico ao lado, Character.module.css). `--edge-fade` é esse transbordo: as pontas
+ *     da barra esmaecem nele (TabBar.module.css .stick), só a partir de 761 px: no celular a barra
+ *     encosta nas bordas da tela.
+ *   .panel, .stack: o conteúdo da aba.
+ * -------------------------------------------------------------------------- */
+
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+}
+
+.levelSlot {
+  margin-left: auto;
+  display: flex;
+}
+
+button.guideBtn {
+  position: relative;
+  font-size: 28px;
+}
+
+button.guideBtnAlert {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.guideBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  box-sizing: border-box;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.portraitWrap {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+}
+
+.nameWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font: inherit;
+  font-size: 28px;
+  font-weight: 700;
+  padding: 2px 0;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-h);
+  outline: none;
+}
+
+.sub {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-field);
+}
+
+.nameRule {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .identity {
+    flex-direction: column;
+    text-align: center;
+  }
+  .nameWrap {
+    align-self: stretch;
+  }
+  .name {
+    text-align: center;
+  }
+  .nameRule {
+    display: block;
+    margin-bottom: 6px;
+  }
+  .levelSlot {
+    margin: 0 auto;
+    align-self: center;
+  }
+}
+
+.tabBar {
+  margin-top: var(--space-5);
+}
+
+.tabBar {
+  --tabbar-top: 55px;
+  margin-inline: calc(-1 * var(--bar-bleed, 24px));
+  padding-inline: var(--bar-bleed, 24px);
+}
+
+@media (min-width: 761px) {
+  .tabBar {
+    --edge-fade: var(--bar-bleed, 24px);
+  }
+}
+
+.panel {
+  margin-top: var(--space-5);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}

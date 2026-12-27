@@ -1,0 +1,52 @@
+/* =============================================================================
+ * LooksPanel.module.css: os detalhes físicos
+ * =============================================================================
+ * CLASSES
+ *   .looks: a fila de etiquetas. .grid, .field: a janela com os oito campos, dois a dois.
+ * -------------------------------------------------------------------------- */
+
+.looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.field input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 400;
+  font-size: var(--fs-field);
+}
+
+.field input:focus {
+  outline: none;
+  border-color: var(--accent-border);
+}
+
+.field input::placeholder {
+  opacity: 0.45;
+}

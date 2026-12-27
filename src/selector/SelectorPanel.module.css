@@ -1,0 +1,336 @@
+/* =============================================================================
+ * SelectorPanel.module.css: a moldura do painel (topo, colunas, detalhe)
+ * =============================================================================
+ * CLASSES
+ *   .overlay, .panel: o fundo e a janela (a tela inteira, no celular).
+ *   .header, .headerText, .hint, .tools, .search, .filterBtn, .filterBtnOn, .iconBadge: a linha de cima; .srOnly: o título no celular.
+ *   .caption, .captionTitle, .captionHint: a legenda do celular (título próprio, dica, "1 of 3").
+ *   .versus: "Comparing with Elf". .nothing: a lista vazia.
+ *   .body: as colunas (filtros, lista, detalhe); .bodyCards, as cartas, sem o detalhe; .bodyNoFilters, a coluna de filtros fechada.
+ *   .results, .resultsCards: a lista, ou as cartas; .preview: a coluna do detalhe.
+ *   .detailScrim, .detailSheet, .detailClosing: a gaveta do detalhe (o celular, e a comparação nas cartas).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As peças de dentro têm o CSS ao lado delas: SelectorRow, SelectorList, SelectorFilters, SelectorDetail, SelectorTray, SelectorCarousel.
+ *   - As colunas do topo repetem as do corpo (--col-side, --col-detail): a busca fica exatamente na largura da lista.
+ *   - A lista não leva a máscara do alto (.fade-scroll-bottom): o título da prateleira fica preso ali e se apagaria com ela.
+ *   - A lista não tem espaço no alto: o título preso para depois do padding, e as linhas apareciam no vão acima dele.
+ *   - O véu e a janela não usam transform em repouso: a gaveta é `position: absolute` dentro do painel.
+ * -------------------------------------------------------------------------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.panel {
+  --col-side: 230px;
+  --col-detail: 360px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1200px;
+  height: min(90svh, 860px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-layer);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.detailScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.45);
+  animation: sel-scrim-in var(--dur-enter) ease backwards;
+}
+.detailSheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 90%;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  overflow: hidden;
+  animation: sel-sheet-in var(--dur-enter) var(--ease) backwards;
+}
+.detailClosing {
+  animation: sel-fade-out var(--dur-exit) ease-in forwards;
+}
+.detailClosing .detailSheet {
+  animation: sel-sheet-out var(--dur-exit) ease-in forwards;
+}
+@keyframes sel-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sel-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes sel-scrim-in {
+  from {
+    background: transparent;
+  }
+}
+@keyframes sel-fade-out {
+  to {
+    background: transparent;
+  }
+}
+
+.header {
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--col-side) minmax(0, 1fr) var(--col-detail);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.header > :last-child {
+  justify-self: end;
+  margin-right: 14px;
+}
+
+.headerText {
+  min-width: 0;
+  padding: 0 12px 0 20px;
+}
+
+.headerText h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: 2px 0 0;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 calc(14px + var(--results-sb, 0px)) 0 14px;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-field);
+}
+
+.filterBtn {
+  position: relative;
+}
+
+.tools .filterBtnOn {
+  border-color: var(--accent-border);
+  color: var(--text-h);
+}
+
+.iconBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.caption {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 6px 14px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.captionTitle {
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.captionHint {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.versus {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.versus b {
+  color: var(--text-h);
+}
+
+.body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--col-side) minmax(0, 1fr) var(--col-detail);
+  min-height: 0;
+  transition: grid-template-columns var(--dur-slide) var(--ease);
+}
+
+.bodyCards {
+  grid-template-columns: var(--col-side) minmax(0, 1fr);
+}
+
+.results {
+  overflow-y: auto;
+  padding: 0 14px 14px;
+}
+
+/* ATENÇÃO: nas cartas a coluna não rola; quem rola é o corpo do cartão (SelectorCarousel). */
+.resultsCards {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--space-4);
+}
+
+.resultsCards > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.nothing {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: 48px var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.nothing p {
+  margin: 0;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+}
+
+@media (min-width: 761px) {
+  .bodyNoFilters {
+    grid-template-columns: 0 minmax(0, 1fr) var(--col-detail);
+  }
+
+  .bodyNoFilters.bodyCards {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+
+  .bodyNoFilters > :first-child {
+    visibility: hidden;
+    border: 0;
+  }
+
+  .bodyCards ~ .detailScrim {
+    justify-content: center;
+  }
+
+  .bodyCards ~ .detailScrim > .detailSheet {
+    max-width: 760px;
+    border-inline: 1px solid var(--border);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1000px) {
+  .panel {
+    --col-side: 190px;
+    --col-detail: 290px;
+  }
+}
+
+@media (max-width: 760px) {
+  .overlay {
+    padding: 0;
+  }
+
+  .panel {
+    max-width: none;
+    height: 100svh;
+    border: none;
+    border-radius: 0;
+  }
+
+  .header {
+    display: flex;
+    padding: 9px 8px 9px 12px;
+  }
+
+  .header > :last-child {
+    margin-right: 0;
+  }
+
+  .tools {
+    flex: 1;
+    padding: 0 6px 0 0;
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .results {
+    padding: 0 12px 14px;
+  }
+
+  .resultsCards {
+    padding: 10px 12px 12px;
+  }
+}

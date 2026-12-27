@@ -1,0 +1,25 @@
+/* =============================================================================
+ * SourceTag.module.css: a abreviação de fonte, discreta e clicável
+ * =============================================================================
+ * CLASSES
+ *   .tag.
+ * -------------------------------------------------------------------------- */
+
+.tag {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-dim);
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  transition: opacity var(--dur-tap) ease, color var(--dur-tap) ease;
+}
+
+.tag:hover,
+.tag:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+}

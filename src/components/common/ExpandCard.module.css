@@ -1,0 +1,78 @@
+/* =============================================================================
+ * ExpandCard.module.css: um cartão que cresce
+ * =============================================================================
+ * CLASSES
+ *   .card: a caixa; .open: aberto; .touched: mudado do original. .head: a cabeça, com o .chevron no canto. .body: o que aparece ao abrir.
+ *   .glow: a luz de quem acabou de mudar (useWave).
+ * -------------------------------------------------------------------------- */
+
+.card {
+  composes: card from './Card.module.css';
+  composes: press from './Press.module.css';
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.open {
+  border-color: var(--accent-border);
+}
+
+.touched {
+  border-color: var(--accent);
+}
+
+.head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+  min-height: 92px;
+  margin: 0;
+  padding: 10px 14px;
+  overflow: hidden;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.head:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.chevron {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  display: grid;
+  font-size: 11px;
+  color: var(--text-muted);
+  transition: rotate var(--dur-slide) var(--ease);
+}
+
+.open .chevron {
+  rotate: 180deg;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}

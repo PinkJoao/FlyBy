@@ -1,0 +1,214 @@
+/* =============================================================================
+ * EquipmentShop.module.css: a loja de equipamento (dentro do SelectorPanel)
+ * =============================================================================
+ * CLASSES
+ *   .shopBtn: o botão da loja (Button), que não encolhe ao lado da busca.
+ *   .kindBox, .kinds: qual das variantes, no detalhe; .inCart: quantas já estão no carrinho.
+ *   .cartWrap, .purse*, .short, .cartChevron*: a barra do pé, sempre à vista: a bolsa, o que sobra (ou falta) e o carrinho.
+ *   .cartBackdrop, .cartSheet*, .cartList, .cartRow*: a gaveta, absoluta, que sobe;
+ *     o fundo fecha a gaveta ao tocar fora.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O carrinho vive dentro do .panel do SelectorPanel (position: relative,
+ *     overflow: hidden). O z-index 4 fica acima dos resultados e ABAIXO da gaveta de
+ *     detalhe (.detailScrim, 12): quando o detalhe abre, cobre o carrinho.
+ * -------------------------------------------------------------------------- */
+
+.shopBtn {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* ATENÇÃO: z-index 4: acima dos resultados e ABAIXO do .detailScrim (12) do SelectorPanel. */
+.cartWrap {
+  position: relative;
+  flex: none;
+  z-index: 4;
+}
+
+.purse {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-soft);
+}
+
+.purseIcon {
+  font-size: 24px;
+  line-height: 0;
+  color: var(--accent);
+}
+
+.purseText {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.purseText b {
+  font-size: var(--fs-field);
+  color: var(--text-h);
+}
+
+.purseText small {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.purseText .short {
+  font-weight: 600;
+  color: var(--danger-text);
+}
+
+.inCart {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.kindBox {
+  margin-bottom: var(--space-3);
+}
+
+.kindBox h3,
+.kindBox h4 {
+  margin: 0 0 6px;
+  font-size: var(--fs-meta);
+  color: var(--text-h);
+}
+
+.kindBox h4 {
+  margin-top: 10px;
+  color: var(--text-muted);
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cartChevron {
+  display: inline-block;
+  transition: transform var(--dur-slide) var(--ease);
+  transform: rotate(180deg);
+}
+
+.cartChevronUp {
+  transform: rotate(0deg);
+}
+
+.cartBackdrop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 3000px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.cartSheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  max-height: min(60vh, 460px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.cartSheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.cartSheetTitle {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-h);
+}
+
+.cartList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.cartRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-2) var(--space-4);
+}
+
+.cartRow + .cartRow {
+  border-top: 1px solid var(--border);
+}
+
+.cartRowInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.cartRowName {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-h);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cartRowInfo:hover .cartRowName {
+  color: var(--accent);
+}
+
+.cartRowPrice {
+  font-size: var(--fs-label);
+  color: var(--text-dim);
+}
+
+.cartRowLine {
+  min-width: 64px;
+  text-align: right;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.cartSheetFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--bg-soft);
+}

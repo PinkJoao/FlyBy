@@ -1,0 +1,387 @@
+/* =============================================================================
+ * SpellbookTab.module.css: a aba Spellbook
+ * =============================================================================
+ * O QUE FAZ
+ *   Espelha o InventoryTab.module.css: os mesmos tokens, pills, painéis
+ *   colapsáveis e overlay de detalhe.
+ *
+ * CLASSES
+ *   Cabeçalho
+ *   O topo é a StatStrip comum; .slotGem é a gema ao lado do número dos espaços.
+ *   .groupSlots, .groupSlotsLabel, .emptyGroup: os espaços (gemas) no cabeçalho do grupo
+ *     de cada círculo, na ficha e no jogo (um desenho só), e a linha do círculo
+ *     com espaço e sem magia. .groupSlotsTap: o mesmo como botão (o jogo, que ajusta à mão).
+ *   .controls: busca e "Prepare spell"; o filtro por círculo, o agrupamento e a ordenação
+ *     são o ListControls comum (o mesmo do inventário).
+ *   .prepareBtn: "Prepare spell" (Button), como o Shop; no limite (R11) não some, fica
+ *     indisponível.
+ *   Painéis
+ *   .empty, .panel*, .list, .row*, .thumb*, .metaDot: as linhas (as etiquetas são a
+ *     Tag comum);
+ *     .rowGranted (concedida, sempre preparada) tem a faixa lateral do item
+ *     equipado, .rowUnprepared recua para o segundo plano (o nome apagado e o ícone
+ *     esmaecido; o texto inteiro com opacidade ficava ilegível).
+ *   .ribbon, .ribbonOn: a fita de preparar, que cai da borda da linha. .marks, .mark, .markAlways: as marcas (C, R, sempre pronta), num botão só.
+ *   .rowSpent: em Play, sem espaço para lançar agora: esmaece, e o Cast continua valendo.
+ *   O detalhe da magia é a moldura comum (PreviewLayer): a nota e os botões
+ *     Remove e Change (ou Discard e Assign) no rodapé dela.
+ *   .cargoNote: a sub-aba de CARGA; o botão de dar origem e o de trocar a magia são o
+ *     Button icon `xs`, o primeiro com o accent, e ele fica DESABILITADO (visível)
+ *     sem classe conjuradora. A nota explica a sub-aba, que não tem
+ *     cards de estado porque não conta em limite nenhum.
+ * -------------------------------------------------------------------------- */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.slotGem {
+  width: 9px;
+  height: 9px;
+  margin: 0 2px;
+  order: 2;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: rotate(45deg);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.groupSlots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.groupSlots ~ .groupSlots {
+  margin-left: 0;
+}
+
+.groupSlots ~ .panelChevron {
+  margin-left: var(--space-1);
+}
+
+.groupSlotsTap {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  padding: 2px 0;
+  margin-block: -2px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+}
+
+.groupSlotsTap:hover,
+.groupSlotsTap:focus-visible {
+  background: var(--accent-bg);
+}
+
+.groupSlotsLabel {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.emptyGroup {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.prepareBtn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.empty {
+  font-size: var(--fs-body);
+  color: var(--text-dim);
+  padding: 20px 0;
+}
+
+.panel {
+  composes: card from '../common/Card.module.css';
+  overflow: hidden;
+}
+
+.panelHead {
+  appearance: none;
+  font: inherit;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  background: var(--accent-bg);
+  color: var(--accent);
+  cursor: pointer;
+  text-align: left;
+}
+
+.panelHead:hover {
+  filter: brightness(1.15);
+}
+
+.panelTitle {
+  white-space: nowrap;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.panelCount {
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  min-width: 20px;
+  text-align: center;
+  padding: 1px 5px;
+  border-radius: 7px;
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.panelChevron {
+  margin-left: auto;
+  font-size: var(--fs-small);
+  transition: transform var(--dur-slide) var(--ease);
+}
+
+.panelChevronClosed {
+  transform: rotate(-90deg);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+
+.list .row + .row,
+.panelHead + .list .row:first-child {
+  border-top: 1px solid var(--border);
+}
+
+.rowGranted {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.rowHit {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.rowHit:hover .rowName {
+  color: var(--accent);
+}
+
+.thumb,
+.thumbGlyph {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  object-fit: cover;
+}
+
+.thumbGlyph {
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-lead);
+  filter: grayscale(0.35);
+  opacity: 0.8;
+}
+
+.thumbTinted {
+  filter: none;
+  opacity: 1;
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.rowName {
+  font-weight: 600;
+  color: var(--text-h);
+  font-size: var(--fs-body);
+  line-height: 1.25;
+}
+
+.rowSub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.rowSub:empty {
+  display: none;
+}
+
+.rowMetaLine {
+  font-size: var(--fs-label);
+  color: var(--text-dim);
+}
+
+.metaDot {
+  opacity: 0.7;
+}
+
+.rowSide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+
+.rowLevel {
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowUnprepared .rowName {
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.rowUnprepared .thumb,
+.rowUnprepared .thumbGlyph {
+  opacity: 0.45;
+}
+
+.ribbon {
+  position: relative;
+  align-self: stretch;
+  width: 40px;
+  min-height: 40px;
+  margin-block: -6px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.ribbon > span {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  background: color-mix(in srgb, var(--text-muted) 55%, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%);
+  transition: height var(--dur-slide) var(--ease), background-color var(--dur-tap) ease;
+}
+
+.ribbon:hover > span {
+  background: var(--accent);
+}
+
+.ribbonOn > span {
+  height: 36px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent) 45%);
+}
+
+.marks {
+  composes: press from '../common/Press.module.css';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 40px;
+  min-height: 40px;
+  margin-block: -4px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.marks:hover .mark {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.markAlways {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.rowSpent .rowText,
+.rowSpent .thumb,
+.rowSpent .thumbGlyph {
+  opacity: 0.55;
+}
+
+.cargoNote {
+  margin: 0 0 var(--space-3);
+  padding: 10px 12px;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  opacity: 0.85;
+}

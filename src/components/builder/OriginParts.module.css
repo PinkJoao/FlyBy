@@ -1,0 +1,74 @@
+/* =============================================================================
+ * OriginParts.module.css: as peças da origem (aba Background e guia)
+ * =============================================================================
+ * CLASSES
+ *   .boostRows, .boostRow, .boostAmount: as linhas de bônus; o .boostAmount (+2, +1) é
+ *     só texto, bold e claro.
+ *   .fixedBoosts: o +1/+1/+1 de um background pronto, sem escolha.
+ *   .results: o antes e o depois de cada atributo.
+ *   .granted, .grantedLabel, .grantedChips: o que o background pronto concede.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As escolhas vão pelo ChoiceList e pelo PickSet: esta folha não tem chip próprio.
+ * -------------------------------------------------------------------------- */
+
+.boostRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.boostRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.boostAmount {
+  flex: none;
+  min-width: 2.5ch;
+  font-size: var(--fs-lead);
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.fixedBoosts {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.results b {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.granted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.grantedLabel {
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.grantedChips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr));
+  gap: var(--space-2);
+}

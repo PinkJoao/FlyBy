@@ -1,0 +1,26 @@
+/* =============================================================================
+ * DockRide.module.css: o que flutua no pé da tela, parado, e a barra de abas que passa
+ * =============================================================================
+ * CLASSES
+ *   .ride: o que mora no pé e leva o `rideRef` (dockRiders.js): os botões do jogo, os gastos do turno, os cartões da sessão.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Um lugar só: o `bottom` de cada um soma --dock-h, com a barra presa ou não. Nada se move à vista.
+ *   - [data-ride='away'], a barra está cruzando: apagado e sem toque. [data-ride='aside'], a página parou com ela ali: no espaço livre ao lado.
+ *   - `translate` sem transição: o lugar só muda enquanto está apagado.
+ *   - `!important` porque as entradas animadas (motion-rise) mexem na mesma opacidade.
+ * -------------------------------------------------------------------------- */
+
+.ride {
+  translate: 0 calc(var(--lift, 0px) * -1);
+  transition: opacity var(--dur-tap) ease;
+}
+
+.ride[data-ride='away'] {
+  opacity: 0 !important;
+}
+
+.ride[data-ride='away'],
+.ride[data-ride='away'] * {
+  pointer-events: none !important;
+}

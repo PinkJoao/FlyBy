@@ -1,0 +1,92 @@
+/* =============================================================================
+ * ClassHelp.module.css: as três perguntas que sugerem classes
+ * =============================================================================
+ * CLASSES
+ *   .ask: a pergunta (ou a resposta) inteira, centrada.
+ *   .cards, .card: as respostas, uma por linha. .fits, .fit: as três classes, lado a lado.
+ *   .icon: o emblema na cor da opção (--hue).
+ * -------------------------------------------------------------------------- */
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: min(400px, calc(100vw - 72px));
+}
+
+.ask h3,
+.ask p {
+  margin: 0;
+  text-align: center;
+}
+
+.ask h3 {
+  color: var(--text-h);
+  font-size: var(--fs-title);
+}
+
+.ask p {
+  color: var(--text-dim);
+  font-size: var(--fs-field);
+}
+
+.cards {
+  align-self: stretch;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.card,
+.fit {
+  composes: press from '../common/Press.module.css';
+  composes: card from '../common/Card.module.css';
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-3);
+  text-align: left;
+}
+
+.card:hover,
+.fit:hover {
+  border-color: var(--accent-border);
+}
+
+.card b,
+.fit b {
+  color: var(--text-h);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: hsl(var(--hue, 270) 32% 24%);
+  color: hsl(var(--hue, 270) 70% 90%);
+  font-size: 24px;
+}
+
+.fits {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+.fit {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-1);
+}

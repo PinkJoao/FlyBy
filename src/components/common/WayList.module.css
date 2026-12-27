@@ -1,0 +1,54 @@
+/* =============================================================================
+ * WayList.module.css: os caminhos de uma janela
+ * =============================================================================
+ * CLASSES
+ *   .list: a coluna. .way: um caminho. .icon: o desenho dele.
+ * -------------------------------------------------------------------------- */
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.way {
+  composes: press from './Press.module.css';
+  composes: card from './Card.module.css';
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 68px;
+  padding: var(--space-3);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.way:hover {
+  border-color: var(--accent-border);
+}
+
+.way b,
+.way small {
+  display: block;
+}
+
+.way b {
+  font-size: var(--fs-field);
+  color: var(--text-h);
+}
+
+.way small {
+  margin-top: 2px;
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  color: var(--accent);
+}

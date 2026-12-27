@@ -1,0 +1,472 @@
+/* =============================================================================
+ * ReadingView.module.css: a janela de leitura em seis partes
+ * =============================================================================
+ * CLASSES
+ *   .reading: a janela, um contêiner de consulta (duas colunas dependem da largura DELA, não da tela). .cols, .col: as colunas.
+ *   .id: a imagem e a linha do que é. .art: a imagem de 58 px (.held dentro da carta do item mágico). .name, .line, .status: os textos dela.
+ *   .tiles, .tile: os números; .mid e .long encolhem um valor comprido; .ok e .bad o tom. .sum: a conta do número tocado.
+ *   .part, .head: uma parte e o título dela. .levels, .far: o círculo ou as cargas, e os que a ficha ainda não tem. .note: o aviso embaixo.
+ *   .how, .when, .ask, .steps: o gasto do turno, o botão e os passos.
+ *   .term: um bloco da regra com título. .facts: os detalhes, uma linha por fato; .success, .danger, .warning, .info: o tom de um pré-requisito.
+ *   .fold, .foldBody: o que abre no lugar (as listas de magia, a lore).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Quatro números ficam em duas linhas de dois: em quatro colunas, a 360 px, o rótulo quebrava em três linhas.
+ *   - A linha de um fato é a área de toque dele (o ::after do botão do rótulo a cobre); os botões do valor ficam por cima.
+ *   - .facts: a coluna dos rótulos tem a largura do maior deles (subgrid); a linha de antes é para o navegador que não o conhece.
+ *   - O .status com uma etiqueta é uma caixa flexível: ela ganha espaço do texto, e no estreito fica na linha dela.
+ *   - Os níveis dividem a largura por igual: os nove cabem numa linha a 360 px.
+ * -------------------------------------------------------------------------- */
+
+.reading {
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+}
+
+.cols,
+.col {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+
+.id {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--tint) 70%, var(--text-h));
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tint) 24%, var(--bg)), var(--bg) 78%);
+  color: color-mix(in srgb, var(--tint) 70%, var(--text-h));
+  font-size: 32px;
+}
+
+button.art {
+  cursor: pointer;
+  transition: border-color var(--dur-tap) var(--ease);
+}
+
+button.art:hover {
+  border-color: var(--accent);
+}
+
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.held {
+  width: 54px;
+  height: 54px;
+  border: 0;
+  border-radius: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--fs-title);
+  color: var(--text-h);
+}
+
+.line,
+.status {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text-h);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  margin-top: 3px;
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.tile {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: var(--space-2) 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-soft);
+  color: var(--text-dim);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--dur-tap) var(--ease), background-color var(--dur-tap) var(--ease);
+}
+
+.tile:hover {
+  border-color: var(--accent-border);
+}
+
+.tile[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.tile b {
+  font-size: 22px;
+  line-height: 1.15;
+  color: var(--tint, var(--text-h));
+  overflow-wrap: anywhere;
+}
+
+.tile b.mid {
+  font-size: 18px;
+}
+
+.tile b.long {
+  font-size: 16px;
+}
+
+.tile span {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.tile.ok b {
+  color: var(--success);
+}
+
+.tile.bad b {
+  color: var(--danger-text);
+}
+
+.sum {
+  grid-column: 1 / -1;
+}
+
+.sum:has(> :empty),
+.sum:empty {
+  display: none;
+}
+
+.sum p {
+  margin: 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--accent);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.part {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.head {
+  margin: 0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.levels {
+  display: flex;
+  gap: 4px;
+}
+
+.levels button {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 64px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.levels .far {
+  border-style: dashed;
+  color: var(--text-dim);
+}
+
+.levels button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.how {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  padding-left: var(--space-3);
+  font-size: 14px;
+}
+
+.when > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 0;
+  color: var(--text-h);
+}
+
+.ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  margin-left: auto;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ask:only-child {
+  margin-left: calc(-1 * var(--space-3));
+  flex: 1;
+}
+
+.steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.steps li > i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.steps li > span > span {
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+
+.term {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-soft);
+}
+
+.term h5 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin: 0 0 3px;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--text-h);
+}
+
+.term h5 span {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: fit-content(8em) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.facts > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 6.5em) minmax(0, 1fr);
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  position: relative;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.facts > div + div {
+  border-top: 1px solid var(--border);
+}
+
+.facts dt {
+  color: var(--text-dim);
+}
+
+.line button,
+.facts dt button,
+.facts dd button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.line button::after,
+.facts dd button::after {
+  content: '';
+  position: absolute;
+  inset: -11px -4px;
+}
+
+.facts dt button {
+  position: static;
+}
+
+.facts dt button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.facts dd button {
+  z-index: 1;
+}
+
+.facts > div:has(> dt > button) {
+  cursor: pointer;
+  transition: background-color var(--dur-tap) var(--ease);
+}
+
+.facts > div:has(> dt > button):hover {
+  background: var(--accent-bg);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-h);
+}
+
+.facts .success {
+  color: var(--success);
+}
+
+.facts .danger {
+  color: var(--danger-text);
+}
+
+.facts .warning {
+  color: var(--warning-text);
+}
+
+.facts .info {
+  color: var(--info-text);
+}
+
+.fold {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.fold > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.fold svg {
+  color: var(--text-dim);
+  transition: transform var(--dur-slide) var(--ease);
+}
+
+.fold > button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.foldBody {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-meta);
+}
+
+@container (min-width: 640px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 14px 26px;
+    align-items: start;
+  }
+}
+

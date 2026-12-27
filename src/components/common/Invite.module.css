@@ -1,0 +1,36 @@
+/* =============================================================================
+ * Invite.module.css: a aba que ainda está vazia
+ * =============================================================================
+ * CLASSES
+ *   .invite: a moldura tracejada; .icon: o desenho; .acts: os botões.
+ * -------------------------------------------------------------------------- */
+
+.invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-card);
+  text-align: center;
+}
+
+.invite p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--fs-body);
+}
+
+.icon {
+  display: grid;
+  color: var(--accent);
+  font-size: 56px;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}

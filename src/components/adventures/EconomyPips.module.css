@@ -1,0 +1,53 @@
+/* =============================================================================
+ * EconomyPips.module.css: as marcas de ação, ação bônus e reação
+ * =============================================================================
+ * CLASSES
+ *   .pips: a fileira. .dots: os pontos (a lista e a faixa).
+ *   .pip: uma marca, na cor do gasto (--econ, de econ.module.css), acesa (o que sobra). .used: apagada (o gasto), com o
+ *     encolher ao entrar.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O ponto aceso brilha (box-shadow na cor do gasto) e o apagado fica vazado e fraco: lido de longe, sem letra.
+ * ----------------------------------------------------------------------------- */
+
+.pips {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.pip {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  transition: background-color var(--dur-enter) var(--ease), border-color var(--dur-enter) var(--ease), box-shadow var(--dur-enter) var(--ease), opacity var(--dur-enter) var(--ease);
+}
+
+.dots {
+  gap: 3px;
+}
+
+.dots .pip {
+  width: 7px;
+  height: 7px;
+  background: var(--econ);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--econ) 70%, transparent);
+}
+
+.dots .used {
+  background: transparent;
+  border: 1.5px solid color-mix(in srgb, var(--econ) 55%, transparent);
+  box-shadow: none;
+  opacity: 0.5;
+  animation: pip-off var(--dur-big) var(--ease);
+}
+
+@keyframes pip-off {
+  0% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

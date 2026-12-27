@@ -1,0 +1,51 @@
+/* =============================================================================
+ * StoryField.module.css: o campo da história e as perguntas
+ * =============================================================================
+ * CLASSES
+ *   .story: o bloco. .field: o texto. .ask, .chips: a dica e as perguntas.
+ * -------------------------------------------------------------------------- */
+
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 132px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-field);
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+}
+
+.field:focus {
+  outline: none;
+  border-color: var(--accent-border);
+}
+
+.field::placeholder {
+  opacity: 0.45;
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

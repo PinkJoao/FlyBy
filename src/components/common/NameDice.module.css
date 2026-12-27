@@ -1,0 +1,91 @@
+/* =============================================================================
+ * NameDice.module.css: o dado no canto do campo do nome
+ * =============================================================================
+ * CLASSES
+ *   .box: o campo e o dado. .dice: o dado, 40 px, dentro do campo, à direita.
+ *   .quiet: o dado só aparece com o campo em uso ou sob o mouse. .centered, .phone: a folga dos dois
+ *     lados, para o nome seguir no centro (em .phone, só até 560 px).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - `.box.box` vence o CSS do campo de cada tela, que é quem manda no resto dele.
+ *   - 1,62 é a largura média de uma letra em negrito (0,6 da altura) ao contrário: o nome de 22 letras cabe em 360 px.
+ *   - Quieto, o dado sai com `visibility`: não se toca nem se alcança pelo teclado enquanto o campo não está em uso.
+ * -------------------------------------------------------------------------- */
+
+.box {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.box.box > input {
+  width: 100%;
+  font-size: clamp(16px, calc((100cqi - 88px) * 1.62 / var(--name-length)), var(--name-size));
+  line-height: calc(var(--name-size) * 1.36);
+  box-sizing: border-box;
+}
+
+.box.box:not(.quiet) > input,
+.quiet.quiet:focus-within > input {
+  padding-right: 44px;
+}
+
+.box.centered:not(.quiet) > input,
+.quiet.centered:focus-within > input {
+  padding-left: 44px;
+}
+
+@media (max-width: 560px) {
+  .box.phone:not(.quiet) > input,
+  .quiet.phone:focus-within > input {
+    padding-left: 44px;
+  }
+}
+
+.dice {
+  composes: press from './Press.module.css';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-field);
+  background: none;
+  color: var(--accent);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.dice:hover {
+  background: var(--accent-bg);
+}
+
+.dice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.quiet .dice {
+  visibility: hidden;
+}
+
+.quiet:focus-within .dice {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .quiet:hover .dice {
+    visibility: visible;
+  }
+
+  .quiet.quiet:hover > input {
+    padding-right: 44px;
+  }
+}

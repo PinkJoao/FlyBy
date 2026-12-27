@@ -1,0 +1,93 @@
+/* =============================================================================
+ * GuideRoad.module.css: a estrada do guia
+ * =============================================================================
+ * CLASSES
+ *   .road, .row: a fila, que rola onde não cabe.
+ *   .stop: uma parada e o pedaço de caminho até ela; .walked, o caminho andado; .done, a escolha feita; .now, a atual.
+ * -------------------------------------------------------------------------- */
+
+.road {
+  flex: 1;
+  min-width: 0;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.stop {
+  position: relative;
+  flex: 1 0 40px;
+  display: grid;
+  place-items: center;
+}
+
+.stop + .stop::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  margin-top: -1px;
+  pointer-events: none;
+  background: var(--border);
+}
+
+.stop + .walked::before {
+  background: var(--accent-border);
+}
+
+.stop button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.stop span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  font-size: 15px;
+  transition: scale var(--dur-enter) var(--ease), border-color var(--dur-enter) ease;
+}
+
+.done span {
+  border-color: var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  color: var(--accent);
+  animation: arrive var(--dur-big) var(--ease);
+}
+
+.now span {
+  scale: 1.22;
+  border-color: var(--accent);
+  color: var(--text-h);
+}
+
+@keyframes arrive {
+  from {
+    scale: 0.6;
+  }
+}

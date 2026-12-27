@@ -1,0 +1,125 @@
+/* =============================================================================
+ * Usage.module.css: a página dos números de uso
+ * =============================================================================
+ * CLASSES
+ *   .page, .top, .title: a coluna, a barra com o voltar e o título.
+ *   .locked, .note: o aparelho sem a chave e os textos de apoio.
+ *   .tiles, .tile: os quatro números.
+ *   .card, .monthRow, .days, .track, .bar: o mês, com um dia por linha e a barra dele.
+ * -------------------------------------------------------------------------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-page);
+}
+
+.locked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.note,
+.locked p {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+}
+
+.tile dt {
+  font-size: var(--fs-meta);
+}
+
+.tile dd {
+  margin: 0;
+  font-size: var(--fs-page);
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.card {
+  composes: card from '../components/common/Card.module.css';
+  padding: var(--space-3);
+}
+
+.monthRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.monthRow h2 {
+  margin: 0;
+  font-size: var(--fs-lead);
+}
+
+.card .note {
+  text-align: center;
+}
+
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.days li {
+  display: grid;
+  grid-template-columns: 96px 1fr 40px;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-body);
+}
+
+.days strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-h);
+}
+
+.track {
+  height: 12px;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}

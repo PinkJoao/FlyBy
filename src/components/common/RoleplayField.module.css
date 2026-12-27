@@ -1,0 +1,63 @@
+/* =============================================================================
+ * RoleplayField.module.css: os cartões dos traços
+ * =============================================================================
+ * CLASSES
+ *   .box, .grid: os quatro cartões, um embaixo do outro no celular e dois a dois quando cabem.
+ *   .card, .head, .empty, .foot: o cartão: o nome com o ícone, a pergunta de quando está vazio e os botões, sempre no pé.
+ * -------------------------------------------------------------------------- */
+
+.box {
+  container-type: inline-size;
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@container (min-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  composes: card from './Card.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-field);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.head > :global(.icon) {
+  font-size: 22px;
+  color: var(--accent);
+}
+
+.empty {
+  margin: 0;
+  padding: 2px 0;
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.foot {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-1);
+}

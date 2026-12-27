@@ -1,0 +1,114 @@
+/* =============================================================================
+ * SessionLesson.module.css: o tutorial da sessão, uma página de cada vez
+ * =============================================================================
+ * CLASSES
+ *   .page, .title: a página e o nome dela.
+ *   .scene: o quadro onde se toca, da mesma altura em toda página. .box: o cartão dentro dele; .center, centrado como os da mesa. .bar: a barra de PV nele. .said, .line: uma frase no cartão.
+ *   .pair: dois botões lado a lado.
+ *   .dots, .dot, .now: em que página se está.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A altura do quadro é fixa por baixo (min-height): sem ela a janela mudava de tamanho a cada Next, e o botão fugia do dedo. Na tela baixa (o navegador do celular
+ *     deixa ~660 px) o quadro encolhe, para as bolinhas das páginas caberem sem rolar.
+ * -------------------------------------------------------------------------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-title);
+  color: var(--text-h);
+}
+
+.scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 272px;
+  margin-top: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg);
+}
+
+@media (max-height: 720px) {
+  .scene {
+    gap: var(--space-2);
+    min-height: 192px;
+    margin-top: 0;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .page {
+    gap: var(--space-1);
+  }
+
+  .scene > .center {
+    padding-block: 0;
+  }
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  width: 100%;
+  color: var(--text);
+}
+
+.center {
+  align-items: center;
+  text-align: center;
+}
+
+.bar {
+  width: 100%;
+}
+
+.box strong:not([class]) {
+  color: var(--text-h);
+}
+
+.said {
+  color: var(--text-h);
+  text-align: center;
+}
+
+.line {
+  align-items: baseline;
+  color: var(--text-h);
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: width var(--dur-enter) var(--ease), background-color var(--dur-enter) var(--ease);
+}
+
+.now {
+  width: 22px;
+  background: var(--accent);
+}

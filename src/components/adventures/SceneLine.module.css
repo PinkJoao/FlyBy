@@ -1,0 +1,41 @@
+/* =============================================================================
+ * SceneLine.module.css: a linha do foco, da luz e dos efeitos da cena
+ * =============================================================================
+ * CLASSES
+ *   .line: a linha, que quebra quando os efeitos não cabem.
+ *   .pick, .on: um botão com a lista de escolhas, e o do foco marcado.
+ * -------------------------------------------------------------------------- */
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pick {
+  composes: press from '../common/Press.module.css';
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text-h);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color var(--dur-tap) ease, background-color var(--dur-tap) ease, scale var(--dur-tap) ease;
+}
+
+.pick:hover {
+  border-color: var(--accent-border);
+}
+
+.on {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}

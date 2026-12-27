@@ -1,0 +1,78 @@
+/* =============================================================================
+ * TurnSweep.module.css: a faixa "Your turn"
+ * =============================================================================
+ * CLASSES
+ *   .sweep: a faixa, de lado a lado, que nunca recebe o toque. .text, .round: o que ela diz.
+ *   band, cross (keyframes): a faixa que abre e fecha, e o texto que atravessa.
+ * -------------------------------------------------------------------------- */
+
+.sweep {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  right: 0;
+  top: 34vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg) 88%, var(--accent)) 22%, color-mix(in srgb, var(--bg) 88%, var(--accent)) 78%, transparent);
+  animation: band var(--dur-sweep) var(--ease) both;
+}
+
+.text {
+  font-family: var(--heading);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-h);
+  animation: cross var(--dur-sweep) both;
+}
+
+.round {
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  color: var(--accent);
+  animation: cross var(--dur-sweep) both;
+}
+
+@keyframes band {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  80% {
+    opacity: 1;
+  }
+}
+
+@keyframes cross {
+  0% {
+    transform: translateX(-46vw);
+    animation-timing-function: var(--ease);
+  }
+  40% {
+    transform: translateX(-6px);
+    animation-timing-function: linear;
+  }
+  70% {
+    transform: translateX(6px);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translateX(46vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sweep {
+    animation-timing-function: step-end;
+  }
+  .text,
+  .round {
+    animation: none;
+  }
+}

@@ -1,0 +1,85 @@
+/* =============================================================================
+ * WaitFace.module.css: o rosto das esperas do app
+ * =============================================================================
+ * CLASSES
+ *   .face: a tela, sobre o fundo do tema; duas linhas, 44% até o meio do logo e o resto embaixo. .top: por cima de tudo, na cor lisa da abertura.
+ *   .mark, .logo, .ring, .left: o logo, o anel em volta e a parte dele que se apaga.
+ *   .under: o que vai embaixo do logo, no centro.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O logo se prende ao fim da primeira linha e desce metade: o ponto não muda com o tamanho do que vem embaixo. Só quando não cabe
+ *     (um celular deitado) a primeira linha encolhe, e a tela rola.
+ *   - Com "reduzir movimento" o anel some e fica o número: a regra global o apagaria de uma vez.
+ * -------------------------------------------------------------------------- */
+
+.face {
+  display: grid;
+  grid-template-rows: minmax(76px, 44fr) minmax(max-content, 56fr);
+  justify-items: center;
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: 0 var(--space-5);
+  overflow-y: auto;
+  color: var(--text);
+  outline: none;
+}
+
+.top {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  height: auto;
+  background: var(--bg);
+}
+
+.mark {
+  align-self: end;
+  display: grid;
+  place-items: center;
+  width: 140px;
+  height: 140px;
+  margin-bottom: -70px;
+}
+
+.logo {
+  grid-area: 1 / 1;
+  width: 84px;
+  height: 84px;
+}
+
+.ring {
+  grid-area: 1 / 1;
+  width: 140px;
+  height: 140px;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 3;
+}
+.ring .left {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: face-left linear forwards;
+}
+
+.under {
+  width: 100%;
+  max-width: 420px;
+  padding: 88px 0 var(--space-5);
+  text-align: center;
+}
+
+@keyframes face-left {
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    display: none;
+  }
+}

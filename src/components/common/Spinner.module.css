@@ -1,0 +1,28 @@
+/* =============================================================================
+ * Spinner.module.css: o anel de quem está trabalhando
+ * =============================================================================
+ * CLASSES
+ *   .ring: o anel parado e invisível, guardando o lugar; .on: à vista, girando.
+ * -------------------------------------------------------------------------- */
+
+.ring {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  visibility: hidden;
+}
+
+.on {
+  visibility: visible;
+  animation: spinner-turn 0.8s linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}

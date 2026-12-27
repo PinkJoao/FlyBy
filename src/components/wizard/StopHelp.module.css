@@ -1,0 +1,36 @@
+/* =============================================================================
+ * StopHelp.module.css: a janela do "?" de uma parada
+ * =============================================================================
+ * CLASSES
+ *   .help: os dois trechos, um sob o outro. .dim: a linha de quem já escolheu.
+ * -------------------------------------------------------------------------- */
+
+.help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  text-align: left;
+}
+
+.help h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-body);
+  color: var(--accent);
+}
+
+.help p {
+  margin: 0;
+  font-size: var(--fs-field);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.help p + button,
+.help p + .dim {
+  margin-top: var(--space-3);
+}
+
+.help p.dim {
+  color: var(--text-dim);
+  font-size: var(--fs-body);
+}

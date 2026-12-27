@@ -1,0 +1,145 @@
+/* =============================================================================
+ * RollResult.module.css: o cartão do resultado de uma rolagem
+ * =============================================================================
+ * CLASSES
+ *   .stage: a tela toda, sem pegar toques; .card: o cartão, no centro; .critical: a borda do acerto crítico; .top, .low: o total de um 20 e de um 1 natural; .close: o X no canto.
+ *   .title, .total, .dice, .tags, .note: o que foi, o número, os dados, as etiquetas e "Sent to the DM"; .more: os botões menores; .rows: os golpes de um Multiattack.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Acima do HUD (25) e das abas, abaixo das janelas (110) e do dado (900).
+ * -------------------------------------------------------------------------- */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(320px, 100%);
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-layer);
+  background: var(--bg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.critical {
+  border-color: var(--gold, var(--warning));
+  box-shadow: 0 0 0 1px var(--gold, var(--warning)), 0 12px 40px rgb(0 0 0 / 45%);
+}
+
+.close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.title {
+  padding-inline: 32px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.total {
+  font-size: 44px;
+  line-height: 1.05;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.dice,
+.note {
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tags:empty,
+.dice:empty {
+  display: none;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.rows {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  text-align: left;
+}
+
+.rows li + li {
+  border-top: 1px solid var(--border);
+}
+
+.rows strong {
+  min-width: 34px;
+  font-size: 22px;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows span {
+  flex: 1;
+}
+
+.top {
+  color: var(--gold, var(--warning));
+  animation: shine var(--dur-sweep) var(--ease);
+}
+
+.low {
+  color: var(--danger-text);
+  animation: shiver var(--dur-big) ease-in-out;
+}
+
+@keyframes shine {
+  0% { scale: 0.5; text-shadow: 0 0 0 var(--gold, var(--warning)); }
+  22% { scale: 1.3; text-shadow: 0 0 28px var(--gold, var(--warning)); }
+  45% { scale: 1; }
+  100% { text-shadow: 0 0 0 transparent; }
+}
+
+@keyframes shiver {
+  15% { transform: translateX(-6px) rotate(-3deg); }
+  35% { transform: translateX(5px) rotate(3deg); }
+  55% { transform: translateX(-4px) rotate(-2deg); }
+  75% { transform: translateX(2px) rotate(1deg); }
+}

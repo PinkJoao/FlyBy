@@ -1,0 +1,28 @@
+/* =============================================================================
+ * Backup.module.css: as janelas Export e Import
+ * =============================================================================
+ * CLASSES
+ *   .panel: a coluna da janela. .choice: uma escolha com o rótulo em cima. .label, .note: o rótulo e a frase esmaecida.
+ * -------------------------------------------------------------------------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  color: var(--text-h);
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}

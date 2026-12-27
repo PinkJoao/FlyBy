@@ -1,0 +1,51 @@
+/* =============================================================================
+ * NumberPanel.module.css: a janela de um número da ficha
+ * =============================================================================
+ * CLASSES
+ *   .row, .name, .sub, .value: uma linha. .note: a frase. .acts: a coluna dos botões.
+ * -------------------------------------------------------------------------- */
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(3px, 1.2vw, 6px);
+  padding: 7px clamp(6px, 2.6vw, 10px);
+  font-size: var(--fs-small);
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text-h);
+}
+
+.sub {
+  font-size: var(--fs-label);
+  font-style: normal;
+  color: var(--accent);
+}
+
+.value {
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  padding: 10px 14px;
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+}
+
+.acts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px clamp(6px, 2.6vw, 10px);
+}

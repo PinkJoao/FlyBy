@@ -1,0 +1,131 @@
+/* =============================================================================
+ * PickGroups.module.css: a lista de marcar das janelas Export e Import
+ * =============================================================================
+ * CLASSES
+ *   .groups, .group: a pilha e cada grupo, numa superfície só. .head: a linha do grupo com a seta.
+ *   .row: a linha que marca. .title, .count: o nome do grupo e quantas dele vão. .more, .turned: a seta, e ela virada.
+ *   .items: as coisas do grupo. .text, .name, .sub: o nome e a frase curta. .notice: a frase de quem já está neste aparelho.
+ *   .box, .on, .some, .off: o quadrado da marca.
+ * -------------------------------------------------------------------------- */
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: stretch;
+}
+
+.row {
+  appearance: none;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.row:hover,
+.more:hover {
+  background: var(--accent-bg);
+}
+
+.title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.count {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.more {
+  appearance: none;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.more svg {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--dur-exit) var(--ease);
+}
+
+.turned svg {
+  transform: rotate(180deg);
+}
+
+.items {
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.notice {
+  color: var(--accent);
+}
+
+.box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 6px;
+  color: var(--accent);
+}
+
+.box svg {
+  width: 14px;
+  height: 14px;
+}
+
+.on,
+.some {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}

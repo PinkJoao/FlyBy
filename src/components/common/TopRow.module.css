@@ -1,0 +1,177 @@
+/* =============================================================================
+ * TopRow.module.css: a linha do topo que fica ao rolar
+ * =============================================================================
+ * CLASSES
+ *   .row, .in: a linha presa no alto, de borda a borda, e a grade de dentro. O fundo é o ::before; `data-lifted` diz que ela saiu do lugar.
+ *   .start, .center, .end: voltar com a identidade dobrada, o Build | Play, e o guia ou a mesa com o menu.
+ *   .fold: o lugar da identidade dobrada; `data-folded` diz que ela está à vista.
+ *   .mark: o marcador do lugar da linha (useStuck).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Altura 56 px: as abas grudam em --tabbar-top, 55 px, um a menos para não sobrar um fio entre as duas em telas de densidade quebrada.
+ *   - Uma superfície só com as abas: o mesmo fundo, e o fio de baixo só enquanto as abas não encostaram.
+ *   - O Build | Play fica no centro da tela em toda largura, com o nome escrito: os dois lados da grade têm a mesma largura, e o que
+ *     não cabe à esquerda cede. A CA é a primeira a sair (FoldedSheet), depois o nome.
+ *   - --row-out é quanto a linha passa da coluna da página para a direita, por cima do histórico ao lado (Character.module.css): sem isso o
+ *     Build | Play mudava de lugar ao trocar de modo entre 1140 e 1559 px.
+ *   - Parada, a linha está onde o topo sempre esteve: 8 px de folga em volta dos controles, tirados das margens.
+ *   - --bar-bleed é o respiro lateral da página (24 px; 8 px com o histórico ao lado). Abaixo de 390 px o de dentro da linha encolhe para 14.
+ *   - As pontas do fundo esmaecem a partir de 761 px, como as das abas. A máscara é só do fundo: um menu ou um selo não é cortado.
+ *   - O desfoque também é só do fundo: na linha, ele prenderia o que é `fixed` dentro dela.
+ * -------------------------------------------------------------------------- */
+
+.mark {
+  position: absolute;
+  width: 1px;
+  height: 0;
+  margin-top: 48px;
+}
+
+:has(> .row) {
+  timeline-scope: --flyby-top;
+}
+
+:global([data-fold-from]) {
+  view-timeline: --flyby-top block;
+  view-timeline-inset: 56px 0px;
+}
+
+.row {
+  container: toprow / inline-size;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 56px;
+  margin: -8px calc(-1 * var(--bar-bleed, 24px) - var(--row-out, 0px)) 8px calc(-1 * var(--bar-bleed, 24px));
+}
+
+:global(.motion-page) > .row {
+  flex: none;
+}
+
+.row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-enter) var(--ease), border-color var(--dur-tap) ease;
+}
+
+.row[data-lifted]::before {
+  opacity: 1;
+  border-bottom-color: var(--border);
+}
+
+.row[data-lifted]:has(~ [data-anchored]:not([data-docked]), ~ * [data-anchored]:not([data-docked]))::before {
+  border-bottom-color: transparent;
+}
+
+@media (min-width: 761px) {
+  .row::before {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--bar-bleed, 24px), #000 calc(100% - var(--bar-bleed, 24px)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--bar-bleed, 24px), #000 calc(100% - var(--bar-bleed, 24px)), transparent);
+  }
+}
+
+.in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 var(--bar-bleed, 24px);
+}
+
+.start,
+.end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.end {
+  justify-content: flex-end;
+}
+
+.fold {
+  flex: 1;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform-origin: 0 0;
+  transition: opacity var(--dur-enter) var(--ease), visibility var(--dur-enter);
+}
+
+.row[data-folded] .fold {
+  opacity: 1;
+  visibility: visible;
+}
+
+.in:not(:has(.center > *)) {
+  grid-template-columns: minmax(0, 1fr) 0 auto;
+}
+
+@container toprow (max-width: 719px) {
+  .in:has(.center > *) :global([data-fold-name]) {
+    display: none;
+  }
+}
+
+@container toprow (max-width: 440px) {
+  .in,
+  .start,
+  .end {
+    gap: 6px;
+  }
+}
+
+@container toprow (max-width: 389px) {
+  .in {
+    padding: 0 14px;
+  }
+
+  .center button {
+    padding-inline: 10px;
+    min-width: 0;
+  }
+}
+
+@container toprow (min-width: 720px) {
+  .in {
+    gap: var(--space-3);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .row::before {
+      transition: border-color var(--dur-tap) ease;
+      animation: lift linear both;
+      animation-timeline: --flyby-page;
+      animation-range: 0px 32px;
+    }
+
+    .fold {
+      transition: none;
+      animation: fold linear both;
+      animation-timeline: --flyby-top;
+      animation-range: exit 12% exit 60%;
+    }
+  }
+}
+
+@keyframes lift {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fold {
+  from { opacity: 0; visibility: hidden; transform: translateY(38px) scale(1.5); }
+  to { opacity: 1; visibility: visible; transform: none; }
+}

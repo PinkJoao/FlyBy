@@ -1,0 +1,138 @@
+/* =============================================================================
+ * LivePortrait.module.css: o retrato em cena
+ * =============================================================================
+ * CLASSES
+ *   .stage: a caixa que não gira. .face: o que se inclina; .round, o token redondo; .filled e .empty, com imagem e sem; .ally, .foe, a borda do lado.
+ *   .scene: a paisagem. .figure, .thumb, .icon: a figura. .glare: o reflexo onde o ponteiro está. .flash: o clarão do golpe e do 20.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Os planos se movem por `translate`, com --tx e --ty do ponteiro (useCardTilt) e --far de cada plano (Landscape).
+ *   - Inclinado, tudo cresce um pouco: sem isso o deslocamento mostraria a beirada do desenho.
+ *   - A figura fica inteira: o retrato não é cortado (a altura é a de sempre, até 180 px).
+ * -------------------------------------------------------------------------- */
+
+.stage {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+  perspective: 620px;
+  touch-action: pan-y;
+}
+
+.face {
+  composes: press from './Press.module.css';
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--hue) 45% 50% / 0.75);
+  border-radius: var(--radius-layer);
+  background: hsl(var(--hue) 30% 16%);
+  color: hsl(var(--hue) 70% 90%);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform var(--dur-enter) var(--ease), border-color var(--dur-enter) ease, scale var(--dur-tap) ease;
+}
+
+.face[data-tilting] {
+  transition-duration: var(--dur-tap);
+}
+
+button.face {
+  cursor: pointer;
+}
+
+.filled:not(.round) {
+  width: auto;
+  height: auto;
+}
+
+.round {
+  border-width: 2px;
+  border-radius: 50%;
+}
+
+.ally {
+  border-color: var(--econ-action);
+}
+
+.foe {
+  border-color: var(--danger);
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: scale var(--dur-enter) var(--ease);
+}
+
+.scene g,
+.scene path {
+  translate: calc(var(--tx, 0) * var(--far, 0) * -2.4px) calc(var(--ty, 0) * var(--far, 0) * -1px);
+  transition: translate var(--dur-enter) var(--ease);
+}
+
+.figure,
+.thumb,
+.icon {
+  position: relative;
+  translate: calc(var(--tx, 0) * 4px) calc(var(--ty, 0) * 2px);
+  transition: translate var(--dur-enter) var(--ease), scale var(--dur-enter) var(--ease), filter var(--dur-big) ease;
+}
+
+[data-tilting] > .scene,
+[data-tilting] > .figure,
+[data-tilting] > .thumb {
+  scale: 1.07;
+}
+
+.figure {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+}
+
+.thumb {
+  width: 100%;
+  height: 100%;
+  background: none;
+  font-size: calc(var(--size) * 0.5);
+}
+
+.thumb img {
+  object-position: 50% 15%;
+}
+
+.icon {
+  display: grid;
+  font-size: calc(var(--size) * 0.46);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+}
+
+.glare {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, 0.28), transparent 46%);
+  opacity: 0;
+  transition: opacity var(--dur-enter) ease;
+  pointer-events: none;
+}
+
+[data-tilting] > .glare {
+  opacity: 1;
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}

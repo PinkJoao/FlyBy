@@ -1,0 +1,60 @@
+/* =============================================================================
+ * TableButton.module.css: o botão da mesa no topo das telas do mestre
+ * =============================================================================
+ * CLASSES
+ *   .button: o quadrado do botão de ícone. .live: com a sessão aberta, verde e mais largo. .count: "2/3". .asks: os pedidos à espera.
+ * DECISÕES E ARMADILHAS
+ *   - Na linha do topo estreita (até 440 px, o mesmo corte do TopRow) fica só o desenho, verde: com a conta, o botão encostava no
+ *     Build | Play, que não sai do centro. A conta segue no nome do botão e na janela dele.
+ * -------------------------------------------------------------------------- */
+
+.button {
+  position: relative;
+  flex: none;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  padding-inline: 10px;
+  gap: 6px;
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  background: color-mix(in srgb, var(--success) 12%, var(--bg-soft));
+}
+
+.count {
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@container toprow (max-width: 440px) {
+  .live {
+    width: var(--control-h);
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  .count {
+    display: none;
+  }
+}
+
+.asks {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--on-accent);
+  background: var(--accent);
+}

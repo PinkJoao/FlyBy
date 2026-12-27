@@ -1,0 +1,79 @@
+/* =============================================================================
+ * CreatureSheet.module.css: a ficha de play mode de um monstro ou NPC
+ * =============================================================================
+ * CLASSES
+ *   .sheet: a coluna da ficha. .chips: os membros de um grupo.
+ *   .marks, .pipTap: a linha embaixo dos números: as lendárias em pips, "+ Condition" e "+ Effect".
+ *   .spellText: o texto de um grupo de conjuração que lista as magias só em prosa.
+ *   .panel: o conteúdo das abas, em coluna com o espaço entre as seções (coladas, a borda de uma sumia sob o cabeçalho
+ *     da outra: Actions e Opportunity attack no Giant Boar).
+ *   .notes, .muted: as notas do mestre e as linhas de apoio.
+ * -------------------------------------------------------------------------- */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pipTap {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 42px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-soft);
+  font: inherit;
+  font-size: var(--fs-label);
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.pipTap:hover {
+  border-color: var(--accent-border);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 160px;
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.notes {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+.spellText {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  font-size: var(--fs-meta);
+}

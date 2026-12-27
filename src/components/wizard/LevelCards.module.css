@@ -1,0 +1,158 @@
+/* =============================================================================
+ * LevelCards.module.css: as cartas do nível novo
+ * =============================================================================
+ * CLASSES
+ *   .box, .close, .title, .sub, .foot: a janela. .cards, .card, .up, .inner: a mesa e cada carta, que vira.
+ *   .side, .back, .face: o dorso, com o emblema da classe, e a frente. .mark, .big, .name, .line, .text: a frente por dentro.
+ * -------------------------------------------------------------------------- */
+
+.box {
+  --tint: hsl(var(--hue) 62% 58%);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--space-4);
+}
+
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.title,
+.sub {
+  margin: 0;
+  text-align: center;
+}
+
+.title {
+  font-size: 26px;
+  color: var(--text-h);
+}
+
+.sub {
+  color: var(--text);
+}
+
+.cards {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.card {
+  width: min(180px, calc(50% - 6px));
+  height: 196px;
+  perspective: 800px;
+  animation: deal var(--dur-big) var(--ease) calc(var(--i) * var(--dur-tap) / 2) backwards;
+}
+
+.inner {
+  composes: press from '../common/Press.module.css';
+  display: grid;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  transform-style: preserve-3d;
+  cursor: pointer;
+  transition: transform var(--dur-big) var(--ease), scale var(--dur-tap) ease;
+}
+
+.up > .inner {
+  transform: rotateY(180deg);
+}
+
+.side {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 10px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tint) 55%, var(--border));
+  border-radius: var(--radius-card);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.back {
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--tint) 16%, var(--bg-soft)) 0 8px, color-mix(in srgb, var(--tint) 26%, var(--bg-soft)) 8px 16px);
+  font-size: 58px;
+  color: color-mix(in srgb, var(--tint) 75%, var(--text-h));
+}
+
+.face {
+  background: radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--tint) 18%, var(--bg-soft)), var(--bg-soft) 70%);
+  transform: rotateY(180deg);
+  text-align: center;
+}
+
+.mark {
+  font-size: 24px;
+  color: color-mix(in srgb, var(--tint) 75%, var(--text-h));
+}
+
+.big {
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--text-h);
+}
+
+.name {
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.line,
+.text {
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.foot {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.foot > * {
+  flex: 1 1 0;
+}
+
+:global(:root[data-motion='calm']) .inner {
+  transition: none;
+}
+
+@keyframes deal {
+  from { opacity: 0; transform: translateY(40px) rotate(-6deg); }
+}

@@ -1,0 +1,18 @@
+/* =============================================================================
+ * ClassTableView.module.css: a tabela de progressão da classe
+ * =============================================================================
+ * CLASSES
+ *   .rowCurrent, .tableToggle: a linha do nível atual e o botão de mostrar; a
+ *     tabela em si usa o .data-table global e o TableViewer.
+ * -------------------------------------------------------------------------- */
+
+.rowCurrent td {
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+button.tableToggle {
+  padding: var(--space-2);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}

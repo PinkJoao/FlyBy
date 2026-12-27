@@ -1,0 +1,26 @@
+/* =============================================================================
+ * FeatureMark.module.css: o desenho de uma feature
+ * =============================================================================
+ * CLASSES
+ *   .mark: o quadrado de 36 px, o mesmo do emblema da magia. .small: 28 px, para uma linha baixa.
+ * -------------------------------------------------------------------------- */
+
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.small {
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+}

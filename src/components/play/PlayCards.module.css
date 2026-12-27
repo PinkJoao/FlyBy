@@ -1,0 +1,76 @@
+/* =============================================================================
+ * PlayCards.module.css: as listas de condições e efeitos
+ * =============================================================================
+ * CLASSES
+ *   .list, .row, .rowMain, .rowName, .rowNote: uma condição ou efeito por linha.
+ *   .rowCtrl: os controles (tirar, o Button icon `xs`; o nível, o Stepper).
+ *   .adds: a fila dos botões de acrescentar, no fim (o Chip `add`).
+ *   O nome da linha é um botão quando abre a regra (as condições).
+ * -------------------------------------------------------------------------- */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  position: relative;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rowName {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-h);
+  text-align: left;
+}
+
+button.rowName {
+  cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, var(--text-h) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+button.rowName:hover {
+  color: var(--accent);
+}
+
+.adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rowNote {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.rowCtrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}

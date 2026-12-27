@@ -1,0 +1,28 @@
+/* =============================================================================
+ * Held.module.css: quanto há do item e as cargas dele, na janela
+ * =============================================================================
+ * CLASSES
+ *   .row: a linha, com o texto à esquerda e o contador ou os cristais à direita. .wrap: os cristais descem quando não cabem.
+ * -------------------------------------------------------------------------- */
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-height: 46px;
+  padding: 3px 6px 3px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-soft);
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.row > span:first-child {
+  min-width: 0;
+}
+
+.wrap {
+  flex-wrap: wrap;
+}

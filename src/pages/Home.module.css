@@ -1,0 +1,113 @@
+/* =============================================================================
+ * Home.module.css: a página inicial
+ * =============================================================================
+ * CLASSES
+ *   .page: preenche a área de conteúdo e NÃO rola; a mesma largura nos três jeitos de ver.
+ *   .topbar, .brand, .brandLogo, .brandName, .menu: a linha do topo; o nome do app some no celular.
+ *   .main, .side: o lado aberto (personagens ou campanhas), que entra deslizando do lado dele na troca.
+ *   .attribution: a fonte de dados e a licença, no fim do que rola.
+ *   .installHint, .installHintText, .installHintActions: o aviso do Samsung Internet sob o topo.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Três colunas no topo, com as pontas iguais: o alternador fica no centro da página seja qual for o tamanho do logo.
+ *   - Os cartões estão em components/home/Roster.module.css.
+ * -------------------------------------------------------------------------- */
+
+.page {
+  height: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 14px 24px 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .page {
+    padding: 10px 16px 0;
+  }
+}
+
+.topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  min-height: 46px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+}
+.brandLogo {
+  height: 32px;
+  width: auto;
+  display: block;
+}
+@media (max-width: 560px) {
+  .brandName {
+    display: none;
+  }
+}
+
+.menu {
+  justify-self: end;
+}
+
+.main,
+.side {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.main {
+  padding-top: var(--space-2);
+}
+
+.attribution {
+  flex: none;
+  padding: 10px 0 14px;
+  text-align: center;
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.attribution a {
+  color: inherit;
+  text-decoration: underline;
+}
+.attribution a:hover {
+  color: var(--accent);
+}
+
+.installHint {
+  flex: none;
+  margin-top: var(--space-4);
+  padding: 12px 14px;
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  background: var(--accent-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.installHintText {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  color: var(--text-h);
+}
+.installHintActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

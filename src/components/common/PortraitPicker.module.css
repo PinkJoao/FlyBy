@@ -1,0 +1,64 @@
+/* =============================================================================
+ * PortraitPicker.module.css: a janela do retrato
+ * =============================================================================
+ * CLASSES
+ *   .panel: a coluna da janela. .grid, .face: os retratos sugeridos, três por linha (o vazio é o lugar de um que ainda chega).
+ *   .row: dois controles lado a lado. .input: o campo de colar.
+ * -------------------------------------------------------------------------- */
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  width: min(380px, calc(100vw - 72px));
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.face {
+  composes: press from './Press.module.css';
+  aspect-ratio: 3 / 4;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+}
+
+button.face {
+  cursor: pointer;
+}
+
+button.face:hover {
+  border-color: var(--accent);
+}
+
+.face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 10%;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.row > button {
+  flex: 1 0 auto;
+}
+
+.input {
+  composes: input from './Field.module.css';
+  flex: 1 1 180px;
+  min-width: 0;
+}

@@ -1,0 +1,74 @@
+/* =============================================================================
+ * ClassTab.module.css: a aba Class
+ * =============================================================================
+ * CLASSES
+ *   .tab, .section, .title: a coluna, os blocos e os títulos deles.
+ *   .crests: os brasões num carrossel, na ordem da ficha; no celular o seguinte aparece na borda.
+ *   .total: o nível total e o botão de outra classe. .notice: a classe que a fonte não tem.
+ *   .left: o que falta escolher, numa moldura que o destaca.
+ * -------------------------------------------------------------------------- */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.crests {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.crests::-webkit-scrollbar {
+  display: none;
+}
+
+.crests > * {
+  scroll-snap-align: center;
+}
+
+@media (max-width: 760px) {
+  .crests > :not(:only-child) {
+    flex-basis: calc(100% - 34px);
+  }
+}
+
+.crests:empty {
+  display: none;
+}
+
+.total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 40px;
+  font-size: var(--fs-meta);
+}
+
+.notice {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.left {
+  padding: var(--space-3);
+  border: 1.5px dashed var(--accent-border);
+  border-radius: var(--radius-card);
+}

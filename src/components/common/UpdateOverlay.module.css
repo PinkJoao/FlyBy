@@ -1,0 +1,46 @@
+/* =============================================================================
+ * UpdateOverlay.module.css: a contagem da versão nova
+ * =============================================================================
+ * CLASSES
+ *   .screen: a tela inteira (toca-se em qualquer ponto para adiar).
+ *   .title, .text, .left: o título, a frase e o número, de largura fixa.
+ *   .later: o link de adiar.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O fundo é o do tema, como na abertura, e não mais preto nos três temas: ao recarregar, nada muda de cor.
+ * -------------------------------------------------------------------------- */
+
+.screen {
+  cursor: pointer;
+  animation: update-in var(--dur-slide) var(--ease) backwards;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  color: var(--text-h);
+}
+
+.text {
+  margin: var(--space-2) 0 var(--space-5);
+  font-size: var(--fs-field);
+}
+
+.left {
+  display: inline-block;
+  min-width: 1.4em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-h);
+}
+
+.later {
+  min-height: var(--control-h);
+  margin-top: var(--space-3);
+}
+
+@keyframes update-in {
+  from {
+    opacity: 0;
+  }
+}

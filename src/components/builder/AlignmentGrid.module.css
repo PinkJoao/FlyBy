@@ -1,0 +1,106 @@
+/* =============================================================================
+ * AlignmentGrid.module.css: as nove tendências
+ * =============================================================================
+ * CLASSES
+ *   .box: mede o lugar. .alignGrid, .alignBtn: a grade de 3x3 e cada botão. .code, .words: a sigla no cartão estreito, o nome no largo.
+ *   .column, .row: o que cada coluna e cada linha quer dizer, no guia.
+ *   .alignGood, .alignNeutral, .alignEvil: a tinta pelo eixo moral (azul, roxo, vermelho); .alignSel, a escolhida, em cor plena.
+ * -------------------------------------------------------------------------- */
+
+.box {
+  container-type: inline-size;
+}
+
+.alignGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.column,
+.row {
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.column {
+  align-self: end;
+}
+
+.row {
+  grid-column: 1 / -1;
+  margin-top: var(--space-1);
+}
+
+.words {
+  display: none;
+}
+
+@container (min-width: 210px) {
+  .code {
+    display: none;
+  }
+
+  .words {
+    display: block;
+    padding: 0 6px;
+  }
+}
+
+.alignBtn {
+  composes: press from '../common/Press.module.css';
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.alignBtn:hover {
+  color: var(--text-h);
+  filter: brightness(1.15);
+}
+
+.alignGood {
+  border-color: color-mix(in srgb, var(--info) 35%, transparent);
+  background: color-mix(in srgb, var(--info) 10%, transparent);
+}
+
+.alignNeutral {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.alignEvil {
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.alignGood.alignSel {
+  border-color: var(--info);
+  color: var(--info-text);
+  background: color-mix(in srgb, var(--info) 22%, transparent);
+}
+
+.alignNeutral.alignSel {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.alignEvil.alignSel {
+  border-color: var(--danger);
+  color: var(--danger-text);
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+}

@@ -1,0 +1,451 @@
+/* =============================================================================
+ * CombatControls.module.css: os comandos do combate por cima da tela
+ * =============================================================================
+ * CLASSES
+ *   .returnPod: o pod "Back to combat" fora da cena (deitado, CombatReturn).
+ *   .backPod, .backLabel: o pod que é ele mesmo o botão (CombatReturn): sem moldura dentro
+ *     da moldura, o texto no accent e cortado com reticências.
+ *   .summons, .summonsFloat: a linha "Then: ..." dos summons.
+ *   .pod: o painel flutuante (borda redonda, fundo translúcido, desfoque, sombra),
+ *     o MESMO no celular (em coluna) e no desktop (em linha).
+ *   .legendary, .spent, .hud, .count: o quarto botão do monstro, o gasto usado que ainda abre, os botões na cabeça da ficha e o número que resta.
+ *   .float, .left, .right: o que fica fixo na tela do celular: os gastos numa coluna à esquerda, e à direita o .returnPod.
+ *   .quiet: a barra do pé fora de combate, mais apagada até o toque.
+ *   .btn, .sm, .action, .bonus, .reaction, .cmd, .end: os botões redondos de ícone;
+ *     cada gasto com a cor dele, o usado apagado.
+ *   .word: um botão com palavra (a cena do mestre). .sceneDock: os comandos da cena no alto da coluna do histórico.
+ *   .round, .roundCompact, .roundLabel, .roundValue: a rodada.
+ *   .dock: a base da coluna do histórico no desktop, com os mesmos dois painéis
+ *     (os gastos e os comandos) deitados.
+ *   .bar, .barRow, .barBack, .next: a barra do pé do jogo no celular (CombatBar): os dois pods
+ *     nas pontas, o Next turn redondo no accent (só o ícone, com a rodada ao lado), e acima, centrado, o "Back to <quem age>".
+ *   .podSm: o pod do TurnDock fora do celular, mais baixo, com os botões .sm e a rodada estreita.
+ *   .dockBack: o "Back to" do TurnDock fora do celular, acima do pod e na largura da coluna.
+ *   .prev: voltar uma vez, o ícone do Next turn espelhado.
+ *   .backTwo, .backStrong: o "Back to" e o "combat" em duas linhas do CombatReturn.
+ *   .turnDock: o pod dos comandos FLUTUANDO no pé da coluna da lista na página de combate fora do celular (por cima da lista, sem faixa própria; a lista deixa o espaço dele no fim para o último ficar à vista).
+ *
+ *   .ready: o botão de passar a vez, aceso com a ação gasta. .lighting: os gastos que acendem um a um na rodada nova.
+ *   light-up, ready-ring (keyframes): os dois movimentos.
+ * DECISÕES E ARMADILHAS
+ *   - A pílula é opaca, também recuada (.quiet esmaece os botões, nunca o fundo): com ela translúcida o texto da ficha passava por trás
+ *     dos ícones.
+ *   - O que fica preso ao pé da tela soma --dock-h, a altura da barra de abas do rodapé
+ *     (a TabBar com `dock`), esteja ela presa lá ou não: o lugar é um só, e o que flutua some enquanto a barra passa
+ *     (DockRide.module.css).
+ *   - As colunas do celular ficam acima da faixa do aviso de rolagem (o toast, no
+ *     centro de baixo) e respeitam a área segura; o fundo é translúcido com desfoque,
+ *     para não esconder de todo o que passa por baixo.
+ *   - No desktop os dois painéis ficam sticky no fim da lista do histórico, que rola
+ *     sozinha (o .sideScroll do Play.module.css, abaixo do título): sempre
+ *     visíveis. Os mesmos dois painéis e o mesmo tamanho de botão do celular:
+ *    é um elemento só, em outra exibição. A faixa entre eles não pega
+ *     toques (pointer-events), para o histórico por trás continuar clicável.
+ *   - Cores só por token: --econ-action (azul), --econ-bonus (verde),
+ *     --econ-reaction (amarelo), as mesmas das etiquetas de custo.
+ * ----------------------------------------------------------------------------- */
+
+.pod {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.float {
+  position: fixed;
+  z-index: 25;
+  bottom: calc(84px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+  flex-direction: column;
+}
+
+.left {
+  composes: ride from '../common/DockRide.module.css';
+  left: max(6px, env(safe-area-inset-left));
+}
+
+.right {
+  composes: ride from '../common/DockRide.module.css';
+  right: max(6px, env(safe-area-inset-right));
+}
+
+.quiet > * {
+  opacity: 0.65;
+}
+
+.quiet:hover > *,
+.quiet:active > *,
+.quiet:focus-within > * {
+  opacity: 1;
+}
+
+.btn {
+  composes: press from '../common/Press.module.css';
+  position: relative;
+  --slot: var(--text-muted);
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--slot);
+  background: color-mix(in srgb, var(--slot) 16%, var(--bg));
+  color: var(--slot);
+  font-size: 20px;
+  cursor: pointer;
+  transition: opacity var(--dur-tap) ease, scale var(--dur-tap) ease;
+}
+
+.btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+  background: transparent;
+}
+
+.sm {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+
+.action {
+  --slot: var(--econ-action);
+}
+
+.bonus {
+  --slot: var(--econ-bonus);
+}
+
+.reaction {
+  --slot: var(--econ-reaction);
+}
+
+.cmd {
+  --slot: var(--text);
+  border-width: 1px;
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.word.word.word {
+  width: auto;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.end {
+  --slot: var(--danger-text);
+}
+
+.round {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.roundCompact {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 3px 0;
+  width: 42px;
+  border: none;
+  background: none;
+}
+
+.roundLabel {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.roundValue {
+  font-size: var(--fs-field);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.roundCompact .roundLabel {
+  font-size: var(--fs-label);
+  letter-spacing: 0;
+}
+
+.roundCompact .roundValue {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.dock {
+  position: sticky;
+  /* ATENÇÃO: 0, não 24: o sticky já desconta o padding-bottom de 24 px do .sideScroll. */
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 10px 0 4px;
+  pointer-events: none;
+}
+
+.sceneDock {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: var(--space-3);
+}
+
+.dock .pod {
+  pointer-events: auto;
+}
+
+.summons {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.summonsFloat {
+  composes: ride from '../common/DockRide.module.css';
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 66px + var(--dock-h, 0px));
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+}
+
+.returnPod {
+  flex-direction: row;
+  bottom: calc(24px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+}
+
+.backPod {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  font: inherit;
+  min-height: 44px;
+  max-width: calc(100vw - 96px);
+  padding: 4px 14px 4px 4px;
+  gap: 6px;
+  color: var(--accent);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color var(--dur-tap) ease, scale var(--dur-tap) ease;
+}
+
+.backPod:hover {
+  border-color: var(--accent-border);
+}
+
+.backPod:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.backTwo {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.backStrong {
+  font-weight: 700;
+}
+
+.backLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar {
+  composes: ride from '../common/DockRide.module.css';
+  position: fixed;
+  z-index: 25;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom) + var(--dock-h, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+  transition: opacity var(--dur-tap) ease;
+}
+
+.barRow {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.bar .pod {
+  pointer-events: auto;
+}
+
+.barRow .pod {
+  gap: 4px;
+  padding: 4px;
+}
+
+.barRow .btn {
+  width: 40px;
+  height: 40px;
+}
+
+.barRow .roundCompact {
+  width: 34px;
+}
+
+.barBack {
+  min-height: 40px;
+  padding: 4px 16px 4px 10px;
+}
+
+.prev svg {
+  transform: scaleX(-1);
+}
+
+.turnDock {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.legendary {
+  --slot: var(--accent);
+}
+
+.spent {
+  opacity: 0.4;
+  background: transparent;
+}
+
+.hud {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.count {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding-inline: 3px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--slot);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+.podSm {
+  padding: 4px;
+  gap: 6px;
+}
+
+.podSm .roundCompact {
+  width: 34px;
+  padding: 0;
+}
+
+.podSm .roundCompact .roundValue {
+  font-size: 15px;
+}
+
+.dockBack {
+  max-width: calc(100% - 24px);
+}
+
+.turnDock .pod {
+  pointer-events: auto;
+}
+
+.next {
+  --slot: var(--accent);
+  border-width: 1px;
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.next.ready:not(:disabled) {
+  --slot: var(--bg);
+  border-color: var(--accent);
+  background: var(--accent);
+  animation: ready-ring var(--dur-big) ease-out;
+}
+
+.lighting > .btn {
+  animation: light-up var(--dur-big) var(--ease) backwards;
+}
+.lighting > .btn:nth-child(2) {
+  animation-delay: var(--dur-tap);
+}
+.lighting > .btn:nth-child(3) {
+  animation-delay: calc(var(--dur-tap) * 2);
+}
+
+@keyframes light-up {
+  from {
+    opacity: 0.2;
+    scale: 0.8;
+  }
+  60% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--slot) 35%, transparent);
+  }
+}
+
+@keyframes ready-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next.ready:not(:disabled),
+  .lighting > .btn {
+    animation: none;
+  }
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

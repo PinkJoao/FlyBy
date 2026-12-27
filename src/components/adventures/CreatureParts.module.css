@@ -1,0 +1,326 @@
+/* =============================================================================
+ * CreatureParts.module.css: as peças da ficha de um monstro ou NPC
+ * =============================================================================
+ * CLASSES
+ *   .head, .title, .name, .nameField, .source, .sub, .aside: a imagem, o nome (texto ou campo), a fonte, a linha do bloco e os botões.
+ *   .skills, .skill: as perícias. .facts, .factGrid, .fact: o resto do bloco, em frase ou, em Build, em linhas que abrem a janela delas.
+ *   .edit: em Build, o tracejado do que o toque muda.
+ *   .line, .lineHead, .lineName, .nameTap, .lineActs, .beside (em Build, ao lado do nome também no celular), .gone, .dim: uma ação, um traço ou uma magia; `.gone` e `.dim` a que saiu.
+ *   .text, .clamp, .full, .more: o texto em três linhas e o "More".
+ *   .sectionHead, .add: o título de um quadro, que quebra a linha e não é botão, e o "Add" dele.
+ * -------------------------------------------------------------------------- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.title {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.nameField {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 2px;
+  border: none;
+  border-bottom: 1px dashed var(--accent-border);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.nameField:focus {
+  outline: none;
+  border-bottom: 1px solid var(--accent);
+}
+
+.source {
+  margin-left: 6px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.sub {
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.aside {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.skill {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  font: inherit;
+  font-size: var(--fs-meta);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.skill:hover {
+  border-color: var(--accent-border);
+}
+
+.skill strong,
+.facts strong,
+.fact strong {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.facts {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.factGrid {
+  composes: card from '../common/Card.module.css';
+  overflow: hidden;
+}
+
+.fact {
+  appearance: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-meta);
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.fact:hover {
+  background: var(--accent-bg);
+}
+
+.fact + .fact {
+  border-top: 1px solid var(--border);
+}
+
+.edit .value,
+.edit.factGrid .fact > span {
+  text-decoration: underline dotted var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-3);
+  padding: 9px 12px;
+}
+
+.line + .line {
+  border-top: 1px solid var(--border);
+}
+
+.lineHead {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.lineName {
+  font-size: var(--fs-field);
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.nameTap {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nameTap:hover .lineName {
+  color: var(--accent);
+}
+
+.gone {
+  text-decoration: line-through;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.lineActs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.text {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: var(--fs-body);
+}
+
+.clamp {
+  max-height: calc(1lh * var(--lines, 3));
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5em), transparent 135%);
+}
+
+.clamp p:last-child,
+.full p:last-child {
+  margin-bottom: 0;
+}
+
+.more {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.sectionHead {
+  --tag-line: color-mix(in srgb, var(--accent) 35%, transparent);
+  flex-wrap: wrap;
+  cursor: default;
+}
+
+.sectionHead:hover {
+  filter: none;
+}
+
+.add {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .lineActs:not(.beside) {
+    order: 2;
+    flex: 1 1 100%;
+  }
+  .lineHead:has(+ .beside) {
+    flex-basis: 0;
+  }
+}
+
+.claws {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.claws svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.claws .clawed {
+  stroke: var(--danger);
+}
+
+.clawed path {
+  stroke-dasharray: 1;
+  animation: scratch var(--dur-big) var(--ease);
+}
+
+.die {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 6px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--text-h);
+  animation: tumble var(--dur-big) var(--ease);
+}
+
+.dieBack {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 22%, transparent);
+}
+
+.sizeTap {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  margin: -9px 0;
+  padding: 9px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+@keyframes scratch {
+  from { stroke-dashoffset: 1; }
+}
+
+@keyframes tumble {
+  0% { opacity: 0; transform: translateY(-16px) rotate(-260deg); }
+  70% { opacity: 1; transform: translateY(2px) rotate(12deg); }
+}

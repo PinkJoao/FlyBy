@@ -1,0 +1,264 @@
+/* =============================================================================
+ * SelectorCarousel.module.css: o carrossel dos seletores
+ * =============================================================================
+ * CLASSES
+ *   .root, .empty: o carrossel (coluna que ocupa a altura dada) e a lista vazia.
+ *   .carousel: o Carousel comum, que recebe as medidas do container largo (as setas).
+ *   .card, .cardActive: o cartão e o do centro.
+ *   .art, .artBtn, .thumb, .thumbIcon, .chosen: o quadro da arte (ou do ícone) e a
+ *     etiqueta do já escolhido.
+ *   .body, .head, .name, .meta, .teaser, .rest, .more: o texto do cartão; .rest é o resto
+ *     que o Read more abre embaixo do resumo, na mesma letra e com o espaço de um
+ *     parágrafo entre os dois.
+ *   .strip, .stripItem, .stripOn, .stripThumb, .stripName, .stripSource: a faixa de
+ *     miniaturas (a fonte só sob um nome repetido), em todo
+ *     carrossel.
+ *   .foot: o rodapé (Select ou Choose).
+ *   [data-art="wide|tall|mid"] no .card: a forma do quadro da arte pela proporção dela
+ *     (--art-ratio).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - O trilho e as setas são do Carousel comum; aqui só as variáveis dele (--carousel-*).
+ *   - Cartão horizontal em container largo (`@container`), não por media query: no
+ *     guia o passo é estreito mesmo no desktop.
+ *   - A arte larga fica em cima com a altura da proporção (aspect-ratio com teto), também
+ *     no container largo; a alta ganha mais altura e corta pelo alto (o rosto costuma
+ *     estar em cima). Sem `data-art` vale o quadro de sempre.
+ *   - Sem imagem, o quadro do emblema é baixo: um ícone não pede a altura de uma ilustração.
+ *   - A arte nunca passa de 38% da altura do carrossel do guia (cqh; no painel, da janela): o texto do cartão precisa de espaço.
+ *   - A faixa de miniaturas esconde a barra, como toda faixa lateral; a roda
+ *     do mouse a rola de lado pelo `data-wheel-x`.
+ *   - O cartão do centro rola por dentro (o corpo), a janela não: deslizar de lado e
+ *     rolar o texto não brigam.
+ * -------------------------------------------------------------------------- */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  container-type: inline-size;
+}
+
+.empty {
+  opacity: 0.5;
+  padding: 18px;
+}
+
+.carousel {
+  flex: 1;
+}
+
+.card {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-soft);
+  overflow: hidden;
+  opacity: 0.45;
+  transform: scale(0.95);
+  transition: opacity var(--dur-slide) var(--ease), transform var(--dur-slide) var(--ease), border-color var(--dur-tap) ease;
+}
+.cardActive {
+  opacity: 1;
+  transform: none;
+  border-color: var(--accent-border);
+}
+
+.art {
+  position: relative;
+  flex: none;
+  height: clamp(120px, 24svh, 220px);
+  max-height: 38cqh;
+  border-bottom: 1px solid var(--border);
+}
+.card[data-art='wide'] .art {
+  height: auto;
+  aspect-ratio: var(--art-ratio, 2.4);
+  max-height: min(38cqh, clamp(100px, 26svh, 240px));
+}
+.card[data-art='tall'] .art {
+  height: clamp(150px, 32svh, 300px);
+}
+.card[data-art='tall'] .thumb img {
+  object-position: center 15%;
+}
+
+.art:not(:has(img)) {
+  height: clamp(84px, 24cqh, 150px);
+}
+
+.artBtn {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+}
+.thumb {
+  width: 100%;
+  height: 100%;
+  font-size: 64px;
+}
+.thumbIcon {
+  color: var(--accent);
+}
+.chosen {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.name {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--text-h);
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.teaser {
+  font-size: var(--fs-field);
+}
+.teaser > :last-child > :last-child,
+.teaser p:last-child {
+  margin-bottom: 0;
+}
+.rest {
+  font-size: var(--fs-field);
+}
+
+button.more {
+  align-self: flex-start;
+  min-height: 32px;
+  padding-inline: 0;
+}
+.strip {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+  padding: 10px 2px 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.stripItem {
+  composes: press from '../components/common/Press.module.css';
+  appearance: none;
+  flex: none;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-label);
+  line-height: 1.2;
+  cursor: pointer;
+}
+.stripThumb {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-field);
+  border: 1px solid var(--border);
+  font-size: 22px;
+}
+.stripOn {
+  color: var(--text-h);
+}
+.stripOn .stripThumb {
+  border: 2px solid var(--accent);
+}
+.stripName {
+  width: 100%;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stripSource {
+  margin-top: -2px;
+  font-size: var(--fs-label);
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.foot > :last-child {
+  flex: 1;
+}
+
+@container (min-width: 620px) {
+  .carousel {
+    --carousel-peek: 56px;
+    --carousel-gap: 16px;
+    --carousel-arrows: grid;
+  }
+  .card {
+    flex-direction: row;
+  }
+  .art {
+    width: 38%;
+    height: auto;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+  }
+  .card[data-art='tall'] .art {
+    width: 32%;
+    height: auto;
+  }
+  .card[data-art='wide'] {
+    flex-direction: column;
+  }
+  .card[data-art='wide'] .art {
+    width: 100%;
+    height: auto;
+    max-height: 300px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .body {
+    padding: 20px 22px;
+  }
+  .name {
+    font-size: var(--fs-page);
+  }
+}

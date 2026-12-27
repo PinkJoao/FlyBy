@@ -1,0 +1,362 @@
+/* =============================================================================
+ * Trial.module.css: o teste do personagem e as peças dele
+ * =============================================================================
+ * CLASSES
+ *   .head, .count, .foot: o alto da janela, com um traço por desafio, e o rodapé.
+ *   .trial, .heading, .title, .how, .scene: o corpo, os títulos, a conta e a situação.
+ *   .options, .option, .change: as linhas que se escolhem.
+ *   .duel, .land, .hero, .foe, .down: a cena; .down, o ogro que vai embora.
+ *   .result, .die, .good, .bad: o dado e o que ele disse.
+ *   .odds, .faint: a chance em barra.
+ *   .lesson: a regra recém-usada.
+ *   .slots: os cristais com a conta ao lado.
+ *   .bar: os PV sob o herói.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A cena é sempre noturna, nos três temas: a paisagem é uma figura, não o fundo da página.
+ * -------------------------------------------------------------------------- */
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) 0 var(--space-4);
+}
+
+.count {
+  flex: 1;
+  display: flex;
+  gap: 5px;
+}
+
+.count i {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.count i[data-on] {
+  background: var(--accent);
+}
+
+.trial {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.trial > * {
+  flex: none;
+}
+
+.trial p {
+  margin: 0;
+  color: var(--text);
+}
+
+.heading,
+.title {
+  margin: 0;
+  color: var(--text-h);
+}
+
+.heading {
+  font-size: var(--fs-page);
+  text-align: center;
+}
+
+.title {
+  margin-top: var(--space-2);
+  font-size: var(--fs-lead);
+}
+
+.trial .scene {
+  color: var(--text-h);
+  font-size: var(--fs-lead);
+}
+
+.trial .how {
+  font-size: var(--fs-field);
+}
+
+.how b {
+  color: var(--text-h);
+}
+
+.options {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.option {
+  composes: press from '../../common/Press.module.css';
+  composes: card from '../../common/Card.module.css';
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover {
+  border-color: var(--accent-border);
+}
+
+.option[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.option svg {
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.option b,
+.option span small {
+  display: block;
+}
+
+.option b {
+  color: var(--text-h);
+}
+
+.option small {
+  font-size: var(--fs-small);
+}
+
+.option .change {
+  color: var(--accent);
+  font-size: var(--fs-meta);
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.foot > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.duel {
+  position: relative;
+  flex: none;
+  height: 118px;
+  overflow: hidden;
+  border-radius: var(--radius-field);
+  background: hsl(var(--hue) 30% 12%);
+}
+
+.land {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hero,
+.foe {
+  position: absolute;
+  bottom: 24px;
+  color: #fff;
+}
+
+.hero {
+  left: 9%;
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+  border: 2px solid hsl(var(--hue) 60% 66%);
+  border-radius: 50%;
+  background: hsl(var(--hue) 32% 24%);
+  font-size: 34px;
+}
+
+.hero > * {
+  width: 100%;
+  height: 100%;
+}
+
+.foe {
+  right: 8%;
+  font-size: 84px;
+  line-height: 0;
+  filter: drop-shadow(0 3px 10px rgb(0 0 0 / 0.6));
+  transition: rotate var(--dur-big) var(--ease), translate var(--dur-big) var(--ease), opacity var(--dur-big) ease;
+}
+
+.down {
+  rotate: 14deg;
+  translate: 40px 6px;
+  opacity: 0.4;
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.result b,
+.result small {
+  display: block;
+}
+
+.result b {
+  color: var(--text-h);
+  font-size: var(--fs-lead);
+}
+
+.result small {
+  color: var(--text);
+  font-size: var(--fs-field);
+}
+
+.die {
+  --face: var(--accent);
+  flex: none;
+  width: 58px;
+  animation: tumble var(--dur-big) var(--ease);
+}
+
+.good {
+  --face: var(--success);
+}
+
+.bad {
+  --face: var(--danger);
+}
+
+.die path {
+  fill: color-mix(in srgb, var(--face) 14%, var(--bg));
+  stroke: var(--face);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.die path + path {
+  fill: none;
+  stroke-width: 1.6;
+  opacity: 0.55;
+}
+
+.die text {
+  fill: var(--text-h);
+  font-size: 32px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+
+@keyframes tumble {
+  from {
+    rotate: -120deg;
+    scale: 0.5;
+  }
+}
+
+.odds {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px var(--space-2);
+  color: var(--text);
+  font-size: var(--fs-field);
+}
+
+.odds b {
+  color: var(--text-h);
+}
+
+.odds i {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent) calc(var(--v) * 1%), var(--border) 0);
+}
+
+.faint i {
+  opacity: 0.55;
+}
+
+.lesson {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-field);
+  background: var(--accent-bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  animation: learned var(--dur-big) var(--ease);
+}
+
+button.lesson {
+  cursor: pointer;
+}
+
+.lesson svg {
+  flex: none;
+  color: var(--accent);
+  font-size: 24px;
+}
+
+.lesson b,
+.lesson small {
+  display: block;
+}
+
+.lesson b {
+  color: var(--text-h);
+  font-size: var(--fs-field);
+}
+
+.lesson small {
+  font-size: var(--fs-meta);
+}
+
+@keyframes learned {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.slots {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text);
+  font-size: var(--fs-field);
+}
+
+.bar {
+  position: absolute;
+  bottom: 6px;
+  left: 6%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}

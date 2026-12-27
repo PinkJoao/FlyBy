@@ -1,0 +1,124 @@
+/* =============================================================================
+ * TopIdentity.module.css: o topo da campanha, da aventura e da cena
+ * =============================================================================
+ * CLASSES
+ *   .identity: a miniatura e o texto lado a lado, no celular e no computador.
+ *   .thumb: a capa, 60 px, cortada para encher o quadrado. .count: quantas imagens a cena tem.
+ *   .text, .name: o nome como campo que parece título, quantas linhas precisar. .sub: a frase embaixo.
+ *   .path, .step, .arrow: o caminho até aqui; cada parte tem 40 px de área de toque, sem ocupar esse espaço.
+ * -------------------------------------------------------------------------- */
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.thumb {
+  composes: press from '../common/Press.module.css';
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 22px;
+  color: var(--text-dim);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  cursor: pointer;
+}
+
+.thumb:hover {
+  border-color: var(--accent-border);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.count {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  min-width: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-h);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-h);
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+}
+
+.name:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.sub {
+  margin: 2px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 2px;
+  font-size: var(--fs-meta);
+}
+
+.step {
+  min-width: 0;
+  margin: -8px 0 -14px;
+  padding: 8px 0 14px;
+  color: var(--text-dim);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step:hover {
+  color: var(--accent);
+}
+
+.arrow {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-dim);
+}

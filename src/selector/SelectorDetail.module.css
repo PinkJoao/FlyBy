@@ -1,0 +1,96 @@
+/* =============================================================================
+ * SelectorDetail.module.css: o que cabe dentro do detalhe do painel
+ * =============================================================================
+ * CLASSES
+ *   .change: "On your sheet", o que muda na ficha. .hint: a linha miúda de explicação.
+ *   .compare, .differs: as duas opções lado a lado; a linha que difere em destaque.
+ * -------------------------------------------------------------------------- */
+
+.change {
+  margin-bottom: var(--space-3);
+  padding: 10px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-field);
+  background: var(--accent-bg);
+}
+
+.change h3 {
+  margin: 0 0 4px;
+  font-size: var(--fs-meta);
+  color: var(--accent);
+}
+
+.change dl {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+
+.change dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-body);
+  line-height: 1.35;
+}
+
+.change dt {
+  color: var(--text);
+}
+
+.change dd {
+  margin: 0;
+  text-align: right;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.change b {
+  color: var(--text-h);
+}
+
+.hint {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.compare th,
+.compare td {
+  padding: 8px 10px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.compare thead th {
+  font-size: var(--fs-body);
+  color: var(--text-h);
+}
+
+.compare thead td {
+  width: 27%;
+}
+
+.compare tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.compare tbody th {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.differs td {
+  font-weight: 600;
+  color: var(--accent);
+}

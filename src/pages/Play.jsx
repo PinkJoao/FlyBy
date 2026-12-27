@@ -290,10 +290,10 @@ import { castWays, castEvent, spellAttackOf, healParts, spellHealEvent, castTrig
 import {
   rollEffects, applyEffects, featureModifier, effectiveAc, effectiveSpeed, effectiveSpeeds, effectiveSenses, conditionEvent, modifierEvent, removeModifierEvent, conditionId, sourceModifier, makeModifier, effectiveDefenses, conditionList, fixedRollBonus, attackRollContext, defaultGrip, spellModifier, spellEffectChoice, spellEffectReplacesRoll, spellMarks, castOnceEffects, woundedEffects,
 } from '../engine/playEffects';
-import { testParts, rollTestEvent, rollAttackEvent, damageParts, rollDamageEvent, canCrit, withDiceMax } from '../engine/playActions';
+import { testParts, rollTestEvent, rollAttackEvent, damageParts, rollDamageEvent, canCrit, lastAttackCritical, withDiceMax } from '../engine/playActions';
 import { itemUseEvent, ammoOps, itemCostOf, healOf, replicateEvent, storeSpellEvent, takeStoredOp } from '../engine/playInventory';
 import {
-  ECONOMY, startCombatEvent, nextTurnEvent, endCombatEvent, economyEvent, economyOp, costOfActivation, withRounds, roundsOf,
+  ECONOMY, startCombatEvent, nextTurnEvent, endCombatEvent, economyEvent, economyOp, extraActionOp, costOfActivation, withRounds, roundsOf,
   movementLeft, moveEvent, standFeet, standUpEvent, dashEvent, readyEvent, readiedReactionEvent,
 } from '../engine/playCombat';
 import { jumpReach, moveText, moveWays } from '../engine/playMove';
@@ -313,7 +313,7 @@ import { damageText } from '../components/play/attackText';
 import useTableAsks from '../hooks/useTableAsks';
 import usePlaced, { useHoldUpdate } from '../hooks/usePlaced';
 import useTableTurn from '../hooks/useTableTurn';
-import { summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
+import { castsFamiliar, summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
 import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../engine/resolve';
 import { optionEntries } from '../engine/optionTargets';
 import { resolveSpellObj } from '../engine/spells';
@@ -925,11 +925,14 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       const applied = activity.attack ? applyEffects(rollEffects(state, catalog, { kind: 'attack', attackAbility: activity.attack.ability })) : undefined;
       event = activityEvent({ catalog, state, action, activity, options: { ...options, applied, only, noCost, free: !!extra.free, critical: options.critical || !!extra.critical } });
       if (weaponOps.length) event = { ...event, ops: [...event.ops, ...weaponOps] };
+      const more = extraActionOp(state, (catalog.featureList ?? []).find((f) => f.name === action.name)?.entries);
+      if (more) event = { ...event, ops: [...event.ops, more] };
     } catch (e) {
       await problem(rollProblem(e, 'Nothing was used'));
       return;
     }
     record(aim && needs ? acts.aimed(event, aim, options.at ?? []) : event, extra.free ? null : costOfActivation(activity.activation?.type));
+    if (castsFamiliar(action.name)) await summonFromFeature(action);
   };
 
   /** O "Roll damage" do cartão de uma feature que rolou só o ataque: sem gastar de novo. */
@@ -1195,7 +1198,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       return;
     }
     if (spell.mechanics?.attack) rollAttack(spellAttackOf(origin, spell, way.level));
-    else if (spell.mechanics?.damage?.dice) rollDamage(spellAttackOf(origin, spell, way.level));
+    else if (spell.mechanics?.damage?.dice) rollDamage(spellAttackOf(origin, spell, way.level), { critical: !!spell.mechanics.damage.onHit && lastAttackCritical(play.doc) });
     else if (spell.mechanics?.heal?.dice) rollSpellHeal(origin, spell, way.level);
   };
 
@@ -1441,7 +1444,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
 
   /** O companheiro de uma feature de classe (Steel Defender, Primal Companion): escolhe a criatura e invoca. */
-  const summonFromFeature = async (feature) => {
+  async function summonFromFeature(feature) {
     const all = await bestiary.load();
     const list = featureSummons(all, feature.name, feature.source);
     if (!list.length) {
@@ -1468,7 +1471,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const ops = summonOps({ state, creature, spell: null, level: null, origin, catalog, classLevel: cls?.level ?? null, turn, feature: feature.name });
     record(makeEvent('summon', { label: `${creature.name} summoned`, ops, payload: { summon: creature.name } }));
     setTab('Summons');
-  };
+  }
 
   /** O Wild Shape: escolhe uma das formas conhecidas, gasta o uso e a Ação Bônus. */
   const transformWildShape = async (feature) => {
@@ -1602,7 +1605,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         note: [attack.save ? `The target makes a DC ${attack.save.dc} ${ABILITY_FULL[attack.save.ability] ?? ''} saving throw` : '', attackNotes(attack, catalog)].filter(Boolean).join('. '),
       },
       quick,
-      [...castOnceEffects(rollEffects(state, catalog, attackRollContext(attack, 'damage', catalog)), castUsed), ...woundedEffects(attack), ...itemExtraEffects(attack)],
+      [...castOnceEffects(rollEffects(state, catalog, attackRollContext(attack, 'damage', catalog)), castUsed), ...woundedEffects(attack), ...(attack.extras ?? []), ...itemExtraEffects(attack)],
       spend ? cost : null,
     );
 

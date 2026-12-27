@@ -11,8 +11,8 @@
 //   strikesOf(doc, { ids, ruled, closed }): os golpes à espera, [{ member, act }]. `ids`: os eventos que nasceram com alvo nesta tela; `ruled`: o
 //     que o mestre decidiu por ataque; `closed`: os já tratados.
 //   conditionsIn(action): as condições que o texto de uma ação cita.
-//   sureDamage(damage), damageExtras(damage): o dano que todo acerto dá, e o que o texto condiciona ("If the boar moved 20+ feet"), como
-//     efeitos desligados da janela de rolar. damageText(damage): o rótulo do botão, com o condicionado entre parênteses.
+//   sureDamage(damage): o dano que todo acerto dá (o que o texto condiciona vem de conditionalDamage, em engine/creature). damageText(damage): o
+//     rótulo do botão, com o condicionado entre parênteses.
 //   traitEdges(stats, view): a vantagem de ataque que um traço dá por ferimento: a do próprio Bloodied e a contra quem não está inteiro.
 //   readStruck(raw): a mensagem de um ataque num jogador ligado, conferida na chegada.
 //   hostileFirst(targets, side): os alvos com os do outro lado primeiro.
@@ -48,7 +48,7 @@ export function outcomeLine(name, ac, outcome) {
 export function strikeAct(event) {
   const p = event?.payload ?? {};
   if (!p.aims?.length || !p.attackKey) return null;
-  const base = { id: event.id, key: p.attackKey, name: p.name ?? event.label, targets: p.aims, economy: null, lines: [], save: null, total: null, critical: false, fumble: false };
+  const base = { id: event.id, key: p.attackKey, mode: p.mode ?? null, name: p.name ?? event.label, targets: p.aims, economy: null, lines: [], save: null, total: null, critical: false, fumble: false };
   if (event.kind === 'attack') return { ...base, kind: 'attack', total: event.rolls.total, critical: !!event.rolls.isCritical, fumble: !!event.rolls.isFumble };
   if (event.kind === 'damageRoll') return { ...base, kind: 'damage', lines: damageLines(event), critical: !!p.critical, save: p.of ? null : p.dcSave ?? null };
   if ((event.kind === 'use' || event.kind === 'cast') && p.dcSave) return { ...base, kind: 'cast', save: { ...p.dcSave, onSave: 'none' } };
@@ -82,23 +82,11 @@ export function conditionsIn(action) {
 /** O dano que todo acerto dá. */
 export const sureDamage = (damage) => (damage ?? []).filter((d) => !d.condition);
 
-/** O dano que o texto condiciona, desligado até o mestre dizer que vale. */
-export function damageExtras(damage) {
-  return (damage ?? []).filter((d) => d.condition && d.formula).map((d, i) => ({
-    id: `extra:${i}`,
-    label: `Extra ${d.formula}${d.type ? ` ${d.type}` : ''}`,
-    source: 'action',
-    part: { label: d.type ? `${d.type[0].toUpperCase()}${d.type.slice(1)}` : 'Damage', formula: d.formula },
-    note: `${d.condition[0].toUpperCase()}${d.condition.slice(1)}`,
-    defaultOn: false,
-  }));
-}
-
-/** "2d6 + 3 piercing (+ 2d6 piercing)". */
+/** "2d6 + 3 piercing (+ 2d6 piercing)"; "2d4 piercing (or 1d4 piercing)". */
 export function damageText(damage) {
   const one = (d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`;
-  const extra = (damage ?? []).filter((d) => d.condition).map(one);
-  return `${sureDamage(damage).map(one).join(' + ')}${extra.length ? ` (+ ${extra.join(' + ')})` : ''}`;
+  const extra = (damage ?? []).filter((d) => d.condition).map((d) => `${d.instead ? 'or' : '+'} ${one(d)}`);
+  return `${sureDamage(damage).map(one).join(' + ')}${extra.length ? ` (${extra.join(' ')})` : ''}`;
 }
 
 /** A vantagem de ataque que os traços da criatura dão por ferimento, dela ou do alvo. */

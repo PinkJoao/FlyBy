@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { sequenceRng } from './dice';
 import {
   applySceneEvent, splitEvent, turnMemberOf, creatureMoveEvent, creatureStandEvent, markEvent, emptySceneState, memberMoveLeft, memberOf, nextTurnEvent, previousTurnEvent, sceneGroups,
-  startCombatEvent, testEvent, turnEconomy,
+  initiativeOrder, startCombatEvent, testEvent, turnEconomy, turnSlots,
 } from './sceneState';
 
 const adventure = { party: [{ id: 'a', name: 'Aria', level: 3 }] };
@@ -142,6 +142,15 @@ describe('the turn of each member of a group', () => {
     expect(back.state.combat).toMatchObject({ round: 1, turn: OGRES.id, member: O1 });
     const wrap = pair(startPair, nextPair, nextPair, nextPair, backPair);
     expect(wrap.state.combat).toMatchObject({ round: 1, turn: ARIA });
+  });
+
+  it('a fallen group has no turn, unless its text counts on one at 0 HP', () => {
+    const fall = (m) => () => ({ kind: 'hp', ops: [{ op: 'hp', member: m, damage: 59 }], payload: {} });
+    const { state } = pair(startPair, nextPair, nextPair, fall(O1), fall(O2));
+    const order = initiativeOrder(state, pairGroups);
+    expect(turnSlots(state, order, () => 59).map((s) => s.unit.id)).toEqual([ARIA]);
+    const troll = order.map((u) => (u.id === OGRES.id ? { ...u, stats: { traits: [{ name: 'Regeneration', entries: ["The troll dies only if it starts its turn with 0 {@variantrule Hit Points|XPHB} and doesn't regenerate."] }] } } : u));
+    expect(turnSlots(state, troll, () => 59)).toHaveLength(3);
   });
 
   it('renews the economy of a member only on its own turn', () => {

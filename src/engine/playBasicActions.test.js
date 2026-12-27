@@ -22,6 +22,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAIN_ACTIONS, OTHER_ACTIONS, actionContext, slotChoices, actionRelevant, altCostsFor, attackStepOp, attacksPerAction, basicActionList, costLabel, costOf, offhandAttack } from './playBasicActions';
 import { featureModifier } from './playEffects';
+import { extraActionOp } from './playCombat';
 
 const TYPES = { 'Opportunity Attack': 'reaction', 'Two-Weapon Fighting': 'bonus', 'End Concentration': 'special', 'Improvising an Action': 'special' };
 const basic = (name, type = TYPES[name] ?? 'action') => ({ key: `action:${name.toLowerCase().replace(/ /g, '-')}`, name, group: 'basic', activities: [{ id: 'a', name, activation: { type } }] });
@@ -131,6 +132,10 @@ describe('Extra Attack, Two-Weapon Fighting e Dodge', () => {
     const done = inCombat({ action: true, attacks: 2 });
     expect(basicActionList(cat, done).find((a) => a.name === 'Attack').available).toBe(false);
     expect(attackStepOp(cat, done).value.used.attacks).toBe(1);
+    const surge = extraActionOp(inCombat({ action: true, attacks: 2 }), ['On your turn, you can take one additional action, except the {@action Magic|XPHB} action.']).value;
+    expect(slotChoices('action', [], cat, { combat: surge }).available).toBe(true);
+    expect(attackStepOp(cat, { combat: surge }).value.used).toEqual({ action: true, attacks: 1, spare: 0 });
+    expect(slotChoices('action', [], cat, { combat: { round: 1, used: { action: true, spare: 0 } } }).available).toBe(false);
     expect(attackStepOp(cat, {})).toBeNull();
   });
   it('a outra mão não soma o modificador positivo, a não ser com o estilo', () => {

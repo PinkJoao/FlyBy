@@ -26,6 +26,7 @@
 //     pés no mesmo evento, e gasta o `cost` dado: a ação, a Bonus Action do
 //     Cunning Action, ou nada quando uma feature já gastou).
 //   standFeet(speed, features): os pés que levantar custa. standUpEvent(args): levanta, tira o Prone e gasta os pés.
+//   actionFree(used), spendUsed(used, cost), extraActionOp(state, entries): a ação a mais do Action Surge (`used.spare`), que a segunda ação gasta.
 //   readyEvent(args), readiedReactionEvent(args): o Ready (gasta o custo e guarda o
 //     gatilho em `used.readied`) e o gatilho acontecendo (gasta a reação).
 //
@@ -152,10 +153,26 @@ export function endCombatEvent({ state, now = new Date() }) {
 
 const FIRST_DAMAGE = /first time you take damage after you roll initiative, you reduce the damage you take by your level/i;
 
+/** A ação está livre: ainda não foi usada, ou uma feature deu outra. */
+export const actionFree = (used) => !used?.action || (used.spare ?? 0) > 0;
+
+/** O gasto do turno com mais um custo; a segunda ação sai das que uma feature deu. */
+export function spendUsed(used, cost) {
+  const spare = cost === 'action' && used?.action ? used.spare ?? 0 : 0;
+  return { ...(used ?? {}), [cost]: true, ...(spare > 0 ? { spare: spare - 1 } : {}) };
+}
+
+/** A ação a mais de uma feature ("you can take one additional action"), ou null. */
+export function extraActionOp(state, entries) {
+  if (!state.combat || !/you can take one additional action/i.test(plainText(entries ?? []))) return null;
+  const used = state.combat.used ?? {};
+  return { op: 'combat', value: { ...state.combat, used: { ...used, spare: (used.spare ?? 0) + 1 } } };
+}
+
 /** Marca (ou desmarca) um custo do turno; fora de combate, nada. */
 export function economyOp(state, cost, used = true) {
   if (!state.combat || !ECONOMY.includes(cost)) return null;
-  return { op: 'combat', value: { ...state.combat, used: { ...(state.combat.used ?? {}), [cost]: used } } };
+  return { op: 'combat', value: { ...state.combat, used: used ? spendUsed(state.combat.used, cost) : { ...(state.combat.used ?? {}), [cost]: used } } };
 }
 
 /** Marcar ou desmarcar à mão um custo do turno (o ataque de oportunidade, o engano). */
@@ -207,8 +224,8 @@ export function dashEvent({ state, speed, feet = 0, text = null, cost = 'action'
   const dash = (used.dash ?? 0) + 1;
   const moved = Math.max(0, Math.trunc(Number(feet) || 0));
   const move = (used.move ?? 0) + moved;
-  const spent = ECONOMY.includes(cost) ? { [cost]: true } : {};
-  const ops = state.combat ? [{ op: 'combat', value: { ...state.combat, used: { ...used, dash, move, ...spent } } }] : [];
+  const spent = ECONOMY.includes(cost) ? spendUsed(used, cost) : used;
+  const ops = state.combat ? [{ op: 'combat', value: { ...state.combat, used: { ...spent, dash, move } } }] : [];
   const left = (speed ?? 0) * (1 + dash) - move;
   return makeEvent('combat', { label: moved ? `Dash, ${text ? text.toLowerCase() : `${moved} ft`}` : 'Dash', ops, payload: { dash: true, moved, left } }, now);
 }
@@ -220,8 +237,8 @@ export function dashEvent({ state, speed, feet = 0, text = null, cost = 'action'
 export function readyEvent({ state, trigger, cost = 'action', now = new Date() }) {
   const text = String(trigger ?? '').trim() || 'a trigger';
   const used = state.combat?.used ?? {};
-  const spent = ECONOMY.includes(cost) ? { [cost]: true } : {};
-  const ops = state.combat ? [{ op: 'combat', value: { ...state.combat, used: { ...used, ...spent, readied: text } } }] : [];
+  const spent = ECONOMY.includes(cost) ? spendUsed(used, cost) : used;
+  const ops = state.combat ? [{ op: 'combat', value: { ...state.combat, used: { ...spent, readied: text } } }] : [];
   return makeEvent('combat', { label: `Ready: ${text}`, ops, payload: { readied: text } }, now);
 }
 

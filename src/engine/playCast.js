@@ -377,6 +377,8 @@ export function spellAttackOf(origin, spell, level = spell.level) {
     save: spell.mechanics?.save && !d?.held ? { ability: spell.mechanics.save, dc: origin.saveDc } : null,
     damage: d?.dice ? { dice: d.grows === false ? d.dice : diceWithUpcast(d.dice, spell, level), ...(d.more ? { extra: d.more.map((x) => ({ label: spell.name, type: x.type, formula: x.grows ? diceWithUpcast(x.dice, spell, level) : x.dice })) } : {}), bonus: d.addMod ? origin.abilityMod ?? 0 : 0, types: d.types ?? [], ...(d.typeOptions ? { typeOptions: d.typeOptions } : {}), ...(d.wounded ? { wounded: d.wounded } : {}) } : null,
     versatile: null,
+    ...(d?.onHit ? { onHit: true } : {}),
+    ...(d?.versus ? { extras: [{ id: 'versus', label: `Extra ${d.versus.dice}`, source: spell.name, part: { label: `${spell.name} (${d.types?.[0] ?? 'extra'})`, formula: d.versus.dice }, note: `Only if the target is ${d.versus.who}`, defaultOn: false }] } : {}),
   };
 }
 

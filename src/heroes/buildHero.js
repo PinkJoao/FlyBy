@@ -11,6 +11,7 @@
 //   openRoot(c, from), setDeep(bag, path, entry): o saco de onde a pergunta nasce, e a resposta gravada no lugar dela.
 //   answerAll(character, db, answers): responde até não sobrar pergunta com resposta na receita.
 //   withKit(character, db, hero), withSpells(character, db, hero): a bolsa e as magias.
+//   withForms(character, db, hero): as formas conhecidas do druida (sem elas o Wild Shape não abria no jogo).
 //   heroFace(hero): o retrato e o crédito dele.
 //   buildHero(hero, level, db): o personagem.
 //
@@ -29,6 +30,7 @@ import { deriveFromDb, resolveClassObj, resolveRaceObj } from '../engine/resolve
 import { lineageLabel, raceLineages, speciesChoices } from '../engine/speciesData';
 import { resolveItemObj } from '../engine/items';
 import { isGoldOnlyOption, kitChooseAllows, parseStartingEquipment, startingKitCurrency, startingKitInventory } from '../engine/startingEquipment';
+import { wildShapeOf } from '../engine/playForms';
 import { buildClassChoices } from '../components/builder/classChoices';
 import { originFeatChoices } from '../components/builder/originSetup';
 import { questionsOf } from '../components/wizard/questions';
@@ -110,6 +112,12 @@ function withSpells(character, db, hero) {
   return { ...character, classes: [{ ...character.classes[0], spells }] };
 }
 
+/** As formas conhecidas do Wild Shape, tantas quanto o nível dá. */
+function withForms(character, db, hero) {
+  const limits = hero.forms ? wildShapeOf(db, character.classes[0]) : null;
+  return limits ? { ...character, wildShapeForms: hero.forms.slice(0, limits.known).map((name) => ({ name, source: 'XMM' })) } : character;
+}
+
 /** O retrato do herói, com o crédito do artista. */
 export function heroFace(hero) {
   const item = hero.portrait ? ART.find((x) => x.id === `${hero.portrait}.webp`) : null;
@@ -132,6 +140,6 @@ export function buildHero(hero, level, db) {
   const [two, one] = hero.boosts;
   const born = { ...blank, origin: { ...origin, abilityBoosts: [{ ability: two, amount: 2 }, { ability: one, amount: 1 }] }, identity: { ...blank.identity, ...hero.identity } };
   const made = answerAll(born, db, hero.answers);
-  const done = withSpells(withKit(made, db, hero), db, hero);
+  const done = withForms(withSpells(withKit(made, db, hero), db, hero), db, hero);
   return { ...done, meta: { ...done.meta, ...heroFace(hero), creating: false } };
 }

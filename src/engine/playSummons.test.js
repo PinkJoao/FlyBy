@@ -116,6 +116,10 @@ describe('summons no play mode', () => {
     expect(featureSummons(bestiary, 'Steel Defender').map((m) => m.source)).toEqual(['EFA']);
     expect(familiarForms(bestiary).map((m) => m.name)).toEqual(['Cat', 'Owl']);
   });
+  it('o Wild Companion oferece as formas do Find Familiar', () => {
+    const rat = { name: 'Rat', source: 'XMM', type: 'beast', cr: '0' };
+    expect(featureSummons([rat, { name: 'Wolf', source: 'XMM', type: 'beast', cr: '1/4' }], 'Wild Companion')).toEqual([rat]);
+  });
   it('a regra da instância leve vem da prosa da magia', () => {
     expect(isLightSummon({ name: 'Spiritual Weapon' })).toBe(true);
     expect(isLightSummon({ name: 'Spirit Guardians' })).toBe(false);

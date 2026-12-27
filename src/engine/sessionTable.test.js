@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { createSceneDoc, currentSceneState, endCombatEvent, hurtEvent, initiativeOrder, markEvent, nextTurnEvent, startCombatEvent } from './sceneState';
 import { recordEvent } from './playState';
 import { readMessage } from './session';
-import { actingRow, fightOf, nextRow, syncStep, tableFor, tableOf, woundWord, yourTurn } from './sessionTable';
+import { actingRow, canReact, fightOf, nextRow, syncStep, tableFor, tableOf, woundWord, yourTurn } from './sessionTable';
 
 const GROUPS = [
   { id: 'p:1', kind: 'player', name: 'Aria', characterId: 'c1', members: [] },
@@ -92,6 +92,16 @@ describe('sessionTable', () => {
   it('uma mesa torta não derruba nada', () => {
     expect(readMessage({ t: 'table', fight: 'f', rows: [null, {}, { key: 'a', name: 7, hp: { max: 'x' }, word: 'Hacked', conditions: 'no' }], turn: 'zz', you: 'a', round: -3 }))
       .toEqual({ t: 'table', fight: 'f', round: 1, turn: null, you: 'a', init: null, call: false, rows: [{ key: 'a', name: 'Someone', side: 'other', hp: null, word: null, face: null, conditions: [] }] });
+  });
+});
+
+describe('quem ainda pode reagir', () => {
+  const seat = (more) => canReact({ you: 'me', rows: [{ key: 'me', word: 'Hurt', conditions: [], ...more }] });
+
+  it('não a 0 PV, nem sem agir; o resto pode', () => {
+    expect([seat(), seat({ conditions: ['Prone', 'Poisoned'] })]).toEqual([true, true]);
+    expect([seat({ word: 'Down' }), seat({ conditions: ['Stunned'] }), seat({ conditions: ['Unconscious'] })]).toEqual([false, false, false]);
+    expect(canReact(null)).toBe(true);
   });
 });
 

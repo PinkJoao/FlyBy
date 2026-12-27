@@ -801,11 +801,14 @@ export function spellMechanics(raw, level) {
   const healing = (raw?.miscTags ?? []).includes('HL') ? textHealDice(raw) : null;
   const addMod = /spellcasting ability modifier/i.test(JSON.stringify(raw?.entries ?? []));
   const pairs = damagePairs(raw);
+  const plain = plainText(raw?.entries ?? []);
+  const versus = plain.match(/damage increases by (\d+d\d+) if the target is (an? [^.]+)\./i);
+  const rider = { ...(/takes an extra [^.]*damage from the attack/i.test(plain) ? { onHit: true } : {}), ...(versus ? { versus: { dice: versus[1], who: versus[2] } } : {}) };
   const more = pairs.filter((p) => p.joined).map(({ dice: d, type, grows }) => ({ dice: d, type, grows }));
   return {
     attack: raw?.spellAttack?.[0] ?? null,
     save: raw?.savingThrow?.[0] ? raw.savingThrow[0].slice(0, 3) : null,
-    damage: types.length ? { dice, types, ...(wounded ? { wounded } : {}), ...(pair ? { typeOptions: types } : spellTypeOptions(raw) ? { typeOptions: spellTypeOptions(raw) } : {}), ...(damageAddsMod(raw, dice) ? { addMod: true } : {}), ...(damageLater(raw) ? { later: true, ...(WHILE_HELD.test(plainText(raw.entries ?? [])) ? { held: true } : {}) } : {}), ...(more.length ? { more } : {}), ...(pairs[0]?.grows === false ? { grows: false } : {}) } : null,
+    damage: types.length ? { dice, types, ...(wounded ? { wounded } : {}), ...(pair ? { typeOptions: types } : spellTypeOptions(raw) ? { typeOptions: spellTypeOptions(raw) } : {}), ...(damageAddsMod(raw, dice) ? { addMod: true } : {}), ...(damageLater(raw) ? { later: true, ...(WHILE_HELD.test(plainText(raw.entries ?? [])) ? { held: true } : {}) } : {}), ...(more.length ? { more } : {}), ...(pairs[0]?.grows === false ? { grows: false } : {}), ...rider } : null,
     heal: healing ? { dice: healing, addMod } : null,
     upcast: raw?.level > 0 ? upcastDice(raw) : null,
     ...(upcastSteps(raw) ? { upcastAt: upcastSteps(raw) } : {}),

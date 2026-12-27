@@ -40,7 +40,7 @@
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
-import { ACTION_MEANS, ACTION_SKILLS } from '../../engine/playBasicActions';
+import { ACTION_MEANS, ACTION_SKILLS, offhandAttack } from '../../engine/playBasicActions';
 import { testBreakdown } from '../../engine/playChecks';
 import { remainingOf } from '../../engine/playState';
 import { attackRolls } from './attackText';
@@ -130,7 +130,9 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
   const means = ACTION_MEANS[item.name] ?? 'mark';
   const readied = state.combat?.used?.readied ?? null;
 
-  const attacks = item.name === 'Opportunity Attack' ? ctx.melee : item.name === 'Two-Weapon Fighting' ? ctx.light : ctx.attacks;
+  const twoWeapons = item.name === 'Two-Weapon Fighting';
+  const attacks = item.name === 'Opportunity Attack' ? ctx.melee : twoWeapons ? ctx.light : ctx.attacks;
+  const free = twoWeapons && attacks.some((a) => String(a.mastery ?? '').toLowerCase() === 'nick');
 
   return (
     <div className={styles.panel}>
@@ -144,17 +146,18 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
           </ul>
         </div>
       )}
-      {state.combat && cost && !cost.available && ECON_NAME[cost.cost] && <p className={styles.warn}>Your {ECON_NAME[cost.cost]} is already used this turn.</p>}
+      {state.combat && cost && !cost.available && ECON_NAME[cost.cost] && !free && <p className={styles.warn}>Your {ECON_NAME[cost.cost]} is already used this turn.</p>}
+      {free && <p className={styles.note}>With a Nick weapon, the extra attack is part of the Attack action, once per turn.</p>}
       {cost?.note && <p className={styles.note}>{cost.source}: {cost.note}.</p>}
       {item.attacks && item.attacks.done < item.attacks.max && (
         <p className={styles.note}>Attack {item.attacks.done + 1} of {item.attacks.max}: part of the same Attack action.</p>
       )}
-      {item.name === 'Two-Weapon Fighting' && <p className={styles.note}>The extra attack adds no ability modifier to its damage, unless you have the Two-Weapon Fighting style.</p>}
+      {twoWeapons && <p className={styles.note}>The extra attack adds no ability modifier to its damage, unless you have the Two-Weapon Fighting style.</p>}
 
       {means === 'attack' && (
         <ul className={styles.list}>
           {attacks.map((a) => (
-            <WeaponRow key={a.key} attack={a} catalog={catalog} state={state} onRoll={(roll) => done({ kind: 'attack', attack: a, roll })} />
+            <WeaponRow key={a.key} attack={twoWeapons ? { ...offhandAttack(a, catalog), name: a.name } : a} catalog={catalog} state={state} onRoll={(roll) => done({ kind: 'attack', attack: a, roll })} />
           ))}
         </ul>
       )}

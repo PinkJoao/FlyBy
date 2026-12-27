@@ -145,7 +145,7 @@ export const passed = (ask, total) => total >= ask.dc;
 /** Os eventos da ficha para um pedido. */
 export function askEvents({ ask, state, catalog, evasion = false, total = null, now = new Date() }) {
   const label = ask.from ? `From ${ask.from}` : 'From the DM';
-  const mark = (e) => ({ ...e, payload: { ...e.payload, sid: ask.id, from: ask.from || 'the DM' } });
+  const mark = (e) => ({ ...e, payload: { from: ask.from || 'the DM', ...e.payload, sid: ask.id } });
   const { amount, type } = ask;
   switch (ask.what) {
     case 'damage': return [mark(hurtEvent({ state, catalog, amount, type, save: ask.save, affectMax: ask.max, label, now }))];

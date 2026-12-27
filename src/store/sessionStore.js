@@ -58,6 +58,7 @@
 //     seatPlayer(campaignId, hello): o jogador aceito no grupo. keepFace(campaignId, hello, img): o retrato dele, junto. campaignNow(id): a campanha.
 //
 // DECISÕES E ARMADILHAS
+//   - A iniciativa rolada sem ninguém pedir não responde ao pedido que vem depois (`asked` novo), e a de uma cena não passa para outra.
 //   - Quando o aparelho troca de rede (`network`), a ficha confere a ligação já, em vez de esperar o silêncio. O aviso do navegador também
 //     vem quando só a velocidade muda: por isso o tipo é comparado.
 //   - Tudo o que é jogo sai por afterDice (session/curtain): com um dado na tela, espera ele parar, e ninguém sabe antes de quem rolou.
@@ -382,8 +383,9 @@ export function showScene(sceneId, fighting) {
   const now = useSessionStore.getState().host;
   if (!now || (now.scene && now.scene.id !== sceneId && table.fight && !fighting)) return;
   const scene = { id: sceneId, at: Date.now() };
-  setHost({ scene });
-  keepHost({ scene });
+  const next = now.scene && now.scene.id !== sceneId ? { scene, calls: {} } : { scene };
+  setHost(next);
+  keepHost(next);
 }
 
 /** A mesa da cena, para todos os jogadores. */
@@ -532,7 +534,7 @@ function openGuest(character, { secret, pass, knock = false, adventure = '', tra
       heard = true;
       const now = useSessionStore.getState().guest;
       const feed = tableNews(now?.table, next).reduce(addRoll, now?.feed ?? []);
-      setGuest({ table: next, feed, ...(next.call ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) });
+      setGuest({ table: next, feed, ...(next.call && next.asked === now?.table?.asked ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) });
       keepGuest({ table: next });
       clearOld();
     },

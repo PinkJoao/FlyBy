@@ -35,6 +35,7 @@ import Button from '../common/Button';
 import Tag from '../common/Tag';
 import Icon from '../common/Icon';
 import { turnText } from '../../engine/playSummons';
+import { damageText } from '../../engine/strikes';
 import EntryContent from '../common/EntryContent';
 import PageLoading from '../common/PageLoading';
 import useWaiting from '../../hooks/useWaiting';
@@ -81,7 +82,7 @@ function ActionRow({ view, action, onAttack, onDamage }) {
     maxWidth: 560,
   });
   const atk = action.attack;
-  const dmg = action.damage.map((d) => `${d.formula}${d.type ? ` ${d.type}` : ''}`).join(' + ');
+  const dmg = damageText(action.damage);
   return (
     <li className={styles.row}>
       <button type="button" className={styles.rowHit} onClick={openText} title={`About ${action.name}`}>

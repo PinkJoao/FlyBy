@@ -36,6 +36,7 @@ import Icon from '../common/Icon';
 import styles from './ActionsTab.module.css';
 import Tag from '../common/Tag';
 import { actionIcon } from './actionIcon';
+import { actionFree } from '../../engine/playCombat';
 
 /** O card de uma ação: o nome, os custos e o que sobra no turno. */
 function ActionCard({ item, readied, inCombat, onAct }) {
@@ -78,7 +79,7 @@ export default function ActionsTab({ list, state, onAct, dataTour }) {
   const card = (a) => <ActionCard key={a.key} item={a} inCombat={inCombat} readied={a.name === 'Ready' ? readied : null} onAct={onAct} />;
   return (
     <section className={styles.tab} data-tour={dataTour}>
-      {inCombat && state.combat.used?.action && <p className={styles.hint}>Your action is already used this turn.</p>}
+      {inCombat && !actionFree(state.combat.used) && <p className={styles.hint}>Your action is already used this turn.</p>}
       <div className={styles.grid}>{main.map(card)}</div>
       {other.length > 0 && (
         <>

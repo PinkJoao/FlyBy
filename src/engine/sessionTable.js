@@ -12,6 +12,7 @@
 //   tableFor(table, characterId, asked): a mensagem para um jogador, com o lugar dele (`you`) e, se a iniciativa dele é pedida, o id do pedido.
 //   woundWord(view): "Unhurt", "Hurt", "Bloodied" ou "Down"; null sem PV conhecidos.
 //   actingRow(table), nextRow(table): quem age agora e quem vem depois; `yourTurn(table)`: é a vez deste jogador?
+//   canReact(table): este jogador ainda pode usar uma Reação?
 //   syncStep({ table, combat, seen }): o que a ficha faz para acompanhar a mesa: { kind: 'start'|'turn'|'end', fight, round, init } ou null.
 //
 // DECISÕES E ARMADILHAS
@@ -22,7 +23,8 @@
 //     no mesmo instante.
 // -----------------------------------------------------------------------------
 
-import { memberView, orderPlaces, sideOf, slotName, turnMemberOf } from './sceneState';
+import { conditionId } from './playEffects';
+import { actsAtZero, memberView, orderPlaces, sideOf, slotName, turnMemberOf } from './sceneState';
 import { vitalsView } from './session';
 
 /** O combate em curso, pelo evento que o começou. */
@@ -58,7 +60,7 @@ export function tableOf({ doc, state, order, maxOf, seats = {} }) {
       return { key, name, face: unit.id, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? memberView(state, key, 0).conditions };
     }
     const v = memberView(state, member, maxOf(unit));
-    return { key, name, face: unit.groupId ?? unit.id, side: sideOf(state, unit) ?? 'other', hp: null, word: woundWord(v), conditions: v.conditions };
+    return { key, name, face: unit.groupId ?? unit.id, side: sideOf(state, unit) ?? 'other', hp: null, word: woundWord(v), conditions: v.conditions, ...(v.down && actsAtZero(unit.stats) ? { rises: true } : {}) };
   });
   const unit = order.find((u) => u.id === state.combat.turn) ?? null;
   const init = Object.fromEntries(order.filter((u) => u.characterId).map((u) => [u.characterId, state.initiative[u.id]]));
@@ -92,13 +94,21 @@ export function nextRow(table) {
   if (at === -1) return null;
   for (let i = 1; i < table.rows.length; i += 1) {
     const row = table.rows[(at + i) % table.rows.length];
-    if (row.hp || row.word !== 'Down') return row;
+    if (row.hp || row.word !== 'Down' || row.rises) return row;
   }
   return null;
 }
 
 /** É a vez deste jogador? */
 export const yourTurn = (table) => !!table?.fight && !!table.you && table.turn === table.you;
+
+const NO_REACTION = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
+
+/** Este jogador pode usar uma Reação? Não a 0 PV, nem com uma condição que o deixa sem agir. */
+export function canReact(table) {
+  const row = table?.rows?.find((r) => r.key === table.you);
+  return !row || (row.word !== 'Down' && !(row.conditions ?? []).some((name) => NO_REACTION.includes(conditionId(name))));
+}
 
 /** O que a ficha faz para acompanhar a mesa, ou null. */
 export function syncStep({ table, combat, seen }) {

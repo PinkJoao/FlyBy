@@ -7,7 +7,7 @@
 // FUNÇÕES
 //   Exporta HERO_LEVELS e HEROES. Um herói: `easy` (bom para a primeira vez), `tags` (close, far, magic), `line` e `turn` (o cartão e o
 //   "On your turn"), `gains` (o que chega em cada nível), e as respostas do guia: `answers` por id da pergunta, `cantrips`, `spells`,
-//   `kitPicks`. asi, human e initiate: as respostas que se repetem (os aumentos de atributo, o humano, o Magic Initiate).
+//   `forms` (o Wild Shape), `kitPicks`. asi, human e initiate: as respostas que se repetem (os aumentos de atributo, o humano, o Magic Initiate).
 //
 // DECISÕES E ARMADILHAS
 //   - Só conteúdo do SRD, e nomes nossos: os heróis prontos de outros programas não são livres.
@@ -94,6 +94,7 @@ export const HEROES = [
     species: 'elf', lineage: 'Wood Elf Lineage', background: 'Sage', subclass: 'Land', scores: { str: 8, dex: 14, con: 13, int: 12, wis: 15, cha: 10 }, boosts: ['wis', 'con'],
     answers: { 'species/skill-0': 'prc', 'species/spellAbility-0': 'wis', ...initiate('wis', ['Fire Bolt', 'Minor Illusion'], 'Shield'), 'origin/language': ['Elvish', 'Giant'], 'class/skill': ['nat', 'ani'], 'class/sub:spellSet-0': 'Temperate Land', 'class/featopt@Primal Order@1': 'Magician|XPHB', 'class/featopt@Elemental Fury@7': 'Potent Spellcasting|XPHB', ...asi([4, 'wis', 'con'], [8, 'wis']) },
     cantrips: ['Produce Flame', 'Guidance', 'Shillelagh', 'Mending', 'Poison Spray'],
+    forms: ['Wolf', 'Riding Horse', 'Rat', 'Spider', 'Black Bear', 'Panther', 'Brown Bear', 'Owl'],
     spells: ['Cure Wounds', 'Entangle', 'Faerie Fire', 'Thunderwave', 'Moonbeam', 'Flaming Sphere', 'Call Lightning', 'Conjure Animals', 'Dispel Magic', 'Polymorph', 'Ice Storm', 'Mass Cure Wounds', 'Greater Restoration', 'Heal', 'Sunbeam', 'Healing Word'],
     kitPicks: ['Wooden Staff'],
   },

@@ -27,6 +27,7 @@
 //     quando o jogador digitou o dado da mesa.
 //   rollTestEvent(args): o evento de um teste de d20.
 //   rollAttackEvent(args): o evento do acerto de um ataque.
+//   lastAttackCritical(doc): o último ataque foi crítico? Para o dano que se soma a ele.
 //   canCrit(attack): o dano pode ser crítico? Só com rolagem de ataque; o de salvaguarda e o automático
 //     nunca, e rollDamageEvent ignora o `critical` pedido fora disso.
 //   damageParts(attack, options): as partes do dano de um ataque (com o dano extra tipado de
@@ -195,9 +196,15 @@ export function withDiceMax(formula, data = {}) {
   return text.replace(/(\d*)d(\d+)(?!\d)/g, (m, count, faces) => `${count}d${faces}min${faces}`);
 }
 
-/** O dano pode ser crítico? Só o de uma rolagem de ataque (arma, magia de ataque, ataque de summon); o de uma salvaguarda nunca: quem rola é o alvo. */
+/** O dano pode ser crítico? Só o de uma rolagem de ataque, ou o que se soma a um acerto (Divine Smite); o de uma salvaguarda nunca: quem rola é o alvo. */
 export function canCrit(attack) {
-  return attack?.kind === 'weapon' || attack?.kind === 'unarmed' || !!(attack?.toHit || attack?.attack);
+  return attack?.kind === 'weapon' || attack?.kind === 'unarmed' || !!(attack?.toHit || attack?.attack || attack?.onHit);
+}
+
+/** O último ataque do histórico foi um crítico? O que se soma a um acerto (Divine Smite) dobra com ele. */
+export function lastAttackCritical(doc) {
+  const last = (doc?.events ?? []).slice(0, doc?.cursor ?? 0).findLast((e) => e.kind === 'attack');
+  return !!(last?.rolls?.isCritical || last?.payload?.critical);
 }
 
 /** As partes do dano de um ataque (dado, modificador), com o versátil se pedido. */

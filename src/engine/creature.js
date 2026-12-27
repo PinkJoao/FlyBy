@@ -18,9 +18,11 @@
 //     e o "plus your Intelligence modifier" resolvidos.
 //   parseAction(entry, ctx): uma ação com o ataque, os danos, a salvaguarda, a recarga ("{@recharge 5}" no nome
 //     vira `recharge: 5`) e os usos por dia ("(3/Day)" vira `perDay: 3`; "(3/Day, or 4/Day in Lair)" vira 3, o
-//     número fora do covil). Um dano na frase que começa por
-//     "If"/"When" (e não é o primeiro) leva `condition`; "A, B, or C damage (your choice" leva `typeOptions`.
+//     número fora do covil). Um dano que não é o primeiro leva `condition` quando a frase começa por "If"/"When" ou
+//     quando ele termina em "damage if..." (o Goblin); com "or N damage if..." (os enxames), leva também `instead`: troca o primeiro; "A, B, or C damage (your choice" leva `typeOptions`.
 //   objectSummons(objects): os objetos que uma feature cria (Eldritch Cannon) como bloco.
+//   conditionalDamage(damage, { id, source, advantage, view }): o dano condicionado como efeitos da janela de rolar; "had Advantage" e o próprio
+//     "is Bloodied" vêm ligados quando a mesa já sabe. noTags(s): o texto sem as marcações.
 //   creatureStats(m, ctx): a criatura inteira, pronta para o jogo também as ações lendárias
 //     (e quantas por rodada), a conjuração, os idiomas, as defesas e a iniciativa (a Destreza mais o PB vezes
 //     o `initiative.proficiency` dos blocos de 2024: 2 é a Expertise), para a ficha do monstro do mestre.
@@ -146,6 +148,25 @@ export function damageFormula(expr, tail, ctx = {}) {
 
 const DAMAGE_TYPE = /^[ )]*(?:(?:plus|[+]) (?:your [a-z]+ modifier|your spellcasting ability modifier|PB)[ ]*)?(?:[(][^)]*[)][ ]*)?(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\b/i;
 
+/** O texto sem as marcações do 5e.tools. */
+const noTags = (s) => s.replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1');
+
+/** O dano que o texto condiciona, como efeitos da janela de rolar: ligado só quando a mesa já sabe que a condição vale. */
+export function conditionalDamage(damage, { id = 'extra', source = 'action', advantage = false, view = null } = {}) {
+  const bloodied = !!view && view.current > 0 && view.current * 2 <= view.max;
+  return (damage ?? []).filter((d) => d.condition && d.formula).map((d, i) => {
+    const what = `${d.formula}${d.type ? ` ${d.type}` : ''}`;
+    return {
+      id: `${id}:${i}`,
+      label: d.instead ? `${what} instead` : `Extra ${what}`,
+      source,
+      ...(d.instead ? { dice: d.formula } : { part: { label: d.type ? `${d.type[0].toUpperCase()}${d.type.slice(1)}` : 'Damage', formula: d.formula } }),
+      note: `${d.condition[0].toUpperCase()}${d.condition.slice(1)}`,
+      defaultOn: /\badvantage\b/i.test(d.condition) ? advantage : /\bis bloodied$/i.test(d.condition) && !/^if the target\b/i.test(d.condition) ? bloodied : false,
+    };
+  });
+}
+
 /**
  * Uma ação com o ataque, os danos e a salvaguarda.
  * @returns {{name:string, attack:{bonus:number|null, kind:string}|null, damage:{formula:string,type:string|null}[], save:{ability:string,dc:number|null}|null, text:string}}
@@ -181,8 +202,11 @@ export function parseAction(entry, ctx = {}) {
     const choice = m[2].match(/^[^.]*?([A-Z][a-z]+), ([A-Z][a-z]+),? or ([A-Z][a-z]+) damage \((?:your|of your) choice/);
     const options = choice ? choice.slice(1, 4).map((t) => t.toLowerCase()).filter((t) => DAMAGE_TYPE.test(` ${t} damage`)) : null;
     const lead = text.slice(Math.max(text.lastIndexOf('. ', m.index), text.lastIndexOf('"', m.index)) + 1, m.index).trim();
-    const condition = damage.length && /^(?:if|when|whenever)\s/i.test(lead) ? lead.replace(/,?\s*the target takes an extra\s*$/i, '').replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1') : null;
-    damage.push({ formula: damageFormula(m[1], m[2], ctx), type, ...(options?.length > 1 ? { typeOptions: options } : {}), ...(condition ? { condition } : {}) });
+    const before = damage.length && /^(?:if|when|whenever)\s/i.test(lead) ? noTags(lead.replace(/,?\s*the target takes an extra\s*$/i, '')) : null;
+    const after = damage.length ? noTags(text.slice(m.index + m[0].indexOf('}') + 1)).match(/^\)?[^.",\u2014]*? damage ((?:if|when) [^.",\u2014]+)/i)?.[1] : null;
+    const condition = before ?? after ?? null;
+    const instead = !!after && /(?:,|\u2014)\s*or \d+ \($/.test(text.slice(0, m.index));
+    damage.push({ formula: damageFormula(m[1], m[2], ctx), type, ...(options?.length > 1 ? { typeOptions: options } : {}), ...(condition ? { condition } : {}), ...(instead ? { instead } : {}) });
     lastType = type ?? lastType;
     lastEnd = m.index + m[0].length;
   }

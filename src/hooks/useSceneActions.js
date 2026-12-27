@@ -89,7 +89,7 @@ import {
   lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
   concentrationEvent, hazardTriggerEvent, markEvent, sideOf, spendEvent,
 } from '../engine/sceneState';
-import { parseAction } from '../engine/creature';
+import { conditionalDamage, parseAction } from '../engine/creature';
 import { cleanName } from '../engine/creaturePatch';
 import { targetEffectsOf } from '../engine/targetEffects';
 import { sourceOf } from '../selector/entities/source';
@@ -108,7 +108,7 @@ import { WIDE_QUERY } from '../breakpoints';
 import { ABILITY_NAME } from '../engine/playChecks';
 import useRollDesk from './useRollDesk';
 import useStrikes from './useStrikes';
-import { damageExtras, sureDamage, traitEdges } from '../engine/strikes';
+import { sureDamage, traitEdges } from '../engine/strikes';
 import useSessionStore, { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 
@@ -406,7 +406,7 @@ export default function useSceneActions({ play, cast }) {
     const aim = strikes.aimAt(k.member, { many: !action.attack, fixed: hit?.act.targets ?? null });
     const sure = sureDamage(action.damage);
     const types = sure.map((d) => d.type).filter(Boolean);
-    const effects = [...memberRollEffects([], { kind: 'damage', types }, { modifiers }), ...damageExtras(action.damage)];
+    const effects = [...memberRollEffects([], { kind: 'damage', types }, { modifiers }), ...conditionalDamage(action.damage, { advantage: hit?.act.mode === 'advantage', view })];
     const usable = action.recharge ? `recharge:${k.section}:${k.index}` : action.perDay ? `day:${k.section}:${k.index}` : null;
     const uses = [
       ...(usable && !action.attack && (action.perDay || !view.spent[usable]) ? [{ op: 'spend', member: k.member, key: usable }] : []),

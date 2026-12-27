@@ -44,7 +44,7 @@
 //     a marca sai antes de ler, e o próprio filtro do dado tira os enxames (`noSwarm`).
 // -----------------------------------------------------------------------------
 
-import { creatureStats } from './creature';
+import { conditionalDamage, creatureStats } from './creature';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const PHYSICAL = ['str', 'dex', 'con'];
@@ -187,6 +187,8 @@ export function formAttacks(stats) {
     .filter((a) => a.attack || a.damage.length)
     .map((a) => {
       const bonus = a.attack?.bonus ?? 0;
+      const sure = a.damage.filter((d) => !d.condition);
+      const extras = conditionalDamage(a.damage, { source: stats.name });
       return {
         key: `form:${stats.name}:${a.name}`,
         kind: 'form',
@@ -197,7 +199,8 @@ export function formAttacks(stats) {
         proficient: true,
         toHit: a.attack ? { total: bonus, parts: [{ label: stats.name, formula: bonus }] } : null,
         save: a.save ? { ability: a.save.ability, dc: a.save.dc } : null,
-        damage: a.damage.length ? { dice: a.damage.map((d) => d.formula).join(' + '), bonus: 0, types: [...new Set(a.damage.map((d) => d.type).filter(Boolean))] } : null,
+        damage: sure.length ? { dice: sure.map((d) => d.formula).join(' + '), bonus: 0, types: [...new Set(sure.map((d) => d.type).filter(Boolean))] } : null,
+        ...(extras.length ? { extras } : {}),
         versatile: null,
         properties: [],
         mastery: null,

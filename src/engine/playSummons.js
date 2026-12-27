@@ -14,6 +14,7 @@
 //   summonTurnOf(entries), turnText(turn): a regra de turno pela prosa e o texto dela.
 //   featureSummons(bestiary, featureName, source), isSummonFeature(featureName): os
 //     companheiros de classe (CLASS_SUMMONS), os do livro da feature quando há.
+//   castsFamiliar(featureName): a feature que lança o Find Familiar (Wild Companion do druida).
 //   familiarForms(bestiary, special): as feras de ND 0 do Find Familiar e as formas especiais (uma
 //     por nome, a do XMM).
 //   familiarSpecialForms(options): as formas especiais que as opções escolhidas dão, lidas no texto
@@ -93,7 +94,7 @@
 // -----------------------------------------------------------------------------
 
 import { makeEvent } from './playState';
-import { creatureStats } from './creature';
+import { conditionalDamage, creatureStats } from './creature';
 
 const lc = (s) => String(s ?? '').toLowerCase();
 
@@ -189,6 +190,7 @@ const CLASS_SUMMONS = {
 
 /** Os blocos que uma feature de classe invoca (CLASS_SUMMONS): os do livro da feature, ou a edição mais nova de cada. */
 export function featureSummons(bestiary, featureName, source = null) {
+  if (castsFamiliar(featureName)) return familiarForms(bestiary);
   const names = CLASS_SUMMONS[lc(featureName)] ?? [];
   const same = (bestiary ?? []).filter((m) => names.includes(m.name) && m.summonedByClass && source && lc(String(m.summonedByClass).split('|').pop()) === lc(source));
   if (same.length) return names.flatMap((n) => same.filter((m) => m.name === n));
@@ -198,6 +200,9 @@ export function featureSummons(bestiary, featureName, source = null) {
     .sort((a, b) => (order.indexOf(lc(a.source)) + 99) % 99 - (order.indexOf(lc(b.source)) + 99) % 99)
     .slice(0, 1));
 }
+
+/** A feature que lança o Find Familiar gastando o próprio uso (Wild Companion): o familiar vem depois do gasto. */
+export const castsFamiliar = (featureName) => lc(featureName) === 'wild companion';
 
 /** Uma feature invoca companheiro? (para o botão "Summon" da aba Features) */
 export function isSummonFeature(featureName) {
@@ -434,14 +439,7 @@ export function summonAttack(group, action, stats) {
 
 /** Os danos de uma ação de summon que o texto condiciona ("If the beast moved at least 20 feet..."): extras desligados na rolagem. */
 export function summonConditionalEffects(action, stats = null) {
-  return (action?.damage ?? []).filter((d) => d.condition && d.formula).map((d, i) => ({
-    id: `summon-cond:${i}`,
-    label: `Extra ${d.formula}`,
-    source: stats?.name ?? action.name,
-    part: { label: `${action.name}: extra`, formula: d.formula },
-    note: d.condition,
-    defaultOn: false,
-  }));
+  return conditionalDamage(action?.damage, { id: 'summon-cond', source: stats?.name ?? action?.name });
 }
 
 /** Os tipos de dano que o invocador deixa escolher num acerto do summon (Exceptional Training: Force ou o tipo normal), ou null. */

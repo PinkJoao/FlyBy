@@ -32,7 +32,7 @@
 //     defensesOf(stats): as defesas do bloco como listas de tipos (o formato do playHealth).
 //     initiativeOrder(state, groups): as unidades com iniciativa, da maior para a menor (o grupo, ou um membro
 //       que rola sozinho); memberLabel(group, member), memberName(groups, member): "Ogre 2".
-//     turnMemberOf(state, unit, maxOf), turnSlots(state, order, maxOf), turnSlotIndex(state, slots, maxOf), slotName(slot):
+//     turnMemberOf(state, unit, maxOf), turnSlots(state, order, maxOf), actsAtZero(stats), turnSlotIndex(state, slots, maxOf), slotName(slot):
 //       a vez de cada membro de um grupo: o membro da vez, os lugares da vez em ordem (os de pé), o índice do
 //       lugar da vez e o nome de quem age. orderPlaces(order): todos os lugares para mostrar (a lista, a faixa).
 //     memberPlayState(view): o membro na forma do estado do play mode; creatureCatalog(stats): o catálogo mínimo
@@ -778,21 +778,24 @@ export function turnMemberOf(state, unit, maxOf = (u) => u.max) {
   return unit.members.find((x) => !memberView(state, x, maxOf(unit)).down) ?? unit.members[0] ?? null;
 }
 
+/** A criatura que ainda tem turno a 0 PV: o corpo dela só morre "if it starts its turn with 0 Hit Points and doesn't regenerate". */
+export const actsAtZero = (stats) => (stats?.traits ?? []).some((t) => /starts its turn with 0 Hit Points/i.test(JSON.stringify(t.entries ?? t.text ?? '').replace(/[{]@\w+ ([^|}]+)[^}]*[}]/g, '$1')));
+
 /**
  * Os lugares da vez em ordem: o jogador e cada membro de pé de um grupo, um depois do outro, na iniciativa do
- * grupo; o caído só quando é a vez dele.
+ * grupo; quem caiu só quando é a vez dele, ou quando o texto conta com o turno dele a 0 (a regeneração do Troll).
  * @returns {{ unit: object, member: string|null }[]}
  */
 export function turnSlots(state, order, maxOf = (u) => u.max) {
   const out = [];
   for (const u of order) {
-    if (u.kind === 'player' || u.members.length <= 1) {
-      out.push({ unit: u, member: u.kind === 'player' ? null : u.members[0] ?? null });
+    if (u.kind === 'player' || !u.members.length) {
+      out.push({ unit: u, member: null });
       continue;
     }
     const acting = state?.combat?.turn === u.id ? turnMemberOf(state, u, maxOf) : null;
-    const up = u.members.filter((m) => m === acting || !memberView(state, m, maxOf(u)).down);
-    for (const m of up.length ? up : [u.members[0]]) out.push({ unit: u, member: m });
+    const up = u.members.filter((m) => m === acting || actsAtZero(u.stats) || !memberView(state, m, maxOf(u)).down);
+    for (const m of up) out.push({ unit: u, member: m });
   }
   return out;
 }
@@ -894,7 +897,7 @@ export function testEvent({ label, bonus, kind, ability, conditions = [], exhaus
 export function damageRollEvent({ label, damage, critical = false, modifiers = [], options = {}, payload = {}, rng, now = new Date() }) {
   const types = [...new Set(damage.map((d) => d.type).filter(Boolean))];
   const applied = options.applied ?? applyEffects(memberRollEffects([], { kind: 'damage', types }, { modifiers }));
-  const parts = [...damage.map((d) => ({ label: d.type ? cap(d.type) : 'Damage', formula: d.formula })), ...applied.parts, ...bonusParts(options)];
+  const parts = [...damage.map((d, i) => ({ label: d.type ? cap(d.type) : 'Damage', formula: (!i && applied.dice) || d.formula })), ...applied.parts, ...bonusParts(options)];
   const rolls = rollParts(parts, { critical, rng: rngFor(options, rng) });
   return makeEvent('damageRoll', { label, rolls, payload: { ...payload, types, critical, ...(applied.labels.length ? { effects: applied.labels } : {}) } }, now);
 }
@@ -1368,6 +1371,7 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
   const order = initiativeOrder(state, groups, bonus);
   if (!order.length) return null;
   const slots = turnSlots(state, order, maxOf);
+  if (!slots.length) return null;
   const at = turnSlotIndex(state, slots, maxOf);
   const wrap = at === -1 || at === slots.length - 1;
   const slot = wrap ? slots[0] : slots[at + 1];

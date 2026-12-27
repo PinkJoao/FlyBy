@@ -17,7 +17,9 @@ import { sequenceRng } from './dice';
 import { emptyPlayState, applyOp, hpView } from './playState';
 import { castWays, castEvent, slotPoolsFor, slotPools, canCastNow, spellAttackOf, healParts, spellHealEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula, rollsOnCast, moveMarkEvent } from './playCast';
 import { spellCosts } from './playBasicActions';
-import { rollDamageEvent, rollAttackEvent } from './playActions';
+import { canCrit, lastAttackCritical, rollDamageEvent, rollAttackEvent } from './playActions';
+import { spellMechanics } from './playCatalog';
+import { applyEffects } from './playEffects';
 
 const seq = (...values) => sequenceRng(values, () => {
   throw new Error('rolou um dado a mais');
@@ -362,5 +364,24 @@ describe('a faixa dos espaços e o que dá para lançar agora', () => {
     expect(canCastNow(catalog, st(), spell({ level: 2 }))).toBe(true);
     expect(canCastNow(catalog, empty, spell({ level: 2 }))).toBe(false);
     expect(canCastNow(catalog, empty, spell({ level: 0 }))).toBe(true);
+  });
+});
+
+describe('o dano que se soma a um acerto', () => {
+  const smite = { level: 1, damageInflict: ['radiant'], entries: ['The target takes an extra {@damage 2d8} Radiant damage from the attack. The damage increases by {@damage 1d8} if the target is a Fiend or an Undead.'] };
+  const attack = spellAttackOf({ attackBonus: 5, saveDc: 13 }, spell({ name: 'Divine Smite', mechanics: spellMechanics(smite, 5) }));
+
+  it('dobra num crítico, e o 1d8 contra Fiend ou Undead é um extra desligado', () => {
+    expect(canCrit(attack)).toBe(true);
+    expect(attack.extras[0]).toMatchObject({ defaultOn: false, note: 'Only if the target is a Fiend or an Undead' });
+    const applied = applyEffects(attack.extras.map((e) => ({ ...e, defaultOn: true })));
+    expect(rollDamageEvent({ catalog: { rollData: {} }, attack, options: { critical: true, applied }, rng: seq(1, 2, 3, 4, 5, 6) }).rolls.total).toBe(21);
+  });
+
+  it('uma magia de salvaguarda continua sem crítico, e o último ataque diz se foi crítico', () => {
+    const ball = spellMechanics({ level: 3, damageInflict: ['fire'], savingThrow: ['dexterity'], entries: ['taking {@damage 8d6} Fire damage'] }, 5);
+    expect(canCrit(spellAttackOf({}, spell({ mechanics: ball })))).toBe(false);
+    const doc = { cursor: 2, events: [{ kind: 'attack', rolls: { isCritical: true } }, { kind: 'damageRoll' }, { kind: 'attack', rolls: {} }] };
+    expect([lastAttackCritical(doc), lastAttackCritical({ ...doc, cursor: 3 }), lastAttackCritical(null)]).toEqual([true, false, false]);
   });
 });

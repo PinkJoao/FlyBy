@@ -18,10 +18,12 @@ import { resolveItemObj } from '../engine/items';
 import { allSpells } from '../engine/spells';
 import { guidancePendencies } from '../components/wizard/guidancePendencies';
 import { ICONS } from '../components/common/iconsData';
+import { formEligible, wildShapeOf } from '../engine/playForms';
 import { buildHero, openQuestions } from './buildHero';
 import { HEROES, HERO_LEVELS } from './recipes';
 
 const db = prepareDb(structuredClone(bundle));
+const beasts = bundle.bestiary.monster;
 const spellNames = new Set(allSpells(db).map((s) => `${s.name}|${s.source}`));
 const sheets = HEROES.flatMap((hero) => HERO_LEVELS.map((level) => [`${hero.name} ${level}`, hero, level, buildHero(hero, level, db)]));
 
@@ -66,6 +68,15 @@ describe.each(sheets)('%s', (_, hero, level, c) => {
     expect(c.inventory.length).toBeGreaterThan(2);
     for (const item of hero.kitPicks ?? []) expect(c.inventory.map((i) => i.itemId), item).toContain(item);
     for (const i of c.inventory) expect(resolveItemObj(db, i.itemId, i.source), i.itemId).toBeTruthy();
+  });
+  it('conhece as formas do Wild Shape que o nível dá, todas permitidas', () => {
+    const limits = wildShapeOf(db, c.classes[0]);
+    if (!limits) return;
+    expect(c.wildShapeForms).toHaveLength(limits.known);
+    for (const f of c.wildShapeForms) {
+      const beast = beasts.find((m) => m.name === f.name && m.source === f.source);
+      expect(formEligible(beast, { types: ['beast'], noSwarm: true }, limits), f.name).toBe(true);
+    }
   });
   it('contém o nível anterior', () => {
     const before = HERO_LEVELS[HERO_LEVELS.indexOf(level) - 1];

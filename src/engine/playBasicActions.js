@@ -117,7 +117,7 @@
 //     playCombat). Gasto não bloqueia: a tela avisa e deixa seguir.
 // -----------------------------------------------------------------------------
 
-import { ECONOMY } from './playCombat';
+import { ECONOMY, actionFree, spendUsed } from './playCombat';
 import { STAND_INS } from './foundryConsumption';
 
 export const MAIN_ACTIONS = ['Attack', 'Dash', 'Disengage', 'Dodge', 'Help', 'Hide', 'Influence', 'Magic', 'Ready', 'Search', 'Study', 'Utilize'];
@@ -237,7 +237,7 @@ export function attackStepOp(catalog, state) {
   if (!p) return null;
   const used = state.combat.used ?? {};
   const continuing = used.action && p.done > 0 && p.done < p.max;
-  return { op: 'combat', value: { ...state.combat, used: { ...used, action: true, attacks: continuing ? p.done + 1 : 1 } } };
+  return { op: 'combat', value: { ...state.combat, used: continuing ? { ...used, attacks: p.done + 1 } : { ...spendUsed(used, 'action'), attacks: 1 } } };
 }
 
 /** O ataque da arma da outra mão: sem o modificador no dano (se positivo), menos com o estilo. */
@@ -251,7 +251,7 @@ export function offhandAttack(attack, catalog) {
 /** O custo está livre neste turno? (fora de combate, sempre) */
 export function costAvailable(cost, state) {
   if (!state?.combat || !ECONOMY.includes(cost)) return true;
-  return !state.combat.used?.[cost];
+  return cost === 'action' ? actionFree(state.combat.used) : !state.combat.used?.[cost];
 }
 
 /**
@@ -325,7 +325,7 @@ export function basicActionList(catalog, state, ctx = actionContext(catalog, sta
  * @returns {{ basics: object[], features: object[], available: boolean }}
  */
 export function slotChoices(slot, list, catalog, state) {
-  const free = !state?.combat?.used?.[slot];
+  const free = slot === 'action' ? actionFree(state?.combat?.used) : !state?.combat?.used?.[slot];
   const basics = (list ?? [])
     .map((item) => ({ item, cost: item.costs.find((c) => c.cost === slot) }))
     .filter((x) => x.cost)

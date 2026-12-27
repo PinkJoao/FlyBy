@@ -11,7 +11,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyEffects, effectsByAim } from './playEffects';
-import { attackOutcome, conditionsIn, damageExtras, damageText, hostileFirst, outcomeLine, readStruck, strikeAct, strikesOf, sureDamage, traitEdges } from './strikes';
+import { conditionalDamage, parseAction } from './creature';
+import { attackOutcome, conditionsIn, damageText, hostileFirst, outcomeLine, readStruck, strikeAct, strikesOf, sureDamage, traitEdges } from './strikes';
 
 const KEY = 'm:Ogre|XMM#1|actions:0';
 const attack = (id, total = 18, more = {}) => ({ id, kind: 'attack', label: 'Ogre 1: Greatclub', payload: { member: 'm:Ogre|XMM#1', attackKey: KEY, name: 'Greatclub', aims: ['p:1'] }, rolls: { total, ...more } });
@@ -23,7 +24,20 @@ describe('os golpes dos monstros', () => {
     const gore = [{ formula: '2d6 + 3', type: 'piercing' }, { formula: '2d6', type: 'piercing', condition: 'If the boar moved 20+ feet straight toward it' }];
     expect(sureDamage(gore)).toEqual([gore[0]]);
     expect(damageText(gore)).toBe('2d6 + 3 piercing (+ 2d6 piercing)');
-    expect(damageExtras(gore)).toEqual([expect.objectContaining({ defaultOn: false, part: { label: 'Piercing', formula: '2d6' }, note: gore[1].condition })]);
+    expect(conditionalDamage(gore)).toEqual([expect.objectContaining({ defaultOn: false, part: { label: 'Piercing', formula: '2d6' }, note: gore[1].condition })]);
+  });
+
+  it('a condição depois do dano: o extra do Goblin com Advantage, e o enxame Bloodied, que troca o dano', () => {
+    const goblin = parseAction({ name: 'Scimitar', entries: ['{@atkr m} {@hit 4}, reach 5 ft. {@h}5 ({@damage 1d6 + 2}) Slashing damage, plus 2 ({@damage 1d4}) Slashing damage if the attack roll had {@variantrule Advantage|XPHB}.'] }).damage;
+    expect(damageText(goblin)).toBe('1d6 + 2 slashing (+ 1d4 slashing)');
+    expect(goblin[1].condition).toBe('if the attack roll had Advantage');
+    expect([false, true].map((advantage) => conditionalDamage(goblin, { advantage })[0].defaultOn)).toEqual([false, true]);
+    const bats = parseAction({ name: 'Bites', entries: ['{@atkr m} {@hit 4}, reach 5 ft. {@h}5 ({@damage 2d4}) Piercing damage, or 2 ({@damage 1d4}) Piercing damage if the swarm is {@status Bloodied|XPHB}.'] }).damage;
+    expect(damageText(bats)).toBe('2d4 piercing (or 1d4 piercing)');
+    expect(conditionalDamage(bats, { view: { current: 5, max: 22 } })[0]).toMatchObject({ dice: '1d4', defaultOn: true, label: '1d4 piercing instead' });
+    expect(conditionalDamage(bats, { view: { current: 22, max: 22 } })[0].defaultOn).toBe(false);
+    const snakes = parseAction({ name: 'Bites', entries: ['{@h}8 ({@damage 1d8 + 4}) Piercing damage\u2014or 6 ({@damage 1d4 + 4}) Piercing damage if the swarm is {@status Bloodied|XPHB}\u2014plus 10 ({@damage 3d6}) Poison damage.'] }).damage;
+    expect(damageText(snakes)).toBe('1d8 + 4 piercing + 3d6 poison (or 1d4 + 4 piercing)');
   });
 
   it('a vantagem do ferido: o próprio Bloodied e o alvo que não está inteiro', () => {

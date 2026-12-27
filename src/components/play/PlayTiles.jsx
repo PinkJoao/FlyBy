@@ -58,9 +58,12 @@ export function AcCard({ ac, baseAc, rows, empty = null }) {
 }
 
 /** O deslocamento; em combate, o que sobra no turno, com Move e Dash no verso. */
-export function MoveCard({ combat, speed, baseSpeed, speeds, moveLeft, onMove, onDash, empty = null }) {
+export function MoveCard({ combat, speed, baseSpeed, speeds, reach = null, moveLeft, onMove, onDash, empty = null }) {
   const modes = Object.keys(SPEED_LABEL).filter((m) => speeds?.[m]);
-  const rows = modes.map((m) => [SPEED_LABEL[m], `${speeds[m].feet} ft`, speeds[m].feet !== speeds[m].base]);
+  const rows = [
+    ...modes.map((m) => [SPEED_LABEL[m], `${speeds[m].feet} ft`, speeds[m].feet !== speeds[m].base]),
+    ...(reach && modes.length ? [['Long Jump', `${reach.long} ft`], ['High Jump', `${reach.high} ft`]] : []),
+  ];
   return (
     <StatCard
       flip="tile-move"
@@ -75,7 +78,7 @@ export function MoveCard({ combat, speed, baseSpeed, speeds, moveLeft, onMove, o
         <>
           {combat && (
             <>
-              <ActButton icon="move" label="Move" value={`${moveLeft} ft`} title="Move this turn (any speed)" onClick={onMove} />
+              <ActButton icon="move" label="Move" value={`${moveLeft} ft`} title="Move this turn: walk, crawl, climb, swim, jump or stand up" onClick={onMove} />
               <ActButton icon="dash" label="Dash" value={speed ? `+${speed}` : null} title="Dash: one more move this turn (uses the action)" onClick={onDash} />
             </>
           )}
@@ -88,17 +91,17 @@ export function MoveCard({ combat, speed, baseSpeed, speeds, moveLeft, onMove, o
 
 /**
  * Os quatro cartões do topo.
- * @param {{ hp: object, initiative: number, combat: object|null, ac: number|null, baseAc: number|null, acBreakdown: object[], acEffects: object[], speed: number|null, baseSpeed: number|null, speeds: object, moveLeft: number|null, onInitiative: Function, onHp: Function, onMove: Function, onDash: Function, dataTour?: string }} props
+ * @param {{ hp: object, initiative: number, combat: object|null, ac: number|null, baseAc: number|null, acBreakdown: object[], acEffects: object[], speed: number|null, baseSpeed: number|null, speeds: object, reach?: { long: number, high: number }|null, moveLeft: number|null, onInitiative: Function, onHp: Function, onMove: Function, onDash: Function, dataTour?: string }} props
  */
 export default function PlayTiles({
-  hp, initiative, combat, ac, baseAc, acBreakdown, acEffects, speed, baseSpeed, speeds, moveLeft,
+  hp, initiative, combat, ac, baseAc, acBreakdown, acEffects, speed, baseSpeed, speeds, reach, moveLeft,
   onInitiative, onHp, onMove, onDash, dataTour,
 }) {
   return (
     <StatGrid tour={dataTour}>
       <HpCard hp={hp} onTap={onHp} />
       <AcCard ac={ac} baseAc={baseAc} rows={acRows(acBreakdown, acEffects)} empty="Equip armor or a shield in Build to change AC." />
-      <MoveCard combat={!!combat} speed={speed} baseSpeed={baseSpeed} speeds={speeds} moveLeft={moveLeft} onMove={onMove} onDash={onDash} empty="The species sets the speed, in Build." />
+      <MoveCard combat={!!combat} speed={speed} baseSpeed={baseSpeed} speeds={speeds} reach={reach} moveLeft={moveLeft} onMove={onMove} onDash={onDash} empty="The species sets the speed, in Build." />
       <StatCard
         flip="tile-init"
         value={combat ? combat.initiative : formatBonus(initiative)}

@@ -21,7 +21,7 @@
 
 import { useState } from 'react';
 import { askRoll } from '../components/play/rollDialog';
-import { applyEffects, woundedByAim } from '../engine/playEffects';
+import { applyEffects, effectsByAim } from '../engine/playEffects';
 import { defaultOptions, mustAsk, newTape, replayTape } from '../engine/rollAsk';
 import useSettingsStore from '../store/settingsStore';
 import useRollStage from './useRollStage';
@@ -52,7 +52,7 @@ export default function useRollDesk({ undo, redo }) {
       leaveRoll();
     },
     choose: async ({ dialog, effects: all = [], aim = null, quick = false }) => {
-      const effects = woundedByAim(all, aim, aim?.picked ?? []);
+      const effects = effectsByAim(all, aim, aim?.picked ?? []);
       const skip = quick || (atOnce && !mustAsk({ dialog, effects, aim, physicalDice }));
       const picked = skip ? defaultOptions(dialog, effects) : await askRoll({ ...dialog, effects, aim });
       return picked && { ...picked, applied: applyEffects(effects, picked.effectIds), tape: newTape() };

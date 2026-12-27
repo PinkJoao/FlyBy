@@ -16,7 +16,7 @@ import { emptyPlayState, applyOp } from './playState';
 import {
   conditionList, rollEffects, applyEffects, effectiveDefenses, effectiveAc, effectiveSpeed, makeModifier,
   featureModifier, spellModifier, endConcentrationOps, restModifierOps, conditionEvent, modifierEvent, removeModifierEvent, conditionId, conditionName, sourceModifier, effectiveSenses,
-  defaultGrip, attackRollContext, effectiveSpeeds, spellEffectChoice, spellEffectReplacesRoll,
+  defaultGrip, attackRollContext, effectiveSpeeds, spellEffectChoice, spellEffectReplacesRoll, effectsByAim,
 } from './playEffects';
 import { hpView } from './playState';
 
@@ -107,7 +107,7 @@ describe('efeitos de feature e de magia', () => {
     const hm = spellModifier({ name: "Hunter's Mark", key: 'h', concentration: true });
     expect(hm.self).toBe(true);
     const s = st({ modifiers: [hm.modifier, spellModifier({ name: 'Shield of Faith', key: 's', concentration: true }).modifier] });
-    const [rider] = rollEffects(s, catalog, { kind: 'damage', weapon: true }).filter((e) => e.source === "Hunter's Mark");
+    const [rider] = rollEffects(s, catalog, { kind: 'damage', weapon: true, attackRoll: true }).filter((e) => e.source === "Hunter's Mark");
     expect(rider.defaultOn).toBe(false);
     expect(effectiveAc(catalog, s)).toBe(17);
     expect(spellModifier({ name: 'Fireball' })).toBeNull();
@@ -298,6 +298,33 @@ describe('autobuffs de magia', () => {
     expect(hpView(applyOp(hurt, { op: 'modifier', remove: aid.id }), 40)).toMatchObject({ max: 40, current: 35 });
     const fresh = st({ modifiers: [aid] });
     expect(hpView(applyOp(fresh, { op: 'modifier', remove: aid.id }), 40)).toMatchObject({ max: 40, current: 40 });
+  });
+
+  it('Divine Favor vale em toda arma e não no Unarmed Strike; Fount of Moonlight só corpo a corpo', () => {
+    const on = (name, roll) => rollEffects(st({ modifiers: [spellModifier({ name }).modifier] }), catalog, { kind: 'damage', attackRoll: true, ...roll }).filter((e) => e.source === name).length;
+    expect(on('Divine Favor', { weapon: true })).toBe(1);
+    expect(on('Divine Favor', { weapon: true, unarmed: true })).toBe(0);
+    expect(on('Divine Favor', { spell: true })).toBe(0);
+    expect(on('Fount of Moonlight', { weapon: true, melee: true })).toBe(1);
+    expect(on('Fount of Moonlight', { weapon: true })).toBe(0);
+  });
+
+  it('o Hex segue o alvo da rolagem: liga contra o marcado, e só num ataque que acerta', () => {
+    const { modifier } = spellModifier({ name: 'Hex', key: 'h', concentration: true }, catalog, { choice: 'str', mark: { key: 'ogre#1', name: 'Ogre 1' } });
+    const hex = (roll) => rollEffects(st({ modifiers: [modifier] }), catalog, { kind: 'damage', ...roll }).filter((e) => e.source === 'Hex');
+    const aim = { targets: [{ key: 'ogre#1' }, { key: 'ogre#2' }] };
+    const [rider] = hex({ weapon: true, attackRoll: true });
+    expect(modifier.notes).toEqual(['The target has Disadvantage on Strength checks']);
+    expect(rider).toMatchObject({ mark: 'ogre#1', defaultOn: false, note: 'Only against the cursed target (Ogre 1)' });
+    expect(['ogre#1', 'ogre#2'].map((k) => effectsByAim([rider], aim, [k])[0].defaultOn)).toEqual([true, false]);
+    expect(effectsByAim([rider], null, [])[0].defaultOn).toBe(false);
+    expect(hex({ spell: true })).toEqual([]);
+  });
+
+  it('o extra cresce com o espaço: Spirit Shroud a cada dois círculos, Conjure Minor Elementals a cada um', () => {
+    const dice = (name, level, upcast) => spellModifier({ name, mechanics: { upcast } }, catalog, { level }).modifier.effects[0].formula;
+    expect([3, 4, 5, 7].map((n) => dice('Spirit Shroud', n))).toEqual(['1d8', '1d8', '2d8', '3d8']);
+    expect([4, 6].map((n) => dice('Conjure Minor Elementals', n, '2d8'))).toEqual(['2d8', '6d8']);
   });
 
   it('a magia que rola o próprio dano mantém a rolagem (Fire Shield); Bless e Haste não', () => {

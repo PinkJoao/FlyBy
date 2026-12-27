@@ -15,7 +15,7 @@
 import { describe, it, expect } from 'vitest';
 import { sequenceRng } from './dice';
 import { emptyPlayState, applyOp, hpView } from './playState';
-import { castWays, castEvent, slotPoolsFor, slotPools, canCastNow, spellAttackOf, healParts, spellHealEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula } from './playCast';
+import { castWays, castEvent, slotPoolsFor, slotPools, canCastNow, spellAttackOf, healParts, spellHealEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula, rollsOnCast, moveMarkEvent } from './playCast';
 import { spellCosts } from './playBasicActions';
 import { rollDamageEvent, rollAttackEvent } from './playActions';
 
@@ -94,6 +94,27 @@ describe('slotPoolsFor (cabeçalho do círculo)', () => {
     const warlock = { resources: [{ key: 'pact', kind: 'pact', level: 5, max: 3 }, { key: 'granted:class:warlock|Circle of Death', kind: 'granted', max: 1 }] };
     expect(pools(warlock, 5)).toEqual(['Pact slots (level 5) 3/3']);
     expect(pools(warlock, 6)).toEqual([]);
+  });
+});
+
+describe('lançar sem rolar, e a marca', () => {
+  it('o que só deixa um efeito em quem lança não rola dano: Divine Favor; Fireball rola', () => {
+    const dmg = { damage: { dice: '1d4', types: ['radiant'] } };
+    expect(rollsOnCast({ name: 'Divine Favor', mechanics: dmg })).toBe(false);
+    expect(rollsOnCast({ name: 'Fireball', mechanics: dmg })).toBe(true);
+    expect(rollsOnCast({ name: 'Web', mechanics: { damage: { ...dmg.damage, later: true } } })).toBe(false);
+  });
+
+  it('o Hex guarda em quem está, e passa a outro sem gastar espaço', () => {
+    const hex = { key: 'spell:w|Hex', name: 'Hex', level: 1, concentration: true, mechanics: {} };
+    const s1 = run(st(), castEvent({ catalog, state: st(), origin, spell: hex, way: { level: 1 }, choice: 'str', mark: { key: 'a', name: 'Ogre 1' } }));
+    expect(s1.modifiers[0]).toMatchObject({ mark: { key: 'a' }, choice: 'str' });
+    const e = moveMarkEvent({ state: s1, id: s1.modifiers[0].id, mark: { key: 'b', name: 'Ogre 2' } });
+    expect(e.payload).toMatchObject({ option: 'Ogre 2', marked: { name: 'Hex', choice: 'str' }, spellKey: hex.key });
+    const s2 = run(s1, e);
+    expect(s2.modifiers).toHaveLength(1);
+    expect(s2.modifiers[0].mark.key).toBe('b');
+    expect(s2.concentration.name).toBe('Hex');
   });
 });
 

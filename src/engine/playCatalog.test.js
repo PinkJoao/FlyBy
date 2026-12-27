@@ -21,7 +21,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { damageParts } from './playActions';
-import { applyEffects, woundedByAim, woundedEffects } from './playEffects';
+import { applyEffects, effectsByAim, woundedEffects } from './playEffects';
 import {
   consumeAmount,
   evalUses, scaleValues, scaleRollData, actorResources, weaponAttacks, unarmedStrike, cantripAttacks,
@@ -176,7 +176,7 @@ describe('spellMechanics', () => {
     const attack = { name: toll.name, damage: spellMechanics(toll, 11).damage };
     const effects = woundedEffects(attack);
     const aim = { targets: [{ key: 'a', hurt: true }, { key: 'b', hurt: false }, { key: 'c', hurt: null }] };
-    const dice = (keys) => damageParts(attack, { applied: applyEffects(woundedByAim(effects, aim, keys)) })[0].formula;
+    const dice = (keys) => damageParts(attack, { applied: applyEffects(effectsByAim(effects, aim, keys)) })[0].formula;
     expect([dice(['a']), dice(['b']), dice(['c']), dice([])]).toEqual(['3d12', '3d8', '3d8', '3d8']);
   });
 
@@ -416,6 +416,17 @@ describe('o dano que só vem depois do lançamento', () => {
     expect(spellMechanics(flame, 5).damage.later).toBe(true);
     expect(spellMechanics(fireball, 5).damage.later).toBeUndefined();
     expect(spellMechanics(bolt, 5).damage.later).toBeUndefined();
+    const spikes = { name: 'Spike Growth', level: 2, damageInflict: ['piercing'], duration: [{ type: 'timed' }], entries: ['When a creature moves into or within the area, it takes {@damage 2d4} Piercing damage for every 5 feet it travels.'] };
+    expect(spellMechanics(spikes, 5).damage.later).toBe(true);
+    expect(spellMechanics({ ...spikes, duration: [{ type: 'instant' }] }, 5).damage.later).toBeUndefined();
+    const door = { name: 'Dimension Door', level: 4, damageInflict: ['force'], duration: [{ type: 'instant' }], entries: ['If you would arrive in a space occupied by a creature, you take {@damage 4d6} Force damage, and the teleportation fails.'] };
+    expect(spellMechanics(door, 9).damage).toBeNull();
+    const timed = { level: 2, duration: [{ type: 'timed' }] };
+    const breath = { ...timed, name: "Dragon's Breath", damageInflict: ['fire'], entries: ['Until the spell ends, the target can take a {@action Magic|XPHB} action to exhale a Cone. Each creature in that area makes a Dexterity saving throw, taking {@damage 3d6} damage of the chosen type on a failed save.'] };
+    expect(spellMechanics(breath, 5).damage).toMatchObject({ later: true });
+    expect(spellMechanics(breath, 5).damage.held).toBeUndefined();
+    const vines = { ...timed, name: 'Ensnaring Strike', damageInflict: ['piercing'], entries: ['On a failed save, the target is held.', 'While {@condition Restrained|XPHB}, the target takes {@damage 1d6} Piercing damage at the start of each of its turns.'] };
+    expect(spellMechanics(vines, 5).damage).toMatchObject({ later: true, held: true });
   });
 });
 

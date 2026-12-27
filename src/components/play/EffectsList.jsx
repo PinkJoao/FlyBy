@@ -26,6 +26,8 @@
 //     máximo (Beacon of Hope).
 //   - A criatura do mestre usa a mesma lista sem `onAddCustom` (a cena guarda o efeito só
 //     pelo nome do causador): sem ele, o "Add custom effect" não aparece.
+//   - A marca (Hex, Hunter's Mark) diz em quem está, e em combate ganha "New target" (`onMove`): o alvo caiu, e ela passa a outro
+//     com a bonus action, sem gastar espaço.
 //   - A linha que entra e a que sai se movem (useListMotion); o vazio é uma linha da lista também.
 //   - O efeito ligado por concentração diz que acaba com ela: tirar a concentração
 //     o tira junto (engine/playEffects).
@@ -44,7 +46,7 @@ const TARGET = { attack: 'attack rolls', save: 'saving throws', check: 'ability 
 const ABILITY = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const KIND_OF = { save: 'saving throws', check: 'checks' };
 const MODE = { adv: 'Advantage', dis: 'Disadvantage', advantage: 'Advantage', disadvantage: 'Disadvantage' };
-const WHEN = { strAttack: 'Strength attacks', weaponAttack: 'weapon attacks', spell: 'spells', slotSpell: 'spells cast with a slot' };
+const WHEN = { strAttack: 'Strength attacks', weaponAttack: 'weapon attacks', heldWeapon: 'weapon attacks', attackRoll: 'attacks that hit', spell: 'spells', slotSpell: 'spells cast with a slot' };
 const DURATION = { shortRest: 'Until a Short or Long Rest', longRest: 'Until a Long Rest' };
 
 /** O nome de um alvo ("attack rolls", "Stealth"). */
@@ -57,11 +59,15 @@ const targetName = (t) => {
 
 /** As linhas do que um efeito muda e da duração. */
 function effectLines(m, combat) {
-  const lines = [];
+  const lines = m.mark ? [`On ${m.mark.name}`] : [];
   for (const e of m.effects ?? []) {
     const what = e.formula ? (/^[+-]/.test(String(e.formula)) ? e.formula : `+${e.formula}`) : MODE[e.mode] ?? e.mode;
     if (!what || !(e.targets ?? []).length) continue;
     const scope = [WHEN[e.when], e.types?.length ? `${e.types.join(' or ')} damage` : null].filter(Boolean).join(', ');
+    if (m.mark && e.onMark) {
+      lines.push(`${what} ${e.label}, on by itself against ${m.mark.name}`);
+      continue;
+    }
     lines.push(e.optional && e.label
       ? `${what} ${e.label}${scope ? `: ${scope}` : ''}, an option in the roll`
       : `${what} on ${e.targets.map(targetName).join(', ')}${scope ? ` (${scope})` : ''}${e.optional ? ', an option in the roll' : ''}`);
@@ -88,9 +94,9 @@ function effectLines(m, combat) {
 
 /**
  * A lista dos efeitos.
- * @param {{ modifiers: object[], combat: object|null, onAdd: Function, onAddCustom: Function, onRemove: Function }} props
+ * @param {{ modifiers: object[], combat: object|null, onAdd: Function, onAddCustom: Function, onRemove: Function, onMove?: Function|null }} props
  */
-export default function EffectsList({ modifiers, combat, onAdd, onAddCustom = null, onRemove }) {
+export default function EffectsList({ modifiers, combat, onAdd, onAddCustom = null, onRemove, onMove = null }) {
   const listRef = useRef(null);
   useListMotion(listRef);
   const list = modifiers ?? [];
@@ -100,13 +106,14 @@ export default function EffectsList({ modifiers, combat, onAdd, onAddCustom = nu
       <ul ref={listRef} className={styles.list}>
         {list.length === 0 && <li key="_none" data-motion-key="_none" className={card.empty}>{onAddCustom ? "No effects. Can't find one in Add effect? Create a custom effect." : 'No effects.'}</li>}
         {list.map((m) => (
-          <li key={m.id} data-motion-key={m.id} className={styles.row}>
+          <li key={m.id} data-motion-key={m.id} className={onMove && m.moves ? `${styles.row} ${styles.wide}` : styles.row}>
             <div className={styles.rowMain}>
               <span className={styles.rowName}>{m.label}</span>
               {effectLines(m, combat).map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
             </div>
             <div className={styles.rowCtrl}>
-              <Button icon size="xs" onClick={() => onRemove(m.id)} aria-label={`End ${m.label}`} title="End it">
+              {onMove && m.moves && <Button size="sm" onClick={() => onMove(m)} title="Move it to another creature (uses the bonus action)">New target</Button>}
+              <Button icon size={onMove && m.moves ? 'sm' : 'xs'} onClick={() => onRemove(m.id)} aria-label={`End ${m.label}`} title="End it">
                 <Icon name="close" />
               </Button>
             </div>

@@ -59,7 +59,9 @@
 //     damageLater(raw): o dano só vem DEPOIS do lançamento? O parágrafo até o primeiro dado tem um gatilho
 //       posterior ("whenever you hit", "Until the spell ends, you can take a Magic action", "starts its
 //       turn") e nenhum do lançamento ("When you cast", "when it appears"); vira `damage.later`, e o
-//       lançamento não abre a rolagem quando outro caminho rola depois. Medido: 25 magias.
+//       lançamento não abre a rolagem quando outro caminho rola depois. Numa magia que dura, vale também o que espera
+//       alguém se mover, entrar ou agir (Spike Growth, Dragon's Breath); `held`: a salvaguarda é do lançamento, e o dano dos turnos
+//       seguintes não pede outra (Ensnaring Strike, Geas). Acidente de percurso (Teleport, Dimension Door) não é dano da magia.
 //     cantripAttacks(spellcasting, level): os cantrips que atacam ou pedem save.
 //   Ator em memória
 //     safeActor(character, db): o ator montado, ou null se a montagem falhar.
@@ -747,6 +749,10 @@ export function damageAddsMod(raw, dice) {
 
 const DAMAGE_NOW = /\bwhen (you cast|it appears|the [\w ]+ appears|they appear)|\bas part of (casting|the action)|\bimmediately\b/i;
 const DAMAGE_LATER = /\bwhenever\b|until the spell ends, (you can|a creature|any creature)|\b(starts|ends) (its|their) turn\b|for the first time on a turn|\bfirst time each turn\b|\blater turns?\b|\bon each of your turns\b|\bexposed to\b/i;
+const DAMAGE_WHILE_ACTIVE = /\bwhen you move\b|\bwhen a creature (within|of a chosen type|moves)\b|\bif a creature hits\b|until the spell ends, the target can take|\bend of each of your turns\b|\bstart their turn\b/i;
+/** O dano de quem falhou na salvaguarda do lançamento, turno a turno (Ensnaring Strike) ou se desobedece (Geas). */
+const WHILE_HELD = /\bwhile (restrained|charmed), the (target|creature) takes\b/i;
+const MISHAP = /\bwould arrive in a space\b|\bmishap\b|\bafter enduring that stress\b|\bexpels you\b|\byou are shunted\b/i;
 
 /** O dano da magia só acontece DEPOIS do lançamento (Hunter's Mark, Hex, Produce Flame, Flaming Sphere)? Lê o parágrafo do primeiro dado até ele. */
 export function damageLater(raw) {
@@ -761,7 +767,8 @@ export function damageLater(raw) {
     const i = sentences.findIndex((x) => /\b\d+d\d+\b/.test(x));
     if (i < 0) continue;
     const lead = sentences.slice(0, i + 1).join(' ');
-    return !DAMAGE_NOW.test(lead) && DAMAGE_LATER.test(lead);
+    const lasts = raw?.duration?.[0]?.type === 'timed';
+    return !DAMAGE_NOW.test(lead) && (DAMAGE_LATER.test(lead) || (lasts && (DAMAGE_WHILE_ACTIVE.test(lead) || WHILE_HELD.test(lead))));
   }
   return false;
 }
@@ -788,7 +795,7 @@ export function damagePairs(raw) {
 export function spellMechanics(raw, level) {
   const text = JSON.stringify(raw?.entries ?? []).replace(/[{]@\w+ ([^|}]*)[^}]*[}]/g, '$1');
   const pair = !raw?.damageInflict?.length ? text.match(TYPE_PAIR) : null;
-  const types = raw?.damageInflict ?? (pair ? [pair[1], pair[2]].map((t) => t.toLowerCase()) : []);
+  const types = MISHAP.test(text) ? [] : raw?.damageInflict ?? (pair ? [pair[1], pair[2]].map((t) => t.toLowerCase()) : []);
   const dice = raw?.level === 0 ? scaledDice(raw, level) ?? textDice(raw) : textDice(raw);
   const wounded = woundedDice(raw, level);
   const healing = (raw?.miscTags ?? []).includes('HL') ? textHealDice(raw) : null;
@@ -798,7 +805,7 @@ export function spellMechanics(raw, level) {
   return {
     attack: raw?.spellAttack?.[0] ?? null,
     save: raw?.savingThrow?.[0] ? raw.savingThrow[0].slice(0, 3) : null,
-    damage: types.length ? { dice, types, ...(wounded ? { wounded } : {}), ...(pair ? { typeOptions: types } : spellTypeOptions(raw) ? { typeOptions: spellTypeOptions(raw) } : {}), ...(damageAddsMod(raw, dice) ? { addMod: true } : {}), ...(damageLater(raw) ? { later: true } : {}), ...(more.length ? { more } : {}), ...(pairs[0]?.grows === false ? { grows: false } : {}) } : null,
+    damage: types.length ? { dice, types, ...(wounded ? { wounded } : {}), ...(pair ? { typeOptions: types } : spellTypeOptions(raw) ? { typeOptions: spellTypeOptions(raw) } : {}), ...(damageAddsMod(raw, dice) ? { addMod: true } : {}), ...(damageLater(raw) ? { later: true, ...(WHILE_HELD.test(plainText(raw.entries ?? [])) ? { held: true } : {}) } : {}), ...(more.length ? { more } : {}), ...(pairs[0]?.grows === false ? { grows: false } : {}) } : null,
     heal: healing ? { dice: healing, addMod } : null,
     upcast: raw?.level > 0 ? upcastDice(raw) : null,
     ...(upcastSteps(raw) ? { upcastAt: upcastSteps(raw) } : {}),

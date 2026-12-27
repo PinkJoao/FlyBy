@@ -123,6 +123,7 @@ import { creatureXp } from '../../engine/encounterXp';
 import { SKILL_ABILITY } from '../../engine/proficiency';
 import { conditionId, featureModifier, sourceModifier, spellEffectChoice } from '../../engine/playEffects';
 import { roundsOf, standFeet, withRounds } from '../../engine/playCombat';
+import { jumpReach, moveText, moveWays } from '../../engine/playMove';
 import { damageText } from '../../engine/strikes';
 import {
   castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, creatureStandEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective,
@@ -360,13 +361,19 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
   const ownInitiative = state.combat.on ? (state.initiative[member] ?? state.initiative[group.id] ?? null) : null;
   const walk = eff.speeds.walk?.feet ?? stats.speed.walk?.number ?? stats.speed.walk ?? 0;
   const moveLeft = memberMoveLeft(v, walk);
+  const standCost = standFeet(walk);
+  const reach = jumpReach(stats);
+  const proneMark = v.conditions.find((c) => conditionId(c) === 'prone') ?? null;
+  const standUp = () => play.record(creatureStandEvent({ state, member, name: who, mark: proneMark, feet: standCost, speed: walk }));
   /** O Move e o Dash do tile, pelo painel do jogador. */
   const move = async (dash) => {
-    const r = await askMove({ dash, speed: walk, left: moveLeft, cost: dash ? 'action' : null });
-    if (r) play.record(creatureMoveEvent({ state, member, name: who, feet: r.feet, speed: walk, dash }));
+    const ways = moveWays({ speeds: eff.speeds, reach, prone: !!proneMark, standFeet: standCost });
+    const r = await askMove({ dash, ways, leftOf: (speed) => memberMoveLeft(v, speed), moved: v.spent.move ?? 0, prone: !!proneMark, cost: dash ? 'action' : null });
+    if (!r) return;
+    if (r.way.pose === 'stand') standUp();
+    else if (r.way.pose === 'drop') mark('condition', 'Prone', true);
+    else play.record(creatureMoveEvent({ state, member, name: who, feet: r.cost, speed: r.way.speed, text: moveText(r.way, r.feet, r.cost), dash }));
   };
-  const standCost = standFeet(walk);
-  const standUp = () => play.record(creatureStandEvent({ state, member, name: who, mark: v.conditions.find((c) => conditionId(c) === 'prone'), feet: standCost, speed: walk }));
   const acBase = stats.ac.value ?? null;
   const saveOf = (ab) => (stats.saves?.[ab] != null ? numberOf(stats.saves[ab]) : stats.mods[ab]);
   const abilityRows = ABILITIES.map((ab) => ({ ability: ab, score: stats.scores[ab], mod: stats.mods[ab], save: saveOf(ab), saveProf: stats.saves?.[ab] != null }));
@@ -551,7 +558,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
         <StatGrid key={member} tour={turnLayout ? undefined : TUT.CREATURE_TILES}>
           <HpCard hp={v} note={v.down ? 'Down' : null} onTap={() => changeHp()} />
           <AcCard ac={eff.ac ?? acBase} baseAc={acBase} rows={acRows} />
-          <MoveCard combat={!!combatNow} speed={walk} baseSpeed={eff.speeds.walk?.base ?? walk} speeds={eff.speeds} moveLeft={moveLeft} onMove={() => move(false)} onDash={() => move(true)} />
+          <MoveCard combat={!!combatNow} speed={walk} baseSpeed={eff.speeds.walk?.base ?? walk} speeds={eff.speeds} reach={reach} moveLeft={moveLeft} onMove={() => move(false)} onDash={() => move(true)} />
           <StatCard
             value={initiative ?? signed(stats.initiative)}
             small={initiative != null ? ` ${signed(stats.initiative)}` : null}

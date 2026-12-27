@@ -65,7 +65,7 @@ import { useEffect, useRef, useState } from 'react';
 import { validateFormula, resolveMode, resolveRefs } from '../../engine/dice';
 import DamageTypePicker from './DamageTypePicker';
 import { forgoDice, withDiceMin } from '../../engine/playActions';
-import { woundedByAim } from '../../engine/playEffects';
+import { effectsByAim } from '../../engine/playEffects';
 import { useDialogClose } from '../common/dialogContext';
 import SegmentedControl from '../common/SegmentedControl';
 import useSettingsStore from '../../store/settingsStore';
@@ -163,10 +163,10 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
     const follow = effects.filter((e) => e.grip);
     setEffectIds((ids) => [...ids.filter((id) => !follow.some((e) => e.id === id)), ...follow.filter((e) => e.grip === next).map((e) => e.id)]);
   };
-  /** Troca os alvos; o dado do alvo ferido acompanha o que a mesa sabe deles. */
+  /** Troca os alvos; o dado do alvo ferido e o extra contra o marcado acompanham. */
   const changeAim = (keys) => {
     setAt(keys);
-    const follow = woundedByAim(effects.filter((e) => e.wounded), aim, keys);
+    const follow = effectsByAim(effects.filter((e) => e.wounded || e.mark), aim, keys);
     if (follow.length && keys.length) setEffectIds((ids) => [...ids.filter((id) => !follow.some((e) => e.id === id)), ...follow.filter((e) => e.defaultOn).map((e) => e.id)]);
   };
   const shieldWarning = gripHands && grip === 'two' && shield && !shield.handsFree ? `Your ${shield.name} is equipped: holding the weapon with two hands needs it off` : '';

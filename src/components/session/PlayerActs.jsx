@@ -115,7 +115,7 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   const targets = actions.playerTargets(unit);
   const spell = spellOf(db, act);
   const base = actionDraft(act.economy);
-  const draft = { ...draftOf(spell ? withSource(base, spell, actions.prepOf(spell, act.level, unit)) : base, act, targets), outcomes, ...(mine ? { effects: marks.effects } : {}) };
+  const draft = { ...draftOf(spell ? withSource(base, spell, actions.prepOf(spell, act.level, unit, act.choice)) : base, act, targets), outcomes, ...(mine ? { effects: marks.effects } : {}) };
   const chosen = targets.filter((t) => draft.chosen.includes(t.key));
   const creatures = chosen.filter((t) => t.member);
   const names = chosen.map((t) => t.name).join(', ');
@@ -163,7 +163,7 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   }
 
   const effect = actText({ ...act, hit: null, save: null });
-  const word = capital(effect || actText(act));
+  const word = capital(effect || actText(act)) || draft.effects[0]?.name || act.name;
   if (act.kind === 'heal') {
     return lately({ ...card, word, tone: 'good', lines: [!chosen.length && 'To nobody in this scene'], buttons: [{ label: 'Apply', primary: true, onClick: () => actions.applyHeal(unit, chosen, item), busy: !chosen.length }] });
   }

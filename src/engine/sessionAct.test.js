@@ -39,6 +39,16 @@ describe('o que o jogador fez', () => {
     expect(actOf({ id: 'c', kind: 'cast', label: 'Fireball', payload: { spellKey: 's', damage: true, save: { ability: 'dex', dc: 15 } } })).toBeNull();
   });
 
+  it('uma marca vai com o alvo e a escolha, e o extra leva o tipo dela', () => {
+    const hex = { id: 'c', kind: 'cast', label: 'Hex', payload: { spellKey: 'spell:w|Hex', level: 1, marked: { name: 'Hex', choice: 'str' } } };
+    expect(actOf(hex)).toBeNull();
+    const act = sent(hex, { targets: ['ogre#1'], economy: 'bonus' });
+    expect(act).toMatchObject({ kind: 'cast', name: 'Hex', choice: 'str', save: null, targets: ['ogre#1'], economy: 'bonus' });
+    expect(draftOf({ source: null }, act, TARGETS)).toMatchObject({ mode: 'effect', chosen: ['ogre#1'] });
+    const lines = damageLines({ payload: { types: ['piercing'] }, rolls: { parts: [{ label: 'Longbow', total: 6 }, { label: 'Hex (necrotic, cursed target)', total: 4 }, { label: 'Sneak Attack', total: 3 }] } });
+    expect(lines).toEqual([{ amount: 9, type: 'piercing' }, { amount: 4, type: 'necrotic' }]);
+  });
+
   it('uma feature: o sopro com salvaguarda, a cura com alvo e o que não rola nada', () => {
     const use = (payload, parts = []) => ({ id: 'u', kind: 'use', label: 'Breath Weapon', payload: { actionKey: 'k', activityId: 'a', types: [], ...payload }, rolls: { total: 9, parts } });
     expect(actText(sent(use({ types: ['fire'], save: { abilities: ['dex'], dc: 11 } }, [{ label: 'fire', total: 7 }, { label: 'Bonus', total: 2 }])))).toBe('9 fire damage, DC 11 Dexterity save');

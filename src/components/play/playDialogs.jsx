@@ -20,7 +20,7 @@
 //   askSlotRecovery(props), askFontOfMagic(props): as recuperações especiais.
 //   askModifier(props): o modificador manual (ModifierPanel).
 //   askSkillCheck(props): a perícia do Check de um atributo (SkillCheckPanel).
-//   askMove(props): quantos pés andar ou correr no turno (MovePanel).
+//   askMove(props): como e quantos pés se mover ou correr no turno (MovePanel).
 //   askAction(props): como usar uma ação básica da aba Actions (ActionPanel).
 //   askSlot(props): o que a ação, a bônus ou a reação paga (SlotPanel).
 //   askCost(props): com que gasto do turno lançar (CostPanel).

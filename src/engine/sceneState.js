@@ -1453,9 +1453,9 @@ export function memberMoveLeft(view, speed) {
 
 /**
  * Um monstro ou NPC anda (ou corre, com `dash`) na vez dele: o card `move` com os pés que sobram.
- * @param {{ state: object, member: string, name: string, feet: number, speed: number, dash?: boolean, now?: Date }} opts
+ * @param {{ state: object, member: string, name: string, feet: number, speed: number, text?: string|null, dash?: boolean, now?: Date }} opts
  */
-export function creatureMoveEvent({ state, member, name, feet, speed, dash = false, now = new Date() }) {
+export function creatureMoveEvent({ state, member, name, feet, speed, text = null, dash = false, now = new Date() }) {
   const moved = Math.max(0, Math.trunc(num(feet)));
   const v = memberOf(state, member);
   const ops = [
@@ -1464,7 +1464,7 @@ export function creatureMoveEvent({ state, member, name, feet, speed, dash = fal
   ];
   const left = num(speed) * (1 + num(v.spent.dash) + (dash ? 1 : 0)) - num(v.spent.move) - moved;
   return makeEvent('move', {
-    label: dash ? `${name}: Dash${moved ? `, ${moved} ft` : ''}` : `${name}: moved ${moved} ft`,
+    label: dash ? `${name}: Dash${moved ? `, ${text ? text.toLowerCase() : `${moved} ft`}` : ''}` : `${name}: ${text ? text.toLowerCase() : `moved ${moved} ft`}`,
     ops,
     payload: { member, moved, left, ...(dash ? { dash: true, economy: 'action' } : {}) },
   }, now);

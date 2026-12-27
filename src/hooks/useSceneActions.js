@@ -64,7 +64,7 @@
 //     (effectModifier, como o "Add effect" da ficha) e grava. O seletor da página (`effectPick`) serve aos efeitos e às
 //     condições e às fontes (`kind`). Com a fonte, uma concentração ou uma salvaguarda que se repete põe as
 //     condições DENTRO de um efeito com o nome da fonte (`conditions`, `concentrationOf`, as notas da repetição e da etapa):
-//     o fim da concentração do jogador tira os dois. "O alvo escolhe" rola o atributo de bônus maior de cada monstro.
+//     o fim da concentração do jogador tira os dois. Sem condição nem nota, o efeito próprio da magia basta (o Hex). "O alvo escolhe" rola o atributo de bônus maior de cada monstro.
 //   - Reações: o rollTest com `reaction` (o membro) grava o gasto junto da rolagem; o turno do jogador fora da vez
 //     vai com `reaction` (o botão Reaction da janela por etapas). Os lembretes (reminders) são o offTurnReminders do motor sobre o
 //     documento da cena; a salvaguarda que se repete rola direto, com o bônus do bloco, como as do turno do jogador.
@@ -597,7 +597,7 @@ export default function useSceneActions({ play, cast }) {
     return out;
   };
   /** O preparo de uma fonte escolhida na lista (targetEffectsOf), no círculo e no nível do jogador. */
-  const prepOf = (entry, level, player) => targetEffectsOf(sourceOf(entry), { level, casterLevel: player?.level ?? 1 });
+  const prepOf = (entry, level, player, choice = null) => targetEffectsOf(sourceOf(entry), { level, casterLevel: player?.level ?? 1, choice });
   /**
    * Os efeitos do turno: com concentração ou salvaguarda que se repete, as condições vão DENTRO de um efeito com o nome da
    * fonte (o fim da concentração tira os dois); `resolve` acha o modificador de um efeito escolhido no seletor.
@@ -608,14 +608,15 @@ export default function useSceneActions({ play, cast }) {
     const notes = [];
     if (src?.repeat && log.save) notes.push(`${abilityName(log.save.ability)} save DC ${log.save.dc} at the end of each of its turns ends it`);
     if (src?.stage) notes.push(`Fails the save again: ${src.stage}`);
-    const linked = !!(src && (conc || notes.length));
     const conditions = log.effects.filter((e) => e.kind === 'condition').map((e) => e.name);
+    const own = log.effects.some((e) => e.kind === 'effect') && !conditions.length;
+    const linked = !!(src && (notes.length || (conc && !own)));
     const out = linked
       ? [{ kind: 'effect', name: src.name, modifier: makeModifier({ label: src.name, conditions, notes: [...notes, ...(conc ? [`Ends with ${player.name}'s concentration`] : [])], ...(conc ? { concentrationOf: conc } : {}), ...(src.repeat && log.save ? { repeat: { ability: String(log.save.ability).slice(0, 3), dc: log.save.dc } } : {}), ...(src.stage ? { stage: src.stage } : {}) }) }]
       : conditions.map((name) => ({ kind: 'condition', name }));
     for (const e of log.effects.filter((x) => x.kind === 'effect')) {
       const modifier = e.modifier ? makeModifier({ ...e.modifier }) : await resolve(e);
-      if (modifier) out.push({ kind: 'effect', name: modifier.label ?? e.name, modifier: conc ? { ...modifier, concentrationOf: conc } : modifier });
+      if (modifier) out.push({ kind: 'effect', name: modifier.label ?? e.name, modifier: conc ? { ...modifier, concentrationOf: conc, notes: linked ? modifier.notes : [...(modifier.notes ?? []), `Ends with ${player.name}'s concentration`] } : modifier });
     }
     return out;
   };
@@ -632,8 +633,9 @@ export default function useSceneActions({ play, cast }) {
   const previewEffects = (player, log) => {
     const src = log.source;
     const conc = src?.concentration ? player.id : null;
-    const linked = !!(src && (conc || (src.repeat && log.save) || src.stage));
     const conditions = log.effects.filter((e) => e.kind === 'condition').map((e) => e.name);
+    const own = log.effects.some((e) => e.kind === 'effect') && !conditions.length;
+    const linked = !!(src && ((src.repeat && log.save) || src.stage || (conc && !own)));
     const base = linked ? [{ kind: 'effect', name: src.name, modifier: { label: src.name, conditions } }] : conditions.map((name) => ({ kind: 'condition', name }));
     return [...base, ...log.effects.filter((e) => e.kind === 'effect').map((e) => ({ kind: 'effect', name: e.modifier?.label ?? e.name }))];
   };

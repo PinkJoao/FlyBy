@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { applyEffects, woundedByAim } from './playEffects';
+import { applyEffects, effectsByAim } from './playEffects';
 import { attackOutcome, conditionsIn, damageExtras, damageText, hostileFirst, outcomeLine, readStruck, strikeAct, strikesOf, sureDamage, traitEdges } from './strikes';
 
 const KEY = 'm:Ogre|XMM#1|actions:0';
@@ -32,7 +32,7 @@ describe('os golpes dos monstros', () => {
     expect(traitEdges(boar, { current: 42, max: 42 })[0].defaultOn).toBe(false);
     const shark = traitEdges({ traits: [{ name: 'Blood Frenzy', entries: ["The sahuagin has Advantage on attack rolls against any creature that doesn't have all its Hit Points."] }] }, { current: 5, max: 5 });
     const aim = { targets: [{ key: 'a', hurt: true }, { key: 'b', hurt: false }] };
-    expect(['a', 'b'].map((k) => applyEffects(woundedByAim(shark, aim, [k])).advantage)).toEqual([1, 0]);
+    expect(['a', 'b'].map((k) => applyEffects(effectsByAim(shark, aim, [k])).advantage)).toEqual([1, 0]);
   });
 
   it('o d20 contra a CA, com o 20 e o 1 naturais', () => {

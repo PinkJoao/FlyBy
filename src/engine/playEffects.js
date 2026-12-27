@@ -42,9 +42,11 @@
 //       versátil e na Lance) começa ligado só nessa empunhadura.
 //     fixedRollBonus(state, catalog, roll): os efeitos ligados que são número fixo; a lista
 //       de ataques soma (o arco do ranger com Archery dizia +7, e o diálogo rolava +9).
-//     woundedEffects(attack), woundedByAim(effects, aim, keys): o dado do alvo ferido (Toll the Dead) e se ele entra pelos
+//     woundedEffects(attack), effectsByAim(effects, aim, keys): o dado do alvo ferido (Toll the Dead), e o que entra pelos
 //       alvos da mesa: a ferida que o jogador já vê decide sozinha.
 //     DAMAGE_TYPES: os 13 tipos de dano (o Petrified e o tipo opcional do Hurt).
+//     spellMarks(spell): o que se pergunta ao lançar uma magia que marca um alvo (Hex, Hunter's Mark, Bestow Curse), ou null; o alvo
+//       fica em `mark` ({ key, name }) no modificador, e os efeitos dele com `onMark` seguem o alvo da rolagem.
 //     effectiveAc(catalog, state), effectiveSpeed(catalog, state): CA e
 //       deslocamento com condições e modificadores.
 //     effectiveSpeeds(catalog, state): cada deslocamento (voo, natação...) com as
@@ -55,6 +57,7 @@
 //     makeModifier(fields): um modificador com id.
 //     spellEffectChoice(spell, catalog), spellEffectReplacesRoll(spell): a escolha do lançamento e se o
 //       efeito curado toma o lugar da rolagem da magia; speedTimes(state): o multiplicador do Haste.
+//     curseNote(choice): o que o Bestow Curse faz ao alvo, em palavras.
 //     typeOptions(types), labelOf(options, value), named(name, picked): as opções da escolha de tipo de dano, o
 //       rótulo de uma escolha e o nome do efeito com ela (sem escolha ainda, só o nome da magia).
 //     featureModifier(action, catalog), spellModifier(spell, catalog): o efeito
@@ -95,7 +98,8 @@
 //     effects: [{ targets, formula?, mode?, when?, optional? }], resist?, ac?,
 //     speed? }`. Alvos: 'attack', 'save', 'check', 'damage', 'initiative',
 //     'save:<atributo>', 'check:<atributo>', 'skill:<perícia>'. `when` restringe
-//     o dano: 'strAttack' (Rage) ou 'weaponAttack' (Divine Favor). `optional`
+//     o dano: 'strAttack' (Rage), 'weaponAttack', 'heldWeapon' (sem o Unarmed Strike: Divine Favor) ou 'attackRoll' (Hex);
+//     `melee`, só corpo a corpo. `optional`
 //     começa DESLIGADO no diálogo (um rider por alvo marcado).
 //   - Duração: 'manual' (até remover), 'shortRest' e 'longRest' (o descanso
 //     tira). Efeito de feature e de magia sem concentração some em qualquer
@@ -329,9 +333,100 @@ const SPELL_EFFECTS = {
   bless: { self: false, make: () => ({ label: 'Bless', effects: [{ targets: ['attack', 'save'], formula: '1d4', label: 'Bless' }] }) },
   'shield of faith': { self: false, make: () => ({ label: 'Shield of Faith', ac: 2, effects: [] }) },
   'mage armor': { self: false, make: () => ({ label: 'Mage Armor', acBase: 13, notes: ['Base AC 13 + Dexterity while you wear no armor; ends if you put armor on'], effects: [] }) },
-  'divine favor': { self: true, make: () => ({ label: 'Divine Favor', effects: [{ targets: ['damage'], formula: '1d4', when: 'weaponAttack', label: 'Divine Favor (radiant)' }] }) },
-  "hunter's mark": { self: true, make: (c) => ({ label: "Hunter's Mark", effects: [{ targets: ['damage'], formula: (c?.features ?? []).includes('foe slayer') ? '1d10' : '1d6', optional: true, label: "Hunter's Mark (force, marked target)" }] }) },
-  hex: { self: true, make: () => ({ label: 'Hex', effects: [{ targets: ['damage'], formula: '1d6', optional: true, label: 'Hex (necrotic, cursed target)' }] }) },
+  'divine favor': { self: true, make: () => ({ label: 'Divine Favor', notes: ['Every weapon attack that hits deals an extra 1d4 Radiant damage'], effects: [{ targets: ['damage'], formula: '1d4', when: 'heldWeapon', label: 'Divine Favor (radiant)' }] }) },
+  "hunter's mark": {
+    self: true,
+    marks: 'Who do you mark?',
+    make: (c, x) => ({
+      label: "Hunter's Mark",
+      mark: x.mark ?? null,
+      moves: 'bonus',
+      effects: [
+        { targets: ['damage'], formula: (c?.features ?? []).includes('foe slayer') ? '1d10' : '1d6', when: 'attackRoll', onMark: true, optional: true, label: "Hunter's Mark (force)", note: 'Only against the marked target' },
+        { targets: ['skill:prc', 'skill:sur'], mode: 'advantage', optional: true, label: "Hunter's Mark (to find the target)" },
+      ],
+    }),
+  },
+  "crusader's mantle": { self: true, make: () => ({ label: "Crusader's Mantle", notes: ['You and your allies within 30 feet: each weapon or unarmed hit deals an extra 1d4 Radiant damage'], effects: [{ targets: ['damage'], formula: '1d4', when: 'weaponAttack', label: "Crusader's Mantle (radiant)" }] }) },
+  'spirit shroud': {
+    self: true,
+    choice: { message: 'Which damage type?', options: () => typeOptions(['cold', 'necrotic', 'radiant']) },
+    make: (c, x) => {
+      const dice = `${1 + Math.floor(Math.max(0, (x.level ?? 3) - 3) / 2)}d8`;
+      return { label: named('Spirit Shroud', x.choice), notes: [`Your attacks deal an extra ${dice} to a creature within 10 feet, and it can't regain Hit Points until the start of your next turn`], effects: [{ targets: ['damage'], formula: dice, when: 'attackRoll', optional: true, label: `Spirit Shroud (${x.choice ?? 'radiant'})`, note: 'Only against a target within 10 feet of you' }] };
+    },
+  },
+  'conjure minor elementals': {
+    self: true,
+    choice: { message: 'Which damage type? The rule lets you change it on each attack.', options: () => typeOptions(['acid', 'cold', 'fire', 'lightning']) },
+    make: (c, x) => {
+      const dice = `${2 + Math.max(0, (x.level ?? 4) - 4) * (Number.parseInt(x.upcast, 10) || 1)}d8`;
+      return { label: named('Conjure Minor Elementals', x.choice), notes: [`Your attacks deal an extra ${dice} to a creature within 15 feet; the ground there is Difficult Terrain for your enemies`], effects: [{ targets: ['damage'], formula: dice, when: 'attackRoll', optional: true, label: `Conjure Minor Elementals (${x.choice ?? 'fire'})`, note: 'Only against a target within 15 feet of you' }] };
+    },
+  },
+  'flame arrows': { self: true, make: (c, x) => ({ label: 'Flame Arrows', notes: [`${12 + 2 * Math.max(0, (x.level ?? 3) - 3)} pieces of ammunition from the quiver deal an extra 1d6 Fire damage on a hit`], effects: [{ targets: ['damage'], formula: '1d6', when: 'weaponAttack', optional: true, label: 'Flame Arrows (fire)', note: 'Only with ammunition from the enchanted quiver' }] }) },
+  'zephyr strike': {
+    self: true,
+    make: () => ({
+      label: 'Zephyr Strike',
+      notes: ["You don't provoke Opportunity Attacks", 'Once: Advantage on one weapon attack, 1d8 more Force damage on a hit, and +30 feet of Speed until the end of that turn'],
+      effects: [{ targets: ['attack'], mode: 'advantage', when: 'weaponAttack', optional: true, label: 'Zephyr Strike', note: 'Once before the spell ends' }, { targets: ['damage'], formula: '1d8', when: 'weaponAttack', optional: true, label: 'Zephyr Strike (force)', note: 'Only on the attack that had its Advantage' }],
+    }),
+  },
+  'ebon might': { self: true, make: () => ({ label: 'Ebon Might', maxRounds: 2, notes: ['Until the end of your next turn: an extra 1d4 Force damage on each attack that hits, for you and the creatures you chose'], effects: [{ targets: ['damage'], formula: '1d4', when: 'attackRoll', label: 'Ebon Might (force)' }] }) },
+  'alter self': {
+    self: true,
+    choice: { message: 'Which change?', options: () => [{ label: 'Aquatic Adaptation', value: 'aquatic' }, { label: 'Change Appearance', value: 'look' }, { label: 'Natural Weapons', value: 'weapons' }] },
+    make: (c, x) => ({
+      aquatic: { label: 'Alter Self (Aquatic Adaptation)', speeds: { swim: 'walk' }, notes: ['You breathe underwater'], effects: [] },
+      look: { label: 'Alter Self (Change Appearance)', notes: ['Your statistics stay the same; a Magic action changes your look again'], effects: [] },
+      weapons: { label: 'Alter Self (Natural Weapons)', notes: ['Your Unarmed Strike deals 1d6 Slashing, Piercing or Bludgeoning damage, and uses your spellcasting ability'], effects: [] },
+    }[x.choice] ?? { label: 'Alter Self', effects: [] }),
+  },
+  hex: {
+    self: true,
+    marks: 'Who do you curse?',
+    choice: { message: 'Disadvantage on checks with which ability?', options: () => ABILITY_OPTIONS },
+    make: (c, x) => ({
+      label: 'Hex',
+      mark: x.mark ?? null,
+      choice: x.choice ?? null,
+      moves: 'bonus',
+      notes: x.choice ? [`The target has Disadvantage on ${ABILITY_LABEL[x.choice]} checks`] : [],
+      effects: [{ targets: ['damage'], formula: '1d6', when: 'attackRoll', onMark: true, optional: true, label: 'Hex (necrotic)', note: 'Only against the cursed target' }],
+    }),
+  },
+  'bestow curse': {
+    self: true,
+    marks: 'Who do you curse?',
+    choice: {
+      message: 'Which curse?',
+      options: () => [
+        { label: 'Extra 1d8 Necrotic damage from you', value: 'harm' },
+        { label: 'Disadvantage on attacks against you', value: 'attack' },
+        { label: 'May lose its action each turn', value: 'dodge' },
+        ...ABILITY_OPTIONS.map((o) => ({ label: `Disadvantage with ${o.label}`, value: o.value })),
+      ],
+    },
+    make: (c, x) => ({
+      label: 'Bestow Curse',
+      mark: x.mark ?? null,
+      notes: ['End it here if the target succeeds on the save', ...(curseNote(x.choice) ? [curseNote(x.choice)] : [])],
+      effects: x.choice === 'harm' ? [{ targets: ['damage'], formula: '1d8', onMark: true, optional: true, label: 'Bestow Curse (necrotic)', note: 'Only against the cursed target, with an attack or a spell' }] : [],
+    }),
+  },
+  'elemental bane': {
+    self: true,
+    marks: 'Who do you curse?',
+    choice: { message: 'Which damage type?', options: () => typeOptions(['acid', 'cold', 'fire', 'lightning', 'thunder']) },
+    make: (c, x) => ({
+      label: named('Elemental Bane', x.choice),
+      mark: x.mark ?? null,
+      notes: ['End it here if the target succeeds on the save', `The target loses its Resistance to ${x.choice ?? 'that type'}`],
+      effects: [{ targets: ['damage'], formula: '2d6', types: [x.choice ?? 'fire'], onMark: true, optional: true, label: `Elemental Bane (${x.choice ?? 'fire'})`, note: 'Only against the cursed target, the first time each turn it takes this type' }],
+    }),
+  },
+  'fount of moonlight': { self: true, make: () => ({ label: 'Fount of Moonlight', resist: ['radiant'], notes: ['Reaction when a creature you see within 60 feet damages you: it makes a Constitution save or is Blinded until the end of your next turn'], effects: [{ targets: ['damage'], formula: '2d6', when: 'attackRoll', melee: true, label: 'Fount of Moonlight (radiant)' }] }) },
   // ATENÇÃO: os autobuffs, um por frase do texto do XPHB (ou do livro da magia).
   'blade ward': { self: true, make: () => ({ label: 'Blade Ward', notes: ['Attackers subtract 1d4 from attack rolls against you'], effects: [] }) },
   guidance: {
@@ -419,18 +514,16 @@ const SPELL_EFFECTS = {
   'investiture of stone': { self: true, rolls: true, make: () => ({ label: 'Investiture of Stone', resist: ['bludgeoning', 'piercing', 'slashing'], notes: ['Resistance only against nonmagical attacks'], effects: [] }) },
   'investiture of wind': { self: true, rolls: true, make: () => ({ label: 'Investiture of Wind', speeds: { fly: 60 }, notes: ['Ranged weapon attacks against you have Disadvantage'], effects: [] }) },
   'primordial ward': { self: true, make: () => ({ label: 'Primordial Ward', resist: ['acid', 'cold', 'fire', 'lightning', 'thunder'], notes: ['Reaction when you take one of those types: Immunity to it until the end of your next turn, and the spell ends'], effects: [] }) },
-  'kinetic jaunt': { self: true, rolls: true, make: () => ({ label: 'Kinetic Jaunt', speed: 10, notes: ["You don't provoke Opportunity Attacks and can move through other creatures' spaces"], effects: [] }) },
+  'kinetic jaunt': { self: true, make: () => ({ label: 'Kinetic Jaunt', speed: 10, notes: ["You don't provoke Opportunity Attacks and can move through other creatures' spaces"], effects: [] }) },
   'guardian of nature': {
     self: true,
-    rolls: true,
     choice: { message: 'Which form?', options: () => [{ label: 'Primal Beast', value: 'beast' }, { label: 'Great Tree', value: 'tree' }] },
     make: (c, x) => (x.choice === 'tree'
       ? { label: 'Guardian of Nature (Great Tree)', notes: ['10 Temporary Hit Points when you cast it; Advantage on Dexterity- and Wisdom-based attack rolls; the ground within 15 feet is Difficult Terrain for your enemies'], effects: [{ targets: ['save:con'], mode: 'advantage', label: 'Great Tree' }, { targets: ['attack'], mode: 'advantage', optional: true, label: 'Great Tree (DEX or WIS attack)' }] }
-      : { label: x.choice ? 'Guardian of Nature (Primal Beast)' : 'Guardian of Nature', speed: 10, notes: ['Darkvision 120 feet'], effects: [{ targets: ['attack'], mode: 'advantage', when: 'strAttack', label: 'Primal Beast' }, { targets: ['damage'], formula: '1d6', when: 'weaponAttack', label: 'Primal Beast (force, melee)' }] }),
+      : { label: x.choice ? 'Guardian of Nature (Primal Beast)' : 'Guardian of Nature', speed: 10, notes: ['Darkvision 120 feet'], effects: [{ targets: ['attack'], mode: 'advantage', when: 'strAttack', label: 'Primal Beast' }, { targets: ['damage'], formula: '1d6', when: 'weaponAttack', melee: true, label: 'Primal Beast (force)' }] }),
   },
   "tenser's transformation": {
     self: true,
-    rolls: true,
     make: (c) => ({ label: "Tenser's Transformation", notes: ["You can't cast spells; proficiency with all armor, shields and weapons; you attack twice with the Attack action", 'When it ends: a DC 15 Constitution save or 1 level of Exhaustion'], effects: [{ targets: ['attack'], mode: 'advantage', when: 'weaponAttack', label: "Tenser's Transformation" }, { targets: ['damage'], formula: '2d12', when: 'weaponAttack', label: "Tenser's Transformation (force)" }, { targets: ['save:str', 'save:con'], formula: String(c?.stats?.profBonus ?? 2), label: "Tenser's Transformation (proficiency)" }] }),
   },
   'mind blank': { self: false, make: () => ({ label: 'Mind Blank', immune: ['psychic'], notes: ["Immune to Charmed; nothing reads your thoughts, senses your emotions or detects your location"], effects: [] }) },
@@ -441,6 +534,9 @@ const SPELL_EFFECTS = {
 const SKILL_OPTIONS = Object.entries(SKILL_NAME_TO_CODE).map(([name, code]) => ({ label: name.replace(/(^|\s)\S/g, (m) => m.toUpperCase()).replace(/ Of /g, ' of '), value: code }));
 const named = (name, picked) => (picked ? `${name} (${picked})` : name);
 const ABILITY_LABEL = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const ABILITY_OPTIONS = Object.entries(ABILITY_LABEL).map(([value, label]) => ({ label, value }));
+/** O que a maldição faz ao alvo, em palavras; a do dano extra já tem a linha dela. */
+const curseNote = (choice) => ({ harm: null, attack: 'The target has Disadvantage on attack rolls against you', dodge: 'At the start of each of its turns the target makes a Wisdom save or takes the Dodge action' }[choice] ?? null) ?? (ABILITY_LABEL[choice] ? `The target has Disadvantage on ${ABILITY_LABEL[choice]} checks and saves` : null);
 const typeOptions = (types) => types.map((t) => ({ label: t[0].toUpperCase() + t.slice(1), value: t }));
 const labelOf = (options, value) => options.find((o) => o.value === value)?.label ?? value ?? '';
 
@@ -544,10 +640,14 @@ export function modifierEffects(state, roll) {
       if (!matches(e.targets, { ...roll, ability: roll.kind === 'concentration' ? 'con' : roll.ability, kind: roll.kind === 'concentration' || roll.kind === 'deathSave' ? 'save' : roll.kind })) return;
       if (e.when === 'strAttack' && roll.attackAbility !== 'str') return;
       if (e.when === 'weaponAttack' && !roll.weapon) return;
+      if (e.when === 'heldWeapon' && (!roll.weapon || roll.unarmed)) return;
+      if (e.when === 'attackRoll' && !roll.attackRoll) return;
+      if (e.melee && !roll.melee) return;
       if (e.when === 'spell' && !roll.spell) return;
       if (e.when === 'slotSpell' && (!roll.spell || roll.cantrip)) return;
       if (e.types && !(roll.types ?? []).some((t) => e.types.includes(String(t).toLowerCase()))) return;
-      const entry = { id: `mod:${m.id}:${i}`, label: e.label ?? m.label, source: m.label, defaultOn: !e.optional };
+      const note = e.onMark && m.mark ? `${e.note} (${m.mark.name})` : e.note;
+      const entry = { id: `mod:${m.id}:${i}`, label: e.label ?? m.label, source: m.label, defaultOn: !e.optional, ...(note ? { note } : {}), ...(e.onMark && m.mark ? { mark: m.mark.key } : {}) };
       if (e.mode === 'advantage') entry.adv = 1;
       else if (e.mode === 'disadvantage') entry.dis = 1;
       else if (e.d20Min) entry.d20Min = e.d20Min;
@@ -621,12 +721,15 @@ export function woundedEffects(attack) {
   return dice ? [{ id: 'wounded', label: 'The target is missing Hit Points', source: attack.name, dice, wounded: true, note: `${dice} instead of ${attack.damage.dice}`, defaultOn: false }] : [];
 }
 
-/** Os efeitos que dependem do alvo ferido, ligados ou não pelo que a mesa sabe dos alvos escolhidos; sem saber, ficam como estão. */
-export function woundedByAim(effects, aim, keys) {
-  const known = (aim?.targets ?? []).filter((t) => keys.includes(t.key) && t.hurt != null);
-  if (!known.length) return effects ?? [];
+/** Os efeitos que dependem do alvo: o dado do ferido, pelo que a mesa sabe, e o extra contra o marcado (Hex), ligado só quando ele é um dos escolhidos. */
+export function effectsByAim(effects, aim, keys) {
+  if (!aim) return effects ?? [];
+  const known = aim.targets.filter((t) => keys.includes(t.key) && t.hurt != null);
   const hurt = known.some((t) => t.hurt);
-  return (effects ?? []).map((e) => (e.wounded ? { ...e, defaultOn: hurt } : e));
+  return (effects ?? []).map((e) => {
+    if (e.wounded && known.length) return { ...e, defaultOn: hurt };
+    return e.mark ? { ...e, defaultOn: keys.includes(e.mark) } : e;
+  });
 }
 
 /** Numa magia de várias rolagens de dano, o extra de "one damage roll of that spell" já usado sai desligado, com a nota. */
@@ -726,7 +829,7 @@ export function spellModifier(spell, catalog = null, ctx = {}) {
   if (!entry) return null;
   return {
     self: entry.self,
-    modifier: makeModifier({ ...entry.make(catalog, ctx), source: 'spell', ...(spell.concentration ? { concentration: spell.key } : {}) }),
+    modifier: makeModifier({ ...entry.make(catalog, { upcast: spell.mechanics?.upcast, ...ctx }), source: 'spell', ...(spell.concentration ? { concentration: spell.key } : {}) }),
   };
 }
 
@@ -734,6 +837,11 @@ export function spellModifier(spell, catalog = null, ctx = {}) {
 export function spellEffectChoice(spell, catalog = null) {
   const c = SPELL_EFFECTS[String(spell?.name ?? '').toLowerCase()]?.choice;
   return c ? { message: c.message, options: c.options(catalog) } : null;
+}
+
+/** O que a tela pergunta quando a magia marca um alvo (Hex, Hunter's Mark), ou null. */
+export function spellMarks(spell) {
+  return SPELL_EFFECTS[String(spell?.name ?? '').toLowerCase()]?.marks ?? null;
 }
 
 /** O efeito curado substitui a rolagem da magia (Bless, Hex) ou a magia continua com a rolagem dela (`rolls`: Fire Shield)? */

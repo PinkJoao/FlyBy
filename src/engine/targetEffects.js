@@ -12,9 +12,9 @@
 //   TARGET_EFFECTS: o registro curado por nome (minúsculo): magias cujo efeito no alvo só o texto dá (Bane, Slow, Sleep,
 //     Faerie Fire), as ações da mesa (Grapple, Shove) e manobras e features (Stunning Strike, Trip Attack). Cada entrada:
 //     `kind` (action, feature, ou nada para magia), `mode`, `save` ({ abilities, chooses, onSave }), `conditions`,
-//     `conditionChoices`, `modifier` (os campos do efeito, o vocabulário do playEffects), `repeat`, `stage`, `note`.
+//     `conditionChoices`, `chosen(escolha)` (o efeito pela escolha de quem lançou: o atributo do Hex), `modifier` (os campos do efeito, o vocabulário do playEffects), `repeat`, `stage`, `note`.
 //   targetEffectsOf(source, opts): o preparo de uma fonte ({ kind: 'spell', raw } ou { kind: 'curated', key }) no círculo
-//     `level` e no nível `casterLevel` (os cantrips): { what, mode, save, damage, effects, conditionChoices, concentration,
+//     `level` e no nível `casterLevel` (os cantrips), com a `choice` do jogador,: { what, mode, save, damage, effects, conditionChoices, concentration,
 //     repeat, levels, note }.
 //   curatedSources(): as entradas curadas que não são magia (as ações e as features), para a lista da entity.
 //   spellDamageLines(raw, level, casterLevel): as linhas de dano da magia (o dado e o tipo, com o upcast nas que crescem; `joined` na que vem junto da primeira).
@@ -43,7 +43,26 @@ import { damagePairs, spellMechanics } from './playCatalog';
 
 export const ABILITY = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
 
+const FULL = Object.fromEntries(Object.entries(ABILITY).map(([name, ab]) => [ab, name[0].toUpperCase() + name.slice(1)]));
+
 export const TARGET_EFFECTS = {
+  hex: {
+    modifier: { label: 'Hex', notes: ['Disadvantage on ability checks with the ability the caster chose; the caster deals extra Necrotic damage to it'] },
+    chosen: (ab) => FULL[ab] && { label: `Hex (${FULL[ab]})`, notes: ['The caster deals extra Necrotic damage to it'], effects: [{ targets: [`check:${ab}`], mode: 'disadvantage', label: 'Hex' }] },
+  },
+  "hunter's mark": { modifier: { label: "Hunter's Mark", notes: ['The caster deals extra Force damage to it and has Advantage to find it'] } },
+  'bestow curse': {
+    modifier: { label: 'Bestow Curse', notes: ['One curse of the caster\'s choice'] },
+    chosen: (c) => ({
+      harm: { label: 'Bestow Curse', notes: ['The caster deals an extra 1d8 Necrotic damage to it'] },
+      attack: { label: 'Bestow Curse', effects: [{ targets: ['attack'], mode: 'disadvantage', optional: true, label: 'Bestow Curse', note: 'Only against the caster' }] },
+      dodge: { label: 'Bestow Curse', notes: ['At the start of each of its turns: a Wisdom save, or it takes the Dodge action'] },
+    }[c] ?? (FULL[c] && { label: `Bestow Curse (${FULL[c]})`, effects: [{ targets: [`check:${c}`, `save:${c}`], mode: 'disadvantage', label: 'Bestow Curse' }] })),
+  },
+  'elemental bane': {
+    modifier: { label: 'Elemental Bane', notes: ['No Resistance to the chosen type, and an extra 2d6 of it the first time each turn it takes that type'] },
+    chosen: (type) => ({ label: `Elemental Bane (${type})`, notes: [`No Resistance to ${type}, and an extra 2d6 ${type} damage the first time each turn it takes that type`] }),
+  },
   bane: { modifier: { label: 'Bane', effects: [{ targets: ['attack', 'save'], formula: '-1d4', label: 'Bane' }] } },
   slow: {
     modifier: { label: 'Slow', ac: -2, speedTimes: 0.5, notes: ['-2 to Dexterity saves; no Reactions; an action or a Bonus Action, not both; one attack per Attack action'] },
@@ -168,7 +187,7 @@ export function curatedSources() {
  * @param {{ kind: 'spell', raw: object }|{ kind: 'curated', key: string }} source
  * @param {{ level?: number, casterLevel?: number }} [opts]
  */
-export function targetEffectsOf(source, { level = null, casterLevel = 1 } = {}) {
+export function targetEffectsOf(source, { level = null, casterLevel = 1, choice = null } = {}) {
   if (source.kind === 'curated') {
     const e = TARGET_EFFECTS[source.key] ?? {};
     return {
@@ -187,6 +206,7 @@ export function targetEffectsOf(source, { level = null, casterLevel = 1 } = {}) 
   }
   const raw = source.raw;
   const curated = TARGET_EFFECTS[String(raw.name).toLowerCase()] ?? {};
+  const modifier = (choice && curated.chosen?.(choice)) || curated.modifier;
   const at = raw.level > 0 ? Math.max(raw.level, Math.min(9, level ?? raw.level)) : 0;
   const saves = (raw.savingThrow ?? []).map((a) => ABILITY[a] ?? String(a).slice(0, 3));
   const damage = spellDamageLines(raw, at, casterLevel);
@@ -200,7 +220,7 @@ export function targetEffectsOf(source, { level = null, casterLevel = 1 } = {}) 
     mode,
     save: saves.length ? { ability: saves[0], abilities: saves, chooses: saves.length > 1 && /choice/i.test(JSON.stringify(raw.entries ?? [])), onSave: onSaveOf(raw) } : null,
     damage: heal ? [heal] : damage,
-    effects: [...conditions.map((name) => ({ kind: 'condition', name })), ...(curated.modifier ? [{ kind: 'effect', name: curated.modifier.label, modifier: curated.modifier }] : [])],
+    effects: [...conditions.map((name) => ({ kind: 'condition', name })), ...(modifier ? [{ kind: 'effect', name: modifier.label, modifier }] : [])],
     conditionChoices: choices,
     concentration: !!raw.duration?.some((d) => d.concentration),
     repeat: !!curated.repeat || /repeats? the sav/i.test(JSON.stringify(raw.entries ?? [])),

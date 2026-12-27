@@ -177,13 +177,13 @@ export function movementLeft(state, speed) {
   return (speed ?? 0) * (1 + (used.dash ?? 0)) - (used.move ?? 0);
 }
 
-/** Andar `feet` pés neste turno. */
-export function moveEvent({ state, feet, speed, now = new Date() }) {
+/** Gastar `feet` pés de movimento neste turno; `text` diz o que se fez ("Climbed 15 ft") e `rule` a regra que o histórico abre. */
+export function moveEvent({ state, feet, speed, text = null, rule = null, now = new Date() }) {
   const used = state.combat?.used ?? {};
   const move = Math.max(0, (used.move ?? 0) + Math.trunc(Number(feet) || 0));
   const ops = state.combat ? [{ op: 'combat', value: { ...state.combat, used: { ...used, move } } }] : [];
   const left = (speed ?? 0) * (1 + (used.dash ?? 0)) - move;
-  return makeEvent('combat', { label: `Moved ${feet} ft`, ops, payload: { moved: Number(feet), left } }, now);
+  return makeEvent('combat', { label: text ?? `Moved ${feet} ft`, ops, payload: { moved: Number(feet), left, ...(rule ? { rule } : {}) } }, now);
 }
 
 const CHEAP_STAND = /(?:right yourself with only|stand up by spending|standing up uses only) (\d+) feet/i;
@@ -202,7 +202,7 @@ export function standUpEvent({ state, feet, speed, now = new Date() }) {
 }
 
 /** O Dash: mais um deslocamento neste turno, gastando a ação; `feet` já anda junto. */
-export function dashEvent({ state, speed, feet = 0, cost = 'action', now = new Date() }) {
+export function dashEvent({ state, speed, feet = 0, text = null, cost = 'action', now = new Date() }) {
   const used = state.combat?.used ?? {};
   const dash = (used.dash ?? 0) + 1;
   const moved = Math.max(0, Math.trunc(Number(feet) || 0));
@@ -210,7 +210,7 @@ export function dashEvent({ state, speed, feet = 0, cost = 'action', now = new D
   const spent = ECONOMY.includes(cost) ? { [cost]: true } : {};
   const ops = state.combat ? [{ op: 'combat', value: { ...state.combat, used: { ...used, dash, move, ...spent } } }] : [];
   const left = (speed ?? 0) * (1 + dash) - move;
-  return makeEvent('combat', { label: moved ? `Dash, ${moved} ft` : 'Dash', ops, payload: { dash: true, moved, left } }, now);
+  return makeEvent('combat', { label: moved ? `Dash, ${text ? text.toLowerCase() : `${moved} ft`}` : 'Dash', ops, payload: { dash: true, moved, left } }, now);
 }
 
 /**

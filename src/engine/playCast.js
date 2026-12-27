@@ -28,6 +28,7 @@
 //     `damage.later` sem efeito curado nem instância leve: Hunger of Hadar, Web, Cordon of Arrows).
 //   activeZone(state, spell), endZoneEvent(args): ela está ativa (a concentração nela, ou o marcador `zone`
 //     da que não pede concentração, que o castEvent põe), e o evento de encerrar.
+//   rollsOnCast(spell, catalog): o dano se rola ao lançar? moveMarkEvent(args): o Hex passa a outra criatura.
 //   zoneUsedOps(state, spell, ids): guarda na magia de área ativa (a concentração ou o marcador) os extras de
 //     "one damage roll of that spell" já usados, para o "Damage again" vir com eles desligados.
 //   castEvent(args): o evento de conjurar: gasta `way.amount` (as cargas do item); com `way.also`, também o uso por
@@ -258,6 +259,11 @@ export function isZoneSpell(spell, catalog = null) {
   return !!spell?.mechanics?.damage?.later && !spellEffectReplacesRoll(spell, catalog) && !isLightSummon(spell);
 }
 
+/** O dano da magia se rola ao lançar? Não quando ele vem depois nem quando a magia só deixa um efeito em quem a lançou (Divine Favor). */
+export function rollsOnCast(spell, catalog = null) {
+  return !!spell?.mechanics?.damage?.dice && !spell.mechanics.damage.later && !spellEffectReplacesRoll(spell, catalog);
+}
+
 /** A magia de área ativa: pela concentração nela, ou pelo marcador da que não pede concentração. Null se não está ativa. */
 export function activeZone(state, spell) {
   if (!spell?.key) return null;
@@ -300,7 +306,7 @@ export function spellTempFormula(spell, level) {
  * O evento de conjurar: gasta o que a forma pede e liga a concentração.
  * @param {{ catalog?: object, state: object, origin: object, spell: object, way: object, now?: Date }} args
  */
-export function castEvent({ state, catalog = null, origin, spell, way, onSelf = false, choice = null, now = new Date() }) {
+export function castEvent({ state, catalog = null, origin, spell, way, onSelf = false, choice = null, mark = null, now = new Date() }) {
   const ops = [];
   if (way.key) ops.push({ op: 'spend', key: way.key, amount: way.amount ?? 1 });
   if (way.also) ops.push({ op: 'spend', key: way.also, amount: 1 });
@@ -308,11 +314,11 @@ export function castEvent({ state, catalog = null, origin, spell, way, onSelf = 
   if (spell.concentration) ops.push(...endConcentrationOps(state).filter((o) => o.op === 'modifier' || o.op === 'summon' || o.op === 'form' || (o.op === 'hp' && o.temp < 0)));
   const expiresRound = state.combat && spell.durationRounds ? state.combat.round + spell.durationRounds : null;
   if (spell.concentration) ops.push({ op: 'concentration', value: { name: spell.name, spellKey: spell.key, level: way.level, ...(expiresRound ? { expiresRound } : {}), ...(spell.durationRounds ? { rounds: spell.durationRounds } : {}) } });
-  const effect = spellModifier(spell, catalog, { choice, level: way.level, origin });
+  const effect = spellModifier(spell, catalog, { choice, mark, level: way.level, origin });
   const applied = effect && (effect.self || onSelf);
   const zone = !spell.concentration && isZoneSpell(spell, catalog);
   if (zone) for (const m of (state.modifiers ?? []).filter((x) => x.zone === spell.key)) ops.push({ op: 'modifier', remove: m.id });
-  if (applied) ops.push({ op: 'modifier', add: withRounds(zone ? { ...effect.modifier, zone: spell.key, level: way.level } : effect.modifier, state, spell.durationRounds) });
+  if (applied) ops.push({ op: 'modifier', add: withRounds(zone ? { ...effect.modifier, zone: spell.key, level: way.level } : effect.modifier, state, spell.durationRounds ?? effect.modifier.maxRounds) });
   else if (zone) ops.push({ op: 'modifier', add: withRounds(makeModifier({ label: spell.name, source: 'spell', zone: spell.key, level: way.level, duration: 'manual' }), state, spell.durationRounds) });
   return makeEvent('cast', {
     label: spell.name,
@@ -328,14 +334,22 @@ export function castEvent({ state, catalog = null, origin, spell, way, onSelf = 
       ended,
       attack: spell.mechanics?.attack ? origin.attackBonus : null,
       save: spell.mechanics?.save ? { ability: spell.mechanics.save, dc: origin.saveDc } : null,
-      damage: !!spell.mechanics?.damage?.dice && !spell.mechanics.damage.later,
+      damage: rollsOnCast(spell, catalog),
       heal: !!spell.mechanics?.heal?.dice,
       school: spell.school ?? null,
       slotted: /^(slot|pact)/.test(way.key ?? ''),
       slotKey: /^(slot|pact)/.test(way.key ?? '') ? way.key : null,
       effect: applied ? effect.modifier.label : null,
+      ...(mark ? { marked: { name: spell.name, choice }, option: mark.name } : {}),
     },
   }, now);
+}
+
+/** A marca passa a outra criatura (Hex, Hunter's Mark), sem gastar espaço. */
+export function moveMarkEvent({ state, id, mark, now = new Date() }) {
+  const m = (state.modifiers ?? []).find((x) => x.id === id);
+  if (!m) return null;
+  return makeEvent('use', { label: `${m.label}: new target`, ops: [{ op: 'modifier', add: { ...m, mark } }], payload: { logged: true, ...(mark ? { option: mark.name, spellKey: m.concentration ?? null, marked: { name: m.label, choice: m.choice ?? null } } : {}) } }, now);
 }
 
 /** As partes de dado de uma magia no círculo lançado (o base e o upcast). */
@@ -360,7 +374,7 @@ export function spellAttackOf(origin, spell, level = spell.level) {
     school: spell.school ?? null,
     spellClass: origin.classId ?? null,
     attack: spell.mechanics?.attack ? { bonus: origin.attackBonus ?? 0 } : null,
-    save: spell.mechanics?.save ? { ability: spell.mechanics.save, dc: origin.saveDc } : null,
+    save: spell.mechanics?.save && !d?.held ? { ability: spell.mechanics.save, dc: origin.saveDc } : null,
     damage: d?.dice ? { dice: d.grows === false ? d.dice : diceWithUpcast(d.dice, spell, level), ...(d.more ? { extra: d.more.map((x) => ({ label: spell.name, type: x.type, formula: x.grows ? diceWithUpcast(x.dice, spell, level) : x.dice })) } : {}), bonus: d.addMod ? origin.abilityMod ?? 0 : 0, types: d.types ?? [], ...(d.typeOptions ? { typeOptions: d.typeOptions } : {}), ...(d.wounded ? { wounded: d.wounded } : {}) } : null,
     versatile: null,
   };

@@ -28,6 +28,7 @@
 //     sem ele, é o do ataque.
 //   - Numa feature com dano e salvaguarda, passar vale metade: a exceção cabe no "Change".
 //   - Sem alvo escolhido a mensagem vai assim mesmo, e o mestre escolhe; a cura só vai com alvo, porque a própria ficha já aplica a dela.
+//   - Uma marca (Hex, Hunter's Mark) vai como magia sem salvaguarda, com o alvo e a escolha: o mestre a põe na criatura.
 //   - Nada aqui muda um PV: o mestre toca em Apply. A cobertura, uma reação ou uma regra da casa cabem no "Change" do cartão.
 //   - `hit` (o ataque já juntado) só nasce em mergeAct: o que vier de fora com esse nome é ignorado.
 //   - O jogador ouve só acertou, errou, salvou ou falhou: nunca a CA, os PV nem a resistência.
@@ -40,7 +41,7 @@ import { makeEvent } from './playState';
 import { ABILITY_NAME } from './playChecks';
 import { DAMAGE_TYPES } from './playEffects';
 
-const TYPE_AT_END = /(?:\(|^)(\w+)\)?\s*$/;
+const TYPE_AT_END = /(?:\(|^)(\w+)(?:,[^()]*)?\)?\s*$/;
 const KINDS = ['attack', 'damage', 'heal', 'cast'];
 const ECONOMY = ['action', 'bonus', 'reaction'];
 
@@ -76,6 +77,10 @@ export function actOf(event, { targets = [], economy = null } = {}) {
     const save = p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: p.save.onSave ?? 'half' } : null;
     return { ...base, kind: 'damage', lines: damageLines(event), critical: !!p.critical, save };
   }
+  if (p.marked && targets.length) {
+    const save = p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: 'none' } : null;
+    return { ...base, name: p.marked.name, kind: 'cast', level: p.level ?? null, save, choice: p.marked.choice ?? null };
+  }
   if (event.kind === 'use') {
     const use = { ...base, key: `use:${p.actionKey}|${p.activityId}` };
     const lines = damageLines(event);
@@ -109,6 +114,7 @@ export function readAct(raw) {
     fumble: !!raw.fumble,
     of: word(raw.of, 64) || null,
     level: int(raw.level, 0, 9),
+    choice: word(raw.choice, 20) || null,
     lines: (Array.isArray(raw.lines) ? raw.lines : []).slice(0, 13).map((l) => ({ amount: int(l?.amount, 0, 9999) ?? 0, type: DAMAGE_TYPES.includes(l?.type) ? l.type : '' })).filter((l) => l.amount > 0),
     save: dc && Object.hasOwn(ABILITY_NAME, raw.save.ability) ? { ability: raw.save.ability, dc, onSave: raw.save.onSave === 'none' ? 'none' : 'half' } : null,
   };
@@ -162,7 +168,7 @@ export function draftOf(base, act, targets) {
   const known = new Set(targets.map((t) => t.key));
   const chosen = act.targets.filter((k) => known.has(k));
   const hit = act.kind === 'attack' ? act : act.hit ?? null;
-  const mode = act.save ? 'save' : hit ? 'attack' : 'damage';
+  const mode = act.save ? 'save' : hit ? 'attack' : act.kind === 'cast' ? 'effect' : 'damage';
   const fixed = hit?.critical ? 'crit' : hit?.ruled ?? (hit?.fumble ? 'miss' : null);
   const back = mode === 'save' ? 'details' : 'targets';
   return {

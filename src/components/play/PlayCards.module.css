@@ -3,6 +3,7 @@
  * =============================================================================
  * CLASSES
  *   .list, .row, .rowMain, .rowName, .rowNote: uma condição ou efeito por linha.
+ *   .wide: a linha com botão largo (o "New target"), que desce no celular.
  *   .rowCtrl: os controles (tirar, o Button icon `xs`; o nível, o Stepper).
  *   .adds: a fila dos botões de acrescentar, no fim (o Chip `add`).
  *   O nome da linha é um botão quando abre a regra (as condições).
@@ -26,6 +27,15 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   background: var(--bg);
+}
+
+.wide {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.wide .rowMain {
+  flex-basis: 220px;
 }
 
 .rowMain {

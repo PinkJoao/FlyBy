@@ -286,9 +286,9 @@ import { activityEvent, featureModifierOps, apotheosisApplies, activityLabel, sl
 import { featureCosts } from '../engine/playFeatures';
 import { featureUseOf, riderSpendOps } from '../engine/playFeatureRolls';
 import { inspirationEvent, rerollOptions, rerollEvent, rerollDiceOptions, rerollDiceEvent, rerollableDice } from '../engine/playRerolls';
-import { castWays, castEvent, spellAttackOf, healParts, spellHealEvent, castTriggers, spellRecallEvent, slotRegainEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula } from '../engine/playCast';
+import { castWays, castEvent, spellAttackOf, healParts, spellHealEvent, castTriggers, spellRecallEvent, slotRegainEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula, moveMarkEvent } from '../engine/playCast';
 import {
-  rollEffects, applyEffects, featureModifier, effectiveAc, effectiveSpeed, effectiveSpeeds, effectiveSenses, conditionEvent, modifierEvent, removeModifierEvent, conditionId, sourceModifier, makeModifier, effectiveDefenses, conditionList, fixedRollBonus, attackRollContext, defaultGrip, spellModifier, spellEffectChoice, spellEffectReplacesRoll, castOnceEffects, woundedEffects,
+  rollEffects, applyEffects, featureModifier, effectiveAc, effectiveSpeed, effectiveSpeeds, effectiveSenses, conditionEvent, modifierEvent, removeModifierEvent, conditionId, sourceModifier, makeModifier, effectiveDefenses, conditionList, fixedRollBonus, attackRollContext, defaultGrip, spellModifier, spellEffectChoice, spellEffectReplacesRoll, spellMarks, castOnceEffects, woundedEffects,
 } from '../engine/playEffects';
 import { testParts, rollTestEvent, rollAttackEvent, damageParts, rollDamageEvent, canCrit, withDiceMax } from '../engine/playActions';
 import { itemUseEvent, ammoOps, itemCostOf, healOf, replicateEvent, storeSpellEvent, takeStoredOp } from '../engine/playInventory';
@@ -296,6 +296,7 @@ import {
   ECONOMY, startCombatEvent, nextTurnEvent, endCombatEvent, economyEvent, economyOp, costOfActivation, withRounds, roundsOf,
   movementLeft, moveEvent, standFeet, standUpEvent, dashEvent, readyEvent, readiedReactionEvent,
 } from '../engine/playCombat';
+import { jumpReach, moveText, moveWays } from '../engine/playMove';
 import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice } from '../components/play/playDialogs';
 import RestLearnPanel from '../components/play/RestLearnPanel';
 import ActionsTab from '../components/play/ActionsTab';
@@ -740,6 +741,17 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
   const removeEffect = (id) => record(removeModifierEvent({ state, id }));
 
+  /** O "New target" do Hex e do Hunter's Mark: com a mesa, pergunta em quem; gasta a bonus action. */
+  const moveMark = async (m) => {
+    const aim = acts.aimOf('one');
+    const others = (aim?.targets ?? []).filter((t) => t.key !== m.mark?.key);
+    const key = others.length ? await askEffectChoice(m.label, { message: 'Who is the new target?', options: others.map((t) => ({ label: t.name, value: t.key })) }, 'Move it') : null;
+    if (others.length && !key) return;
+    const to = others.find((t) => t.key === key);
+    const event = moveMarkEvent({ state, id: m.id, mark: to ? { key: to.key, name: to.name } : null });
+    if (event) record(to ? acts.aimed(event, aim, [key]) : event, m.moves);
+  };
+
   /** O descanso curto: pergunta se está com 0 HP, rola os dados de vida no painel. */
   const shortRest = async () => {
     if (hp.current === 0) {
@@ -866,7 +878,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       concentration: ['Concentration'], concentrationCheck: ['Concentration'], currency: ['Coins', 'Currency'],
       damageRoll: ['Damage Rolls', 'Damage Roll'], healRoll: ['Healing'],
       check: test.type === 'save' ? ['Saving Throw'] : test.type === 'initiative' ? ['Initiative'] : test.type === 'skill' ? [SKILL_LABEL[test.id], 'Ability Check'] : ['Ability Check'],
-      combat: p.dash ? ['Dash'] : p.readied != null ? ['Ready'] : p.moved != null || p.left != null ? ['Speed', 'Movement'] : ['Combat', 'Initiative'],
+      combat: p.rule ? [p.rule, 'Speed'] : p.dash ? ['Dash'] : p.readied != null ? ['Ready'] : p.moved != null || p.left != null ? ['Speed', 'Movement'] : ['Combat', 'Initiative'],
       attack: attack?.kind === 'unarmed' ? ['Unarmed Strike', 'Attack Roll'] : ['Attack Roll', 'Attack'],
     }[event.kind] ?? [];
     const openRule = ruleOpener(db, ...names.filter(Boolean));
@@ -1096,7 +1108,8 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     let transformSelf = false;
     const stores = spell.level > 0 && !spell.itemUid && !cost.noSlot ? (catalog.spellStores ?? []).filter((s) => s.room >= spell.level && s.maxLevel >= spell.level) : [];
     const targeted = spellModifier(spell, catalog)?.self === false;
-    const aim = spell.mechanics?.save && !spell.mechanics.damage?.dice && !spell.mechanics.attack ? acts.aimOf('many') : null;
+    const marks = spellMarks(spell);
+    const aim = marks ? acts.aimOf('one') : spell.mechanics?.save && (!spell.mechanics.damage?.dice || spell.mechanics.damage.held) && !spell.mechanics.attack ? acts.aimOf('many') : null;
     let at = null;
     if (!way || creatures.length || light || transformRule || stores.length || targeted || aim) {
       const r = await askCast({ catalog, state, origin, spell, level, creatures, light, transform: transformRule, stores, aim });
@@ -1141,7 +1154,8 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       if (!weaponOps) return;
     }
     const takeOp = way.stored ? takeStoredOp(character, way.stored.uid, way.stored.index) : null;
-    const cast = castEvent({ catalog, state, origin, spell, way, onSelf, choice });
+    const mark = marks && aim ? aim.targets.find((t) => at?.includes(t.key)) : null;
+    const cast = castEvent({ catalog, state, origin, spell, way, onSelf, choice, mark: mark ? { key: mark.key, name: mark.name } : null });
     const castEv = withOps(aim ? acts.aimed(cast, aim, at ?? []) : cast, [...(cost.spend ? [{ op: 'spend', key: cost.spend.key, amount: cost.spend.amount }] : []), ...summonExtra, ...(takeOp ? [takeOp] : [])]);
     const weaponPick = strikeWith?.name ?? (weaponOps.find((o) => o.add)?.add?.notes?.[0] ?? '').replace(`${spell.name}: `, '');
     record({ ...castEv, ops: [...castEv.ops, ...weaponOps], payload: { ...castEv.payload, ...(weaponPick && weaponPick !== spell.name ? { option: weaponPick } : {}) } }, costOfActivation(cost.cost));
@@ -1168,7 +1182,8 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       setPicker('form');
       return;
     }
-    if (spell.mechanics?.damage?.later && (summon?.light || spellEffectReplacesRoll(spell, catalog) || isZoneSpell(spell, catalog))) return;
+    if (spell.mechanics?.damage?.dice && spellEffectReplacesRoll(spell, catalog)) return;
+    if (spell.mechanics?.damage?.later && (summon?.light || isZoneSpell(spell, catalog))) return;
     const pieces = summon?.light ? summonExtra.find((o) => o.add?.light?.count)?.add : null;
     if (pieces) {
       await rollPieces(pieces, origin, spell);
@@ -1668,13 +1683,22 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
   /** O Move e o Dash do card de movimento: quantos pés, e quanto sobra. */
   const moveFeet = async (dash, cost = 'action', extraOps = []) => {
-    const speed = effectiveSpeed(catalog, state) ?? 0;
-    const r = await askMove({ dash, speed, left: movementLeft(state, speed), cost: dash ? cost : null });
+    const prone = conditionList(state).ids.includes('prone');
+    const ways = moveWays({ speeds: effectiveSpeeds(catalog, state), reach: jump, prone, standFeet: standCost, jumpSpell: (state.modifiers ?? []).some((m) => m.label === 'Jump') });
+    const r = await askMove({ dash, ways, leftOf: (speed) => movementLeft(state, speed), moved: state.combat?.used?.move ?? 0, prone, cost: dash ? cost : null });
     if (!r) return;
-    record(dash ? withOps(dashEvent({ state, speed, feet: r.feet, cost }), extraOps) : moveEvent({ state, feet: r.feet, speed }));
+    if (r.way.pose) {
+      if (r.way.pose === 'stand') standUp();
+      else setCondition('prone', 1);
+      return;
+    }
+    const step = { state, speed: r.way.speed, feet: r.cost, text: moveText(r.way, r.feet, r.cost) };
+    record(dash ? withOps(dashEvent({ ...step, cost }), extraOps) : moveEvent({ ...step, rule: r.way.rule }));
   };
 
   const walkSpeed = effectiveSpeed(catalog, state) ?? 0;
+  const abilities = catalog.checks?.abilities ?? [];
+  const jump = jumpReach({ scores: Object.fromEntries(abilities.map((a) => [a.ability, a.score])), mods: Object.fromEntries(abilities.map((a) => [a.ability, a.mod])), features: catalog.features });
   const standCost = standFeet(walkSpeed, catalog.featureList);
   const standUp = () => record(standUpEvent({ state, feet: standCost, speed: walkSpeed }));
 
@@ -1878,6 +1902,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
           speed={effectiveSpeed(catalog, state)}
           baseSpeed={catalog.stats.speed}
           speeds={effectiveSpeeds(catalog, state)}
+          reach={jump}
           moveLeft={movementLeft(state, effectiveSpeed(catalog, state))}
           onInitiative={rollInitiative}
           onHp={() => openHp()}
@@ -1913,7 +1938,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
             onConcentrationSave: askConcentrationSave,
             onConcentrationEnd: endConcentration,
           }}
-          effects={{ modifiers: state.modifiers, combat: state.combat, onAdd: addEffect, onAddCustom: () => addCustomEffect(), onRemove: removeEffect }}
+          effects={{ modifiers: state.modifiers, combat: state.combat, onAdd: addEffect, onAddCustom: () => addCustomEffect(), onRemove: removeEffect, onMove: state.combat ? moveMark : null }}
         />
       </div>
 

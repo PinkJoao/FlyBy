@@ -33,7 +33,8 @@
 //     engine/surroundings). bare(name): o nome de uma condição sem o nível.
 //   O ambiente: places, os lugares da cena; openPlace(name), a janela de um (o gelo fino quebra ou aguenta ali); passTime(), o tempo que
 //     passa; answerTrial(lembrete), o fogo, a falta de ar, o gelo, o vento e a queda. Por dentro: outside() (cada um com o que o ambiente pesa),
-//     trialOfPlayer(player, lembrete) (à ficha dele, ou dito à mesa), marksOfPlayer(unit) (as condições, de onde ele estiver).
+//     trialOfPlayer(player, lembrete) (à ficha dele, ou dito à mesa), marksOfPlayer(unit) (as condições, de onde ele estiver),
+//     flightOfPlayer(unit) (se voa, e quando perdeu o voo; só de quem está ligado).
 //   hurtOf(vitals): se faltam PV a um jogador ligado.
 //   damagePartsOf(damage): as partes de um dano, para a janela de rolar.
 //
@@ -119,7 +120,7 @@ import { notify } from '../components/common/notify';
 import { WIDE_QUERY } from '../breakpoints';
 import { ABILITY_NAME } from '../engine/playChecks';
 import { dimmed, rollEdges } from '../engine/surroundings';
-import { burnEvent, burnRoll, chokeEvent, fallEvent, iceBreaksEvent, iceEvent, iceHoldsEvent, landEvent, passTimeEvent } from '../engine/trials';
+import { burnEvent, burnRoll, chokeEvent, fallEvent, fallRoll, iceBreaksEvent, iceEvent, iceHoldsEvent, landEvent, passTimeEvent } from '../engine/trials';
 import { showPlace } from '../components/common/placeDialog';
 import useRollDesk from './useRollDesk';
 import useStrikes from './useStrikes';
@@ -784,9 +785,11 @@ export default function useSceneActions({ play, cast }) {
     recordRoll(repeatSaveEvent({ state, member, name, label, bonus }));
   };
   /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
-  const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u), marksOf: marksOfPlayer });
+  const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u), marksOf: marksOfPlayer, flightOf: flightOfPlayer });
   /** As condições de um jogador, pela ficha de quem está ligado ou pela cena, sem o nível no nome. */
   const marksOfPlayer = (u) => (seats[u.characterId]?.vitals?.conditions ?? memberOf(state, u.id).conditions).map(bare);
+  /** Se um jogador ligado voa, e quando perdeu o voo. */
+  const flightOfPlayer = (u) => ({ flies: !!seats[u.characterId]?.vitals?.body?.flies && !seats[u.characterId].vitals.body.hovers, dropped: seats[u.characterId]?.dropped ?? null });
 
   /** O que o lugar ou um estado dele cobra de um jogador na vez, na ficha dele ou contado à mesa. */
   const trialOfPlayer = async (player, { kind, key }) => {
@@ -796,6 +799,12 @@ export default function useSceneActions({ play, cast }) {
       ice: () => newAsk('save', { ability: 'dex', dc: 10, onSave: 'none', marks: ['prone'], from: 'Slippery Ice' }),
     };
     const put = (event, more = []) => play.record({ ...event, ops: [...event.ops, ...more], payload: { ...event.payload, trial: key } });
+    if (kind === 'wind' || kind === 'fall') {
+      const feet = await askFall(player.name);
+      if (feet == null) return null;
+      if (!feet) return put(landEvent({ member: player.id, name: player.name }));
+      return put(askNoteEvent({ player, asks: [newAsk('damage', { amount: fallRoll(feet), type: 'bludgeoning', fell: feet })] }));
+    }
     const a = asks[kind]();
     if (seats[player.characterId]) return put(askNoteEvent({ player, asks: [a] }));
     if (kind === 'choke') {

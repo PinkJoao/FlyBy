@@ -17,8 +17,8 @@
 //   placeReminders({ places, slot, before, fallen, done }): os lembretes da vez.
 //   flierOf(speed): voa e cai? (tem deslocamento de voo, sem hover).
 //   bodyOf({ con, defenses, speeds, heavy, senses }), readBody(raw): o que o mestre precisa saber do corpo de um jogador para o ambiente, e a
-//     conferência na chegada: { con, resist, swims, heavy, senses }.
-//   FALLS: as condições que derrubam quem voa.
+//     conferência na chegada: { con, resist, swims, heavy, flies, hovers, senses }. O voo conta mesmo com o deslocamento zerado por uma condição.
+//   FALLS: as condições que derrubam quem voa. losesFlight(before, after): os sinais de um jogador, antes e agora: ele perdeu o voo?
 //   Por dentro: blindIn(places, senses): o lugar em que alguém não vê nada, ou null.
 //
 // DECISÕES E ARMADILHAS
@@ -27,6 +27,8 @@
 //   - Darkvision vê o escuro como pouca luz (Disadvantage em Perception, sem ficar Blinded), e a pouca luz como luz. Não ajuda na neblina.
 //   - Na ficha do jogador o alvo não traz os sentidos (são do mestre): "cannot see you" vem desligado, e a pessoa pergunta.
 //   - O vento só pesa em arma: a magia à distância não muda.
+//   - As condições de um jogador ligado estão na ficha dele, e o registro da cena não as vê: a queda dele sai da mudança dos sinais, na chegada
+//     (session/host). Quem paira não cai por uma condição, mas cai quando o voo acaba (a concentração do Fly).
 // -----------------------------------------------------------------------------
 
 const PERCEPTION = 'Disadvantage on Perception checks';
@@ -122,7 +124,9 @@ const SENSES = ['darkvision', 'blindsight', 'truesight'];
 export function bodyOf({ con, defenses = {}, speeds = {}, heavy = false, senses = {} }) {
   const resist = [...(defenses.resist ?? []), ...(defenses.immune ?? [])].filter((t) => t === 'cold' || t === 'fire');
   const sees = Object.fromEntries(SENSES.filter((k) => Number(senses[k]) > 0).map((k) => [k, Number(senses[k])]));
-  return { con, resist: [...new Set(resist)], swims: Number(speeds.swim?.feet) > 0, heavy: !!heavy, senses: sees };
+  const flies = Math.max(Number(speeds.fly?.feet) || 0, Number(speeds.fly?.base) || 0) > 0;
+  const hovers = flies && (!!speeds.fly.hover || /\bhover\b/i.test(speeds.fly.note ?? ''));
+  return { con, resist: [...new Set(resist)], swims: Number(speeds.swim?.feet) > 0, heavy: !!heavy, flies, hovers, senses: sees };
 }
 
 /** O mesmo, conferido, ou null. */
@@ -134,12 +138,22 @@ export function readBody(raw) {
     resist: (Array.isArray(raw.resist) ? raw.resist : []).filter((t) => t === 'cold' || t === 'fire').slice(0, 2),
     swims: raw.swims === true,
     heavy: raw.heavy === true,
+    flies: raw.flies === true,
+    hovers: raw.hovers === true,
     senses: Object.fromEntries(SENSES.map((k) => [k, feet(raw.senses?.[k])]).filter(([, n]) => n)),
   };
 }
 
 /** Voa, e cai quando perde o voo? */
 export const flierOf = (speed) => !!speed?.fly && !speed.canHover && !(typeof speed.fly === 'object' && /hover/i.test(speed.fly.condition ?? ''));
+
+/** O jogador perdeu o voo entre estes sinais e os de agora? */
+export function losesFlight(before, after) {
+  if (!before?.body?.flies || !after?.body) return false;
+  if (!after.body.flies) return true;
+  const down = (v) => (v.conditions ?? []).map((c) => String(c).toLowerCase()).filter((c) => FALLS.includes(c));
+  return !before.body.hovers && down(after).some((c) => !down(before).includes(c));
+}
 
 /** Os lembretes do lugar e dos estados que ele deixa: `slot` começa a vez, `before` a terminou, `fallen` perdeu o chão agora. */
 export function placeReminders({ places, slot, before, fallen = [], done }) {

@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import bundle from '../data/srdBundle.json';
 import environmentEntity from '../selector/entities/environment';
-import { bodyOf, dimmed, flierOf, isPlace, perceptionEdges, placeReminders, readBody, readPlaces, sightOf, strikeEdges } from './surroundings';
+import { bodyOf, dimmed, flierOf, isPlace, losesFlight, perceptionEdges, placeReminders, readBody, readPlaces, sightOf, strikeEdges } from './surroundings';
 import { passiveNote } from './timely';
 
 const ids = (edges) => edges.filter((e) => e.defaultOn).map((e) => e.id);
@@ -58,13 +58,29 @@ describe('o lugar', () => {
 
   it('o corpo do jogador vai e volta conferido', () => {
     const body = bodyOf({ con: 14, defenses: { resist: ['cold', 'acid'] }, speeds: { walk: { feet: 30 } }, heavy: true, senses: { darkvision: 60, blindsight: 0 } });
-    expect(readBody(JSON.parse(JSON.stringify(body)))).toEqual({ con: 14, resist: ['cold'], swims: false, heavy: true, senses: { darkvision: 60 } });
+    expect(readBody(JSON.parse(JSON.stringify(body)))).toEqual({ con: 14, resist: ['cold'], swims: false, heavy: true, flies: false, hovers: false, senses: { darkvision: 60 } });
     expect(readBody({ con: 'x' })).toBeNull();
     expect(readPlaces(['Darkness', 'Nope', 3, 'Darkness'])).toEqual(['Darkness']);
   });
 
   it('quem voa sem pairar cai', () => {
     expect([{ fly: 60 }, { fly: { number: 60, condition: '(hover)' }, canHover: true }, { walk: 30 }].map(flierOf)).toEqual([true, false, false]);
+  });
+
+  it('o jogador que voa: a condição o derruba, quem paira só cai com o fim do voo', () => {
+    const body = (fly) => bodyOf({ con: 10, speeds: fly ? { fly } : {} });
+    const at = (fly, ...conditions) => ({ body: body(fly), conditions });
+    const wings = { feet: 60, base: 60 };
+    const spell = { feet: 60, base: 60, hover: true };
+    expect(body({ feet: 0, base: 60 })).toMatchObject({ flies: true, hovers: false });
+    expect(body({ feet: 30, note: 'can hover' }).hovers).toBe(true);
+    expect(losesFlight(at(wings), at({ feet: 0, base: 60 }, 'Restrained'))).toBe(true);
+    expect(losesFlight(at(wings), at(wings, 'Poisoned'))).toBe(false);
+    expect(losesFlight(at(wings, 'Prone'), at(wings, 'Prone', 'Blinded'))).toBe(false);
+    expect(losesFlight(at(spell), at(spell, 'Prone'))).toBe(false);
+    expect(losesFlight(at(spell), at(null))).toBe(true);
+    expect(losesFlight(at(null), at(null, 'Prone'))).toBe(false);
+    expect(losesFlight(null, at(wings, 'Prone'))).toBe(false);
   });
 
   it('os lembretes: quem começa, quem terminou, e o que já foi respondido', () => {

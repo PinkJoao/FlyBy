@@ -9,10 +9,11 @@
 //   world(): o correio e as ligações de um teste (session/fakeNet).
 //   table(w, opts): um mestre aberto e o que ele anotou. player(w, opts): um jogador e o que ele anotou.
 //   seated(w): um jogador já aceito.
-//   settle(ms): deixa as promessas e o relógio andarem.
+//   settle(ms): deixa as promessas e o relógio andarem. quiet(): espera a cifra acabar, demore o que demorar.
 //
 // DECISÕES E ARMADILHAS
-//   - A cifra do navegador resolve fora do relógio falso: `settle` cede a vez de verdade entre os passos.
+//   - A cifra do navegador resolve fora do relógio falso, e demora mais num PC cheio: `quiet` conta as contas abertas em vez de esperar uns
+//     milissegundos, e o relógio anda aos pedaços, com a cifra em dia a cada um.
 // -----------------------------------------------------------------------------
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,13 +24,23 @@ import { newSecret } from './room';
 
 const HELLO = { v: 1, id: 'c1', name: 'Brunhilde', level: 5, classes: 'Paladin' };
 const VITALS = { t: 'vitals', hp: 31, max: 44, temp: 0, ac: 18, conditions: [], concentration: null };
-const realTimeout = globalThis.setTimeout;
+const STEP = 500;
+const realImmediate = globalThis.setImmediate;
+const { subtle } = globalThis.crypto;
+let busy = 0;
+
+async function quiet() {
+  for (let calm = 0; calm < 4; calm = busy ? 0 : calm + 1) await new Promise((r) => { realImmediate(r); });
+}
 
 async function settle(ms = 0) {
-  for (let i = 0; i < 6; i += 1) {
-    await new Promise((r) => { realTimeout(r, 3); });
-    await vi.advanceTimersByTimeAsync(i === 0 ? ms : 0);
+  await quiet();
+  for (let left = ms; left > 0; left -= STEP) {
+    await vi.advanceTimersByTimeAsync(Math.min(left, STEP));
+    await quiet();
   }
+  await vi.advanceTimersByTimeAsync(0);
+  await quiet();
 }
 
 async function table(w, { secret = newSecret(), passes = {}, trays = {}, base = 'x' } = {}) {
@@ -63,8 +74,21 @@ async function seated(w) {
   return { t, p };
 }
 
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  busy = 0;
+  for (const name of ['importKey', 'deriveBits', 'deriveKey', 'encrypt', 'decrypt', 'sign']) {
+    const real = subtle[name].bind(subtle);
+    vi.spyOn(subtle, name).mockImplementation((...a) => {
+      busy += 1;
+      return real(...a).finally(() => { busy -= 1; });
+    });
+  }
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('a sessão', () => {
   it('o jogador pede, o mestre aceita, e os sinais chegam', async () => {

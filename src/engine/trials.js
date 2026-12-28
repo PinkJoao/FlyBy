@@ -12,7 +12,7 @@
 //     `people`: [{ key, name, linked, characterId, con, save, exhaustion, conditions, resist, swims, heavy, modifiers }].
 //   putOutEvent(opts), burnEvent(opts), chokeEvent(opts), iceEvent(opts), landEvent(opts), fallEvent(opts): um membro, num toque.
 //   fallDice(feet): os dados de uma queda. iceHoldsEvent(), iceBreaksEvent({ state }): o gelo fino.
-//   burnRoll(rng): o 1d4 do fogo.
+//   burnRoll(rng): o 1d4 do fogo. fallRoll(feet, rng): o dano de uma queda.
 //   Por dentro: untilNow(at, clock, unit), rollAll(person, tests, rng), endureOne(person, ctx), tell(text).
 //
 // DECISÕES E ARMADILHAS
@@ -196,10 +196,13 @@ export const landEvent = ({ member, name, trial, now = new Date() }) => makeEven
 /** Os dados de uma queda. */
 export const fallDice = (feet) => Math.min(20, Math.floor(feet / 10));
 
+/** O dano de uma queda. */
+export const fallRoll = (feet, rng) => (fallDice(feet) ? rollFormula(`${fallDice(feet)}d6`, rng ? { rng } : {}).total : 0);
+
 /** Cai: 1d6 a cada 10 pés, e Prone. */
 export function fallEvent({ state, target, feet, trial, rng, now = new Date() }) {
   const dice = fallDice(feet);
-  const roll = dice ? rollFormula(`${dice}d6`, rng ? { rng } : {}).total : 0;
+  const roll = fallRoll(feet, rng);
   const e = hurtEvent({ state, targets: [target], amount: roll, type: 'bludgeoning', fell: feet, now });
   return { ...e, payload: { ...e.payload, trial, lines: [`${dice}d6: ${roll} Bludgeoning`, ...e.payload.lines] } };
 }

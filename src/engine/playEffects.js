@@ -332,6 +332,8 @@ const FEATURE_EFFECTS = {
     ],
   }),
   'action:dispersion': () => ({ label: 'Dispersion', source: 'feature', duration: 'manual', maxRounds: 2, resist: [...DAMAGE_TYPES], speeds: { fly: 40 }, notes: ["No action, Bonus Action or Reaction until it ends (the end of your next turn)", 'When it ends, spend up to half your Hit Point Dice as on a Short Rest (the HP card)'], effects: [] }),
+  'action:draconic-flight': () => ({ label: 'Draconic Flight', source: 'feature', duration: 'manual', maxRounds: 100, endsOnIncapacitated: true, speeds: { fly: 'walk' }, notes: ['Spectral wings for 10 minutes, or until you retract them (no action)'], effects: [] }),
+  'action:large-form': () => ({ label: 'Large Form', source: 'feature', duration: 'manual', maxRounds: 100, speed: 10, notes: ['You are Large for 10 minutes, or until you end it (no action)'], effects: [{ targets: ['check:str'], mode: 'advantage', label: 'Large Form' }] }),
   'action:otherworldly-wings': () => ({ label: 'Otherworldly Wings', source: 'feature', duration: 'manual', speeds: { fly: 30 }, notes: ['Until you dismiss them (a Bonus Action), are Incapacitated or die'], effects: [] }),
   'action:steps-of-night': () => ({ label: 'Steps of Night', source: 'feature', duration: 'manual', maxRounds: 10, speeds: { fly: 'walk' }, notes: ['Used in Dim Light or Darkness'], effects: [] }),
   'action:wings-unfurled': () => ({ label: 'Wings Unfurled', source: 'feature', duration: 'manual', maxRounds: 1, speeds: { fly: 'walk' }, notes: ['The wings vanish at the end of your turn'], effects: [] }),
@@ -840,7 +842,7 @@ export function effectiveSpeeds(catalog, state) {
   for (const m of state.modifiers ?? []) {
     for (const [mode, v] of Object.entries(m.speeds ?? {})) {
       const feet = v === 'walk' ? (speeds.walk?.feet ?? 0) + bonus : Number(v) || 0;
-      if (feet > (extra[mode]?.feet ?? 0)) extra[mode] = { feet, note: m.label };
+      if (feet > (extra[mode]?.feet ?? 0)) extra[mode] = { feet, note: m.label, ...(mode === 'fly' && (m.notes ?? []).some((n) => /\bhover\b/i.test(n)) ? { hover: true } : {}) };
     }
   }
   for (const [mode, s] of Object.entries({ ...extra, ...speeds })) {

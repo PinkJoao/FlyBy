@@ -222,6 +222,14 @@ describe('as formas que dão defesa e deslocamento', () => {
     expect(effectiveDefenses(cat, s).resist).toEqual(['necrotic', 'psychic', 'radiant']);
   });
 
+  it('Draconic Flight voa o deslocamento e cai com Incapacitated; Large Form anda 10 a mais, com Advantage em Strength', () => {
+    const [wings, large] = ['draconic-flight', 'large-form'].map((k) => featureModifier({ key: `action:${k}` }, cat));
+    expect(wings).toMatchObject({ maxRounds: 100, endsOnIncapacitated: true });
+    expect(effectiveSpeeds(cat, st({ modifiers: [wings] })).fly).toMatchObject({ feet: 30, base: 30 });
+    expect(effectiveSpeeds(cat, st({ modifiers: [large] })).walk.feet).toBe(40);
+    expect(large.effects).toMatchObject([{ targets: ['check:str'], mode: 'advantage' }]);
+  });
+
   it("Ghost Walk voa 10 pés; Djinni's Escape resiste a BPS; Wrath of the Wild dá +2 de CA no 11", () => {
     expect(effectiveSpeeds(cat, st({ modifiers: [featureModifier({ key: 'action:ghost-walk' }, cat)] })).fly.feet).toBe(10);
     expect(effectiveDefenses(cat, st({ modifiers: [featureModifier({ key: 'action:djinnis-escape' }, cat)] })).resist).toEqual(['bludgeoning', 'piercing', 'slashing']);
@@ -277,7 +285,7 @@ describe('autobuffs de magia', () => {
 
   it('deslocamentos: Longstrider +10, Fly 60, Spider Climb igual ao andar', () => {
     expect(effectiveSpeed(cat, on('Longstrider'))).toBe(40);
-    expect(effectiveSpeeds(cat, on('Fly')).fly.feet).toBe(60);
+    expect(effectiveSpeeds(cat, on('Fly')).fly).toMatchObject({ feet: 60, hover: true });
     expect(effectiveSpeeds(cat, on('Spider Climb')).climb.feet).toBe(30);
   });
 

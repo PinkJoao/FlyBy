@@ -10,7 +10,7 @@
 //     estava na mesa antes de a página recarregar ({ id: { hello, vitals, seen } }): segue nela, como quem caiu. `onSeat(hello, before)`: quem sentou, ou
 //     mudou de nome ou de nível. `onBack(id)`: caiu com esta página aberta e voltou. `onSay(id, msg)`
 //     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray). `onFace(hello, src)`: o retrato de um deles. `onWatch(id, msg)`: um aviso na tela dele.
-//     open(): começa a escutar. view(): { asks, seats, net, used, code }: `code` é a ligação que os dois códigos estão abrindo ({ state, reach }), ou null; o lugar com `state` 'failed' não se achou com este aparelho; `used` conta as entradas pelos dois códigos; em cada lugar, `queued` é o que ainda não chegou ao jogador.
+//     open(): começa a escutar. view(): { asks, seats, net, used, code }: `code` é a ligação que os dois códigos estão abrindo ({ state, reach }), ou null; o lugar com `state` 'failed' não se achou com este aparelho; `dropped` é quando ele perdeu o voo (engine/surroundings), ou null; `used` conta as entradas pelos dois códigos; em cada lugar, `queued` é o que ainda não chegou ao jogador.
 //     accept(id), refuse(id): a resposta do mestre a um pedido.
 //     showCode(fresh), readAnswer(code): a entrada pelos dois códigos, sem o serviço; o convite que ninguém respondeu é o mesmo, salvo `fresh`.
 //     facts(): por onde passa cada ligação e quanto ela demora: { [personagem]: { kind, rtt } }.
@@ -54,6 +54,7 @@
 // -----------------------------------------------------------------------------
 
 import { readHello, readMessage } from '../engine/session';
+import { losesFlight } from '../engine/surroundings';
 import { createLink } from './link';
 import { createMailbox } from './mailbox';
 import { cutPicture } from './picture';
@@ -249,6 +250,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       onChange();
     }
     if (msg?.t === 'vitals') {
+      if (losesFlight(seat.vitals, msg.vitals)) seat.dropped = Date.now();
       seat.vitals = msg.vitals;
       onChange();
     }
@@ -435,7 +437,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     readAnswer: (code) => codeSeat.link.accept(code),
     view: () => ({
       asks: [...asks.values()].map(({ id, hello }) => ({ id, hello })),
-      seats: Object.fromEntries([...seats].map(([id, { hello, vitals, face: src, state, seen, reach }]) => [id, { hello, vitals, face: src, state, seen, reach, queued: trays.get(id)?.pending() ?? waitingIn(keptTrays[id]) }])),
+      seats: Object.fromEntries([...seats].map(([id, { hello, vitals, face: src, state, seen, reach, dropped = null }]) => [id, { hello, vitals, face: src, state, seen, reach, dropped, queued: trays.get(id)?.pending() ?? waitingIn(keptTrays[id]) }])),
       net,
       used,
       code: codeSeat?.link && (({ state, reach }) => ({ state, reach }))(codeSeat.link.view()),

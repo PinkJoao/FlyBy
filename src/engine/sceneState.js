@@ -1918,10 +1918,10 @@ export function pendingConcentrationChecks(doc, state) {
  * O que lembrar fora da vez (a faixa acima do pod): ações lendárias sobrando, reações do bloco ainda não gastas, os
  * saves de concentração pendentes e as salvaguardas que se repetem no fim da vez que acabou.
  * @param {{ state: object, doc: object, order: object[], statsOf: Function, maxOf: Function }} opts
- * `marksOf(unit)` diz as condições de um jogador, que podem estar na ficha dele.
+ * `marksOf(unit)` diz as condições de um jogador, que podem estar na ficha dele; `flightOf(unit)`, se ele voa e quando perdeu o voo ({ flies, dropped }).
  * @returns {{ kind: 'legendary'|'reaction'|'concentration'|'repeat'|'zone'|'burn'|'choke'|'ice'|'wind'|'fall', key: string, label: string, unit?: object, member?: string, dc?: number, effect?: string }[]}
  */
-export function offTurnReminders({ state, doc, order, statsOf, maxOf, marksOf = (u) => memberOf(state, u.id).conditions }) {
+export function offTurnReminders({ state, doc, order, statsOf, maxOf, marksOf = (u) => memberOf(state, u.id).conditions, flightOf = () => null }) {
   if (!state?.combat.on || !order.length) return [];
   const out = [];
   const slots = turnSlots(state, order, maxOf);
@@ -1957,16 +1957,19 @@ export function offTurnReminders({ state, doc, order, statsOf, maxOf, marksOf = 
     done: (zone, m) => sinceTurn.some((e) => e.payload?.zone === zone && e.payload.targets?.includes(m)),
   }));
   const body = (s) => {
-    if (s?.unit.kind === 'player') return { member: s.unit.id, name: s.unit.name, conditions: marksOf(s.unit), flies: false };
+    if (s?.unit.kind === 'player') return { member: s.unit.id, name: s.unit.name, conditions: marksOf(s.unit), flies: !!flightOf(s.unit)?.flies };
     const who = place(s);
     return who && { ...who, conditions: memberView(state, who.member, 0).conditions, flies: flierOf(statsOf(s.unit)?.speed) };
   };
   const felled = new Set(sinceTurn.flatMap((e) => (e.ops ?? []).filter((o) => o.op === 'condition' && o.on && o.member && FALLS.includes(conditionId(o.name)) && !e.payload?.fell).map((o) => o.member)));
+  const turnAt = lastTurn === -1 ? 0 : Date.parse(events[lastTurn].at) || 0;
+  const landed = (u) => sinceTurn.some((e) => e.payload?.playerId === u.id && e.payload.sent?.some((x) => x.ask.fell));
+  const dropped = (s) => s.unit.kind === 'player' && (flightOf(s.unit)?.dropped ?? 0) > turnAt && !landed(s.unit);
   out.push(...placeReminders({
     places: placesOf(state),
     slot: body(slots[at]),
     before: at === 0 && state.combat.round <= 1 ? null : body(prevSlot),
-    fallen: slots.map(body).filter((w) => w?.flies && felled.has(w.member)),
+    fallen: slots.filter((s) => dropped(s) || (s.unit.kind !== 'player' && felled.has(s.member) && flierOf(statsOf(s.unit)?.speed))).map(body).filter(Boolean),
     done: (key) => sinceTurn.some((e) => e.payload?.trial === key),
   }));
   if (prev && prev.kind !== 'player') {

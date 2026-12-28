@@ -13,8 +13,8 @@ import { describe, expect, it } from 'vitest';
 import { conditionEvent } from './playEffects';
 import { applyEvent, emptyPlayState } from './playState';
 import { applySceneEvent, emptySceneState, markEvent, memberOf, offTurnReminders, sceneClock, sceneConditionEvent, sceneOf } from './sceneState';
-import { askEvents, readAsk } from './sessionAsk';
-import { burnEvent, chokeEvent, fallEvent, iceBreaksEvent, iceEvent, iceHoldsEvent, passTimeEvent, putOutEvent, sceneTests } from './trials';
+import { askEvents, askNoteEvent, newAsk, readAsk } from './sessionAsk';
+import { burnEvent, chokeEvent, fallEvent, iceBreaksEvent, iceEvent, iceHoldsEvent, landEvent, passTimeEvent, putOutEvent, sceneTests } from './trials';
 
 const run = (state, event) => applySceneEvent(state, event);
 const at = (...names) => names.reduce((s, name) => run(s, sceneConditionEvent({ name, on: true })), emptySceneState());
@@ -137,6 +137,20 @@ describe('na vez', () => {
     expect(of(start)).toEqual(expect.arrayContaining(['burn:w#1', 'ice:w#1']));
     const next = run(start, { ops: [{ op: 'combat', round: 1, turn: 'p:a', member: null }] });
     expect(of(next).filter((k) => /^(burn|ice)/.test(k))).toEqual(['ice:p:a']);
+  });
+
+  it('o jogador que perdeu o voo nesta vez cai, e a resposta encerra o lembrete', () => {
+    const units = [{ id: 'w', name: 'Wolf', kind: 'monster', members: ['w#1'] }, { id: 'p:a', name: 'Aria', kind: 'player', characterId: 'c1', members: [] }];
+    const turn = { kind: 'combat', at: '2026-12-28T20:00:00.000Z', ops: [] };
+    const state = run(emptySceneState(), { ops: [{ op: 'initiative', group: 'w', value: 9 }, { op: 'initiative', group: 'p:a', value: 5 }, { op: 'combat', on: true, round: 1, turn: 'w', member: 'w#1' }] });
+    const of = (dropped, events = []) => offTurnReminders({ state, doc: { events: [turn, ...events], cursor: events.length + 1 }, order: units, statsOf: () => null, maxOf: () => 11, flightOf: () => ({ flies: true, dropped }) }).map((r) => r.key);
+    const at = Date.parse(turn.at);
+    expect(of(null)).toEqual([]);
+    expect(of(at - 1)).toEqual([]);
+    expect(of(at + 1)).toEqual(['fall:p:a']);
+    expect(of(at + 1, [landEvent({ member: 'p:a', name: 'Aria', trial: 'fall:p:a' })])).toEqual([]);
+    const fallen = askNoteEvent({ player: { id: 'p:a', name: 'Aria', characterId: 'c1' }, asks: [newAsk('damage', { amount: 7, type: 'bludgeoning', fell: 20 })] });
+    expect(of(at + 1, [fallen])).toEqual([]);
   });
 });
 

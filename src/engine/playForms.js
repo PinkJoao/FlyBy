@@ -45,6 +45,7 @@
 // -----------------------------------------------------------------------------
 
 import { conditionalDamage, creatureStats } from './creature';
+import { flierOf } from './surroundings';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const PHYSICAL = ['str', 'dex', 'con'];
@@ -247,7 +248,7 @@ export function formCatalog(catalog, form, stats) {
   for (const a of replaced) rollAbilities[a] = { ...(rollAbilities[a] ?? {}), value: stats.scores[a], mod: stats.mods[a], save: abilities.find((x) => x.ability === a)?.save ?? 0 };
   const speeds = Object.fromEntries(Object.entries(stats.speed ?? {})
     .filter(([k, v]) => k !== 'canHover' && k !== 'choose' && v)
-    .map(([k, v]) => [k, { feet: Number(typeof v === 'object' ? v.number : v) }])
+    .map(([k, v]) => [k, { feet: Number(typeof v === 'object' ? v.number : v), ...(k === 'fly' && !flierOf(stats.speed) ? { hover: true } : {}) }])
     .filter(([, v]) => Number.isFinite(v.feet) && v.feet > 0));
   const ac = Math.max(stats.ac?.value ?? 0, form.acFloor ?? 0);
   return {

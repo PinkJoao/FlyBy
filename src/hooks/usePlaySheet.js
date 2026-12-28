@@ -19,6 +19,7 @@ import { derivePlayCatalog } from '../engine/playCatalog';
 import { formStats } from '../engine/playForms';
 import { screenCatalog } from '../engine/playView';
 import { withLearned } from '../engine/restLearn';
+import useSessionStore from '../store/sessionStore';
 import useBestiary from './useBestiary';
 import usePlayDoc from './usePlayDoc';
 
@@ -32,9 +33,10 @@ export default function usePlaySheet({ character, db, derived }) {
   const formBlock = form ? bestiary.list.find((m) => m.name === form.ref?.name && m.source === form.ref?.source) ?? null : null;
   const resourceMax = play.state?.resourceMax;
   const pactWeapon = play.state?.pactWeapon ?? null;
-  const catalog = useMemo(
-    () => screenCatalog(baseCatalog, { form, resourceMax, pactWeapon, modifiers }, form && formBlock ? formStats(formBlock) : null),
-    [baseCatalog, form, formBlock, resourceMax, pactWeapon, modifiers],
-  );
+  const auras = useSessionStore((s) => (s.guest?.characterId === character.id && s.guest.table?.mates?.some((m) => m.aura) ? JSON.stringify(s.guest.table.mates.filter((m) => m.aura).map((m) => ({ key: m.key, name: m.name, ...m.aura }))) : null));
+  const catalog = useMemo(() => {
+    const own = screenCatalog(baseCatalog, { form, resourceMax, pactWeapon, modifiers }, form && formBlock ? formStats(formBlock) : null);
+    return auras ? { ...own, allyAuras: JSON.parse(auras) } : own;
+  }, [baseCatalog, form, formBlock, resourceMax, pactWeapon, modifiers, auras]);
   return { play, derived: live, catalog, baseCatalog, bestiary, formBlock };
 }

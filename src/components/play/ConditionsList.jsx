@@ -51,7 +51,7 @@ function standNote({ feet, left }) {
  *   onInfo: Function, onConcentrationSave: Function, onConcentrationEnd: Function,
  *   stand?: { feet: number|null, left: number, onStand: Function }|null }} props
  */
-export default function ConditionsList({ conditions, concentration, combat, inspiration = false, onInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, levels = true, stand = null, noteOf = null, nameOf = conditionName }) {
+export default function ConditionsList({ conditions, concentration, combat, inspiration = false, onInspiration = null, onGiveInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, levels = true, stand = null, noteOf = null, nameOf = conditionName }) {
   const listRef = useRef(null);
   useListMotion(listRef);
   const active = Object.entries(conditions ?? {}).filter(([, level]) => level > 0);
@@ -61,6 +61,7 @@ export default function ConditionsList({ conditions, concentration, combat, insp
   return (
     <div className={card.body}>
       {onInspiration && <Toggle size="sm" checked={inspiration} onChange={onInspiration} label="Heroic Inspiration" hint="Spend it from Reroll on a roll in the history" />}
+      {onGiveInspiration && <Button size="sm" onClick={onGiveInspiration}>Give Heroic Inspiration to an ally</Button>}
       <ul ref={listRef} className={styles.list}>
         {count === 0 && <li key="_none" data-motion-key="_none" className={card.empty}>No conditions.</li>}
         {concentration && (

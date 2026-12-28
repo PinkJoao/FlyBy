@@ -792,7 +792,7 @@ export function featureRiders(state, catalog, roll) {
 /** As operações de gasto dos extras ligados (o `applied` de applyEffects) e as linhas do card. */
 export function riderSpendOps(applied, catalog) {
   const spends = applied?.spends ?? [];
-  const ops = spends.map((s) => ({ op: 'spend', key: s.key, amount: s.amount }));
+  const ops = [...spends.map((s) => ({ op: 'spend', key: s.key, amount: s.amount })), ...(applied?.uses ?? []).map((id) => ({ op: 'modifier', remove: id }))];
   const lines = spends.map((s) => ({ name: (catalog.resources ?? []).find((r) => r.key === s.key)?.name ?? s.key, amount: s.amount }));
   return { ops, lines };
 }

@@ -2,17 +2,18 @@
 // CharacterCard: o cartão de um personagem na tela inicial
 // =============================================================================
 // O QUE FAZ
-//   O retrato, o nome, a classe e o nível, quem está ferido (com os PV da última vez que se jogou) e a campanha dele. O toque abre o jogo;
-//   Build e o ⋯ ficam ao lado, e o "Join" quando a sessão da campanha dele está aberta.
+//   O retrato, o nome, a classe e o nível, quem está ferido (com os PV da última vez que se jogou) e a campanha dele. O toque abre a ficha
+//   em Build; o botão de jogar e o ⋯ ficam ao lado, e o "Join" quando a sessão da campanha dele está aberta.
 //
 // FUNÇÕES
 //   CharacterCard({ character, view, seen, cards, live, items, onPlay, onBuild, onJoin }): `seen` é a foto do rosterStore, `cards` as campanhas,
 //     `live` a que está com a sessão aberta.
 //
 // DECISÕES E ARMADILHAS
-//   - O toque abre PLAY, e não mais Build: quem volta ao app volta para jogar. Enquanto a criação não termina, abre o guia.
+//   - O toque abre BUILD, e o botão ao lado, o jogo (no lugar da TQ4). Enquanto a criação não termina, o toque abre o
+//     guia, e não há botão de jogar.
 //   - A cor é da classe (classHue) e só decora. Sem retrato, o emblema da classe é a arte.
-//   - No Carousel a arte também abre o jogo, mas só para o toque: o botão "Play" embaixo é o que o teclado e o leitor de tela encontram.
+//   - No Carousel a arte também abre a ficha, mas só para o toque: o botão "Build" embaixo é o que o teclado e o leitor de tela encontram.
 //   - Em Grid o nome vai sobre a arte e o nível num dado; em List e Carousel o nível é escrito. Nunca os dois.
 //   - `data-travel` marca o retrato e o nome que viajam até a ficha (usePageTravel).
 // -----------------------------------------------------------------------------
@@ -64,14 +65,14 @@ export default function CharacterCard({ character: c, view, seen, cards, live, i
   );
   const join = live && <Button size={reel ? 'lg' : grid ? 'sm' : undefined} variant="primary" block={grid || reel} className="motion-pop" title={`The session of ${live.name} is on`} onClick={onJoin}>Join</Button>;
   const more = <MenuButton buttonClassName={buttonClass({ icon: true, className: styles.square })} buttonTitle="Character options" items={items}><span aria-hidden="true"><Icon name="more" /></span></MenuButton>;
-  const build = <Button icon className={styles.square} title="Build" aria-label={`Build ${name}`} onClick={onBuild}><Icon name="build" /></Button>;
+  const play = !creating && <Button icon className={styles.square} title="Play" aria-label={`Play ${name}`} onClick={onPlay}><Icon name="play" /></Button>;
 
   return (
     <li data-motion-key={c.id} data-tilt={view === 'list' ? undefined : ''} className={styles.card} style={{ '--hue': classHue(c) }}>
       <div className={styles.face} data-tilt-face="">
         <Icon name={icon} className={styles.emblem} />
-        <button type="button" className={styles.open} data-press onClick={onPlay} aria-hidden={reel || undefined} tabIndex={reel ? -1 : undefined}>
-          <span className={styles.srOnly}>{creating ? 'Continue creating ' : 'Play '}</span>
+        <button type="button" className={styles.open} data-press onClick={onBuild} aria-hidden={reel || undefined} tabIndex={reel ? -1 : undefined}>
+          <span className={styles.srOnly}>{creating ? 'Continue creating ' : 'Open '}</span>
           {art}
           {!reel && about}
         </button>
@@ -79,7 +80,7 @@ export default function CharacterCard({ character: c, view, seen, cards, live, i
         <span className={styles.shine} aria-hidden="true" />
         <div className={styles.side}>
           {view === 'list' && join}
-          {!reel && build}
+          {!reel && play}
           {more}
         </div>
       </div>

@@ -32,6 +32,7 @@ import PanelFoot from '../common/PanelFoot';
 import AimField from './AimField';
 import { useEffect, useRef, useState } from 'react';
 import { castWays } from '../../engine/playCast';
+import { limitText } from '../../engine/gifts';
 import { spellModifier } from '../../engine/playEffects';
 import { useDialogClose } from '../common/dialogContext';
 import styles from './PlayPanels.module.css';
@@ -45,7 +46,7 @@ import { creatureStats } from '../../engine/creature';
  * O conteúdo do diálogo de lançar.
  * @param {{ catalog: object, state: object, origin: object, spell: object, creatures?: object[] }} props
  */
-export default function CastPanel({ catalog, state, origin, spell, level = null, creatures = [], light = false, transform = null, stores = [], aim = null }) {
+export default function CastPanel({ catalog, state, origin, spell, level = null, creatures = [], light = false, transform = null, stores = [], aim = null, give = null }) {
   const close = useDialogClose();
   const ways = castWays(catalog, state, spell);
   const open = (w) => w.left == null || w.left > 0;
@@ -53,7 +54,9 @@ export default function CastPanel({ catalog, state, origin, spell, level = null,
   const [pick, setPick] = useState(first?.id ?? null);
   const effect = spellModifier(spell, catalog);
   const [onSelf, setOnSelf] = useState(false);
-  const [at, setAt] = useState(aim?.picked ?? []);
+  const field = give?.aim ?? aim;
+  const [at, setAt] = useState(field?.picked ?? []);
+  const reach = give ? give.at(ways.find((w) => w.id === pick)?.level ?? spell.level) : null;
   const [summonOn, setSummonOn] = useState(creatures.length > 0 || light);
   const [selfOn, setSelfOn] = useState(transform?.kind === 'shapechange');
   const [creatureIdx, setCreatureIdx] = useState(0);
@@ -105,7 +108,7 @@ export default function CastPanel({ catalog, state, origin, spell, level = null,
           </label>
         ))}
       </div>
-      {effect && !effect.self && (
+      {effect && !effect.self && !give && (
         <Toggle checked={onSelf} onChange={setOnSelf} label={`It includes me (${effect.modifier.label} applies to my rolls)`} />
       )}
       {creatures.length > 0 && (
@@ -121,7 +124,7 @@ export default function CastPanel({ catalog, state, origin, spell, level = null,
           {summonOn && <AmountStepper value={count} onChange={setCount} min={1} label="How many" autoFocus={false} />}
         </div>
       )}
-      {transform && (
+      {transform && !give && (
         <div className={styles.summon}>
           <Toggle checked={selfOn} onChange={setSelfOn} label="I transform myself" hint="Choose the form next; your stats change to it" />
         </div>
@@ -139,7 +142,8 @@ export default function CastPanel({ catalog, state, origin, spell, level = null,
           )}
         </div>
       )}
-      {aim && <AimField aim={aim} value={at} onChange={setAt} />}
+      {field && <AimField aim={field.label ? { ...field, label: limitText(reach) } : field} value={at} onChange={setAt} />}
+      {reach && at.length > reach.limit && <p className={styles.warn}>At this level it reaches {reach.limit} creature{reach.limit > 1 ? 's' : ''}; you chose {at.length}.</p>}
 
       <PanelFoot>
         <Button onClick={() => close(null)}>Cancel</Button>

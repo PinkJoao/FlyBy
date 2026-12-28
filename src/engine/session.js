@@ -16,7 +16,7 @@
 //   vitalsView(vitals): { current, max, temp, down }, como a barra de PV e a lista de iniciativa leem.
 //   matchPlayer(party, hello): o jogador do grupo que é este personagem, ou null.
 //   describeHello(hello): "Level 5 Paladin".
-//   Por dentro: text(v, max), int(v, lo, hi), names(v): uma lista de condições. readRow(raw): um lugar da ordem. whenOf(raw): o combate e a rodada em que foi feito.
+//   Por dentro: keys(v): uma lista de chaves; readAura(raw), readMate(raw): a aura de um paladino e outro jogador ligado. text(v, max), int(v, lo, hi), names(v): uma lista de condições. readRow(raw): um lugar da ordem. whenOf(raw): o combate e a rodada em que foi feito.
 //
 // DECISÕES E ARMADILHAS
 //   - O que chega vem de fora: tudo é cortado e preso a limites antes de ir para a tela, e o que não se entende é ignorado,
@@ -51,6 +51,9 @@ const int = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.
 /** Uma lista curta de condições. */
 const names = (v) => (Array.isArray(v) ? v : []).slice(0, 20).map((c) => text(c, 40)).filter(Boolean);
 
+/** Uma lista curta de chaves. */
+const keys = (v) => (Array.isArray(v) ? v : []).slice(0, 40).map((k) => text(k, 160)).filter(Boolean);
+
 /** A apresentação de um personagem. */
 export function helloOf(character) {
   return { v: PROTOCOL, id: character.id, name: character.meta?.name || 'Unnamed', level: totalLevel(character), classes: classNames(character) };
@@ -65,7 +68,7 @@ export function readHello(raw) {
 }
 
 /** Os sinais do personagem em jogo. */
-export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null }) {
+export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, aura = null }) {
   return {
     t: 'vitals',
     hp: hp.current,
@@ -75,7 +78,14 @@ export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves 
     conditions: Object.entries(conditions).filter(([, level]) => level > 0).map(([id, level]) => `${conditionName(id)}${CONDITIONS[id]?.levels ? ` ${level}` : ''}`),
     concentration: concentration?.name ?? null,
     ...(saves ? { saves } : {}),
+    ...(aura ? { aura } : {}),
   };
+}
+
+/** A aura de um paladino, conferida, ou null. */
+function readAura(raw) {
+  const save = int(raw?.save, 0, 10);
+  return save ? { save, feet: int(raw.feet, 5, 60) ?? 10, wards: names(raw.wards) } : null;
 }
 
 /** Os sinais conferidos, ou null. */
@@ -83,7 +93,9 @@ export function readVitals(raw) {
   const max = int(raw?.max, 0, 9999);
   const hp = int(raw?.hp, 0, max ?? 0);
   if (max == null || hp == null) return null;
+  const aura = readAura(raw.aura);
   return {
+    ...(aura ? { aura } : {}),
     hp,
     max,
     temp: int(raw.temp, 0, 9999) ?? 0,
@@ -114,12 +126,19 @@ function readRow(raw) {
   };
 }
 
+/** Outro jogador ligado, conferido, ou null: a ficha dele recebe o que este dá. */
+function readMate(raw) {
+  const key = text(raw?.key, 160);
+  const aura = readAura(raw?.aura);
+  return key ? { key, name: text(raw.name, 60) || 'Someone', ...(aura ? { aura } : {}) } : null;
+}
+
 /** A mesa conferida: a ordem, a rodada, a vez e o que se pede a este jogador. */
 export function readTable(raw) {
   const fight = text(raw.fight, 64) || null;
   const rows = fight && Array.isArray(raw.rows) ? raw.rows.slice(0, MAX_ROWS).map(readRow).filter(Boolean) : [];
   const has = (key) => (rows.some((r) => r.key === key) ? key : null);
-  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), init: int(raw.init, -99, 999), call: raw.call === true, ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), rows };
+  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), init: int(raw.init, -99, 999), call: raw.call === true, ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), rows, mates: (Array.isArray(raw.mates) ? raw.mates : []).slice(0, 20).map(readMate).filter(Boolean) };
 }
 
 /** Uma mensagem que chegou, conferida, ou null. */
@@ -157,6 +176,13 @@ export function readMessage(raw) {
       const act = readAct(raw.act);
       return act && { t: 'act', act, ...whenOf(raw) };
     }
+    case 'gift': {
+      const asks = (Array.isArray(raw.asks) ? raw.asks : []).slice(0, 6).map(readAsk).filter(Boolean);
+      const to = keys(raw.to);
+      return asks.length && to.length ? { t: 'gift', to, asks, name: text(raw.name, 60) } : null;
+    }
+    case 'ungift':
+      return { t: 'ungift', to: keys(raw.to), of: keys(raw.of), name: text(raw.name, 60) };
     case 'unact':
       return { t: 'unact', id: text(raw.id, 64) };
     case 'result':

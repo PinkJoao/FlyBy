@@ -9,7 +9,8 @@
 //   fightOf(doc): o id do combate em curso (o do evento que o começou), ou null.
 //   tableOf({ doc, state, order, maxOf, seats }): a mesa inteira, sem dono: { fight, round, turn, rows, init }.
 //     Em cada linha, `face` é o nome do retrato (session/face), que vai uma vez só, à parte.
-//   tableFor(table, characterId, asked): a mensagem para um jogador, com o lugar dele (`you`) e, se a iniciativa dele é pedida, o id do pedido.
+//   tableFor(table, characterId, asked, mates): a mensagem para um jogador, com o lugar dele (`you`) e, se a iniciativa dele é pedida, o id do pedido.
+//     `mates` são os outros jogadores ligados; matesOf(party, seats): todos eles, com a aura que dão.
 //   woundWord(view): "Unhurt", "Hurt", "Bloodied" ou "Down"; null sem PV conhecidos.
 //   actingRow(table), nextRow(table): quem age agora e quem vem depois; `yourTurn(table)`: é a vez deste jogador?
 //   canReact(table): este jogador ainda pode usar uma Reação?
@@ -67,12 +68,18 @@ export function tableOf({ doc, state, order, maxOf, seats = {} }) {
   return { fight, round: state.combat.round, turn: unit ? turnMemberOf(state, unit, maxOf) ?? unit.id : null, rows, init };
 }
 
+/** Os jogadores ligados, com quem uma ficha pode agir: `who` é o personagem, `key` o lugar dele no grupo. */
+export function matesOf(party, seats) {
+  return (party ?? []).filter((p) => p.characterId && seats[p.characterId]?.hello).map((p) => ({ key: `p:${p.id}`, who: p.characterId, name: p.name || seats[p.characterId].hello.name, aura: seats[p.characterId].vitals?.aura ?? null }));
+}
+
 /** A mensagem da mesa para um jogador. */
-export function tableFor(table, characterId, asked = null) {
+export function tableFor(table, characterId, asked = null, mates = []) {
   const { init, rows, ...rest } = table;
   return {
     t: 'table',
     ...rest,
+    mates: mates.filter((m) => m.who !== characterId).map(({ key, name, aura }) => ({ key, name, ...(aura ? { aura } : {}) })),
     call: !!asked,
     ...(asked ? { asked } : {}),
     you: rows.find((r) => r.who === characterId)?.key ?? null,

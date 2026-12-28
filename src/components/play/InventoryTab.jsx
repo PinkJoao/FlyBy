@@ -52,9 +52,9 @@ const CRYSTALS = 5;
 
 /**
  * A aba de inventário do jogo.
- * @param {{ catalog: object, state: object, character: object, derived: object, inventory: object[], db: object, onUse: Function, onCharge: Function, onAttack: Function, onResource?: Function }} props
+ * @param {{ catalog: object, state: object, character: object, derived: object, inventory: object[], db: object, onUse: Function, onGive?: Function, onCharge: Function, onAttack: Function, onResource?: Function }} props
  */
-export default function InventoryTab({ catalog, state, character, derived, inventory, db, onUse, onCharge, onAttack, onResource }) {
+export default function InventoryTab({ catalog, state, character, derived, inventory, db, onUse, onGive, onCharge, onAttack, onResource }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('all');
   const [collapsed, setCollapsed] = useState(() => new Set([REST]));
@@ -92,14 +92,14 @@ export default function InventoryTab({ catalog, state, character, derived, inven
     const attack = attacks.get(entry.uid);
     const use = isUsable(entry.raw) ? () => onUse(entry) : charge ? () => onCharge(charge) : undefined;
     const rolls = attack ? attackRolls(attack, state, catalog).map((r, i) => ({ ...r, tone: i || use ? undefined : 'primary', run: () => onAttack(attack, r.roll) })) : [];
-    const steps = [...(use ? [{ label: 'Use', tone: 'primary', run: use }] : []), ...rolls];
+    const steps = [...(use ? [{ label: 'Use', tone: 'primary', run: use }] : []), ...rolls, ...(onGive ? [{ label: 'Give', run: () => onGive(raw) }] : [])];
     return (
       <ItemRow
         key={entry.uid ?? nameOf(entry)}
         entry={entry}
         thumb={thumbOf(entry, db)}
         readOnly
-        onInfo={() => entry.raw && showDetailPopup({ entity: itemEntity, raw: entry.raw, db, who: whoOf(entry), status: stateOf(entry), extra: <Held entry={entry} charge={charge ? { left: remainingOf(state, charge.key, charge.max), max: charge.max } : null} />, foil: foilOf(entry.rarity, entry.group), actions: steps.map((x, i) => ({ label: x.label, value: `s${i}`, tone: x.tone })) }).then((v) => steps[Number(String(v ?? '').slice(1) || -1)]?.run())}
+        onInfo={() => (entry.raw ? showDetailPopup({ entity: itemEntity, raw: entry.raw, db, who: whoOf(entry), status: stateOf(entry), extra: <Held entry={entry} charge={charge ? { left: remainingOf(state, charge.key, charge.max), max: charge.max } : null} />, foil: foilOf(entry.rarity, entry.group), actions: steps.map((x, i) => ({ label: x.label, value: `s${i}`, tone: x.tone })) }).then((v) => steps[Number(String(v ?? '').slice(1) || -1)]?.run()) : onGive?.(raw))}
         onUse={use}
         rolls={rolls}
         usesLeft={charge ? `${remainingOf(state, charge.key, charge.max)}/${charge.max}` : null}

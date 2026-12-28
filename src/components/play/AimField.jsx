@@ -21,7 +21,7 @@ import panel from './PlayPanels.module.css';
 export default function AimField({ aim, value, onChange }) {
   const { targets, single, steps } = aim;
   const [split, setSplit] = useState(false);
-  const label = single ? 'Target' : 'Targets';
+  const label = aim.label ?? (single ? 'Target' : 'Targets');
   if (!steps) {
     const toggle = (key) => onChange(value.includes(key) ? value.filter((k) => k !== key) : single ? [key] : [...value, key]);
     return (

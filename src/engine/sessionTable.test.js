@@ -91,7 +91,7 @@ describe('sessionTable', () => {
 
   it('uma mesa torta não derruba nada', () => {
     expect(readMessage({ t: 'table', fight: 'f', rows: [null, {}, { key: 'a', name: 7, hp: { max: 'x' }, word: 'Hacked', conditions: 'no' }], turn: 'zz', you: 'a', round: -3 }))
-      .toEqual({ t: 'table', fight: 'f', round: 1, turn: null, you: 'a', init: null, call: false, rows: [{ key: 'a', name: 'Someone', side: 'other', hp: null, word: null, face: null, conditions: [] }] });
+      .toEqual({ t: 'table', fight: 'f', round: 1, turn: null, you: 'a', init: null, call: false, rows: [{ key: 'a', name: 'Someone', side: 'other', hp: null, word: null, face: null, conditions: [] }], mates: [] });
   });
 });
 

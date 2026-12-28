@@ -26,6 +26,7 @@
 //   maxHpOutcome(state, catalog, amount): subir o HP máximo (e o atual junto).
 //   hurtOutcome(state, catalog, opts): o dano do painel Hurt, que pode cortar
 //     o máximo junto.
+//   reviveEvent(args): a volta da morte com tantos PV; stableEvent(args): quem está a 0 para de fazer testes. Null quando não cabem.
 //   healEvent(args), tempHpEvent(args), maxHpEvent(args),
 //     hurtEvent(args): os eventos.
 //   deathSaveEvent(args): rola o teste contra a morte e monta o evento.
@@ -213,6 +214,21 @@ export function healOutcome(state, catalog, amount) {
   const deathMarked = v.death.success || v.death.failure || v.death.stable || v.death.dead;
   if (n > 0 && deathMarked) ops.push({ op: 'death', reset: true });
   return { ops, summary: { amount: n, healed: target - v.current, from: v.current, to: target, ...(fortitude ? { bonus: { label: 'Boon of Fortitude', value: fortitude } } : {}) } };
+}
+
+/** Volta à vida com `amount` PV (Revivify, Raise Dead): zera a morte. Null se não está morto. */
+export function reviveEvent({ state, catalog, amount, label = 'Back to life', now = new Date() }) {
+  const v = vitals(state, catalog);
+  if (!v.death.dead) return null;
+  const to = Math.max(1, Math.min(v.max, amount));
+  return makeEvent('heal', { label, ops: [{ op: 'hp', damage: v.max - to - state.damage }, { op: 'death', reset: true }], payload: { amount: to, healed: to - v.current, from: v.current, to } }, now);
+}
+
+/** Quem está a 0 fica estável. Null se não está morrendo. */
+export function stableEvent({ state, catalog, label = 'Stable', now = new Date() }) {
+  const v = vitals(state, catalog);
+  if (v.current > 0 || v.death.dead || v.death.stable) return null;
+  return makeEvent('deathSave', { label, ops: [{ op: 'death', set: { success: 0, failure: 0, stable: true } }], payload: { result: 'Stable' } }, now);
 }
 
 /** O temporário novo: sem somar; fica o maior, ou o novo com `replace`. */

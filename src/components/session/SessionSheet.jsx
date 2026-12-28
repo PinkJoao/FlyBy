@@ -17,14 +17,16 @@
 
 import { useEffect, useMemo } from 'react';
 import { useData } from '../../data/dataContext';
-import { effectiveAc } from '../../engine/playEffects';
+import { auraOf, effectiveAc } from '../../engine/playEffects';
 import { vitals } from '../../engine/playHealth';
+import { currentPlayState } from '../../engine/playState';
 import { deriveFromDb } from '../../engine/resolve';
 import usePlaySheet from '../../hooks/usePlaySheet';
 import useSessionVitals from '../../hooks/useSessionVitals';
 import useTableSync from '../../hooks/useTableSync';
 import useCharacterStore from '../../store/characterStore';
-import useSessionStore, { isOver } from '../../store/sessionStore';
+import { playDocs } from '../../store/liveDocs';
+import useSessionStore, { isOver, watchGifts } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import { serveAsk } from '../../store/sheetDesk';
 
@@ -45,11 +47,16 @@ function Sheet({ character }) {
     conditions: state?.conditions,
     concentration: state?.concentration,
     saves,
+    aura: state ? auraOf(state, catalog) : null,
   });
   useTableSync({ characterId: character.id, state, catalog, record });
   useEffect(() => {
     if (state && asks?.length) serveAsk({ characterId: character.id, catalog, record, askFirst });
   }, [asks, askFirst, state, catalog, character.id, record]);
+  const gifts = useSessionStore((s) => s.guest?.gifts);
+  useEffect(() => {
+    if (state && gifts?.length) watchGifts(currentPlayState(playDocs.read(character.id)));
+  }, [state, gifts, character.id]);
   return null;
 }
 

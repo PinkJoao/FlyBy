@@ -81,6 +81,8 @@ export function actOf(event, { targets = [], economy = null } = {}) {
     const save = p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: 'none' } : null;
     return { ...base, name: p.marked.name, kind: 'cast', level: p.level ?? null, save, choice: p.marked.choice ?? null };
   }
+  if (p.gave && targets.length) return { ...base, name: p.gave, kind: 'cast', level: p.level ?? null, save: p.unwilling && p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: 'none' } : null };
+  if (event.kind === 'item' && event.rolls && !p.healed && targets.length) return { ...base, kind: 'heal', total: event.rolls.total };
   if (event.kind === 'use') {
     const use = { ...base, key: `use:${p.actionKey}|${p.activityId}` };
     const lines = damageLines(event);

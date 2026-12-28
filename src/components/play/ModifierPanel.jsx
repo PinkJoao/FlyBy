@@ -31,6 +31,7 @@ import { makeModifier } from '../../engine/playEffects';
 import { useDialogClose } from '../common/dialogContext';
 import SegmentedControl from '../common/SegmentedControl';
 import { SKILL_LABEL } from '../builder/labels';
+import AimField from './AimField';
 import styles from './PlayPanels.module.css';
 import Button from '../common/Button';
 import Toggle from '../common/Toggle';
@@ -52,7 +53,7 @@ const DURATIONS = [
  * O conteúdo do diálogo de modificador.
  * @param {{ rollData: object, inCombat?: boolean, initialLabel?: string, initialRounds?: number|null }} props
  */
-export default function ModifierPanel({ rollData, inCombat = false, initialLabel = '', initialRounds = null }) {
+export default function ModifierPanel({ rollData, inCombat = false, initialLabel = '', initialRounds = null, aim = null }) {
   const close = useDialogClose();
   const [label, setLabel] = useState(initialLabel);
   const [targets, setTargets] = useState(['attack']);
@@ -63,11 +64,12 @@ export default function ModifierPanel({ rollData, inCombat = false, initialLabel
   const [duration, setDuration] = useState(inCombat && initialRounds ? 'rounds' : 'manual');
   const [rounds, setRounds] = useState(String(initialRounds || 10));
 
+  const [at, setAt] = useState(aim?.picked ?? []);
   const formulaError = mode === 'bonus' && formula.trim() ? validateFormula(formula, rollData) : null;
   const allTargets = [...targets, ...(skill ? [`skill:${skill}`] : [])];
   const hasEffect = (allTargets.length > 0 && (mode !== 'bonus' || formula.trim())) || Number(ac);
   const roundCount = Math.trunc(Number(rounds) || 0);
-  const ok = label.trim() && hasEffect && !formulaError && (duration !== 'rounds' || roundCount > 0);
+  const ok = label.trim() && hasEffect && !formulaError && (duration !== 'rounds' || roundCount > 0) && (!aim || at.length > 0);
 
   /** Monta o modificador e fecha. */
   const submit = (e) => {
@@ -77,7 +79,7 @@ export default function ModifierPanel({ rollData, inCombat = false, initialLabel
       ? [{ targets: allTargets, ...(mode === 'bonus' ? { formula: formula.trim() } : { mode }) }]
       : [];
     const modifier = makeModifier({ label: label.trim(), duration: duration === 'rounds' ? 'manual' : duration, effects, ...(Number(ac) ? { ac: Number(ac) } : {}) });
-    close(duration === 'rounds' ? { ...modifier, rounds: roundCount } : modifier);
+    close({ ...modifier, ...(duration === 'rounds' ? { rounds: roundCount } : {}), ...(aim ? { at } : {}) });
   };
 
   return (
@@ -137,6 +139,8 @@ export default function ModifierPanel({ rollData, inCombat = false, initialLabel
           <input className={styles.input} type="number" min="1" value={rounds} onChange={(e) => setRounds(e.target.value)} />
         </label>
       )}
+
+      {aim && <AimField aim={aim} value={at} onChange={setAt} />}
 
       <PanelFoot>
         <Button onClick={() => close(null)}>Cancel</Button>

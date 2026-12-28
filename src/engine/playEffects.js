@@ -53,6 +53,9 @@
 //       mesmas regras; o bônus de modificador vale só a pé.
 //     effectiveSenses(senses, state): os sentidos da ficha com os dos efeitos ativos (a magia Darkvision dá 150
 //       pés; o maior de cada sentido fica).
+//     conditionWards(state, catalog): as condições a que a ficha é imune agora, e por quê; auraOf(state, catalog): a aura do paladino como os
+//       aliados a recebem; auraEffects(catalog, roll): a deles numa salvaguarda daqui (`catalog.allyAuras`).
+//     spellGiftOf(spell): o efeito da magia vale em outros? (engine/gifts)
 //   Modificadores
 //     makeModifier(fields): um modificador com id.
 //     spellEffectChoice(spell, catalog), spellEffectReplacesRoll(spell): a escolha do lançamento e se o
@@ -347,7 +350,7 @@ const SPELL_EFFECTS = {
       ],
     }),
   },
-  "crusader's mantle": { self: true, make: () => ({ label: "Crusader's Mantle", notes: ['You and your allies within 30 feet: each weapon or unarmed hit deals an extra 1d4 Radiant damage'], effects: [{ targets: ['damage'], formula: '1d4', when: 'weaponAttack', label: "Crusader's Mantle (radiant)" }] }) },
+  "crusader's mantle": { self: true, aura: true, make: () => ({ label: "Crusader's Mantle", notes: ['You and your allies within 30 feet: each weapon or unarmed hit deals an extra 1d4 Radiant damage'], effects: [{ targets: ['damage'], formula: '1d4', when: 'weaponAttack', label: "Crusader's Mantle (radiant)" }] }) },
   'spirit shroud': {
     self: true,
     choice: { message: 'Which damage type?', options: () => typeOptions(['cold', 'necrotic', 'radiant']) },
@@ -373,7 +376,7 @@ const SPELL_EFFECTS = {
       effects: [{ targets: ['attack'], mode: 'advantage', when: 'weaponAttack', optional: true, label: 'Zephyr Strike', note: 'Once before the spell ends' }, { targets: ['damage'], formula: '1d8', when: 'weaponAttack', optional: true, label: 'Zephyr Strike (force)', note: 'Only on the attack that had its Advantage' }],
     }),
   },
-  'ebon might': { self: true, make: () => ({ label: 'Ebon Might', maxRounds: 2, notes: ['Until the end of your next turn: an extra 1d4 Force damage on each attack that hits, for you and the creatures you chose'], effects: [{ targets: ['damage'], formula: '1d4', when: 'attackRoll', label: 'Ebon Might (force)' }] }) },
+  'ebon might': { self: true, aura: true, make: () => ({ label: 'Ebon Might', maxRounds: 2, notes: ['Until the end of your next turn: an extra 1d4 Force damage on each attack that hits, for you and the creatures you chose'], effects: [{ targets: ['damage'], formula: '1d4', when: 'attackRoll', label: 'Ebon Might (force)' }] }) },
   'alter self': {
     self: true,
     choice: { message: 'Which change?', options: () => [{ label: 'Aquatic Adaptation', value: 'aquatic' }, { label: 'Change Appearance', value: 'look' }, { label: 'Natural Weapons', value: 'weapons' }] },
@@ -472,7 +475,7 @@ const SPELL_EFFECTS = {
       : { label: x.choice ? 'Enlarge' : 'Enlarge/Reduce', notes: ['Size one category larger'], effects: [{ targets: ['check:str', 'save:str'], mode: 'advantage', label: 'Enlarge' }, { targets: ['damage'], formula: '1d4', when: 'weaponAttack', label: 'Enlarge (enlarged weapon)' }] }),
   },
   'spider climb': { self: false, make: () => ({ label: 'Spider Climb', speeds: { climb: 'walk' }, notes: ['Move on walls and ceilings with your hands free'], effects: [] }) },
-  'pass without trace': { self: true, make: () => ({ label: 'Pass without Trace', notes: ['You leave no tracks'], effects: [{ targets: ['skill:ste'], formula: '10', label: 'Pass without Trace' }] }) },
+  'pass without trace': { self: true, aura: true, make: () => ({ label: 'Pass without Trace', notes: ['You leave no tracks'], effects: [{ targets: ['skill:ste'], formula: '10', label: 'Pass without Trace' }] }) },
   blur: { self: true, make: () => ({ label: 'Blur', notes: ['Attackers have Disadvantage (not with Blindsight or Truesight)'], effects: [] }) },
   'mirror image': { self: true, make: () => ({ label: 'Mirror Image', notes: ['When hit, roll a d6 per duplicate (3 at first): a 3 or higher hits a duplicate instead, and it is destroyed'], effects: [] }) },
   invisibility: { self: false, make: () => ({ label: 'Invisibility', notes: ['Invisible: attacks against you have Disadvantage; ends after you attack, deal damage or cast a spell'], effects: [{ targets: ['attack'], mode: 'advantage', label: 'Invisible' }] }) },
@@ -505,10 +508,10 @@ const SPELL_EFFECTS = {
     choice: { message: 'Warm or chill shield?', options: () => [{ label: 'Warm (resist Cold)', value: 'warm' }, { label: 'Chill (resist Fire)', value: 'chill' }] },
     make: (c, x) => ({ label: named('Fire Shield', x.choice), resist: [x.choice === 'chill' ? 'fire' : 'cold'], notes: [`A creature within 5 feet that hits you with a melee attack takes 2d8 ${x.choice === 'chill' ? 'Cold' : 'Fire'}`], effects: [] }),
   },
-  'aura of life': { self: true, make: () => ({ label: 'Aura of Life', resist: ['necrotic'], notes: ["Your Hit Point maximum can't be reduced; an ally at 0 Hit Points that starts its turn in the aura regains 1"], effects: [] }) },
-  'aura of purity': { self: true, make: () => ({ label: 'Aura of Purity', resist: ['poison'], effects: [{ targets: ['save'], mode: 'advantage', optional: true, label: 'Against Blinded, Charmed, Deafened, Frightened, Paralyzed, Poisoned or Stunned' }] }) },
+  'aura of life': { self: true, aura: true, make: () => ({ label: 'Aura of Life', resist: ['necrotic'], notes: ["Your Hit Point maximum can't be reduced; an ally at 0 Hit Points that starts its turn in the aura regains 1"], effects: [] }) },
+  'aura of purity': { self: true, aura: true, make: () => ({ label: 'Aura of Purity', resist: ['poison'], effects: [{ targets: ['save'], mode: 'advantage', optional: true, label: 'Against Blinded, Charmed, Deafened, Frightened, Paralyzed, Poisoned or Stunned' }] }) },
   'shadow of moil': { self: true, rolls: true, make: () => ({ label: 'Shadow of Moil', resist: ['radiant'], notes: ['Heavily Obscured; a creature within 10 feet that hits you takes 2d8 Necrotic'], effects: [] }) },
-  'circle of power': { self: true, make: () => ({ label: 'Circle of Power', notes: ['A success on a save for half damage against a spell or magical effect: no damage'], effects: [{ targets: ['save'], mode: 'advantage', optional: true, label: 'Against spells and other magical effects' }] }) },
+  'circle of power': { self: true, aura: true, make: () => ({ label: 'Circle of Power', notes: ['A success on a save for half damage against a spell or magical effect: no damage'], effects: [{ targets: ['save'], mode: 'advantage', optional: true, label: 'Against spells and other magical effects' }] }) },
   'investiture of flame': { self: true, rolls: true, make: () => ({ label: 'Investiture of Flame', immune: ['fire'], resist: ['cold'], effects: [] }) },
   'investiture of ice': { self: true, rolls: true, make: () => ({ label: 'Investiture of Ice', immune: ['cold'], resist: ['fire'], effects: [] }) },
   'investiture of stone': { self: true, rolls: true, make: () => ({ label: 'Investiture of Stone', resist: ['bludgeoning', 'piercing', 'slashing'], notes: ['Resistance only against nonmagical attacks'], effects: [] }) },
@@ -527,7 +530,15 @@ const SPELL_EFFECTS = {
     make: (c) => ({ label: "Tenser's Transformation", notes: ["You can't cast spells; proficiency with all armor, shields and weapons; you attack twice with the Attack action", 'When it ends: a DC 15 Constitution save or 1 level of Exhaustion'], effects: [{ targets: ['attack'], mode: 'advantage', when: 'weaponAttack', label: "Tenser's Transformation" }, { targets: ['damage'], formula: '2d12', when: 'weaponAttack', label: "Tenser's Transformation (force)" }, { targets: ['save:str', 'save:con'], formula: String(c?.stats?.profBonus ?? 2), label: "Tenser's Transformation (proficiency)" }] }),
   },
   'mind blank': { self: false, make: () => ({ label: 'Mind Blank', immune: ['psychic'], notes: ["Immune to Charmed; nothing reads your thoughts, senses your emotions or detects your location"], effects: [] }) },
-  'holy aura': { self: true, make: () => ({ label: 'Holy Aura', notes: ['Attackers have Disadvantage; a Fiend or Undead that hits you in melee makes a Constitution save or is Blinded'], effects: [{ targets: ['save'], mode: 'advantage', label: 'Holy Aura' }] }) },
+  'holy aura': { self: true, aura: true, make: () => ({ label: 'Holy Aura', notes: ['Attackers have Disadvantage; a Fiend or Undead that hits you in melee makes a Constitution save or is Blinded'], effects: [{ targets: ['save'], mode: 'advantage', label: 'Holy Aura' }] }) },
+  'feather fall': { self: false, make: () => ({ label: 'Feather Fall', maxRounds: 10, notes: ['You fall 60 feet each round, and land on your feet with no damage'], effects: [] }) },
+  tongues: { self: false, make: () => ({ label: 'Tongues', notes: ['You understand any spoken or signed language, and anyone who knows a language understands you'], effects: [] }) },
+  nondetection: { self: false, make: () => ({ label: 'Nondetection', notes: ["Divination spells can't target you, and magical scrying sensors can't see you"], effects: [] }) },
+  'water breathing': { self: false, make: () => ({ label: 'Water Breathing', notes: ['You breathe underwater, and still breathe air'], effects: [] }) },
+  'water walk': { self: false, make: () => ({ label: 'Water Walk', notes: ['You move across any liquid surface as if it were solid ground'], effects: [] }) },
+  'wind walk': { self: false, make: () => ({ label: 'Wind Walk', resist: ['bludgeoning', 'piercing', 'slashing'], speeds: { fly: 300 }, notes: ['A cloud that can hover: only the Dash action, or a Magic action to turn back, which takes 1 minute', 'Immune to the Prone condition'], effects: [] }) },
+  'telepathic bond': { self: false, make: () => ({ label: 'Telepathic Bond', notes: ['You speak in thoughts with the others in the bond, at any distance on the same plane'], effects: [] }) },
+  "heroes' feast": { self: false, make: () => ({ label: "Heroes' Feast", resist: ['poison'], notes: ['Immune to the Frightened and Poisoned conditions', 'Hit Point maximum +2d10 for 24 hours: the caster rolls once for everyone'], effects: [] }) },
   foresight: { self: false, make: () => ({ label: 'Foresight', notes: ['Other creatures have Disadvantage on attack rolls against you'], effects: [{ targets: ['attack', 'check', 'save', 'initiative'], mode: 'advantage', label: 'Foresight' }] }) },
 };
 
@@ -647,7 +658,7 @@ export function modifierEffects(state, roll) {
       if (e.when === 'slotSpell' && (!roll.spell || roll.cantrip)) return;
       if (e.types && !(roll.types ?? []).some((t) => e.types.includes(String(t).toLowerCase()))) return;
       const note = e.onMark && m.mark ? `${e.note} (${m.mark.name})` : e.note;
-      const entry = { id: `mod:${m.id}:${i}`, label: e.label ?? m.label, source: m.label, defaultOn: !e.optional, ...(note ? { note } : {}), ...(e.onMark && m.mark ? { mark: m.mark.key } : {}) };
+      const entry = { id: `mod:${m.id}:${i}`, label: e.label ?? m.label, source: m.label, ...(m.once ? { once: m.id } : {}), defaultOn: !e.optional, ...(note ? { note } : {}), ...(e.onMark && m.mark ? { mark: m.mark.key } : {}) };
       if (e.mode === 'advantage') entry.adv = 1;
       else if (e.mode === 'disadvantage') entry.dis = 1;
       else if (e.d20Min) entry.d20Min = e.d20Min;
@@ -657,6 +668,14 @@ export function modifierEffects(state, roll) {
     });
   }
   return out;
+}
+
+/** O bônus da Aura of Protection de um aliado numa salvaguarda, ligado, com a distância para conferir; duas auras não somam. */
+function auraEffects(catalog, roll) {
+  const saves = roll.kind === 'save' || roll.kind === 'concentration' || roll.kind === 'deathSave';
+  if (!saves || (catalog.features ?? []).includes('aura of protection')) return [];
+  const best = (catalog.allyAuras ?? []).filter((a) => a.save > 0).sort((a, b) => b.save - a.save)[0];
+  return best ? [{ id: `aura:${best.key}`, label: `Aura of Protection (${best.name})`, source: best.name, part: { label: `Aura of Protection (${best.name})`, formula: String(best.save) }, note: `While you are within ${best.feet} feet of them`, defaultOn: true }] : [];
 }
 
 /**
@@ -674,6 +693,8 @@ export function rollEffects(state, catalog, roll) {
   out.push(...bridgedEffects(state, catalog, roll, ids));
   const hp = hpView(state, catalog.stats?.hpMax ?? 0);
   out.push(...proseEffects(catalog, roll, { conditionIds: [...ids], skipKeys: Object.keys(FEATURE_EFFECTS), bloodied: hp.max > 0 && hp.current <= hp.max / 2, raging: (state.modifiers ?? []).some((m) => m.label === 'Rage'), concentrating: !!state.concentration, skipNames: [...Object.keys(PASSIVES), ...PROSE_OWNED] }));
+
+  out.push(...auraEffects(catalog, roll));
 
   const features = new Set(catalog.features ?? []);
   for (const [name, p] of Object.entries(PASSIVES)) {
@@ -704,6 +725,7 @@ export function applyEffects(effects, enabledIds = null) {
     autoFail: on.some((e) => e.autoFail),
     labels: on.map((e) => e.label),
     spends: on.filter((e) => e.spend).map((e) => e.spend),
+    uses: on.filter((e) => e.once).map((e) => e.once),
     twice: on.some((e) => e.twice),
     dice: on.find((e) => e.dice)?.dice ?? null,
     diceMin: on.reduce((m, e) => (e.diceMin ? Math.max(m ?? 0, e.diceMin) : m), null),
@@ -839,6 +861,12 @@ export function spellEffectChoice(spell, catalog = null) {
   return c ? { message: c.message, options: c.options(catalog) } : null;
 }
 
+/** O que o efeito curado da magia faz em outros: null se só vale em quem a lança, e `aura` se vale para quem está perto. */
+export function spellGiftOf(spell) {
+  const entry = SPELL_EFFECTS[String(spell?.name ?? '').toLowerCase()];
+  return entry && (entry.aura || !entry.self) ? { aura: !!entry.aura } : null;
+}
+
 /** O que a tela pergunta quando a magia marca um alvo (Hex, Hunter's Mark), ou null. */
 export function spellMarks(spell) {
   return SPELL_EFFECTS[String(spell?.name ?? '').toLowerCase()]?.marks ?? null;
@@ -854,6 +882,25 @@ export function spellEffectReplacesRoll(spell) {
 export function sourceModifier(name, ctx = {}) {
   const entry = SPELL_EFFECTS[String(name ?? '').toLowerCase()];
   return entry ? makeModifier({ ...entry.make(null, ctx), source: 'spell' }) : null;
+}
+
+const WARD_FEATURES = { 'aura of courage': ['frightened'], 'aura of devotion': ['charmed'] };
+const WARD_EFFECTS = { 'Mind Blank': ['charmed'], "Heroes' Feast": ['frightened', 'poisoned'], Heroism: ['frightened'], 'Aura of Courage': ['frightened'] };
+
+/** As condições a que a ficha é imune agora, e por quê; a aura de um aliado conta com a distância que ela tem. */
+export function conditionWards(state, catalog) {
+  const own = (catalog?.features ?? []).filter((f) => WARD_FEATURES[f]).map((f) => ({ ids: WARD_FEATURES[f], by: f.replace(/^.|(?<=of )./g, (c) => c.toUpperCase()) }));
+  const near = (catalog?.allyAuras ?? []).flatMap((a) => (a.wards ?? []).map((id) => ({ ids: [id], by: `${a.name}'s aura, while you are within ${a.feet} feet` })));
+  const on = (state?.modifiers ?? []).filter((m) => WARD_EFFECTS[m.label]).map((m) => ({ ids: WARD_EFFECTS[m.label], by: m.label }));
+  return [...own, ...on, ...near];
+}
+
+/** O que a aura do personagem dá a quem está perto dele, ou null: não vale enquanto ele está sem agir. */
+export function auraOf(state, catalog) {
+  const features = catalog?.features ?? [];
+  const wards = features.flatMap((f) => WARD_FEATURES[f] ?? []);
+  if (!features.includes('aura of protection') || conditionList(state).ids.includes('incapacitated')) return null;
+  return { save: Math.max(1, catalog.rollData?.abilities?.cha?.mod ?? 1), feet: features.includes('aura expansion') ? 30 : 10, ...(wards.length ? { wards } : {}) };
 }
 
 /** Termina a concentração e tira os modificadores que dependiam dela. */

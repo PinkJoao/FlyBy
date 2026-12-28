@@ -22,6 +22,7 @@
 // -----------------------------------------------------------------------------
 
 import { ABILITY_NAME } from './playChecks';
+import { askText } from './sessionAsk';
 
 const WHAT = { check: '', attack: 'to hit', damageRoll: 'damage', healRoll: 'healing', use: '', deathSave: '', concentrationCheck: '' };
 const MARKS = ['critical', 'natural 1'];
@@ -53,6 +54,12 @@ export function askNews(ask) {
     case 'heal': return `healed ${ask.amount} HP${from}`;
     case 'temp': return `got ${ask.amount} temporary HP${from}`;
     case 'effect': return `got ${ask.modifier.label}`;
+    case 'item': return `got ${askText(ask)}${from}`;
+    case 'inspire': return `got Heroic Inspiration${from}`;
+    case 'stable': return 'is Stable';
+    case 'revive': return 'is back to life';
+    case 'form': return `may turn into a ${ask.beast.name}`;
+    case 'end': return `no longer has ${ask.label}`;
     case 'save': return `must roll a ${ABILITY_NAME[ask.ability]} save${ask.from ? ` against ${ask.from}` : ''}`;
     default: return null;
   }

@@ -30,7 +30,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CONDITIONS, conditionLines } from '../../engine/playEffects';
 import { ABILITY_NAME } from '../../engine/playChecks';
-import { askText } from '../../engine/sessionAsk';
+import { askText, needsOk } from '../../engine/sessionAsk';
 import { canReact } from '../../engine/sessionTable';
 import useCharacterStore from '../../store/characterStore';
 import { showImageViewer } from '../../store/imageViewerStore';
@@ -41,11 +41,22 @@ import CardStage from './CardStage';
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** O que muda na ficha com o que se recebeu. */
+const SAYS = {
+  item: 'It is in your inventory.',
+  inspire: 'Reroll any one die right after you roll it.',
+  stable: 'No more death saves; you wake with 1 HP in 1d4 hours, or with any healing.',
+  revive: 'You are back.',
+  form: 'Your stats are the ones of the new form. It ends with the spell, or when its Temporary Hit Points run out.',
+};
+
 /** O retrato de alguém da mesa. */
 function lookOf(guest, me) {
   const rows = guest.table?.rows ?? [];
   return (id) => {
     const row = rows.find((r) => r.key === id) ?? rows.find((r) => r.name === id);
+    const mate = row ? null : (guest.table?.mates ?? []).find((m) => m.key === id || m.name === id);
+    if (mate) return { name: mate.name, side: 'ally', art: { src: guest.faces?.[mate.key] ?? null, icon: 'portrait' } };
     if (!row) return null;
     return row.key === guest.table.you ? me : { name: row.name, side: row.side === 'other' ? null : row.side, art: { src: guest.faces?.[row.face] ?? null, icon: row.side === 'foe' ? 'creatureMonstrosity' : 'portrait' } };
   };
@@ -88,14 +99,16 @@ function struckCard({ id, key, name, attack, total, ac, outcome }, look, react, 
 /** O que já foi feito na ficha. */
 function doneCard({ id, ask, done, hp }, base, act, open) {
   const failed = ask.what === 'save' && !/: saved/.test(done.text);
-  const lines = ask.what === 'condition' ? (ask.level > 0 ? conditionLines(CONDITIONS[ask.condition], ask.level) : [])
+  const ward = /^(Immune to [^(]+) \((.+)\)$/.exec(done.text);
+  const lines = ward ? [`${ward[2]}.`] : ask.what === 'condition' ? (ask.level > 0 ? conditionLines(CONDITIONS[ask.condition], ask.level) : [])
     : ask.what === 'effect' ? ask.modifier.notes ?? []
-      : hp && ask.what === 'heal' ? [] : done.text.split('. ');
+      : SAYS[ask.what] ? [SAYS[ask.what]]
+        : hp && ask.what === 'heal' ? [] : done.text.split('. ');
   const watch = { id, by: ask.from || null };
   return {
     ...base,
-    word: ask.what === 'save' ? (failed ? 'Failed' : 'Saved') : capital(askText(ask)),
-    tone: failed || ask.what === 'damage' ? 'bad' : ask.what === 'heal' || ask.what === 'save' ? 'good' : null,
+    word: ask.what === 'save' ? (failed ? 'Failed' : 'Saved') : ward ? ward[1] : capital(askText(ask)),
+    tone: ward ? 'good' : failed || ask.what === 'damage' ? 'bad' : ['heal', 'save', 'stable', 'revive', 'inspire'].includes(ask.what) ? 'good' : null,
     lines,
     hp,
     ...(done.dc ? { later: true } : { pass: () => setAsk(id), ms: readTime(lines), watch }),
@@ -147,11 +160,12 @@ function askCard(item, { me, look, open, askFirst }) {
   if (ask.what === 'check') {
     return { ...base, title: `${from} asks for a check`, word: ask.skill, lines: ['The result goes straight to the DM.'], later: true, buttons: [{ label: 'Roll', primary: true, onClick: act({ go: true }) }], extra: { label: 'Not now', onClick: () => { setAsk(id); sayAnswer(`${askText(ask)}: not now`); } } };
   }
-  if (!askFirst) return null;
+  if (!askFirst && !needsOk(ask)) return null;
   return {
     ...base,
     word: capital(askText(ask)),
-    lines: ['Waiting for your OK.'],
+    lines: needsOk(ask) ? ['Your stats change to the new form while it lasts. If you do not want it, refuse: you roll the save instead.'] : ['Waiting for your OK.'],
+    ...(needsOk(ask) ? { later: true } : {}),
     buttons: [
       { label: 'Refuse', onClick: () => { setAsk(id); sayAnswer(`refused ${askText(ask)}`); } },
       { label: 'Apply', primary: true, onClick: () => setAsk(id, { go: true }) },

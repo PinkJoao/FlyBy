@@ -143,6 +143,7 @@ export const ACTION_MEANS = {
   Study: 'skill',
   'Escape a Grapple': 'skill',
   Dash: 'dash',
+  Help: 'help',
   Ready: 'ready',
   'End Concentration': 'endConcentration',
 };

@@ -33,6 +33,8 @@
 //     ruleAct(item, ruled): o ataque acertou e espera o dano. sayStruck(to, struck): o ataque de um monstro nele. sayResult(to, said, hit, more): o resultado, para o jogador e para a mesa; `hit`, o de um ataque; `more`, o que só ele lê. spreadNews(line): uma notícia da mesa.
 //   Jogador: joinSession(character, secret), joinByCode(character, code), askAgain(), leaveSession(), publishVitals(characterId, vitals).
 //     sayInitiative(characterId, total), endTurn(), sayAnswer(text, more): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
+//     sayGift(event), sayUngift(event), watchGifts(state): o que a ficha deu a outros jogadores (engine/gifts), o que desfez, e o fim do que dependia
+//       dela (`guest.gifts`, guardado). Por dentro: setGifts(change).
 //     sayAct(act, when), sayUnact(id): o que a ficha rolou, no combate e na rodada de então, ou desfez. dropHits(gone), dropStrucks(gone): tiram resultados de ataque já tratados. setAim(aim): os últimos alvos, por jeito ('harm' ou 'heal').
 //     startReacting({ id, by }), endReacting(what): o jogador escolhe uma reação a um golpe (`guest.reacting`), e usou ou desistiu.
 //     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative', { concentration: dc }, 'reaction' ou { damage: evento }), ou null.
@@ -52,12 +54,14 @@
 //     keepSeats(seats): quem está na mesa, guardado. withFight(msg): a mensagem com o combate de agora. setSaves(change), setHits(change), setStrucks(change).
 //     clearOld(): na ficha, o que era de um combate que acabou sai, com uma linha para os dois lados. sheetChanged(): o personagem mudou de nome, de nível
 //     ou de retrato, ou foi apagado. welcomeBack(id): avisa o mestre de quem voltou, já com os PV de agora.
-//     setActs(change): o que os jogadores fizeram. setAsks(change): os pedidos do mestre. hearAsk(msg): o que ele mandou. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
+//     newsId(id, to): o nome da notícia de um pedido. setActs(change): o que os jogadores fizeram. setAsks(change): os pedidos do mestre. hearAsk(msg): o que ele mandou. holdTab(steal), standDown(), freeTab(): uma aba só conduz a sessão.
 //     answerTabs(on), askTabs(), takeTab(asHost), resume(opts): qual das abas é a dela.
 //     openHost(saved), openGuest(character, saved): abrem um lado. resumeGuest(saved): o do jogador, de novo.
+//     matesNow(), tellMates(): os jogadores ligados, e a notícia de quem são às fichas. relayGift(from, msg): o que um jogador deu a outro. hearSaid(from, msg): na `inbox`.
 //     seatPlayer(campaignId, hello): o jogador aceito no grupo. keepFace(campaignId, hello, img): o retrato dele, junto. campaignNow(id): a campanha.
 //
 // DECISÕES E ARMADILHAS
+//   - O que um jogador dá a outro passa pelo aparelho do mestre sem esperar por ele: vira um pedido na ficha de quem recebe, com aviso e Undo.
 //   - A iniciativa rolada sem ninguém pedir não responde ao pedido que vem depois (`asked` novo), e a de uma cena não passa para outra.
 //   - Quando o aparelho troca de rede (`network`), a ficha confere a ligação já, em vez de esperar o silêncio. O aviso do navegador também
 //     vem quando só a velocidade muda: por isso o tipo é comparado.
@@ -89,7 +93,8 @@ import { addRoll, askNews, rollOf, tableNews } from '../engine/sessionFeed';
 import { notify } from '../components/common/notify';
 import useSettingsStore from './settingsStore';
 import { mergeAct, unact } from '../engine/sessionAct';
-import { tableFor, yourTurn } from '../engine/sessionTable';
+import { endAsk, endId, giftSent, liveGift } from '../engine/gifts';
+import { matesOf, tableFor, yourTurn } from '../engine/sessionTable';
 import { createPlayer } from '../schema/adventure';
 import { seeWatch, watchLife } from '../session/beats';
 import { afterDice, dropCurtain } from '../session/curtain';
@@ -133,6 +138,7 @@ let table = NO_TABLE;
 let hostKept = null;
 let guestKept = null;
 let heard = false;
+let matesSaid = '';
 let visits = 0;
 const BACK_MS = 2500;
 const AWAY_MS = 10_000;
@@ -265,8 +271,51 @@ async function campaignNow(id) {
 /** Os retratos de quem está na mesa, para os jogadores. */
 export const showFaces = (faces) => host?.faces(faces);
 
+/** Os jogadores ligados agora, com quem uma ficha pode agir. */
+function matesNow() {
+  const now = useSessionStore.getState().host;
+  return now ? matesOf(useAdventureStore.getState().getCampaign(now.campaignId)?.party, now.seats) : [];
+}
+
 /** Manda a mesa a todos os jogadores. */
-const tellTable = () => afterDice(() => host?.table((id) => tableFor(table, id, useSessionStore.getState().host?.calls[id] === 'asked' ? useSessionStore.getState().host.called ?? 'now' : null)));
+const tellTable = () => afterDice(() => {
+  const mates = matesNow();
+  host?.table((id) => tableFor(table, id, useSessionStore.getState().host?.calls[id] === 'asked' ? useSessionStore.getState().host.called ?? 'now' : null, mates));
+});
+
+/** Conta às fichas quem está ligado, quando isso muda. ATENÇÃO: antes de a cena ser lida, a mesa vazia encerraria o combate nas fichas. */
+function tellMates() {
+  const now = useSessionStore.getState().host;
+  if (!now || (now.scene && !now.stage)) return;
+  const party = useAdventureStore.getState().getCampaign(now.campaignId)?.party ?? [];
+  const mates = matesNow();
+  const faces = Object.fromEntries(party.filter((p) => p.img && mates.some((m) => m.who === p.characterId)).map((p) => [`p:${p.id}`, p.img]));
+  const said = JSON.stringify([mates, Object.values(faces).map((src) => src.length)]);
+  if (said === matesSaid) return;
+  matesSaid = said;
+  showFaces(faces);
+  tellTable();
+}
+
+/** O que um jogador deu a outros, ou tirou: vai direto às fichas deles, com a cena aberta ou não. */
+function relayGift(from, msg) {
+  const now = useSessionStore.getState().host;
+  const to = matesNow().filter((m) => m.who !== from && msg.to.includes(m.key));
+  const who = now.seats[from]?.hello?.name ?? 'Someone';
+  const asks = msg.t === 'ungift' ? msg.of.map((id) => ({ id })) : msg.asks;
+  const sent = giftSent({ to: to.map((m) => m.who), asks, from: who });
+  if (msg.t === 'ungift') takeBackAsks(sent);
+  else sendAsks(sent);
+  if (!now.scene || !to.length || asks.every((a) => a.what === 'end')) return;
+  hearSaid(from, { t: 'answer', text: `${msg.t === 'ungift' ? 'took back' : 'gave'} ${msg.name || 'something'} ${msg.t === 'ungift' ? 'from' : 'to'} ${to.map((m) => m.name).join(', ')}`, ask: null, total: null });
+}
+
+/** Uma mensagem que espera a cena. */
+function hearSaid(from, msg) {
+  const list = [...useSessionStore.getState().host.inbox, { id: newSecret(), from, msg }];
+  setHost({ inbox: list });
+  keepHost({ inbox: list });
+}
 
 /** Uma mensagem com o combate de agora. */
 const withFight = (msg) => ({ ...msg, fight: table.fight });
@@ -341,10 +390,11 @@ async function openHost({ campaignId, trays = {}, came = [], sat = {}, scene = n
       const gone = Object.values(view.seats).filter((s) => s.state === 'lost').map((s) => s.hello.name);
       useSessionStore.setState((s) => ({ host: { ...s.host, ...view, watches: (s.host.watches ?? []).filter((w) => !gone.includes(w.who)) } }));
       keepSeats(view.seats);
+      tellMates();
     },
-    onSeat: (hello, was) => { seatPlayer(campaignId, hello, was); },
+    onSeat: (hello, was) => { seatPlayer(campaignId, hello, was).then(tellMates); },
     onBack: (id) => host === h && welcomeBack(id),
-    onFace: (hello, src) => { keepFace(campaignId, hello, src); },
+    onFace: (hello, src) => { keepFace(campaignId, hello, src).then(tellMates); },
     onCome: (hello, byPass) => {
       if (host !== h) return;
       here = [...new Set([...here, hello.id])];
@@ -364,12 +414,12 @@ async function openHost({ campaignId, trays = {}, came = [], sat = {}, scene = n
         spreadRoll({ ...msg.roll, who: h.view().seats[from]?.hello?.name ?? '' }, from);
         return;
       }
-      const list = [...useSessionStore.getState().host.inbox, { id: newSecret(), from, msg }];
-      setHost({ inbox: list });
-      keepHost({ inbox: list });
+      if (msg.t === 'gift' || msg.t === 'ungift') relayGift(from, msg);
+      else hearSaid(from, msg);
     },
   });
   host = h;
+  matesSaid = '';
   table = NO_TABLE;
   hostKept = { campaignId, came, trays, sat, scene, calls, called, inbox, acts, saves };
   write('host', hostKept);
@@ -518,7 +568,7 @@ export const hostCode = (fresh) => host.showCode(fresh);
 export const readAnswer = (code) => host.readAnswer(code);
 
 /** Abre o lado do jogador para um personagem. */
-function openGuest(character, { secret, pass, knock = false, adventure = '', tray = null, seen = null, asks = [], hits = [], strucks = [], saw = null, table: last = null }) {
+function openGuest(character, { secret, pass, knock = false, adventure = '', tray = null, seen = null, asks = [], hits = [], strucks = [], gifts = [], saw = null, table: last = null }) {
   guest?.leave();
   const hello = helloOf(character);
   const g = createGuest({
@@ -574,8 +624,8 @@ function openGuest(character, { secret, pass, knock = false, adventure = '', tra
   guest = g;
   smallFace(character.meta?.portrait).then((src) => guest === g && src && g.setFace(src));
   heard = false;
-  guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, hits, strucks, saw, table: last, welcomed: !!pass && !knock };
-  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: last, seen, asks, feed: [], watches: [], faces: {}, hits, strucks, back: null, visit: (visits += 1), ...g.view() } });
+  guestKept = { characterId: hello.id, secret, pass, adventure, tray, seen, asks, hits, strucks, gifts, saw, table: last, welcomed: !!pass && !knock };
+  useSessionStore.setState({ guest: { characterId: hello.id, adventure, table: last, seen, asks, feed: [], watches: [], faces: {}, hits, strucks, gifts, back: null, visit: (visits += 1), ...g.view() } });
   return g;
 }
 
@@ -691,6 +741,38 @@ export function sayUnact(id) {
   afterDice(() => guest?.say({ t: 'unact', id }));
 }
 
+/** O que esta ficha deu e ainda pode acabar: { id, to, asks, label, conc, round, n, ended }. */
+function setGifts(change) {
+  const gifts = change(useSessionStore.getState().guest?.gifts ?? []).slice(-30);
+  setGuest({ gifts });
+  keepGuest({ gifts });
+}
+
+/** O que o evento deu a outros jogadores vai às fichas deles. */
+export function sayGift({ id, payload: { gift } }) {
+  const { to, asks, label, conc = false, round = null, by = id } = gift;
+  if (!guest) return;
+  afterDice(() => guest?.say({ t: 'gift', to, asks, name: label }));
+  if (conc || round != null) setGifts((gifts) => [...gifts.filter((g) => g.id !== id), { id, by, to, asks: asks.length, label, conc, round, n: 0, ended: false }]);
+}
+
+/** O evento foi desfeito: o que ele deu sai das fichas. */
+export function sayUngift({ id, payload: { gift } }) {
+  afterDice(() => guest?.say({ t: 'ungift', to: gift.to, of: gift.asks.map((a) => a.id), name: gift.label }));
+  setGifts((gifts) => gifts.filter((g) => g.id !== id));
+}
+
+/** A concentração acabou, ou a vez de quem deu voltou: o que foi dado acaba também; e volta, se isso foi desfeito. */
+export function watchGifts(state) {
+  for (const g of useSessionStore.getState().guest?.gifts ?? []) {
+    const live = liveGift(g, state);
+    if (live !== g.ended) continue;
+    const n = live ? g.n : g.n + 1;
+    setGifts((gifts) => gifts.map((x) => (x.id === g.id ? { ...x, n, ended: !live } : x)));
+    afterDice(() => guest?.say(live ? { t: 'ungift', to: g.to, of: [endId(g.id, n)], name: g.label } : { t: 'gift', to: g.to, asks: [endAsk(g, n)], name: g.label }));
+  }
+}
+
 /** Muda os resultados de ataque à espera, e os ataques que ele sofreu. */
 function setHits(change) {
   const hits = change(useSessionStore.getState().guest?.hits ?? []);
@@ -750,6 +832,9 @@ function hearAsk(msg) {
   clearOld();
 }
 
+/** O nome da notícia de um pedido: o mesmo pedido a dois jogadores são duas notícias. */
+const newsId = (id, to) => `${id}|${to.slice(0, 6)}`.slice(0, 64);
+
 /** Manda pedidos às fichas dos jogadores desta sessão. */
 export function sendAsks(sent = []) {
   const { host: now } = useSessionStore.getState();
@@ -757,7 +842,7 @@ export function sendAsks(sent = []) {
   if (saves.length) setSaves((list) => [...list.filter((s) => !saves.some((x) => x.ask.id === s.ask.id)), ...saves.map(({ to, ask }) => ({ to, ask, fight: table.fight }))]);
   for (const { to, ask } of sent) {
     afterDice(() => useSessionStore.getState().host?.seats[to] && host.say(to, withFight({ t: 'ask', ask })));
-    if (now?.seats[to]) spreadNews({ id: ask.id, who: now.seats[to].hello?.name ?? '', text: askNews(ask) });
+    if (now?.seats[to]) spreadNews({ id: newsId(ask.id, to), who: now.seats[to].hello?.name ?? '', text: askNews(ask) });
   }
 }
 
@@ -843,9 +928,10 @@ export function sawPicture() {
 
 /** Volta atrás em pedidos já mandados. */
 export function takeBackAsks(sent = []) {
-  for (const { ask } of sent) {
+  for (const { to, ask } of sent) {
     hearSave(ask.id);
-    if (useSessionStore.getState().host?.feed.some((r) => r.id === ask.id)) spreadRoll({ id: ask.id, gone: true });
+    const id = newsId(ask.id, to);
+    if (useSessionStore.getState().host?.feed.some((r) => r.id === id)) spreadRoll({ id, gone: true });
   }
   for (const { to, ask } of sent) afterDice(() => useSessionStore.getState().host?.seats[to] && host.say(to, { t: 'takeBack', id: ask.id }));
 }

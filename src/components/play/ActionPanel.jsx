@@ -50,6 +50,7 @@ import { useDialogClose } from '../common/dialogContext';
 import Button from '../common/Button';
 import Collapse from '../common/Collapse';
 import EntryContent from '../common/EntryContent';
+import HelpFields from './HelpFields';
 import styles from './ActionPanel.module.css';
 import econ from './econ.module.css';
 
@@ -127,7 +128,8 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
   const [trigger, setTrigger] = useState('');
   const cost = item.costs[costIdx];
   const done = (rest) => close({ cost, ...rest });
-  const means = ACTION_MEANS[item.name] ?? 'mark';
+  const plan = ACTION_MEANS[item.name] ?? 'mark';
+  const means = plan === 'help' && !ctx.help ? 'mark' : plan;
   const readied = state.combat?.used?.readied ?? null;
 
   const twoWeapons = item.name === 'Two-Weapon Fighting';
@@ -215,6 +217,8 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
           ))}
         </ul>
       )}
+
+      {means === 'help' && <HelpFields help={ctx.help} catalog={catalog} state={state} onDone={(r) => done({ kind: 'help', ...r })} />}
 
       {means === 'dash' && (
         <Button variant="primary" block onClick={() => done({ kind: 'dash' })}>

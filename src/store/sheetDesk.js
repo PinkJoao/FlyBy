@@ -10,7 +10,7 @@
 //   fulfil({ ask, characterId, catalog, record, total }): grava os eventos de um pedido e diz o que mudou; na salvaguarda, `total` é o que foi rolado.
 //     Com os PV mudados, o pedido leva `hp` ({ from, to, max }), para o cartão mostrar a barra descendo.
 //   isRolled(ask): se quem decide é uma rolagem do jogador.
-//   Por dentro: hasEvasion(catalog, state): se a Evasion vale agora.
+//   Por dentro: hasEvasion(catalog, state): se a Evasion vale agora. returnItems(characterId, events): o que o pedido tirado tinha posto no inventário sai.
 //
 // DECISÕES E ARMADILHAS
 //   - Fora do React de propósito: a sessão o chama em qualquer página (SessionSheet), e o simulador de quedas também.
@@ -22,8 +22,9 @@
 import { notify } from '../components/common/notify';
 import { conditionList } from '../engine/playEffects';
 import { vitals } from '../engine/playHealth';
-import { currentPlayState } from '../engine/playState';
-import { askAnswer, askDone, askEvents, askText, dropAsk, hasAsk } from '../engine/sessionAsk';
+import { applyCharacterOps, characterOps, currentPlayState } from '../engine/playState';
+import { askAnswer, askDone, askEvents, askText, dropAsk, hasAsk, needsOk } from '../engine/sessionAsk';
+import useCharacterStore from './characterStore';
 import { playDocs } from './liveDocs';
 import useSessionStore, { sayAnswer, setAsk } from './sessionStore';
 
@@ -47,6 +48,11 @@ export function fulfil({ ask, characterId, catalog, record, total = null }) {
   }
   const state = currentPlayState(doc);
   const events = askEvents({ ask, state, catalog, evasion: hasEvasion(catalog, state), total });
+  if (!events.length && !['inspire', 'save'].includes(ask.what)) {
+    setAsk(ask.id);
+    if (ask.what !== 'end') sayAnswer(`${askText(ask)}: no effect on them now`);
+    return;
+  }
   setAsk(ask.id, { done: { text: askDone(ask, events, total), dc: events.find((e) => e.payload.concentrationDc)?.payload.concentrationDc ?? null } });
   events.forEach(record);
   const now = vitals(currentPlayState(playDocs.read(characterId)), catalog);
@@ -56,10 +62,17 @@ export function fulfil({ ask, characterId, catalog, record, total = null }) {
   if (answer) sayAnswer(answer, ask.what === 'save' ? { ask: ask.id } : {});
 }
 
+/** O que esses eventos tinham posto no inventário sai dele. */
+function returnItems(characterId, events) {
+  const ops = events.flatMap(characterOps);
+  const character = ops.length && useCharacterStore.getState().getById(characterId);
+  if (character) useCharacterStore.getState().save(applyCharacterOps(character, ops, 'backward').character);
+}
+
 /** Trata o próximo pedido que a ficha faz sozinha. */
 export function serveAsk({ characterId, catalog, record, askFirst }) {
   const asks = useSessionStore.getState().guest?.asks ?? [];
-  const next = asks.find((a) => a.back || (!a.done && (a.total != null || (!isRolled(a.ask) && (a.go || !askFirst)))));
+  const next = asks.find((a) => a.back || (!a.done && (a.total != null || (!isRolled(a.ask) && (a.go || !(askFirst || needsOk(a.ask)))))));
   if (!next || !playDocs.read(characterId)) return false;
   const { id, ask, back, total } = next;
   if (!back) {
@@ -68,7 +81,9 @@ export function serveAsk({ characterId, catalog, record, askFirst }) {
   }
   setAsk(id);
   const undone = playDocs.change(characterId, (cur) => dropAsk(cur, id), { wait: true });
-  if (back === 'dm') notify(ask ? `The DM took back: ${askText(ask)}` : 'The DM took that back');
+  returnItems(characterId, undone?.dropped ?? []);
+  const who = ask?.from || 'The DM';
+  if (back === 'dm' && ask?.what !== 'end') notify(ask ? `${who} took back: ${askText(ask)}` : 'The DM took that back');
   else if (undone) sayAnswer(`took back ${askText(ask)}`);
   return true;
 }

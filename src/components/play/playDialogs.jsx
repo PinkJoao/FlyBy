@@ -23,6 +23,7 @@
 //   askMove(props): como e quantos pés se mover ou correr no turno (MovePanel).
 //   askAction(props): como usar uma ação básica da aba Actions (ActionPanel).
 //   askSlot(props): o que a ação, a bônus ou a reação paga (SlotPanel).
+//   askWho(props): a quem dar algo, numa sessão (WhoPanel).
 //   askCost(props): com que gasto do turno lançar (CostPanel).
 //   askResource(props): mudar à mão o que resta ou o máximo de um recurso (ResourcePanel).
 //   askRerollDice(props): quais dados do dano ou da cura rolar de novo (RerollDicePanel); fecha com os ids marcados.
@@ -42,6 +43,7 @@ import MovePanel from './MovePanel';
 import ActionPanel from './ActionPanel';
 import SlotPanel from './SlotPanel';
 import CostPanel from './CostPanel';
+import WhoPanel from './WhoPanel';
 import { ABILITY_FULL } from '../builder/labels';
 
 /** Abre um painel num diálogo; resolve com o que o painel fechar, ou null. */
@@ -140,6 +142,11 @@ export function askAction(props) {
 /** O que um gasto do turno paga; o título é o gasto. */
 export function askSlot({ slotLabel, ...props }) {
   return openPanel(slotLabel, <SlotPanel slotLabel={slotLabel} {...props} />, 440);
+}
+
+/** A quem dar algo; o título é o que se dá. Resolve com { at, n }, ou null. */
+export function askWho({ title, ...props }) {
+  return openPanel(title, <WhoPanel {...props} />, 440);
 }
 
 /** Com que gasto do turno fazer algo; o título é o que se faz. */

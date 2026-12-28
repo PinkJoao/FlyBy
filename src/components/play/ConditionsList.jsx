@@ -24,6 +24,7 @@
 //     regra: não mexe em rolagem, então o card não promete efeito nenhum. A cena do mestre põe no card
 //     as condições do lugar (Darkness, Difficult Terrain, um perigo do ambiente) e dá a linha curta de cada uma por
 //     `noteOf(id)` e o nome escrito por `nameOf(id)`.
+//   - `acts` traz os botões que só o fogo e a falta de ar têm (bodyActs).
 //   - A linha que entra e a que sai se movem (useListMotion); o "No conditions." é uma linha da lista também, para
 //     trocar de lugar com a primeira sem a lista sumir.
 // -----------------------------------------------------------------------------
@@ -49,9 +50,10 @@ function standNote({ feet, left }) {
  * A lista das condições.
  * @param {{ conditions: object, concentration: object|null, combat: object|null, onAdd: Function, onSet: Function,
  *   onInfo: Function, onConcentrationSave: Function, onConcentrationEnd: Function,
- *   stand?: { feet: number|null, left: number, onStand: Function }|null, escape?: Function|null }} props
+ *   stand?: { feet: number|null, left: number, onStand: Function }|null, escape?: Function|null,
+ *   acts?: Record<string, { label: string, title: string, onClick: Function }[]> }} props `acts`: os botões próprios de uma condição (bodyActs)
  */
-export default function ConditionsList({ conditions, concentration, combat, inspiration = false, onInspiration = null, onGiveInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, levels = true, stand = null, escape = null, noteOf = null, nameOf = conditionName }) {
+export default function ConditionsList({ conditions, concentration, combat, inspiration = false, onInspiration = null, onGiveInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, levels = true, stand = null, escape = null, acts = {}, noteOf = null, nameOf = conditionName }) {
   const listRef = useRef(null);
   useListMotion(listRef);
   const active = Object.entries(conditions ?? {}).filter(([, level]) => level > 0);
@@ -86,7 +88,7 @@ export default function ConditionsList({ conditions, concentration, combat, insp
           const up = id === 'prone' ? stand : null;
           const out = id === 'grappled' ? escape : null;
           return (
-            <li key={id} data-motion-key={id} className={styles.row}>
+            <li key={id} data-motion-key={id} className={acts[id] ? `${styles.row} ${styles.wide}` : styles.row}>
               <div className={styles.rowMain}>
                 <button type="button" className={styles.rowName} onClick={() => onInfo(id)}>{nameOf(id)}</button>
                 {[...conditionLines(c, level, levels), ...(noteOf?.(id) ? [noteOf(id)] : [])].map((l) => <span key={l} className={styles.rowNote}>{l}</span>)}
@@ -94,13 +96,14 @@ export default function ConditionsList({ conditions, concentration, combat, insp
               </div>
               <div className={styles.rowCtrl}>
                 {up?.feet != null && <Button size="sm" onClick={up.onStand}>Stand up</Button>}
+                {(acts[id] ?? []).map((a) => <Button key={a.label} size="sm" title={a.title} onClick={a.onClick}>{a.label}</Button>)}
                 {out && <Button size="sm" title="Takes the action: Athletics or Acrobatics against the grapple's DC" onClick={out}>Escape</Button>}
                 {levels && c?.levels ? (
                   <>
                     <Stepper value={level} min={0} max={c.levels} editable={false} onChange={(n) => onSet(id, n)} ariaLabel={`${nameOf(id)} level`} />
                   </>
                 ) : (
-                  <Button icon size={out || up?.feet != null ? 'sm' : 'xs'} onClick={() => onSet(id, 0)} aria-label={`End ${nameOf(id)}`} title="End it">
+                  <Button icon size={out || acts[id] || up?.feet != null ? 'sm' : 'xs'} onClick={() => onSet(id, 0)} aria-label={`End ${nameOf(id)}`} title="End it">
                     <Icon name="close" />
                   </Button>
                 )}

@@ -3,6 +3,7 @@
  * =============================================================================
  * CLASSES
  *   .card: a caixa. .halves, .half: as duas metades do alto; .open: a da lista aberta; .some: há algo ativo.
+ *   .around, .aroundLabel: o lugar em volta do jogador, dito pelo mestre.
  *   .icon, .text, .title, .count, .names, .chevron: o que cada metade diz. .warn: a exaustão 6.
  *
  * DECISÕES E ARMADILHAS
@@ -123,6 +124,21 @@
   font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--danger-text);
+}
+
+.around {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.aroundLabel {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text-h);
 }
 
 @media (max-width: 760px) {

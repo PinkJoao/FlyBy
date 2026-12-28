@@ -588,7 +588,7 @@ const scenePlay = {
     {
       anchor: TUT.SCENE_LINE,
       title: 'Running the scene',
-      body: 'What the scene is about, the light, and Effect: weather, terrain, a spell zone or a trap on the whole scene. What is active shows here, with an X to end it.',
+      body: 'What the scene is about, the light, and Effect: weather, terrain, a spell zone or a trap on the whole scene. What is active shows here: tap it to see what it does, or the X to end it. Time lets hours pass, with the saves that cold, heat and water ask for.',
       placement: 'bottom',
     },
     {

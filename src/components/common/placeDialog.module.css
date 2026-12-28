@@ -1,0 +1,29 @@
+/* =============================================================================
+ * placeDialog.module.css: o que o app faz por um lugar, em cima da regra
+ * =============================================================================
+ * CLASSES
+ *   .does: o bloco. .title: "At this table". .list: uma frase por linha.
+ * -------------------------------------------------------------------------- */
+
+.does {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-field);
+  background: var(--accent-bg);
+}
+
+.title {
+  margin: 0 0 6px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-body);
+  color: var(--text-h);
+}

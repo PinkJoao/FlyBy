@@ -34,7 +34,7 @@
 //     do texto da feature (restInspiration), não por nome; o descanso longo liga a inspiração. O registro de
 //     espécies achou o do SRD sem conta.
 //   - Longo: todo o HP, TODOS os dados de vida gastos (2024), o temporário some,
-//     a exaustão baixa 1 nível, a contagem da morte zera, e a concentração
+//     a exaustão baixa 1 nível (menos com Dehydration ou Malnutrition, que a seguram), a contagem da morte zera, e a concentração
 //     termina (dormir dá a condição Inconsciente) com o que dependia dela; os
 //     efeitos de feature e de magia e os manuais com duração de descanso somem
 //     (playEffects.restModifierOps). Recupera o que é de descanso
@@ -68,7 +68,7 @@
 import { rollFormula, cryptoRng } from './dice';
 import { makeEvent, hpView } from './playState';
 import { healOutcome, wakeOps } from './playHealth';
-import { endConcentrationOps, restModifierOps, healDiceMaxed } from './playEffects';
+import { CONDITIONS, STARVING, endConcentrationOps, restModifierOps, healDiceMaxed } from './playEffects';
 import { plainText } from './playFeatures';
 
 /** Uma hora em rodadas: o descanso curto do XPHB. */
@@ -286,7 +286,9 @@ export function longRestEvent({ state, catalog, rng, now = new Date() }) {
   ops.push(...rec.ops);
   lines.push(...rec.lines);
   const exhaustion = state.conditions?.exhaustion ?? 0;
-  if (exhaustion > 0) {
+  const held = STARVING.filter((id) => state.conditions?.[id]).map((id) => CONDITIONS[id].name);
+  if (exhaustion > 0 && held.length) lines.push({ name: 'Exhaustion', detail: `stays at ${exhaustion} (${held.join(', ')})` });
+  else if (exhaustion > 0) {
     ops.push({ op: 'condition', id: 'exhaustion', level: exhaustion - 1 });
     lines.push({ name: 'Exhaustion', detail: `level ${exhaustion} to ${exhaustion - 1}` });
   }

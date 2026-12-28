@@ -66,7 +66,8 @@
 //     dele no card.
 //     playerInitiativeEvent(opts): a iniciativa de um jogador mudada durante o combate; `reseat` ({ state, groups, bonus, maxOf }) refaz quem começa,
 //     para quem rolou depois do começo não tirar a primeira rodada de ninguém. untouchedFight(doc): se ninguém agiu ainda.
-//     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
+//     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena. placesOf(state): os nomes das
+//       condições dela, para o que o lugar faz nas rolagens (engine/surroundings).
 //     playedOf(doc): quando a cena foi jogada pela última vez.
 //     groupAttitude(state, group), isFoe(state, group), sideOf(state, unit), peopleOf(state, groups), attitudeEvent(opts): a atitude de um grupo
 //       agora (a do jogo, ou a de entrada), se ele é inimigo, quem vai na seção People, e a troca dela.
@@ -225,6 +226,7 @@ import { SURPRISED } from './situation';
 import { isOver, leaveText, timedEffect } from './until';
 import { firstOnly, revealed } from './hiding';
 import { zoneReminders, zonesEndOps } from './zones';
+import { FALLS, flierOf, placeLines, placeReminders } from './surroundings';
 import { abilityName } from './abilityNames';
 import { d20Test, rollFormula, rollParts } from './dice';
 import { adjustDamage, concentrationDc, saveDamage, traitFor } from './playHealth';
@@ -334,7 +336,7 @@ export function applySceneOp(state, op) {
     case 'sceneCondition': {
       const conditions = { ...(state.scene?.conditions ?? {}) };
       const id = conditionId(op.name);
-      if (op.on) conditions[id] = { name: String(op.name), source: op.source ?? null };
+      if (op.on) conditions[id] = { name: String(op.name), source: op.source ?? null, at: sceneClock(state) };
       else delete conditions[id];
       return { ...state, scene: { ...sceneOf(state), conditions } };
     }
@@ -379,12 +381,15 @@ export function sceneOf(state) {
   return { conditions: { ...(state?.scene?.conditions ?? {}) }, effects: [...(state?.scene?.effects ?? [])] };
 }
 
+/** Os nomes das condições da cena. */
+export const placesOf = (state) => Object.values(state?.scene?.conditions ?? {}).map((c) => c.name);
+
 /** Uma condição da cena (luz, visão, terreno, um perigo do ambiente) posta (`on`) ou tirada. */
 export function sceneConditionEvent({ name, source = null, on, now = new Date() }) {
   return makeEvent('condition', {
     label: on ? `Scene: ${name}` : `Scene: ${name} ended`,
     ops: [{ op: 'sceneCondition', name, source, on }],
-    payload: { lines: [on ? 'Added to the scene' : 'Removed from the scene'], scene: true },
+    payload: { lines: on && placeLines(name).length ? placeLines(name) : [on ? 'Added to the scene' : 'Removed from the scene'], scene: true },
   }, now);
 }
 
@@ -975,6 +980,7 @@ export function hurtEvent({ state, targets, amount, type = '', save = null, onSa
       taken: single ? first?.taken ?? 0 : num(amount),
       type: type || undefined,
       ...(single && first?.trait ? { trait: first.trait } : {}),
+      ...(fell ? { fell } : {}),
       ...(save ? { notes: [save === 'saved' ? (onSave === 'none' ? 'Saved: no damage' : 'Saved: half damage') : 'Failed the save'] } : {}),
       lines,
       targets: targets.map((t) => t.member),
@@ -1153,6 +1159,12 @@ export function markEvent({ state = null, member, name, what, mark, on, modifier
   const ends = condition && on && was && incapacitates(mark) ? endMemberConcentrationOps(state, member) : [];
   const lines = [on ? (condition ? `Condition added${until ? `, ${leaveText(until, member)}` : ''}` : 'Effect added') : (condition ? 'Condition removed' : 'Effect removed')];
   if (ends.length) lines.push(`Concentration on ${was.name} ends`);
+  const { exhaustion, spent } = state ? memberOf(state, member) : emptyMember();
+  const back = condition && !on && mark === 'Suffocation' && spent.choked ? Math.max(0, exhaustion - spent.choked) : null;
+  if (back != null) {
+    ends.push({ op: 'exhaustion', member, level: back }, { op: 'restore', member, key: 'choked' });
+    lines.push(`Breathing again: Exhaustion ${exhaustion} to ${back}`);
+  }
   return makeEvent(condition ? 'condition' : 'modifier', {
     label: on ? `${name}: ${mark}` : `${name}: ${mark} ended`,
     ops: [{ op: condition ? 'condition' : 'effect', member, name: mark, on, ...(modifier && on ? { modifier } : {}), ...(until && on && condition ? { until } : {}) }, ...ends],
@@ -1906,9 +1918,10 @@ export function pendingConcentrationChecks(doc, state) {
  * O que lembrar fora da vez (a faixa acima do pod): ações lendárias sobrando, reações do bloco ainda não gastas, os
  * saves de concentração pendentes e as salvaguardas que se repetem no fim da vez que acabou.
  * @param {{ state: object, doc: object, order: object[], statsOf: Function, maxOf: Function }} opts
- * @returns {{ kind: 'legendary'|'reaction'|'concentration'|'repeat', key: string, label: string, unit?: object, member?: string, dc?: number, effect?: string }[]}
+ * `marksOf(unit)` diz as condições de um jogador, que podem estar na ficha dele.
+ * @returns {{ kind: 'legendary'|'reaction'|'concentration'|'repeat'|'zone'|'burn'|'choke'|'ice'|'wind'|'fall', key: string, label: string, unit?: object, member?: string, dc?: number, effect?: string }[]}
  */
-export function offTurnReminders({ state, doc, order, statsOf, maxOf }) {
+export function offTurnReminders({ state, doc, order, statsOf, maxOf, marksOf = (u) => memberOf(state, u.id).conditions }) {
   if (!state?.combat.on || !order.length) return [];
   const out = [];
   const slots = turnSlots(state, order, maxOf);
@@ -1942,6 +1955,19 @@ export function offTurnReminders({ state, doc, order, statsOf, maxOf }) {
     slot: place(slots[at]),
     before: place(prevSlot),
     done: (zone, m) => sinceTurn.some((e) => e.payload?.zone === zone && e.payload.targets?.includes(m)),
+  }));
+  const body = (s) => {
+    if (s?.unit.kind === 'player') return { member: s.unit.id, name: s.unit.name, conditions: marksOf(s.unit), flies: false };
+    const who = place(s);
+    return who && { ...who, conditions: memberView(state, who.member, 0).conditions, flies: flierOf(statsOf(s.unit)?.speed) };
+  };
+  const felled = new Set(sinceTurn.flatMap((e) => (e.ops ?? []).filter((o) => o.op === 'condition' && o.on && o.member && FALLS.includes(conditionId(o.name)) && !e.payload?.fell).map((o) => o.member)));
+  out.push(...placeReminders({
+    places: placesOf(state),
+    slot: body(slots[at]),
+    before: at === 0 && state.combat.round <= 1 ? null : body(prevSlot),
+    fallen: slots.map(body).filter((w) => w?.flies && felled.has(w.member)),
+    done: (key) => sinceTurn.some((e) => e.payload?.trial === key),
   }));
   if (prev && prev.kind !== 'player') {
     for (const m of prevSlot.member ? [prevSlot.member] : prev.members) {

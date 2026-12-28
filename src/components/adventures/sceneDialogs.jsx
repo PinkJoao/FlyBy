@@ -17,6 +17,7 @@
 //   askInfluence(props): a ação Influence sobre uma pessoa da cena (InfluencePanel).
 //   askTableCheck({ players, vitalsOf }): um teste pedido à mesa (TableCheckPanel).
 //   askSecret(props): o teste de um segredo da cena, os totais ditos contra a CD (CheckTotalsPanel).
+//   askPassTime({ state, groups }): o tempo que passa (PassTimePanel). showPassed(event): o que o tempo fez, no celular. askFall(name): de quantos pés.
 //   askObject(): um objeto que se pode quebrar (ObjectPanel).
 //   askHazardCheck(props): notar ou desarmar uma armadilha, os totais ditos contra a CD (CheckTotalsPanel).
 //
@@ -36,6 +37,7 @@ import CheckTotalsPanel from './CheckTotalsPanel';
 import ObjectPanel from './ObjectPanel';
 import InfluencePanel from './InfluencePanel';
 import TableCheckPanel from './TableCheckPanel';
+import { FallPanel, PassTimePanel, PassTimeResult } from './PassTimePanel';
 import { passiveNote } from '../../engine/timely';
 import { ECONOMY_NAME } from './composerDraft';
 
@@ -97,6 +99,21 @@ export function askApply({ title = 'Apply to', ...props }) {
   return openPanel(title, <ApplyPanel {...props} />);
 }
 
+
+/** Quanto tempo passa, e quem sofre com isso; ou null. */
+export function askPassTime(props) {
+  return openPanel('Let time pass', <PassTimePanel {...props} />, 480);
+}
+
+/** O que o tempo fez. */
+export function showPassed(event) {
+  return useDialogStore.getState().open({ variant: 'preview', kicker: 'Time', title: event.label, message: <PassTimeResult lines={event.payload.lines} />, dismissable: true, showClose: true, actions: [{ label: 'Done', value: true, tone: 'primary' }], maxWidth: 480 });
+}
+
+/** De quantos pés alguém caiu; 0 no chão, ou null. */
+export function askFall(name) {
+  return openPanel(`${name}: a fall`, <FallPanel name={name} />);
+}
 
 /** Um objeto que se pode quebrar; resolve com o bloco, ou null. */
 export function askObject() {

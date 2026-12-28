@@ -18,6 +18,7 @@
 //     conditionList(state): as condições ativas, com as incluídas (Paralyzed
 //       inclui Incapacitated), e o nível da exaustão.
 //     conditionLines(condition, level, levels): o que uma condição faz, uma linha por regra.
+//     STARVING, airless(exhaustion, was, level): as que seguram a Exhaustion no descanso, e a Exhaustion que a falta de ar dá e devolve.
 //     conditionId(name), conditionName(id): a chave de uma condição, status ou
 //       doença no estado, e o nome dela de volta.
 //   Rolagens
@@ -90,6 +91,8 @@
 //     concentração, iniciativa) e -5 pés por nível; nível 6 é a morte (lembrete).
 //   - Incapacitated quebra a concentração e a Rage NO MESMO evento que o aplica.
 //   - Petrified: resistência a todo dano (`resistAll`).
+//   - Burning, Suffocation, Dehydration e Malnutrition são perigos do ambiente (trapshazards), e não condições do livro: ficam aqui porque estão NUMA
+//     criatura, e assim ganham o pedido do mestre, a etiqueta e a linha da ficha. O nível de Suffocation menos 1 é a Exhaustion que ela deu.
 //   - Status e doença (Surprised, Sewer Plague) também são condições no estado:
 //    a chave é o NOME em minúsculas (conditionId), e o que não está
 //     em CONDITIONS só aparece, sem mexer em rolagem. A concentração é a exceção:
@@ -193,7 +196,17 @@ export const CONDITIONS = {
   restrained: { name: 'Restrained', attack: 'dis', speedZero: true, saveDis: ['dex'], notes: ['Attacks against you have Advantage'] },
   stunned: { name: 'Stunned', includes: ['incapacitated'], autoFail: ['str', 'dex'], notes: ['Attacks against you have Advantage'] },
   unconscious: { name: 'Unconscious', includes: ['incapacitated', 'prone'], speedZero: true, autoFail: ['str', 'dex'], notes: ['Hits from within 5 feet are critical'] },
+  burning: { name: 'Burning', notes: ['1d4 Fire damage at the start of each turn', 'An action puts it out: Prone, rolling on the ground. Water puts it out too'] },
+  suffocation: { name: 'Suffocation', notes: ['+1 Exhaustion at the end of each turn with no air', 'Breathing again takes back the Exhaustion it gave'] },
+  dehydration: { name: 'Dehydration', notes: ["Its Exhaustion stays until you drink a full day's water"] },
+  malnutrition: { name: 'Malnutrition', notes: ["Its Exhaustion stays until you eat a full day's food"] },
 };
+
+/** As duas que seguram a Exhaustion num descanso longo. */
+export const STARVING = ['dehydration', 'malnutrition'];
+
+/** A Exhaustion depois de o nível de Suffocation mudar: o nível menos 1 é quanto ela já deu. */
+export const airless = (exhaustion, was, level) => Math.min(6, Math.max(0, exhaustion + Math.max(level - 1, 0) - Math.max(was - 1, 0)));
 
 /** Features cuja prosa um efeito curado já carrega: o leitor da prosa não as repete (o piso do Dragon está na Starry Form). */
 const PROSE_OWNED = ['dragon'];
@@ -993,11 +1006,14 @@ export function conditionEvent({ state, id, level, until = null, now = new Date(
   const c = CONDITIONS[id];
   const time = level > 0 ? longest(state, id, until) : null;
   const ops = [{ op: 'condition', id, level, ...(time ? { until: time } : {}) }];
+  const tired = state.conditions?.exhaustion ?? 0;
+  const left = id === 'suffocation' ? airless(tired, state.conditions?.suffocation ?? 0, level) : tired;
+  if (left !== tired) ops.push({ op: 'condition', id: 'exhaustion', level: left });
   const incapacitates = level > 0 && (id === 'incapacitated' || (c?.includes ?? []).includes('incapacitated'));
   if (incapacitates) ops.push(...incapacitatedOps(state));
   const name = conditionName(id);
   const label = level > 0 ? (c?.levels ? `${name} ${level}` : name) : `${name} ended`;
-  return makeEvent('condition', { label, ops, payload: { id, level, ...(time ? { until: time } : {}) } }, now);
+  return makeEvent('condition', { label, ops, payload: { id, level, ...(time ? { until: time } : {}), ...(left !== tired ? { lines: [`Exhaustion ${tired} to ${left}`] } : {}) } }, now);
 }
 
 /** Liga um modificador. */

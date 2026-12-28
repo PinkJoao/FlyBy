@@ -30,6 +30,7 @@
 //   - O marcador de gasto: o que cada um ainda tem desta rodada (ação, ação bônus, reação; o turnEconomy do
 //     motor sobre o histórico) em pontos acesos e apagados nas linhas da lista e da faixa do celular, e nos
 //     botões do turno da ficha em foco (`used`, da CreatureSheet e do cartão do jogador).
+//   - Os lugares da cena (escuro, vento forte) ficam na linha dos lembretes, depois deles: o toque abre o que fazem, o X os tira.
 //   - Trocar de ator desliza a ficha do lado dele na ordem (o seguinte entra da direita; o Next turn do último para o
 //     primeiro também), e no toque arrastar a ficha para o lado passa ao ator seguinte ou ao anterior, dando a volta na
 //     ordem.
@@ -96,7 +97,7 @@ import SceneLog from '../components/adventures/SceneLog';
 import SceneOverlays from '../components/adventures/SceneOverlays';
 import { CombatBar, TurnDock } from '../components/play/CombatControls';
 import { getScene, listNpcs } from '../data/adventureRepo';
-import { concentrationEvent, eventAbout, eventActors, memberLabel, memberOf, memberView, orderPlaces, slotName, turnEconomy } from '../engine/sceneState';
+import { concentrationEvent, eventAbout, eventActors, memberLabel, memberOf, memberView, orderPlaces, sceneConditionEvent, slotName, turnEconomy } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import useHostScene from '../hooks/useHostScene';
@@ -122,6 +123,9 @@ import useWaiting from '../hooks/useWaiting';
 
 /** A chave de um lugar da vez ("unidade|membro"; null sem lugar). */
 const placeKey = (x) => (x ? `${x.unit.id}|${x.member ?? ''}` : null);
+
+/** Os lembretes do lugar, que o mestre responde num toque. */
+const TRIALS = new Set(['burn', 'choke', 'ice', 'wind', 'fall']);
 
 /** O cartão do jogador no centro. */
 function PlayerFocus({ unit, state, play, actions, used = null, menu = null }) {
@@ -275,6 +279,7 @@ export default function Combat() {
     onClick: x.kind === 'concentration' ? () => actions.concentrationSave(x.member, x.dc)
       : x.kind === 'zone' ? () => actions.catchInZone(x.zone, x.member)
         : x.kind === 'repeat' ? () => actions.rollRepeatSave(x.member, x.effect, x.name)
+        : TRIALS.has(x.kind) ? () => actions.answerTrial(x)
         : () => {
           const u = order.find((o) => o.id === x.unit.id);
           if (u) pick(u);
@@ -316,7 +321,10 @@ export default function Combat() {
     : unit.kind === 'player' ? <PlayerFocus unit={unit} state={state} play={doc} actions={actions} used={used} menu={menu} />
       : group?.stats ? <CreatureSheet key={showKey} layout="turn" group={group} initialMember={at} play={doc} actions={actions} used={used} menu={menu} />
         : <p className={styles.muted}>{unit.name} is not in the current game data.</p>;
-  const chips = reminders.map((r) => <Chip key={r.key} className="motion-pop" size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>);
+  const chips = [
+    ...reminders.map((r) => <Chip key={r.key} className="motion-pop" size="sm" tone="warning" onClick={r.onClick}>{r.label}</Chip>),
+    ...actions.places.map((name) => <Chip key={`place-${name}`} size="sm" title="What it does here" onClick={() => actions.openPlace(name)} onRemove={() => doc.record(sceneConditionEvent({ name, on: false }))} removeLabel={`Remove ${name}`}>{name}</Chip>),
+  ];
   const logFilter = unit ? {
     name: slotName(place),
     show: (e) => eventAbout(eventActors(e, cast.groups), unit, member),

@@ -14,6 +14,7 @@
 // DECISÕES E ARMADILHAS
 //   - O tipo vai num campo próprio (`__kind`) da cópia da entrada: as três listas
 //     do arquivo não dizem o tipo em cada item.
+//   - Burning, Suffocation, Dehydration e Malnutrition vêm do `trapshazards.json`: são perigos, mas ficam em alguém.
 //   - A ordem por tipo é a `naturalSort` (o botão abre com ela) e segue a ordem
 //     de KINDS: o status (Concentration, Surprised) é o que mais se procura na
 //     mesa, e as doenças são raras. Dentro do tipo, o nome.
@@ -28,8 +29,12 @@ import { conditionIcon } from '../../components/common/conditionIcon';
 const KINDS = [
   ['status', 'Status'],
   ['condition', 'Condition'],
+  ['hazard', 'Hazard'],
   ['disease', 'Disease'],
 ];
+
+/** Os perigos do ambiente que ficam numa criatura, e não num lugar. */
+const ON_SOMEONE = ['Burning', 'Suffocation', 'Dehydration', 'Malnutrition'];
 
 const KIND_RANK = Object.fromEntries(KINDS.map(([, label], i) => [label, i]));
 
@@ -43,7 +48,7 @@ const conditionEntity = {
     if (!db) return [];
     if (!KIND_CACHE.has(db)) {
       KIND_CACHE.set(db, KINDS.flatMap(([key, label]) =>
-        latestOnly(db.conditionsdiseases?.[key] ?? []).map((c) => ({ ...c, __kind: label }))));
+        latestOnly(key === 'hazard' ? (db.trapshazards?.hazard ?? []).filter((h) => ON_SOMEONE.includes(h.name)) : db.conditionsdiseases?.[key] ?? []).map((c) => ({ ...c, __kind: label }))));
     }
     return KIND_CACHE.get(db);
   },

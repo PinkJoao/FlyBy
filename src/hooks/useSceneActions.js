@@ -29,7 +29,11 @@
 //   recordStrike(at, event, more): grava a rolagem com os alvos, que vira um cartão (useStrikes, no `strikes` do objeto). callSaves(attackKey, make): uma ação que
 //     só pede salvaguarda; `make` dá o evento no lugar do gasto comum (a magia).
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i". signed(n): "+3".
-//   againstOf(aim, action): o que a situação do alvo e a distância fazem num ataque de monstro (engine/situation).
+//   againstOf(aim, action, { places, senses, spell }): o que a situação do alvo, a distância e o lugar fazem num ataque de monstro (engine/situation e
+//     engine/surroundings). bare(name): o nome de uma condição sem o nível.
+//   O ambiente: places, os lugares da cena; openPlace(name), a janela de um (o gelo fino quebra ou aguenta ali); passTime(), o tempo que
+//     passa; answerTrial(lembrete), o fogo, a falta de ar, o gelo, o vento e a queda. Por dentro: outside() (cada um com o que o ambiente pesa),
+//     trialOfPlayer(player, lembrete) (à ficha dele, ou dito à mesa), marksOfPlayer(unit) (as condições, de onde ele estiver).
 //   hurtOf(vitals): se faltam PV a um jogador ligado.
 //   damagePartsOf(damage): as partes de um dano, para a janela de rolar.
 //
@@ -83,11 +87,12 @@
 
 import { abilityName } from '../engine/abilityNames';
 import { useState } from 'react';
-import { askApply, askPlayer, askPlayerAction, askSave, askStartCombat, askTableCheck, askTargets, showCombatSummary } from '../components/adventures/sceneDialogs';
+import { askApply, askFall, askPassTime, askPlayer, askPlayerAction, askSave, askStartCombat, askTableCheck, askTargets, showCombatSummary, showPassed } from '../components/adventures/sceneDialogs';
 import {
   concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent, previousTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
   turnMemberOf, turnSlotIndex, turnSlots,
+  memberOf, placesOf, TELL,
   lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
   clockOf, concentrationEvent, hazardTriggerEvent, joinEvents, tableCheckEvent, markEvent, sideOf, spendEvent,
 } from '../engine/sceneState';
@@ -113,6 +118,9 @@ import { ask, confirm } from '../components/common/dialog';
 import { notify } from '../components/common/notify';
 import { WIDE_QUERY } from '../breakpoints';
 import { ABILITY_NAME } from '../engine/playChecks';
+import { dimmed, rollEdges } from '../engine/surroundings';
+import { burnEvent, burnRoll, chokeEvent, fallEvent, iceBreaksEvent, iceEvent, iceHoldsEvent, landEvent, passTimeEvent } from '../engine/trials';
+import { showPlace } from '../components/common/placeDialog';
 import useRollDesk from './useRollDesk';
 import useStrikes from './useStrikes';
 import { guardsOf, landed, rangeEdges, targetEdges } from '../engine/situation';
@@ -131,13 +139,16 @@ export function splitKey(attackKey) {
   return { member, section, index: Number(index), group: member.replace(/#\d+$/, '') };
 }
 
+/** O nome de uma condição sem o nível. */
+const bare = (name) => name.replace(/ \d+$/, '');
+
 /** Faltam PV a um jogador ligado? null sem saber. */
 const hurtOf = (vitals) => (vitals ? vitals.hp < vitals.max : null);
 
-/** O que a situação do alvo e a distância fazem num ataque de monstro. */
-const againstOf = (aim, action) => {
+/** O que a situação do alvo, a distância e o lugar fazem num ataque de monstro. */
+const againstOf = (aim, action, { places, senses, spell = false }) => {
   const melee = /melee/.test(action?.attack?.kind ?? 'melee');
-  return [...targetEdges(aim?.targets, { melee }), ...(melee ? [] : rangeEdges({ range: 'ranged', distance: JSON.stringify(action?.text ?? '').match(/range (\d+\/\d+) ft/)?.[1] }))];
+  return [...rollEdges({ places, senses, roll: { kind: 'attack', ranged: !melee && !spell }, targets: aim?.targets }), ...targetEdges(aim?.targets, { melee }), ...(melee ? [] : rangeEdges({ range: 'ranged', distance: JSON.stringify(action?.text ?? '').match(/range (\d+\/\d+) ft/)?.[1] }))];
 };
 
 /** As partes de um dano, para a janela de rolar. */
@@ -165,12 +176,14 @@ export default function useSceneActions({ play, cast }) {
   const turnMember = current ? turnMemberOf(state, current, cast.maxOf) : null;
   const clock = clockOf(state, order, cast.maxOf);
 
+  const places = placesOf(state);
+
   const targets = state ? cast.groups.flatMap((g) => {
-    if (g.kind === 'player') return [{ key: g.id, name: g.name, linked: !!seats[g.characterId], characterId: g.characterId, art: g.art, side: 'ally', ac: seats[g.characterId]?.vitals?.ac ?? null, hurt: hurtOf(seats[g.characterId]?.vitals), conditions: seats[g.characterId]?.vitals?.conditions ?? memberView(state, g.id, 0).conditions, guards: seats[g.characterId]?.vitals?.guards ?? [] }];
+    if (g.kind === 'player') return [{ key: g.id, name: g.name, linked: !!seats[g.characterId], characterId: g.characterId, art: g.art, side: 'ally', ac: seats[g.characterId]?.vitals?.ac ?? null, hurt: hurtOf(seats[g.characterId]?.vitals), conditions: seats[g.characterId]?.vitals?.conditions ?? memberView(state, g.id, 0).conditions, guards: seats[g.characterId]?.vitals?.guards ?? [], senses: seats[g.characterId]?.vitals?.body?.senses ?? null }];
     return g.members.map((m) => {
       const v = memberView(state, m, g.max);
       const now = cast.blockOf(m, state);
-      return v.down ? null : { ...cast.target(now, m), key: m, hp: g.max ? `${v.current}/${v.max}` : '', hurt: g.max ? v.current < v.max : null, art: g.art, side: sideOf(state, g), ac: (now.stats ? memberEffective(now.stats, v).ac : null) ?? now.ac ?? null, conditions: v.conditions, guards: guardsOf(v.modifiers) };
+      return v.down ? null : { ...cast.target(now, m), key: m, hp: g.max ? `${v.current}/${v.max}` : '', hurt: g.max ? v.current < v.max : null, art: g.art, side: sideOf(state, g), ac: (now.stats ? memberEffective(now.stats, v).ac : null) ?? now.ac ?? null, conditions: v.conditions, guards: guardsOf(v.modifiers), senses: now.stats?.senses ?? null };
     }).filter(Boolean);
   }) : [];
 
@@ -265,7 +278,7 @@ export default function useSceneActions({ play, cast }) {
 
   /** Um teste pedido a estes jogadores, com os totais no histórico. */
   const askCheckOf = async (list) => {
-    const r = await askTableCheck({ players: list, vitalsOf: (p) => seats[p.characterId]?.vitals });
+    const r = await askTableCheck({ players: list, vitalsOf: (p) => dimmed(seats[p.characterId]?.vitals, places) });
     const event = r && tableCheckEvent(r);
     return event ? play.record(event) : null;
   };
@@ -362,12 +375,14 @@ export default function useSceneActions({ play, cast }) {
    * Um teste de d20 de um membro, pelo diálogo de rolagem do jogador (Shift rola direto).
    * @param {{ title: string, label: string, kind: 'attack'|'check'|'save'|'initiative', bonus: number, ability?: string, view?: object, payload?: object, quick?: boolean }} opts
    */
-  const rollTest = async ({ title, label, kind, bonus, ability, view = {}, payload = {}, quick = false, reaction = null, spend = [], also = (event) => event }) => {
+  const rollTest = async ({ title, label, kind, bonus, ability, skill = null, view = {}, payload = {}, quick = false, reaction = null, spend = [], also = (event) => event }) => {
     const marks = { exhaustion: view.exhaustion ?? 0, modifiers: view.modifiers ?? [] };
     const edges = kind === 'attack' && payload.member ? traitEdges(groupOf(payload.member)?.stats, view) : [];
     const effects = [...memberRollEffects(view.conditions ?? [], { kind, ability }, marks), ...edges];
     const aim = kind === 'attack' && payload.attackKey ? strikes.aimAt(payload.member) : null;
-    if (kind === 'attack') effects.push(...againstOf(aim, strikes.actionOf(payload.attackKey)));
+    const { senses } = groupOf(payload.member)?.stats ?? {};
+    if (kind === 'attack') effects.push(...againstOf(aim, strikes.actionOf(payload.attackKey), { places, senses, spell: /\|spell-/.test(payload.attackKey ?? '') }));
+    else if (payload.member) effects.push(...rollEdges({ places, senses, roll: { kind, skill } }));
     const name = reaction && !/opportunity attack/i.test(label) ? `${label} (reaction)` : label;
     await rollWith(
       { dialog: { title, kind: 'd20', cover: kind === 'attack' ? 'attack' : null, parts: [{ label: PART_TITLE[kind] ?? 'Modifier', formula: bonus }], rollData: {} }, effects, aim, quick },
@@ -396,7 +411,7 @@ export default function useSceneActions({ play, cast }) {
     const effects = [...memberRollEffects(view.conditions ?? [], { kind: 'attack' }, marks), ...traitEdges(stats, view)];
     const steps = attackSteps(option);
     const aim = strikes.aimAt(member, { steps: steps.map((x) => (x.of > 1 ? `${x.name} (${x.n} of ${x.of})` : x.name)) });
-    effects.push(...againstOf(aim, stats.actions[steps[0]?.index]));
+    effects.push(...againstOf(aim, stats.actions[steps[0]?.index], { places, senses: stats.senses }));
     const bonuses = [...new Set(steps.map((s) => stats.actions[s.index].attack?.bonus ?? 0))];
     const options = await desk.choose({
       dialog: {
@@ -769,7 +784,76 @@ export default function useSceneActions({ play, cast }) {
     recordRoll(repeatSaveEvent({ state, member, name, label, bonus }));
   };
   /** O que lembrar fora da vez: lendárias, reações do bloco, concentração e a salvaguarda que se repete. */
-  const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u) });
+  const reminders = () => offTurnReminders({ state, doc: play.doc, order, statsOf: (u) => cast.statsOf(u), maxOf: (u) => cast.maxOf(u), marksOf: marksOfPlayer });
+  /** As condições de um jogador, pela ficha de quem está ligado ou pela cena, sem o nível no nome. */
+  const marksOfPlayer = (u) => (seats[u.characterId]?.vitals?.conditions ?? memberOf(state, u.id).conditions).map(bare);
+
+  /** O que o lugar ou um estado dele cobra de um jogador na vez, na ficha dele ou contado à mesa. */
+  const trialOfPlayer = async (player, { kind, key }) => {
+    const asks = {
+      burn: () => newAsk('damage', { amount: burnRoll(), type: 'fire', from: 'Burning' }),
+      choke: () => newAsk('condition', { condition: 'suffocation', level: 1, more: 1 }),
+      ice: () => newAsk('save', { ability: 'dex', dc: 10, onSave: 'none', marks: ['prone'], from: 'Slippery Ice' }),
+    };
+    const put = (event, more = []) => play.record({ ...event, ops: [...event.ops, ...more], payload: { ...event.payload, trial: key } });
+    const a = asks[kind]();
+    if (seats[player.characterId]) return put(askNoteEvent({ player, asks: [a] }));
+    if (kind === 'choke') {
+      const event = chokeEvent({ state, member: player.id, name: player.name });
+      return put({ ...event, payload: { ...event.payload, lines: [...event.payload.lines, TELL] } });
+    }
+    const saved = kind === 'ice' ? await toldSave(player, a) : null;
+    if (saved === undefined) return null;
+    return put(paperEvent({ state, player, ask: a, saved }), kind === 'ice' && !saved ? [{ op: 'condition', member: player.id, name: 'Prone', on: true }] : []);
+  };
+  /** Responde um lembrete do lugar: o fogo, a falta de ar, o gelo, o vento e a queda. */
+  const answerTrial = async (x) => {
+    const player = cast.groups.find((g) => g.id === x.member && g.kind === 'player');
+    if (player) return trialOfPlayer(player, x);
+    const { member, name, key: trial } = x;
+    const at = { state, member, name, trial };
+    const target = targets.find((t) => t.key === member);
+    if (x.kind === 'choke') return play.record(chokeEvent(at));
+    if (x.kind === 'ice') return recordRoll(iceEvent({ ...at, bonus: saveBonusOf(groupOf(member)?.stats, 'dex') }));
+    if (x.kind === 'burn') return target ? play.record(burnEvent({ ...at, target })) : null;
+    const feet = await askFall(name);
+    if (feet == null || !target) return null;
+    return play.record(feet ? fallEvent({ ...at, target, feet }) : landEvent(at));
+  };
+
+  /** Cada um da cena, com o que o ambiente pesa nele, para o tempo que passa: uma escolha por jogador e por grupo. */
+  const outside = () => cast.groups.filter((g) => !isObject(g.stats)).map((g) => {
+    if (g.kind === 'player') {
+      const seat = seats[g.characterId]?.vitals;
+      const m = memberOf(state, g.id);
+      const worn = seat ? { ...(seat.body ?? {}), save: seat.saves?.con ?? null, conditions: seat.conditions, exhaustion: Number(seat.conditions.find((c) => /^Exhaustion/.test(c))?.match(/\d+/)?.[0] ?? (seat.conditions.some((c) => /^Exhaustion/.test(c)) ? 1 : 0)) } : { save: null, conditions: m.conditions, exhaustion: m.exhaustion };
+      return { key: g.id, name: g.name, player: true, people: [{ key: g.id, name: g.name, linked: !!seat, characterId: g.characterId, ...worn }] };
+    }
+    const people = g.members.map((m) => ({ m, v: memberView(state, m, g.max), block: groupOf(m) })).filter(({ v }) => !v.down).map(({ m, v, block }) => {
+      const { stats } = block;
+      const guard = memberEffective(stats, v);
+      return { key: m, name: cast.memberName(g, m), linked: false, con: stats.scores?.con ?? 10, save: saveBonusOf(stats, 'con'), conditions: v.conditions, exhaustion: v.exhaustion, modifiers: v.modifiers, resist: [...(guard.defenses.resist ?? []), ...(guard.defenses.immune ?? [])], swims: !!guard.speeds.swim?.feet };
+    });
+    return { key: g.id, name: g.members.length > 1 ? `${g.name} (${people.length})` : g.name, player: false, people };
+  }).filter((g) => g.people.length);
+  /** O tempo que passa na cena, com as salvaguardas do lugar. */
+  const passTime = async () => {
+    const groups = outside();
+    const r = await askPassTime({ state, groups });
+    if (!r) return;
+    const event = passTimeEvent({ state, people: groups.flatMap((g) => g.people), ...r });
+    play.record(event);
+    if (event.payload.lines.length > 1 && !window.matchMedia(WIDE_QUERY).matches) await showPassed(event);
+  };
+  /** Um lugar tocado: a regra, o que o app faz ali, e o que só o gelo fino tem. */
+  const openPlace = async (name) => {
+    const r = await showPlace({ name, db, actions: name === 'Thin Ice' ? [{ label: 'It breaks', value: 'breaks', tone: 'danger' }, { label: 'Roll what it holds', value: 'holds', tone: 'primary' }] : [] });
+    if (r === 'holds') {
+      const event = iceHoldsEvent();
+      play.record(event);
+      notify(event.label);
+    } else if (r === 'breaks') play.record(iceBreaksEvent());
+  };
 
   /** O cartão do resultado (RollResult): sem alvo escolhido, que com alvo o cartão é o do golpe. */
   const shown = desk.result && !desk.result.payload?.aims?.length ? desk.result : null;
@@ -795,6 +879,6 @@ export default function useSceneActions({ play, cast }) {
     onClose: desk.hush,
   } : volleyCard || null;
 
-  const api = { strikes, clock, blockOf: groupOf, catchInZone, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, askCheckOf, pickSource, prepOf, rollRepeatSave, reminders, logPlayerAction, sendTo, endMark, endCondition, triggerHazard };
+  const api = { strikes, clock, blockOf: groupOf, catchInZone, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, askCheckOf, pickSource, prepOf, rollRepeatSave, reminders, answerTrial, passTime, openPlace, places, logPlayerAction, sendTo, endMark, endCondition, triggerHazard };
   return api;
 }

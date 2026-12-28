@@ -646,7 +646,7 @@ describe('the conditions and effects of the scene itself', () => {
     expect(sceneOf({ members: {} })).toEqual({ conditions: {}, effects: [] });
     let st = apply(emptySceneState(), sceneConditionEvent({ name: 'Darkness', source: 'XPHB', on: true }));
     st = apply(st, sceneConditionEvent({ name: 'Strong Wind', source: 'XDMG', on: true }));
-    expect(sceneOf(st).conditions).toEqual({ darkness: { name: 'Darkness', source: 'XPHB' }, 'strong wind': { name: 'Strong Wind', source: 'XDMG' } });
+    expect(sceneOf(st).conditions).toEqual({ darkness: { name: 'Darkness', source: 'XPHB', at: 0 }, 'strong wind': { name: 'Strong Wind', source: 'XDMG', at: 0 } });
     st = apply(st, sceneConditionEvent({ name: 'Darkness', on: false }));
     expect(Object.keys(sceneOf(st).conditions)).toEqual(['strong wind']);
     expect(normalizeSceneDoc({ baseline: { members: {} }, events: [] }, 's').baseline.scene).toEqual({ conditions: {}, effects: [] });

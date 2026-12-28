@@ -34,7 +34,7 @@ import { actText, ageOf, draftOf, hitOfAct, resultText } from '../../engine/sess
 import sourceEntity from '../../selector/entities/source';
 import useSessionStore, { keepAct, ruleAct, sayResult, takeAct } from '../../store/sessionStore';
 import { actionDraft, hitOf, logOf, withSource } from '../adventures/composerDraft';
-import { conditionsIn, riderOf, strikeOutcome } from '../../engine/strikes';
+import { conditionsIn, riderOf, startsFire, strikeOutcome } from '../../engine/strikes';
 import { masteryRider, riderText } from '../../engine/mastery';
 import { namesOf } from '../../engine/targetNames';
 import { endsOnDamage, readTime } from '../../engine/until';
@@ -234,7 +234,7 @@ export default function PlayerActs({ actions, sceneId }) {
     return {
       effects: on.map((n) => ({ kind: 'condition', name: n, time: readTime(text, [name]), endsOnDamage: endsOnDamage(text) })),
       riders: [],
-      chips: conditionsIn(action).map((n) => ({ label: n, on: on.includes(n), onClick: () => flip(n) })),
+      chips: [...conditionsIn(action), ...(startsFire(action) ? ['Burning'] : [])].map((n) => ({ label: n, on: on.includes(n), onClick: () => flip(n) })),
     };
   };
   const cards = [...acts.filter((a) => !a.act.ruled), ...actions.strikes.strikes].flatMap((item) => {

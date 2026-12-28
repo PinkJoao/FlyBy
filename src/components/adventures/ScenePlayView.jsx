@@ -39,12 +39,13 @@ import { SceneFinds, SceneStory } from './SceneTabs';
 import { SCENE_TABS, sceneTabItems } from './sceneParts';
 import trapHazardEntity from '../../selector/entities/trapHazard';
 import { hazardRules } from '../../engine/hazards';
+import { dimmed } from '../../engine/surroundings';
 import { createHazard } from '../../schema/adventure';
 import {
   attitudeEvent, carryOverEvent, groupAttitude, influenceDc, influenceEvent, influenceFailures, isFresh, memberOf,
   sceneConditionEvent, sceneEffectEvent, sceneOf, secretEvent,
   hazardCheckEvent, hazardResetEvent,
-  LIGHTS, lightEvent, sceneClock, sceneLight,
+  LIGHTS, lightEvent, placesOf, sceneClock, sceneLight,
 } from '../../engine/sceneState';
 import { askHazardCheck, askInfluence, askSecret } from './sceneDialogs';
 import useNpcCarry from '../../hooks/useNpcCarry';
@@ -96,7 +97,7 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
   if (wait.on) return <PageLoading wait={wait} shape="tiles" n={2} label="Loading the scene…" />;
 
   const players = cast.groups.filter((g) => g.kind === 'player');
-  const vitalsOf = (p) => seats[p.characterId]?.vitals;
+  const vitalsOf = (p) => dimmed(seats[p.characterId]?.vitals, placesOf(state));
   /** O texto de uma armadilha do dado, aberto no toque, ou null. */
   const readHazard = (h) => {
     const raw = h.ref ? trapHazardEntity.list(db).find((x) => x.name === h.ref.name && x.source === h.ref.source) : null;
@@ -158,10 +159,6 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
   };
 
   const onAdd = (what) => (what === 'custom' ? addCustomEffect() : setPicker(what));
-  const infoOf = (name) => {
-    const raw = environmentEntity.list(db).find((x) => x.name === name);
-    if (raw) showDetailPopup({ entity: environmentEntity, raw, db });
-  };
   const pod = (
     <ScenePod
       round={combat ? state.combat.round : null}
@@ -185,7 +182,9 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
         conditions={Object.values(marks.conditions).map((c) => c.name).filter((n) => !lights.includes(n))}
         effects={marks.effects}
         round={combat ? state.combat.round : null}
-        onInfo={infoOf}
+        onInfo={actions.openPlace}
+        clock={sceneClock(state)}
+        onTime={combat ? null : actions.passTime}
         onRemoveCondition={(name) => play.record(sceneConditionEvent({ name, on: false }))}
         onRemoveEffect={(name) => play.record(sceneEffectEvent({ name, on: false }))}
         onAdd={onAdd}

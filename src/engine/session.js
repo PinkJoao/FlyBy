@@ -8,7 +8,8 @@
 // FUNÇÕES
 //   PROTOCOL: a versão das mensagens.
 //   helloOf(character): a apresentação: versão, id, nome, nível e classes.
-//   vitalsOf({ hp, ac, conditions, concentration, saves }): os sinais: PV, máximo, temporário, CA, condições, concentração e os seis bônus de salvaguarda.
+//   vitalsOf({ hp, ac, conditions, concentration, saves }): os sinais: PV, máximo, temporário, CA, condições, concentração e os seis bônus de salvaguarda;
+//     `body`, o corpo para o ambiente (surroundings.bodyOf).
 //   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total, asked } e
 //     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). 'rolled' { id, total }: o mestre rolou a salvaguarda por ele. Dos dois: 'roll' (engine/sessionFeed),
 //     'face' { key, src }, um retrato pequeno (session/face; do jogador, sem `key`: o dele), 'watch' { id, by, who, ms, end, choosing, what }, um aviso aberto na tela de alguém (session/beats), e 'bye' (do mestre, com `out`: este personagem saiu da campanha).
@@ -34,6 +35,7 @@ import { readAsk } from './sessionAsk';
 import { readRoll } from './sessionFeed';
 import { isFace } from '../session/face';
 import { readGuards } from './situation';
+import { readBody, readPlaces } from './surroundings';
 import { SKILL_ABILITY } from './proficiency';
 import { classNames, totalLevel } from '../schema/character';
 import { CONDITIONS, conditionName } from './playEffects';
@@ -71,7 +73,7 @@ export function readHello(raw) {
 }
 
 /** Os sinais do personagem em jogo. */
-export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, passives = null, aura = null, guards = [], allies = [] }) {
+export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, passives = null, aura = null, guards = [], allies = [], body = null }) {
   return {
     t: 'vitals',
     hp: hp.current,
@@ -85,6 +87,7 @@ export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves 
     ...(aura ? { aura } : {}),
     ...(guards.length ? { guards } : {}),
     ...(allies.length ? { allies } : {}),
+    ...(body ? { body } : {}),
   };
 }
 
@@ -100,8 +103,10 @@ export function readVitals(raw) {
   const hp = int(raw?.hp, 0, max ?? 0);
   if (max == null || hp == null) return null;
   const aura = readAura(raw.aura);
+  const body = readBody(raw.body);
   return {
     ...(aura ? { aura } : {}),
+    ...(body ? { body } : {}),
     hp,
     max,
     temp: int(raw.temp, 0, 9999) ?? 0,
@@ -148,7 +153,7 @@ export function readTable(raw) {
   const fight = text(raw.fight, 64) || null;
   const rows = fight && Array.isArray(raw.rows) ? raw.rows.slice(0, MAX_ROWS).map(readRow).filter(Boolean) : [];
   const has = (key) => (rows.some((r) => r.key === key) ? key : null);
-  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), ...(raw.allies?.length ? { allies: keys(raw.allies).filter(has) } : {}), init: int(raw.init, -99, 999), call: raw.call === true, ...(Number.isFinite(raw.ready) ? { ready: int(raw.ready, -99, 999) } : {}), ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), ...(raw.surprised === true ? { surprised: true } : {}), rows, mates: (Array.isArray(raw.mates) ? raw.mates : []).slice(0, 20).map(readMate).filter(Boolean) };
+  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), ...(raw.allies?.length ? { allies: keys(raw.allies).filter(has) } : {}), init: int(raw.init, -99, 999), call: raw.call === true, ...(Number.isFinite(raw.ready) ? { ready: int(raw.ready, -99, 999) } : {}), ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), ...(raw.surprised === true ? { surprised: true } : {}), ...(readPlaces(raw.places).length ? { places: readPlaces(raw.places) } : {}), rows, mates: (Array.isArray(raw.mates) ? raw.mates : []).slice(0, 20).map(readMate).filter(Boolean) };
 }
 
 /** Uma mensagem que chegou, conferida, ou null. */

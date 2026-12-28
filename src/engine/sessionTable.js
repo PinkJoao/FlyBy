@@ -29,7 +29,8 @@
 
 import { guardsOf } from './situation';
 import { conditionId } from './playEffects';
-import { actsAtZero, memberView, orderPlaces, sideOf, slotName, turnMemberOf } from './sceneState';
+import { readPlaces } from './surroundings';
+import { actsAtZero, memberView, orderPlaces, placesOf, sideOf, slotName, turnMemberOf } from './sceneState';
 import { vitalsView } from './session';
 
 /** O combate em curso, pelo evento que o começou. */
@@ -57,7 +58,9 @@ const guarded = (guards) => (guards?.length ? { guards } : {});
 /** A mesa inteira de um combate, ou sem combate. */
 export function tableOf({ doc, state, order, maxOf, seats = {} }) {
   const fight = state?.combat.on ? fightOf(doc) : null;
-  if (!fight) return { fight: null, round: 1, turn: null, rows: [], init: {} };
+  const near = readPlaces(placesOf(state));
+  const around = near.length ? { places: near } : {};
+  if (!fight) return { fight: null, round: 1, turn: null, rows: [], init: {}, ...around };
   const rows = orderPlaces(order).map(({ unit, member }) => {
     const key = member ?? unit.id;
     const name = slotName({ unit, member });
@@ -71,7 +74,7 @@ export function tableOf({ doc, state, order, maxOf, seats = {} }) {
   });
   const unit = order.find((u) => u.id === state.combat.turn) ?? null;
   const init = Object.fromEntries(order.filter((u) => u.characterId).map((u) => [u.characterId, state.initiative[u.id]]));
-  return { fight, round: state.combat.round, turn: unit ? turnMemberOf(state, unit, maxOf) ?? unit.id : null, rows, init };
+  return { fight, round: state.combat.round, turn: unit ? turnMemberOf(state, unit, maxOf) ?? unit.id : null, rows, init, ...around };
 }
 
 /** Os jogadores ligados, com quem uma ficha pode agir: `who` é o personagem, `key` o lugar dele no grupo. */

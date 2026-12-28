@@ -11,7 +11,7 @@
 //   strikeAct(event): a ação de um evento da cena, ou null.
 //   strikesOf(doc, { ids, ruled, closed }): os golpes à espera, [{ member, act }]. `ids`: os eventos que nasceram com alvo nesta tela; `ruled`: o
 //     que o mestre decidiu por ataque; `closed`: os já tratados.
-//   conditionsIn(action): as condições que o texto de uma ação cita.
+//   conditionsIn(action): as condições que o texto de uma ação cita. startsFire(action): se ela põe fogo numa criatura (o objeto solto não conta).
 //   riderOf(action, self): a salvaguarda que o acerto pede e o que a falha deixa; `self` é o nome do monstro.
 //   sureDamage(damage): o dano que todo acerto dá (o que o texto condiciona vem de conditionalDamage, em engine/creature). damageText(damage): o
 //     rótulo do botão, com o condicionado entre parênteses.
@@ -87,6 +87,9 @@ export function conditionsIn(action) {
   const text = JSON.stringify(action?.text ?? []);
   return NAMES.filter((n) => new RegExp(`[{]@condition ${n}[|}]|\\b${n}\\b condition`, 'i').test(text));
 }
+
+/** Se a ação põe fogo numa criatura: o texto que só fala de um objeto solto não conta. */
+export const startsFire = (action) => JSON.stringify(action?.text ?? []).split(/\.\s/).some((s) => /start(s|ing)? [{]@hazard burning/i.test(s) && !/if the target is a flammable object|and flammable objects/i.test(s));
 
 /** A salvaguarda que o acerto pede (a garra do ghoul), com as condições e o prazo dela, ou null. */
 export function riderOf(action, self = '') {

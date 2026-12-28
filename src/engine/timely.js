@@ -12,7 +12,7 @@
 //   sneakOn({ attack, mode, doc }): o Sneak Attack já vem ligado? sneakEffects(effects, on): os efeitos com ele ligado.
 //   struckLast(doc): as chaves de quem recebeu o último ataque deste turno. ridesHit(entries): a feature vem de um golpe que acertou.
 //   letdown({ state, event, clock, you }): o evento que acaba com o Haste deixa Incapacitated e parado até o fim da próxima vez.
-//   passiveNote(players, vitalsOf, skill, dc): quem da mesa ligada tem a passiva que basta, numa frase, ou ''.
+//   passiveNote(players, vitalsOf, skill, dc): quem da mesa ligada tem a passiva que basta, numa frase, ou ''; com `dim` (surroundings.dimmed), o lugar que tirou 5.
 //
 // DECISÕES E ARMADILHAS
 //   - Tudo sai do histórico, e nada novo se guarda no estado: desfazer desfaz o aviso junto.
@@ -63,10 +63,12 @@ export const ridesHit = (entries) => RIDES.test(plainText(entries ?? []));
 
 export function passiveNote(players, vitalsOf, skill, dc) {
   const code = skillCode(skill);
-  const known = players.map((p) => ({ name: p.name, score: vitalsOf(p)?.passives?.[code] })).filter((x) => Number.isFinite(x.score));
+  const known = players.map((p) => ({ name: p.name, score: vitalsOf(p)?.passives?.[code], dim: code === 'prc' ? vitalsOf(p)?.dim : null })).filter((x) => Number.isFinite(x.score));
   if (!known.length) return '';
   const sees = known.filter((x) => x.score >= dc);
-  return sees.length ? `Notices it: ${sees.map((x) => `${x.name} (${x.score})`).join(', ')}.` : `Nobody linked has it: ${known.map((x) => `${x.name} ${x.score}`).join(', ')}.`;
+  const dim = known.find((x) => x.dim)?.dim;
+  const why = dim ? ` ${dim} takes 5 from ${known.every((x) => x.dim) ? 'each' : `${known.filter((x) => x.dim).map((x) => x.name).join(', ')}`}.` : '';
+  return (sees.length ? `Notices it: ${sees.map((x) => `${x.name} (${x.score})`).join(', ')}.` : `Nobody linked has it: ${known.map((x) => `${x.name} ${x.score}`).join(', ')}.`) + why;
 }
 
 export function letdown({ state, event, clock, you }) {

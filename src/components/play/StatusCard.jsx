@@ -6,8 +6,9 @@
 //   troca a lista no mesmo lugar; tocar de novo fecha. As metades não se mexem nunca. Serve ao personagem e à criatura do mestre.
 //
 // FUNÇÕES
-//   StatusCard({ conditions, effects, who }): `conditions` são as props do ConditionsList e `effects`, as do EffectsList. `who` é o nome de um
+//   StatusCard({ conditions, effects, who, places, onPlace }): `conditions` são as props do ConditionsList e `effects`, as do EffectsList. `who` é o nome de um
 //     membro do grupo ("Goblin 2"), quando a ficha é de vários.
+//     `places`: o lugar em volta ("Around you"), que o mestre pôs na cena, só na ficha de quem está ligado; `onPlace(name)` abre a regra.
 //   Half(props): uma das metades. conditionNames(props): por dentro, os nomes do que está ativo.
 //
 // DECISÕES E ARMADILHAS
@@ -22,6 +23,8 @@ import Collapse from '../common/Collapse';
 import Icon from '../common/Icon';
 import ConditionsList from './ConditionsList';
 import EffectsList from './EffectsList';
+import Chip from '../common/Chip';
+import { placeLabel } from '../../engine/surroundings';
 import styles from './StatusCard.module.css';
 
 /** Os nomes do que está ativo. */
@@ -48,7 +51,7 @@ function Half({ icon, title, names, open, onClick }) {
 }
 
 /** O cartão. */
-export default function StatusCard({ conditions, effects, who = null }) {
+export default function StatusCard({ conditions, effects, who = null, places = [], onPlace = null }) {
   const [open, setOpen] = useState(null);
   const toggle = (key) => setOpen((v) => (v === key ? null : key));
   const names = conditionNames(conditions);
@@ -59,6 +62,12 @@ export default function StatusCard({ conditions, effects, who = null }) {
         <Half icon="effect" title="Effects" names={(effects.modifiers ?? []).map((m) => m.label)} open={open === 'effects'} onClick={() => toggle('effects')} />
       </div>
       {(conditions.conditions?.exhaustion ?? 0) >= 6 && <p className={styles.warn}>Exhaustion 6: the character dies.</p>}
+      {places.length > 0 && (
+        <div className={styles.around} role="group" aria-label="Around you">
+          <span className={styles.aroundLabel}>Around you</span>
+          {places.map((name) => <Chip key={name} onCard className="motion-pop" title="What it does to you" onClick={() => onPlace(name)}>{placeLabel(name)}</Chip>)}
+        </div>
+      )}
       <Collapse open={open === 'conditions'}><ConditionsList {...conditions} /></Collapse>
       <Collapse open={open === 'effects'}><EffectsList {...effects} /></Collapse>
     </div>

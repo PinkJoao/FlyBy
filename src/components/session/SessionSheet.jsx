@@ -19,9 +19,10 @@ import { useEffect, useMemo } from 'react';
 import { useData } from '../../data/dataContext';
 import { alliesOf } from '../../engine/allies';
 import { summonGroupView } from '../../engine/playSummons';
-import { auraOf, effectiveAc } from '../../engine/playEffects';
+import { auraOf, effectiveAc, effectiveDefenses, effectiveSenses, effectiveSpeeds } from '../../engine/playEffects';
 import { vitals } from '../../engine/playHealth';
 import { guardsOf } from '../../engine/situation';
+import { bodyOf } from '../../engine/surroundings';
 import { testBreakdown } from '../../engine/playChecks';
 import { currentPlayState } from '../../engine/playState';
 import { deriveFromDb } from '../../engine/resolve';
@@ -53,6 +54,14 @@ function Sheet({ character }) {
   const bestiary = useBestiary(!!summons?.length);
   const allies = useMemo(() => alliesOf((summons ?? []).map((g) => summonGroupView(g, pickCreature(bestiary.list, g.ref?.name, g.ref?.source), catalog.features ?? []))), [summons, bestiary.list, catalog]);
 
+  const body = useMemo(() => (state ? bodyOf({
+    con: catalog.checks.abilities.find((a) => a.ability === 'con')?.score ?? 10,
+    defenses: effectiveDefenses(catalog, state),
+    speeds: effectiveSpeeds(catalog, state),
+    heavy: ['medium', 'heavy'].includes(derived.armorClass?.armorSlot),
+    senses: effectiveSenses(derived.senses, state),
+  }) : null), [catalog, state, derived]);
+
   useSessionVitals(character.id, !!state, {
     hp: state ? vitals(state, catalog) : NO_HP,
     ac: state ? effectiveAc(catalog, state) : null,
@@ -63,6 +72,7 @@ function Sheet({ character }) {
     aura: state ? auraOf(state, catalog) : null,
     guards: guardsOf(state?.modifiers),
     allies,
+    body,
   });
   useTableSync({ characterId: character.id, state, catalog, record });
   useEffect(() => {

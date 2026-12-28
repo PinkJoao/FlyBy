@@ -7,15 +7,18 @@
 //
 // FUNÇÕES
 //   SceneLine({ focus, onFocus, light, vision, onLight, conditions, effects, round, onInfo, onRemoveCondition, onRemoveEffect, onAdd,
-//     onCheck, dataTour }): `onCheck` pede um teste à mesa; `conditions` são os nomes; `effects`, as marcas da cena; `onAdd(what)`: 'condition', 'effect', 'custom' ou 'hazard'.
+//     onCheck, clock, onTime, dataTour }): `onTime` abre o tempo que passa (null em combate; `clock`, os segundos já vividos aqui); `onCheck` pede um teste à mesa; `conditions` são os nomes; `effects`, as marcas da cena; `onAdd(what)`: 'condition', 'effect', 'custom' ou 'hazard'.
 //   Pick({ icon, title, label, items, on, children }): um botão que abre a lista de escolhas. leftOf(e, round): "3 rounds left", ou nada.
 //
 // DECISÕES E ARMADILHAS
 //   - A luz é uma condição da cena por dentro (Darkness, Dim Light): a pílula dela não aparece, porque o botão da luz já a diz.
+//   - O tempo passa pelo relógio da cena, que já andava no fim de um combate: "Time" fica entre as escolhas da cena, e não num menu,
+//     porque é ele que cobra o frio, o calor, a fome e a sede.
 //   - O foco só marca a cena: com Combat ela abre no Cast. O XP e a iniciativa saem do elenco, com qualquer foco.
 // -----------------------------------------------------------------------------
 
-import { LIGHTS } from '../../engine/sceneState';
+import { LIGHTS, fmtClock } from '../../engine/sceneState';
+import { placeLines } from '../../engine/surroundings';
 import { SCENE_FOCUS } from '../../schema/adventure';
 import { noteOf } from '../../selector/entities/environment';
 import Chip from '../common/Chip';
@@ -48,7 +51,7 @@ const leftOf = (e, round) => {
   return `${left} round${left === 1 ? '' : 's'} left`;
 };
 
-export default function SceneLine({ focus, onFocus, light, vision, onLight, conditions, effects, round, onInfo, onRemoveCondition, onRemoveEffect, onAdd, onCheck = null, dataTour }) {
+export default function SceneLine({ focus, onFocus, light, vision, onLight, conditions, effects, round, onInfo, onRemoveCondition, onRemoveEffect, onAdd, onCheck = null, clock = 0, onTime = null, dataTour }) {
   const look = FOCUS[focus];
   const now = LIGHTS.find((l) => l.value === light);
   return (
@@ -73,13 +76,19 @@ export default function SceneLine({ focus, onFocus, light, vision, onLight, cond
       <Pick icon="plus" title="Add something to the whole scene" label="Add an effect" items={ADDS.map(({ what, ...item }) => ({ ...item, onClick: () => onAdd(what) }))}>
         Effect
       </Pick>
+      {onTime && (
+        <button type="button" className={styles.pick} title="Let time pass in this scene" aria-label={`Time: ${clock ? `${fmtClock(clock)} in this scene` : 'let it pass'}`} onClick={onTime}>
+          <Icon name="clock" />
+          {clock ? fmtClock(clock) : 'Time'}
+        </button>
+      )}
       {onCheck && (
         <button type="button" className={styles.pick} title="Ask the players to roll a skill" onClick={onCheck}>
           <Icon name="dice" />
           Check
         </button>
       )}
-      {conditions.map((name) => <Chip key={name} title={noteOf(name) ?? undefined} onClick={() => onInfo(name)} onRemove={() => onRemoveCondition(name)}>{name}</Chip>)}
+      {conditions.map((name) => <Chip key={name} title={noteOf(name) ?? placeLines(name)[0]} onClick={() => onInfo(name)} onRemove={() => onRemoveCondition(name)}>{name}</Chip>)}
       {effects.map((e) => <Chip key={e.label} onRemove={() => onRemoveEffect(e.label)} removeLabel={`Remove ${e.label}`}>{[e.label, leftOf(e, round)].filter(Boolean).join(' · ')}</Chip>)}
     </div>
   );

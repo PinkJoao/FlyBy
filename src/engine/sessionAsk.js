@@ -174,7 +174,7 @@ export function readAsk(raw) {
     case 'max':
       return amount ? { ...base, amount } : null;
     case 'condition':
-      return condition ? { ...base, condition, level: int(raw.level, 0, 6) ?? 1, ...(int(raw.less, 1, 6) ? { less: int(raw.less, 1, 6) } : {}), ...timed(raw.until) } : null;
+      return condition ? { ...base, condition, level: int(raw.level, 0, 6) ?? 1, ...(int(raw.less, 1, 6) ? { less: int(raw.less, 1, 6) } : {}), ...(int(raw.more, 1, 6) ? { more: int(raw.more, 1, 6) } : {}), ...timed(raw.until) } : null;
     case 'stable':
     case 'inspire':
       return base;
@@ -203,7 +203,7 @@ export function readAsk(raw) {
       const dc = int(raw.dc, 1, 40);
       if (!dc || !Object.hasOwn(ABILITY_NAME, raw.ability)) return null;
       const marks = (Array.isArray(raw.marks) ? raw.marks : []).slice(0, 4).map((c) => conditionId(word(c, 40))).filter(Boolean);
-      return { ...base, ability: raw.ability, ...(Object.hasOwn(ABILITY_NAME, raw.or ?? '') ? { or: raw.or } : {}), dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(amount ? { amount, type, ...readParts(raw.parts) } : {}), ...(marks.length ? { marks, ...timed(raw.until) } : {}) };
+      return { ...base, ability: raw.ability, ...(Object.hasOwn(ABILITY_NAME, raw.or ?? '') ? { or: raw.or } : {}), dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(raw.mode === 'disadvantage' ? { mode: raw.mode } : {}), ...(amount ? { amount, type, ...readParts(raw.parts) } : {}), ...(marks.length ? { marks, ...timed(raw.until) } : {}) };
     }
     case 'check': {
       const tool = isTool(word(raw.skill)) ? word(raw.skill) : null;
@@ -228,7 +228,7 @@ export function askText(ask) {
     case 'heal': return `Heals ${ask.amount} HP`;
     case 'temp': return `${ask.amount} temporary HP`;
     case 'max': return `+${ask.amount} maximum HP`;
-    case 'condition': return ask.less ? `${ask.less} level of ${conditionName(ask.condition)} ends` : ask.level > 0 ? `${conditionName(ask.condition)}${ask.level > 1 ? ` ${ask.level}` : ''}` : `${conditionName(ask.condition)} ends`;
+    case 'condition': return ask.more && ask.condition === 'suffocation' ? 'No air: +1 Exhaustion' : ask.more ? `+${ask.more} ${conditionName(ask.condition)}` : ask.less ? `${ask.less} level of ${conditionName(ask.condition)} ends` : ask.level > 0 ? `${conditionName(ask.condition)}${ask.level > 1 ? ` ${ask.level}` : ''}` : `${conditionName(ask.condition)} ends`;
     case 'effect': return ask.modifier.label;
     case 'stable': return 'Stable';
     case 'revive': return ask.amount > 1 ? 'Back to life' : 'Back to life with 1 HP';
@@ -264,6 +264,8 @@ export function askEvents({ ask, state, catalog, evasion = false, total = null, 
     const by = level > 0 ? immuneTo(id, { state, catalog }) : null;
     return mark(by ? makeEvent('note', { label: `Immune to ${conditionName(id)}`, payload: { lines: [by], ward: by } }, now) : conditionEvent({ state, id, level, until, now }));
   };
+  /** O nível que fica com `n` a mais do que a ficha já tem. */
+  const up = (id, n) => Math.min(6, (state.conditions?.[id] ?? 0) + n);
   switch (ask.what) {
     case 'stable': return some(stableEvent({ state, catalog, now }));
     case 'revive': return some(reviveEvent({ state, catalog, amount, now }));
@@ -285,12 +287,12 @@ export function askEvents({ ask, state, catalog, evasion = false, total = null, 
       return [mark(healEvent({ state, catalog, amount, label, now }))];
     case 'temp': return [mark(tempHpEvent({ state, catalog, amount, now }))];
     case 'max': return [mark(maxHpEvent({ state, catalog, amount, now }))];
-    case 'condition': return [put(ask.condition, ask.less ? Math.max(0, (state.conditions?.[ask.condition] ?? 0) - ask.less) : ask.level, ask.until)];
+    case 'condition': return [put(ask.condition, ask.more ? up(ask.condition, ask.more) : ask.less ? Math.max(0, (state.conditions?.[ask.condition] ?? 0) - ask.less) : ask.level, ask.until)];
     case 'effect': return [mark(modifierEvent({ modifier: withRounds({ ...makeModifier(ask.modifier), id: ask.id }, state, ask.rounds), now }))];
     case 'check': return [];
     default: {
       const saved = passed(ask, total);
-      const marks = saved ? [] : (ask.marks ?? []).map((id) => put(id, 1, ask.until));
+      const marks = saved ? [] : (ask.marks ?? []).map((id) => put(id, id === 'exhaustion' ? up(id, 1) : 1, ask.until));
       if (!amount || (saved && ask.onSave === 'none')) return marks;
       return [mark(hurtEvent({ state, catalog, amount, type, parts: ask.parts, save: saved ? 'saved' : 'failed', evasion: evasion && ask.ability === 'dex' && ask.onSave === 'half', label, now })), ...marks];
     }

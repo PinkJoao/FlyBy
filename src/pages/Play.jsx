@@ -265,6 +265,10 @@
 // -----------------------------------------------------------------------------
 
 import { SURPRISED, isMelee, rangeEdges, targetEdges } from '../engine/situation';
+import { rollEdges } from '../engine/surroundings';
+import { burnRoll } from '../engine/trials';
+import { bodyActs } from '../components/play/bodyActs';
+import { showPlace } from '../components/common/placeDialog';
 import FoldedSheet from '../components/common/FoldedSheet';
 import { acRows } from '../components/common/acRows';
 import { pageTop } from '../components/common/pageTop';
@@ -434,6 +438,9 @@ function shownTestExtra(state, catalog) {
 /** O aviso da arma de duas mãos com o escudo na outra (o Animated Shield deixa as mãos livres; a Lance vale com escudo se montado). */
 const shieldNote = (attack, catalog) => (attack?.hands === 'two' && catalog?.shield && !catalog.shield.handsFree ? `Two-Handed weapon: your ${catalog.shield.name} must be off to wield it` : '');
 
+/** Fora de uma sessão, nenhum lugar. */
+const NO_PLACES = [];
+
 /** O evento com operações a mais na frente (o gasto da feature que deu o custo). */
 const withOps = (event, ops = []) => (ops.length ? { ...event, ops: [...ops, ...event.ops] } : event);
 
@@ -593,6 +600,8 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const session = useTableTurn(character.id);
   const table = useSessionStore((s) => (s.guest?.characterId === character.id && s.guest.table?.fight ? s.guest.table : null));
   const clock = table ? clockOf(table) : soloClock(state.combat);
+  const places = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.table?.places : null)) ?? NO_PLACES;
+  const senses = effectiveSenses(derived.senses, state);
   const hitDice = hitDiceLeft(catalog, state);
 
   /** Pergunta no diálogo (ou não: o atalho, "Roll at once"), rola, grava o evento e mostra o resultado; `after` recebe o evento gravado, e `told` é a que o mestre já recebeu (não se ajusta). */
@@ -746,6 +755,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
 
   const setCondition = (id, level) => record(conditionEvent({ state, id, level }));
+
+  /** Apaga o próprio fogo: a ação, e Prone. */
+  const putOut = () => record({ ...withOps(conditionEvent({ state, id: 'burning', level: 0 }), state.conditions?.prone ? [] : conditionEvent({ state, id: 'prone', level: 1 }).ops), label: 'Puts out the fire: Prone' }, state.combat ? 'action' : null);
+  /** O fogo no começo da vez. */
+  const burn = () => {
+    const event = hurtEvent({ state, catalog, amount: burnRoll(), type: 'fire' });
+    record({ ...event, label: 'Burning' });
+    if (event.payload.concentrationDc) rollConcentration(event.payload.concentrationDc);
+  };
 
   const addEffect = () => setPicker('effect');
 
@@ -1430,7 +1448,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
 
   /** Os efeitos de um teste, com a vantagem que a perícia dá ao teste de uma ferramenta. */
-  const testEffects = (test) => [...rollEffects(state, catalog, rollOf(catalog, test)), ...(test.type === 'tool' && test.proficient ? toolSkillEffects(catalog, test.id, SKILL_LABEL) : [])];
+  const testEffects = (test) => [...(test.type === 'skill' ? rollEdges({ places, senses, roll: { kind: 'check', skill: test.id } }) : []), ...rollEffects(state, catalog, rollOf(catalog, test)), ...(test.type === 'tool' && test.proficient ? toolSkillEffects(catalog, test.id, SKILL_LABEL) : [])];
 
   const rollTest = (test, name, quick, cost = null, extraOps = [], also = null) =>
     roll(
@@ -1508,7 +1526,9 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const typeOptions = summonDamageTypes(view, catalog, action);
     const atk = typeOptions && base.damage ? { ...base, damage: { ...base.damage, typeOptions } } : base;
     if (kind === 'attack') {
-      roll((options) => rollAttackEvent({ catalog, attack: atk, options }), { title: `${atk.name}: attack`, aim: 'one', cover: 'attack', edges: (targets) => targetEdges(targets, { melee: !/ranged/.test(action.attack?.kind ?? '') }), kind: 'd20', parts: [{ label: 'Attack', formula: atk.attack?.bonus ?? 0 }], rollData: catalog.rollData }, false, []);
+      const melee = !/ranged/.test(action.attack?.kind ?? '');
+      const lit = (targets) => rollEdges({ places, senses: view.stats?.senses, roll: { kind: 'attack', ranged: !melee }, targets });
+      roll((options) => rollAttackEvent({ catalog, attack: atk, options }), { title: `${atk.name}: attack`, aim: 'one', cover: 'attack', edges: (targets) => [...lit(targets), ...targetEdges(targets, { melee })], kind: 'd20', parts: [{ label: 'Attack', formula: atk.attack?.bonus ?? 0 }], rollData: catalog.rollData }, false, []);
     } else {
       roll((options) => rollDamageEvent({ catalog, attack: atk, options }), { title: `${atk.name}: damage`, aim: canCrit(atk) ? 'one' : 'many', kind: 'damage', parts: damageParts(atk), rollData: catalog.rollData, defaultCritical: critical && canCrit(atk), canCrit: canCrit(atk), damageTypes: typeOptions }, false, [...summonConditionalEffects(action, view.stats), ...summonRiders(view, catalog, state, action)]);
     }
@@ -1658,7 +1678,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         title: `${attack.name}: attack`,
         aim: 'one',
         cover: 'attack',
-        edges: (targets) => [...targetEdges(targets, { melee: isMelee(attack) }), ...rangeEdges(attack)],
+        edges: (targets) => [...rollEdges({ places, senses, roll: { kind: 'attack', ranged: attack.kind === 'weapon' && !isMelee(attack) }, targets }), ...targetEdges(targets, { melee: isMelee(attack) }), ...rangeEdges(attack)],
         kind: 'd20',
         parts: attack.toHit?.parts ?? [{ label: 'Spell attack', formula: attack.attack?.bonus ?? 0 }],
         rollData: catalog.rollData,
@@ -2096,7 +2116,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
       <div className={sheetPage.stack} data-flip="profs">
         <ProficienciesCard
-          derived={{ ...derived, senses: effectiveSenses(derived.senses, state) }}
+          derived={{ ...derived, senses }}
           onSave={saveAbility}
           extra={testExtra}
           onSkill={(skill) => rollTest({ type: 'skill', id: skill }, `${SKILL_LABEL[skill] ?? skill} check`)}
@@ -2115,12 +2135,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
             onAdd: addCondition,
             onSet: setCondition,
             stand: state.combat ? { feet: standCost, left: movementLeft(state, walkSpeed), onStand: standUp } : null,
+            acts: bodyActs({ onPutOut: putOut, onBurn: burn, onChoke: () => setCondition('suffocation', (state.conditions?.suffocation ?? 0) + 1) }),
             onInfo: conditionInfo,
             noteOf: (id) => (state.until?.[id] ? untilText(state.until[id], acts.you) : null),
             onConcentrationSave: askConcentrationSave,
             onConcentrationEnd: endConcentration,
           }}
           effects={{ modifiers: state.modifiers, combat: state.combat, onAdd: addEffect, onAddCustom: () => addCustomEffect(), onRemove: removeEffect, onMove: state.combat ? moveMark : null }}
+          places={places}
+          onPlace={(name) => showPlace({ name, db })}
         />
       </div>
 

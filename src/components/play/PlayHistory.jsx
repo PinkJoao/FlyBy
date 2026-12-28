@@ -91,6 +91,9 @@ const HISTORY_TONE = { crit: 'success', fumble: 'danger', action: 'action', bonu
 
 const TURN_COST = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction' };
 
+/** As linhas de uma condição que só repetem o título do card. */
+const PLAIN = new Set(['Condition added', 'Condition removed', 'Added to the scene', 'Removed from the scene']);
+
 const KIND_LABEL = {
   check: 'Check',
   attack: 'Attack',
@@ -277,7 +280,8 @@ function detailOf(event) {
     case 'secret':
     case 'hazard':
     case 'clock':
-      for (const l of p.lines ?? []) if (typeof l === 'string') lines.push(l);
+    case 'condition':
+      for (const l of (p.lines ?? []).filter((x) => !PLAIN.has(x))) if (typeof l === 'string') lines.push(l);
       break;
     default:
       break;

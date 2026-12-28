@@ -83,6 +83,7 @@ import { createPortal } from 'react-dom';
 import Button from '../common/Button';
 import StatusCard from '../play/StatusCard';
 import { showFeatureText } from '../play/featureText';
+import { bodyActs } from '../play/bodyActs';
 import { showDetailPopup } from '../common/detailPopup';
 import { ABILITY_FULL, SKILL_LABEL } from '../builder/labels';
 import AbilityCards from '../play/AbilityCards';
@@ -125,6 +126,7 @@ import { conditionId, featureModifier, sourceModifier, spellEffectChoice } from 
 import { roundsOf, standFeet, withRounds } from '../../engine/playCombat';
 import { jumpReach, moveText, moveWays } from '../../engine/playMove';
 import { damageText } from '../../engine/strikes';
+import { burnEvent, chokeEvent, putOutEvent } from '../../engine/trials';
 import { untilText } from '../../engine/until';
 import { grappleDc } from '../../engine/unarmed';
 import { HIDE_DC, hiddenModifier } from '../../engine/hiding';
@@ -641,6 +643,11 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
             onConcentrationEnd: () => play.record(concentrationEvent({ state, member, name: who })),
             stand: combatNow ? { feet: standCost, left: moveLeft, onStand: standUp } : null,
             escape: escapeGrapple,
+            acts: bodyActs({
+              onPutOut: () => play.record(putOutEvent({ member, name: who })),
+              onBurn: () => play.record(burnEvent({ state, target: { ...target(), defenses: eff.defenses } })),
+              onChoke: () => play.record(chokeEvent({ state, member, name: who })),
+            }),
             onAdd: () => setPicker('condition'),
             noteOf: (id) => {
               const time = v.until?.[v.conditions.find((c) => conditionId(c) === id)];
@@ -660,7 +667,7 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
         />
       )}
 
-      <SkillRow skills={skills} onSkill={(code, quick) => roll('check', `${SKILL_LABEL[code]} check`, skills.find((k) => k.code === code).bonus, { ability: SKILL_ABILITY[code] }, quick)} />
+      <SkillRow skills={skills} onSkill={(code, quick) => roll('check', `${SKILL_LABEL[code]} check`, skills.find((k) => k.code === code).bonus, { ability: SKILL_ABILITY[code], skill: code }, quick)} />
       <FactLine facts={factsOf(stats)} />
 
       {tabs.length > 1 && <TabBar items={tabs.map((t) => ({ id: t, label: t }))} active={shown} onChange={openTab} ariaLabel="Creature sections" {...(turnLayout ? {} : { stick: true, dock: true, className: page.tabBar })} />}

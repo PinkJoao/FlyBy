@@ -72,6 +72,7 @@
 //       forma de uma magia de concentração, com os PV temporários dela).
 //     restModifierOps(state, period): o que um descanso tira (o efeito `longRest` de feature, o Hex
 //       Warrior e o Blessing of the Forge, só sai no longo).
+//     incapacitatedOps(state): o que ficar incapacitado termina. longest(state, id, until): o prazo que fica quando a condição já estava ligada.
 //     conditionEvent(args), modifierEvent(args), removeModifierEvent(args): os
 //       eventos.
 //
@@ -171,6 +172,7 @@ import { featureRiders } from './playFeatureRolls';
 import { bridgedEffects } from './playActorEffects';
 import { proseEffects } from './playProseEffects';
 import { SKILL_NAME_TO_CODE } from './classData';
+import { later } from './until';
 
 /** Os 13 tipos de dano do XPHB, em ordem alfabética. */
 export const DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
@@ -197,6 +199,7 @@ export const CONDITIONS = {
 const PROSE_OWNED = ['dragon'];
 
 const FEATURE_EFFECTS = {
+  'action:uncanny-dodge': () => ({ label: 'Uncanny Dodge', source: 'feature', duration: 'manual', maxRounds: 1, halveNext: true, notes: ['The next damage you take is halved, rounded down'] }),
   'action:starry-form': (catalog) => {
     const has = (n) => (catalog?.features ?? []).includes(n);
     return {
@@ -483,7 +486,7 @@ const SPELL_EFFECTS = {
   aid: { self: false, make: (c, x) => ({ label: 'Aid', hpMax: 5 * Math.max(1, (x.level ?? 2) - 1), notes: [`Hit Point maximum and current Hit Points +${5 * Math.max(1, (x.level ?? 2) - 1)}`], effects: [] }) },
   haste: {
     self: false,
-    make: () => ({ label: 'Haste', ac: 2, speedTimes: 2, notes: ['One more action each turn: Attack (one attack), Dash, Disengage, Hide or Utilize', 'When it ends: Incapacitated and Speed 0 until the end of your next turn'], effects: [{ targets: ['save:dex'], mode: 'advantage', label: 'Haste' }] }),
+    make: () => ({ label: 'Haste', ac: 2, speedTimes: 2, extraAction: ['Attack', 'Dash', 'Disengage', 'Hide', 'Utilize'], letdown: true, notes: ['One more action each turn: Attack (one attack), Dash, Disengage, Hide or Utilize', 'When it ends: Incapacitated and Speed 0 until the end of your next turn'], effects: [{ targets: ['save:dex'], mode: 'advantage', label: 'Haste' }] }),
   },
   fly: { self: false, make: () => ({ label: 'Fly', speeds: { fly: 60 }, notes: ['You can hover; you fall when the spell ends'], effects: [] }) },
   'gaseous form': {
@@ -726,6 +729,7 @@ export function applyEffects(effects, enabledIds = null) {
     labels: on.map((e) => e.label),
     spends: on.filter((e) => e.spend).map((e) => e.spend),
     uses: on.filter((e) => e.once).map((e) => e.once),
+    near: on.some((e) => e.near),
     twice: on.some((e) => e.twice),
     dice: on.find((e) => e.dice)?.dice ?? null,
     diceMin: on.reduce((m, e) => (e.diceMin ? Math.max(m ?? 0, e.diceMin) : m), null),
@@ -745,10 +749,11 @@ export function woundedEffects(attack) {
 
 /** Os efeitos que dependem do alvo: o dado do ferido, pelo que a mesa sabe, e o extra contra o marcado (Hex), ligado só quando ele é um dos escolhidos. */
 export function effectsByAim(effects, aim, keys) {
-  if (!aim) return effects ?? [];
+  if (!aim) return (effects ?? []).filter((e) => !e.on);
   const known = aim.targets.filter((t) => keys.includes(t.key) && t.hurt != null);
   const hurt = known.some((t) => t.hurt);
   return (effects ?? []).map((e) => {
+    if (e.on) return { ...e, defaultOn: keys.some(Boolean) && keys.every((k) => !k || e.on.includes(k)) };
     if (e.wounded && known.length) return { ...e, defaultOn: hurt };
     return e.mark ? { ...e, defaultOn: keys.includes(e.mark) } : e;
   });
@@ -799,7 +804,7 @@ export function effectiveSpeed(catalog, state) {
 
 /** Quantas vezes o deslocamento se multiplica (Haste dobra). */
 function speedTimes(state) {
-  return (state.modifiers ?? []).reduce((k, m) => k * (Number(m.speedTimes) || 1), 1);
+  return (state.modifiers ?? []).reduce((k, m) => k * (m.speedTimes == null ? 1 : Number(m.speedTimes) || 0), 1);
 }
 
 /** Os sentidos da ficha com os dos efeitos ativos: o maior alcance de cada um. */
@@ -970,18 +975,29 @@ export function restModifierOps(state, period) {
     .map((m) => ({ op: 'modifier', remove: m.id }));
 }
 
-/** Liga, muda o nível ou tira uma condição; incapacitar quebra concentração e Rage no mesmo evento. */
-export function conditionEvent({ state, id, level, now = new Date() }) {
+/** O que ficar incapacitado termina: a concentração e o que não sobrevive a isso (a Rage). */
+export function incapacitatedOps(state) {
+  return [
+    ...endConcentrationOps(state),
+    ...(state.modifiers ?? []).filter((m) => m.endsOnIncapacitated).map((m) => ({ op: 'modifier', remove: m.id })),
+  ];
+}
+
+/** O prazo que fica: a condição que já estava ligada sem prazo segue sem, e entre dois vale o maior. */
+function longest(state, id, until) {
+  return state.conditions?.[id] ? later(state.until?.[id], until) : until;
+}
+
+/** Liga, muda o nível ou tira uma condição, com o prazo opcional; incapacitar quebra concentração e Rage no mesmo evento. */
+export function conditionEvent({ state, id, level, until = null, now = new Date() }) {
   const c = CONDITIONS[id];
-  const ops = [{ op: 'condition', id, level }];
+  const time = level > 0 ? longest(state, id, until) : null;
+  const ops = [{ op: 'condition', id, level, ...(time ? { until: time } : {}) }];
   const incapacitates = level > 0 && (id === 'incapacitated' || (c?.includes ?? []).includes('incapacitated'));
-  if (incapacitates) {
-    ops.push(...endConcentrationOps(state));
-    ops.push(...(state.modifiers ?? []).filter((m) => m.endsOnIncapacitated).map((m) => ({ op: 'modifier', remove: m.id })));
-  }
+  if (incapacitates) ops.push(...incapacitatedOps(state));
   const name = conditionName(id);
   const label = level > 0 ? (c?.levels ? `${name} ${level}` : name) : `${name} ended`;
-  return makeEvent('condition', { label, ops, payload: { id, level } }, now);
+  return makeEvent('condition', { label, ops, payload: { id, level, ...(time ? { until: time } : {}) } }, now);
 }
 
 /** Liga um modificador. */

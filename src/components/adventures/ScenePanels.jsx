@@ -33,13 +33,15 @@ import Chip from '../common/Chip';
 import PanelFoot from '../common/PanelFoot';
 import SegmentedControl from '../common/SegmentedControl';
 import { useDialogClose } from '../common/dialogContext';
+import { ABILITY_NAME } from '../../engine/playChecks';
 import AmountStepper from '../play/AmountStepper';
 import EconomyButtons from './EconomyButtons';
 import DamageTypePicker from '../play/DamageTypePicker';
 import AimField from '../play/AimField';
 import TargetChips from '../play/TargetChips';
-import useSessionStore from '../../store/sessionStore';
+import useSessionStore, { surprise } from '../../store/sessionStore';
 import Toggle from '../common/Toggle';
+import PlayerTotal from '../session/PlayerTotal';
 import { SaveFields, SendButtons } from '../session/SendPanels';
 import panel from '../play/PlayPanels.module.css';
 
@@ -56,6 +58,12 @@ export function StartCombatPanel({ players, creatures = [] }) {
   const rolled = (p) => (Number.isFinite(calls[p.characterId]) ? String(calls[p.characterId]) : '');
   const [values, setValues] = useState(() => Object.fromEntries(players.map((p) => [p.id, ''])));
   const [waiting, setWaiting] = useState([]);
+  const [surprised, setSurprised] = useState([]);
+  const flip = ({ id, characterId = null }) => {
+    const on = !surprised.includes(id);
+    setSurprised((cur) => (on ? [...cur, id] : cur.filter((x) => x !== id)));
+    if (characterId) surprise(characterId, on);
+  };
   const hold = (id) => setWaiting((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const set = (id, v) => setValues((cur) => ({ ...cur, [id]: v }));
   return (
@@ -63,18 +71,33 @@ export function StartCombatPanel({ players, creatures = [] }) {
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        close({ players: Object.fromEntries(players.map((p) => [p.id, values[p.id] || rolled(p)]).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])), waiting });
+        close({ players: Object.fromEntries(players.map((p) => [p.id, values[p.id] || rolled(p)]).map(([id, v]) => [id, v === '' ? null : Math.trunc(Number(v))])), waiting, surprised });
       }}
     >
-      <p className={panel.note}>Monsters and NPCs roll their own, one roll per group. Leave a player empty to roll a d20 for them.</p>
+      <p className={panel.note}>{`Monsters and NPCs roll their own, one roll per group. ${players.some((p) => p.characterId) ? 'Your players were asked on their devices: start when you want, and a d20 stands in until they roll.' : 'Leave a player empty to roll a d20 for them.'}`}</p>
       {players.map((p) => (
-        <div key={p.id} className={panel.field}>
-          <span className={panel.label}>{p.name}</span>
-          {p.characterId && <span className={panel.note} role="status">{rolled(p) ? `Rolled ${rolled(p)} on their device.` : 'Asked on their device. If you start first, a d20 stands in until they roll.'}</span>}
-          <AmountStepper value={values[p.id] || rolled(p)} onChange={(v) => set(p.id, v)} label={`${p.name} initiative`} min={null} autoFocus={false} />
-        </div>
+        <PlayerTotal
+          key={p.id}
+          name={p.name}
+          linked={!!p.characterId}
+          rolled={rolled(p) === '' ? null : Number(rolled(p))}
+          waiting={!!p.characterId && rolled(p) === ''}
+          typeLabel={`Type the initiative of ${p.name}`}
+          value={values[p.id] || rolled(p)}
+          onChange={(v) => set(p.id, v)}
+          label={`${p.name} initiative`}
+        />
       ))}
       {!players.length && <p className={panel.note}>No players in the Party of the campaign: only the creatures roll.</p>}
+      {!!(players.length + creatures.length) && (
+        <div className={panel.field}>
+          <span className={panel.label}>Surprised</span>
+          <div className={panel.chips}>
+            {[...players, ...creatures].map((c) => <Chip key={c.id} active={surprised.includes(c.id)} ariaLabel={`${c.name} is surprised`} onClick={() => flip(c)}>{c.name}</Chip>)}
+          </div>
+          <span className={panel.note}>They roll with Disadvantage. A player who already rolled is asked again.</span>
+        </div>
+      )}
       {creatures.length > 1 && (
         <div className={panel.field}>
           <span className={panel.label}>Not in the fight yet</span>
@@ -133,6 +156,7 @@ export function ApplyPanel({ amount, types, targets, dcSave = null }) {
   const [type, setType] = useState(types[0] ?? '');
   const [save, setSave] = useState('none');
   const [asks, setAsks] = useState(!!dcSave);
+  const [fields, setFields] = useState(!dcSave);
   const [their, setTheir] = useState(dcSave ? { ...dcSave, dc: String(dcSave.dc) } : { ability: 'dex', dc: '13', onSave: 'half' });
   const n = Math.max(0, Math.trunc(Number(value) || 0));
   const picked = chosen.map((k) => targets.find((t) => t.key === k)).filter(Boolean);
@@ -158,8 +182,8 @@ export function ApplyPanel({ amount, types, targets, dcSave = null }) {
       {types.length > 1 && <DamageTypePicker types={types} value={type} onChange={setType} />}
       {linked.length > 0 && (
         <div className={panel.field}>
-          <Toggle checked={asks} onChange={setAsks} label="Connected players roll the save" size="sm" />
-          {asks && <SaveFields value={their} onChange={setTheir} />}
+          <Toggle checked={asks} onChange={setAsks} label={fields ? 'Connected players roll the save' : `They roll a DC ${dc} ${ABILITY_NAME[their.ability]} save${their.onSave === 'half' ? ', half on a success' : ''}`} size="sm" />
+          {asks && (fields ? <SaveFields value={their} onChange={setTheir} /> : <Button variant="link" onClick={() => setFields(true)}>Change the save</Button>)}
         </div>
       )}
       {!(asking && linked.length === picked.length) && (

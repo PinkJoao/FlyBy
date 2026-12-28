@@ -192,3 +192,21 @@ describe('o piso de ataques de um estado de arma', () => {
     expect(attacksPerAction({ features: ['Two Extra Attacks'], attacksMin: 2 })).toBe(3);
   });
 });
+
+describe('a ação a mais do Haste', () => {
+  const haste = { id: 'h', label: 'Haste', extraAction: ['Attack', 'Dash'] };
+  const fight = (used = {}) => ({ modifiers: [haste], combat: { round: 1, used } });
+  const cost = (state, name) => basicActionList(catalogWith(), state).find((a) => a.name === name).costs.find((c) => c.cost === 'haste');
+
+  it('só em combate, só nas ações do efeito, e uma por turno', () => {
+    expect(cost(fight(), 'Attack')).toMatchObject({ label: 'Extra Action', source: 'Haste', available: true });
+    expect(cost(fight({ haste: true }), 'Dash')).toMatchObject({ available: false });
+    expect(cost(fight(), 'Dodge')).toBeUndefined();
+    expect(cost({ modifiers: [haste] }, 'Attack')).toBeUndefined();
+  });
+
+  it('continua à mão com a ação do turno já gasta', () => {
+    const dash = slotChoices('action', basicActionList(catalogWith(), fight({ action: true })), catalogWith(), fight({ action: true })).basics.find((b) => b.name === 'Dash');
+    expect(dash.available).toBe(true);
+  });
+});

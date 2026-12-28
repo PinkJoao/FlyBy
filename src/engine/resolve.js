@@ -181,7 +181,8 @@ import { naturalArmorFor } from './naturalArmor';
 import { deriveDamageTraits } from './damageTraits';
 import { deriveHpBonus } from './hpBonuses';
 import { resolveSpellObj, classDisplayName } from './spells';
-import { grantedSpells, castTypeLabel, resolveGrantedUses } from './grantedSpells';
+import { grantedSpells, castTypeLabel, followsSlots, resolveGrantedUses } from './grantedSpells';
+import { casterWays, castingWay } from './castingClass';
 import { applyUsesOverlay, curatedAdditionalSpells } from './grantedSpellUses';
 import { originExtraSpells } from './spellListWidening';
 import {
@@ -473,13 +474,12 @@ function inheritFromFeat(origins) {
   }
 }
 
-/** O atributo de um talento que dá magias por círculo de espaço e não diz qual usar: o da classe conjuradora de maior modificador. */
+/** O atributo de um talento que dá magias por círculo de espaço: o da classe escolhida no Build, ou o da de maior modificador. */
 function abilityFromClass(origins, feats) {
-  const leader = origins.filter((o) => o.kind === 'class' && o.casterCode && o.ability).sort((a, b) => b.abilityMod - a.abilityMod)[0];
-  if (!leader) return;
+  const ways = casterWays(origins);
   for (const o of origins) {
-    if (!feats.has(o.key) || o.ability) continue;
-    Object.assign(o, { ability: leader.ability, abilityMod: leader.abilityMod, saveDc: leader.saveDc, attackBonus: leader.attackBonus });
+    const way = feats.has(o.key) && !o.ability ? castingWay(ways, feats.get(o.key)) : null;
+    if (way) Object.assign(o, { ability: way.ability, abilityMod: way.abilityMod, saveDc: way.saveDc, attackBonus: way.attackBonus });
   }
 }
 
@@ -718,7 +718,7 @@ export function deriveSpellcasting(character, db, { profBonus, modifiers, level 
   for (const [id, bag] of featBags) bagsOf.set(id, [...(bagsOf.get(id) ?? []), bag]);
   const featIds = collectFeatIds(character);
   const seen = new Map();
-  const bySlot = new Set();
+  const bySlot = new Map();
   for (const id of featIds) {
     const featObj = resolveFeat(db, id);
     if (!featObj?.additionalSpells) continue;
@@ -741,7 +741,7 @@ export function deriveSpellcasting(character, db, { profBonus, modifiers, level 
       bag,
       maxSlotLevel,
     });
-    if (origin && featObj.additionalSpells.some((g) => Object.keys(g.prepared ?? {}).some((k) => /^s\d$/.test(k)))) bySlot.add(origin.key);
+    if (origin && followsSlots(featObj)) bySlot.set(origin.key, bag);
     if (origin) origins.push(origin);
   }
   inheritFromFeat(origins);

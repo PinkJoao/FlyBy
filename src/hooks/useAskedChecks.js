@@ -16,13 +16,14 @@
 
 import { useEffect } from 'react';
 import { skillCode } from '../engine/sessionAsk';
+import { isTool } from '../engine/toolSkills';
 import useSessionStore, { askChecks, endChecks, useSeats } from '../store/sessionStore';
 
 export default function useAskedChecks(players, skill) {
   const seats = useSeats();
   const checks = useSessionStore((s) => s.host?.checks);
   useEffect(() => () => endChecks(), [skill]);
-  const canAsk = (p) => !!skillCode(skill) && !!seats[p?.characterId];
+  const canAsk = (p) => !!(skillCode(skill) || isTool(skill)) && !!seats[p?.characterId];
   return {
     canAsk,
     stateOf: (p) => {

@@ -3,7 +3,8 @@
 // =============================================================================
 // O QUE FAZ
 //   Numa sessão, a ficha começa o combate leve quando o mestre começa o dele, vira a rodada quando chega a vez do jogador (a
-//   ação, a bônus e a reação voltam, e o que durava até ali termina) e o fecha quando o mestre encerra.
+//   ação, a bônus e a reação voltam, e o que durava até ali termina) e o fecha quando o mestre encerra. Entre uma vez e outra, tira
+//   a condição cujo prazo passou (engine/until).
 //
 // FUNÇÕES
 //   useTableSync({ characterId, state, catalog, record }): `record` grava um evento na ficha. Os controles do turno leem useTableTurn.
@@ -15,8 +16,8 @@
 // -----------------------------------------------------------------------------
 
 import { useEffect } from 'react';
-import { endCombatEvent, joinFightEvent, nextTurnEvent } from '../engine/playCombat';
-import { syncStep } from '../engine/sessionTable';
+import { endCombatEvent, joinFightEvent, nextTurnEvent, timeUpEvent } from '../engine/playCombat';
+import { clockOf, syncStep } from '../engine/sessionTable';
 import useSessionStore, { markSeen } from '../store/sessionStore';
 
 export default function useTableSync({ characterId, state, catalog, record }) {
@@ -27,7 +28,11 @@ export default function useTableSync({ characterId, state, catalog, record }) {
   useEffect(() => {
     if (!state) return;
     const step = syncStep({ table, combat: state.combat, seen: useSessionStore.getState().guest?.seen });
-    if (!step) return;
+    if (!step) {
+      const over = state.combat && table?.fight && !table.call ? timeUpEvent({ state, clock: clockOf(table) }) : null;
+      if (over) record(over);
+      return;
+    }
     if (step.kind === 'end') {
       markSeen(null);
       if (state.combat) record(endCombatEvent({ state }));

@@ -19,7 +19,7 @@ import { sequenceRng } from './dice';
 import { emptyPlayState, applyOp, hpView } from './playState';
 import {
   vitals, traitFor, adjustDamage, concentrationDc, damageOutcome, healOutcome, tempHpOutcome, deathSaveOutcome,
-  deathSaveEvent, concentrationEvent, concentrationCheckEvent, maxHpOutcome, hurtOutcome, hurtEvent, saveDamage, reductionFor,
+  deathSaveEvent, concentrationEvent, concentrationCheckEvent, maxHpOutcome, hurtOutcome, hurtEvent, healEvent, saveDamage, reductionFor,
 } from './playHealth';
 
 const seq = (...values) => sequenceRng(values, () => {
@@ -70,7 +70,14 @@ describe('dano', () => {
   it('o dano não deixa o HP negativo e marca a queda a 0', () => {
     const o = damageOutcome(st({ damage: 9 }), catalog(), { amount: 5 });
     expect(o.summary.toHp).toBe(3);
-    expect(o.summary.notes).toEqual(['Drops to 0 hit points']);
+    expect(o.summary.notes).toEqual(['Drops to 0 hit points: Unconscious and Prone']);
+    expect(after(st({ damage: 9 }), o)).toMatchObject({ conditions: { unconscious: 1, prone: 1 } });
+  });
+
+  it('a cura a partir de 0 acorda, e o Prone fica', () => {
+    const down = after(st({ damage: 9 }), damageOutcome(st({ damage: 9 }), catalog(), { amount: 5 }));
+    const up = after(down, healEvent({ state: down, catalog: catalog(), amount: 4 }));
+    expect(up.conditions).toEqual({ prone: 1 });
   });
 
   it('dano maciço mata (o exemplo do livro: máximo 12, com 6, toma 18)', () => {
@@ -170,7 +177,7 @@ describe('concentração', () => {
   });
 
   it('o evento de dano leva o resumo para o cartão', () => {
-    const e = hurtEvent({ state: st({ concentration: { name: 'Bless' } }), catalog: catalog(), amount: 22, type: 'fire' });
+    const e = hurtEvent({ state: st({ concentration: { name: 'Bless' } }), catalog: catalog(40), amount: 22, type: 'fire' });
     expect(e).toMatchObject({ kind: 'damage', payload: { taken: 22, concentrationDc: 11, type: 'fire' } });
   });
 });

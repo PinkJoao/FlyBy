@@ -18,12 +18,15 @@
 //   concentrationDc(damage): a CD do save de concentração.
 //     O Relentless Hunter tira o save quando a concentração é no Hunter's Mark, e o
 //     Focused Conjuration quando é numa magia de Conjuration (pela escola no catálogo).
-//   damageOutcome(state, catalog, opts): o que um dano faz (ops e resumo).
+//   fallOps(state, catalog): cair a 0, Unconscious e Prone. wakeOps(state): voltar a ter PV acorda. insteadOps(name, healed, state): o que devolve PV no lugar da
+//     queda também tira o Prone dela.
+//   nextCuts(state, amount): o que os efeitos ligados tiram do próximo dano ({ left, cuts }). damageOutcome(state, catalog, opts): o que um dano faz (ops e resumo).
 //   healOutcome(state, catalog, amount): o que uma cura faz.
 //   tempHpOutcome(state, amount, opts): o temporário novo, sem somar (`opts.catalog` para o
 //     Boon of Bountiful Health).
 //   deathSaveOutcome(state, catalog, roll): o que um teste contra a morte faz.
 //   maxHpOutcome(state, catalog, amount): subir o HP máximo (e o atual junto).
+//   takeParts(parts, off, defenses): por dentro, o que sobra de cada tipo de um golpe com mais de um (`parts` em damageOutcome e hurtEvent).
 //   hurtOutcome(state, catalog, opts): o dano do painel Hurt, que pode cortar
 //     o máximo junto.
 //   reviveEvent(args): a volta da morte com tantos PV; stableEvent(args): quem está a 0 para de fazer testes. Null quando não cabem.
@@ -35,7 +38,8 @@
 //
 // DECISÕES E ARMADILHAS
 //   - `reduceNext` (Nose for Trouble): o primeiro dano depois da iniciativa perde o nível do personagem,
-//     antes da resistência como a redução fixa, e o modificador sai.
+//     antes da resistência como a redução fixa, e o modificador sai. O Deflect Attacks e as irmãs usam o mesmo campo, e
+//     `halveNext` (Uncanny Dodge) corta o que sobra pela metade.
 //   - Death Ward: o modificador com `deathWard` faz o dano que levaria a 0 deixar em 1 e sai ("drops to
 //     1 Hit Point instead, and the spell ends"), antes da conta do dano massivo, que também é dano.
 //   - A redução fixa (`defenses.reduce`: o Heavy Armor Master tira o PB do contundente, perfurante e
@@ -74,6 +78,8 @@
 //     playEffects.endConcentrationOps).
 //   - A defesa contra o dano olha também os efeitos (a resistência da Rage, o
 //     Petrified), por effectiveDefenses.
+//   - Cair a 0 liga Unconscious e Prone e termina a concentração sem salvaguarda; voltar a ter PV tira só o Unconscious (XPHB, Unconscious:
+//     "you remain Prone"). A Rage de quem tem Relentless Rage fica ligada: o teste dela pode desfazer a queda.
 //   Forma
 //   - O dano guardado é o que saiu do HP, nunca mais do que o atual: o HP não
 //     fica negativo e uma cura parte do zero. A cura mira o HP ATUAL contra o
@@ -86,8 +92,9 @@
 import { hpView, makeEvent } from './playState';
 import { d20Test } from './dice';
 import { bonusParts, rngFor, d20Options } from './playActions';
-import { effectiveDefenses, endConcentrationOps } from './playEffects';
+import { effectiveDefenses, endConcentrationOps, incapacitatedOps } from './playEffects';
 
+const INSTEAD = /^(?:relentless (?:endurance|rage)|undying sentinel|strength before death)\b/i;
 const NO_DEATH = { success: 0, failure: 0, stable: false, dead: false };
 
 /** HP máximo, atual e temporário, mais o estado da morte. */
@@ -145,19 +152,69 @@ export function saveDamage(amount, save = null, evasion = false) {
   return n;
 }
 
-export function damageOutcome(state, catalog, { amount, type = '', critical = false }) {
+/** Cair a 0: Unconscious e Prone, e o fim do que não sobrevive a isso; a Rage de quem tem Relentless Rage espera o teste. */
+function fallOps(state, catalog) {
+  const stays = (catalog?.features ?? []).includes('relentless rage') ? (state.modifiers ?? []).filter((m) => m.label === 'Rage').map((m) => m.id) : [];
+  return [
+    ...['unconscious', 'prone'].filter((id) => !state.conditions?.[id] || state.until?.[id]).map((id) => ({ op: 'condition', id, level: 1 })),
+    ...incapacitatedOps(state).filter((o) => !stays.includes(o.remove)),
+  ];
+}
+
+/** Quem ficaria com PV no lugar de cair (Relentless Endurance) não caiu no chão. */
+export function insteadOps(name, healed, state) {
+  return healed?.from === 0 && healed.to > 0 && INSTEAD.test(String(name ?? '')) && state.conditions?.prone ? [{ op: 'condition', id: 'prone', level: 0 }] : [];
+}
+
+/** Voltar a ter PV: acorda, e segue no chão. */
+export const wakeOps = (state) => (state.conditions?.unconscious ? [{ op: 'condition', id: 'unconscious', level: 0 }] : []);
+
+/** O que os efeitos ligados tiram do próximo dano: { left, cuts: [{ id, label, amount }] }. */
+export function nextCuts(state, amount) {
+  let left = Math.max(0, Math.floor(Number(amount) || 0));
+  if (!left) return { left, cuts: [] };
+  const cuts = [];
+  const mods = state?.modifiers ?? [];
+  for (const m of [...mods.filter((x) => x.reduceNext), ...mods.filter((x) => x.halveNext)]) {
+    const less = m.halveNext ? Math.ceil(left / 2) : m.reduceNext;
+    cuts.push({ id: m.id, label: m.label, amount: less });
+    left = Math.max(0, left - less);
+  }
+  return { left, cuts };
+}
+
+/** O que sobra de cada tipo de um golpe com mais de um: a redução dos efeitos ligados sai do primeiro que a tiver. */
+function takeParts(parts, off, defenses) {
+  let left = off;
+  return parts.map(({ amount, type }) => {
+    const less = Math.min(left, amount);
+    left -= less;
+    const trait = traitFor({ defenses }, type);
+    return { amount, type, trait, taken: adjustDamage(amount - less, trait) };
+  });
+}
+
+export function damageOutcome(state, catalog, { amount: total, type = '', parts: raw = null, critical = false }) {
   const v = vitals(state, catalog);
-  const trait = traitFor({ ...catalog, defenses: effectiveDefenses(catalog, state) }, type);
-  const cut = reductionFor(catalog, type);
-  const first = Number(amount) > 0 ? (state.modifiers ?? []).find((m) => m.reduceNext) : null;
-  const taken = adjustDamage(Math.max(0, Math.floor(Number(amount) || 0) - (cut?.amount ?? 0) - (first?.reduceNext ?? 0)), trait);
+  const defenses = effectiveDefenses(catalog, state);
+  const amount = raw ? raw.reduce((n, p) => n + p.amount, 0) : total;
+  const cuts = raw ? raw.map((p) => reductionFor(catalog, p.type)) : [];
+  const each = raw?.map((p, i) => ({ type: p.type, amount: Math.max(0, p.amount - (cuts[i]?.amount ?? 0)) }));
+  const cut = raw ? cuts.find(Boolean) : reductionFor(catalog, type);
+  const whole = raw ? each.reduce((n, p) => n + p.amount, 0) : Math.floor(Number(amount) || 0) - (cut?.amount ?? 0);
+  const next = nextCuts(state, whole);
+  const parts = raw && takeParts(each, whole - next.left, defenses);
+  const trait = raw ? null : traitFor({ ...catalog, defenses }, type);
+  const taken = parts ? parts.reduce((n, p) => n + p.taken, 0) : adjustDamage(next.left, trait);
   const toTemp = Math.min(v.temp, taken);
   const rest = taken - toTemp;
-  const ops = first ? [{ op: 'modifier', remove: first.id }] : [];
+  const ops = next.cuts.map((c) => ({ op: 'modifier', remove: c.id }));
   const notes = [];
+  let fell = false;
   let toHp = 0;
   if (cut && Number(amount) > 0) notes.push(`${cut.label}: -${cut.amount}`);
-  if (first) notes.push(`${first.label}: -${first.reduceNext}`);
+  for (const c of next.cuts) notes.push(`${c.label}: -${c.amount}`);
+  for (const p of parts ?? []) if (p.trait) notes.push(`${p.type}: ${p.trait === 'resist+vulnerable' ? 'resistant and vulnerable' : { resist: 'resistant', immune: 'immune', vulnerable: 'vulnerable' }[p.trait]}, ${p.taken} of ${p.amount}`);
 
   if (v.current === 0 && rest > 0) {
     const failures = critical ? 2 : 1;
@@ -177,7 +234,10 @@ export function damageOutcome(state, catalog, { amount, type = '', critical = fa
         ops.push({ op: 'death', set: { dead: true } });
         notes.push('Dies from massive damage');
       } else {
-        notes.push('Drops to 0 hit points');
+        fell = true;
+        notes.push('Drops to 0 hit points: Unconscious and Prone');
+        if (state.concentration) notes.push(`Concentration on ${state.concentration.name ?? 'the spell'} ends`);
+        ops.push(...fallOps(state, catalog));
       }
     }
   }
@@ -194,10 +254,10 @@ export function damageOutcome(state, catalog, { amount, type = '', critical = fa
   const concSchool = concKey ? (catalog?.spells ?? []).flatMap((o) => o.spells ?? []).find((sp) => sp.key === concKey)?.school : null;
   const unbroken = (/^hunter's mark$/i.test(state.concentration?.name ?? '') && (catalog?.features ?? []).includes('relentless hunter'))
     || (concSchool === 'C' && (catalog?.features ?? []).includes('focused conjuration'));
-  const dc = state.concentration && taken > 0 && !formEnds && !unbroken ? concentrationDc(taken) : null;
+  const dc = state.concentration && taken > 0 && !formEnds && !unbroken && !fell ? concentrationDc(taken) : null;
   return {
     ops,
-    summary: { amount: Math.max(0, Math.floor(Number(amount) || 0)), taken, trait, type: type || null, toTemp, toHp, notes, concentrationDc: dc },
+    summary: { amount: Math.max(0, Math.floor(Number(amount) || 0)), taken, trait, type: (parts ? parts.map((p) => p.type).filter(Boolean).join(' / ') : type) || null, toTemp, toHp, notes, concentrationDc: dc, ...(parts ? { parts } : {}) },
   };
 }
 
@@ -213,6 +273,7 @@ export function healOutcome(state, catalog, amount) {
   if (delta !== 0) ops.push({ op: 'hp', damage: delta });
   const deathMarked = v.death.success || v.death.failure || v.death.stable || v.death.dead;
   if (n > 0 && deathMarked) ops.push({ op: 'death', reset: true });
+  if (n > 0 && v.current === 0) ops.push(...wakeOps(state));
   return { ops, summary: { amount: n, healed: target - v.current, from: v.current, to: target, ...(fortitude ? { bonus: { label: 'Boon of Fortitude', value: fortitude } } : {}) } };
 }
 
@@ -221,7 +282,7 @@ export function reviveEvent({ state, catalog, amount, label = 'Back to life', no
   const v = vitals(state, catalog);
   if (!v.death.dead) return null;
   const to = Math.max(1, Math.min(v.max, amount));
-  return makeEvent('heal', { label, ops: [{ op: 'hp', damage: v.max - to - state.damage }, { op: 'death', reset: true }], payload: { amount: to, healed: to - v.current, from: v.current, to } }, now);
+  return makeEvent('heal', { label, ops: [{ op: 'hp', damage: v.max - to - state.damage }, { op: 'death', reset: true }, ...wakeOps(state)], payload: { amount: to, healed: to - v.current, from: v.current, to } }, now);
 }
 
 /** Quem está a 0 fica estável. Null se não está morrendo. */
@@ -248,7 +309,7 @@ export function deathSaveOutcome(state, catalog, { natural, total }) {
   const v = vitals(state, catalog);
   if (natural === 20) {
     const heal = healOutcome(state, catalog, 1);
-    return { ops: [...heal.ops.filter((o) => o.op === 'hp'), { op: 'death', reset: true }], result: 'Regains 1 hit point' };
+    return { ops: [...heal.ops.filter((o) => o.op !== 'death'), { op: 'death', reset: true }], result: 'Regains 1 hit point' };
   }
   const failures = natural === 1 ? 2 : total >= 10 ? 0 : 1;
   if (failures) {
@@ -271,6 +332,7 @@ export function maxHpOutcome(state, catalog, amount) {
   const ops = n ? [{ op: 'hp', max: n }] : [];
   const deathMarked = v.death.success || v.death.failure || v.death.stable || v.death.dead;
   if (n > 0 && v.current === 0 && deathMarked) ops.push({ op: 'death', reset: true });
+  if (n > 0 && v.current === 0) ops.push(...wakeOps(state));
   return { ops, summary: { amount: n, from: v.max, to: v.max + n, current: v.current + n } };
 }
 
@@ -278,8 +340,8 @@ export function maxHpOutcome(state, catalog, amount) {
  * O dano do painel Hurt, com o tipo opcional; com `affectMax`, o máximo cai pelo que passou do temporário.
  * @param {{ amount: number, type?: string, affectMax?: boolean }} opts
  */
-export function hurtOutcome(state, catalog, { amount, type = '', affectMax = false, save = null, evasion = false }) {
-  const out = damageOutcome(state, catalog, { amount: saveDamage(amount, save, evasion), type });
+export function hurtOutcome(state, catalog, { amount, type = '', parts = null, critical = false, affectMax = false, save = null, evasion = false }) {
+  const out = damageOutcome(state, catalog, { amount: saveDamage(amount, save, evasion), type, parts: parts?.map((p) => ({ ...p, amount: saveDamage(p.amount, save, evasion) })), critical });
   if (save === 'saved' || save === 'failed') out.summary.notes.unshift(evasion ? `Evasion: ${save === 'saved' ? 'no damage' : 'half damage'}` : save === 'saved' ? 'Saved: half damage' : 'Failed the save');
   if (!affectMax) return out;
   const v = vitals(state, catalog);
@@ -317,9 +379,9 @@ export function maxHpEvent({ state, catalog, amount, label = 'Hit point maximum'
 }
 
 /** O evento do painel Hurt (o tipo é opcional; pode cortar o máximo). */
-export function hurtEvent({ state, catalog, amount, type = '', affectMax = false, save = null, evasion = false, label = 'Damage taken', now = new Date() }) {
-  const { ops, summary } = hurtOutcome(state, catalog, { amount, type, affectMax, save, evasion });
-  return makeEvent('damage', { label, ops, payload: { ...summary, critical: false } }, now);
+export function hurtEvent({ state, catalog, amount, type = '', parts = null, critical = false, affectMax = false, save = null, evasion = false, label = 'Damage taken', now = new Date() }) {
+  const { ops, summary } = hurtOutcome(state, catalog, { amount, type, parts, critical, affectMax, save, evasion });
+  return makeEvent('damage', { label, ops, payload: { ...summary, critical } }, now);
 }
 
 /** Rola o teste contra a morte (d20 puro, mais o bônus do diálogo) e monta o evento. */

@@ -19,6 +19,7 @@
 //     dá todas as de ataque daquele tipo.
 //   clauseSteps(clause, candidates): as formas de uma frase, pelos jeitos de escrever (abaixo).
 //   alternatives(sentence): as formas de uma frase, cortada no " or " que começa outra contagem.
+//   mixes(actions, n): "in any combination", os jeitos de repartir os ataques entre as ações.
 //   usesOf(clause, candidates): as ações sem ataque que a frase manda usar. finish(found, clause, candidates): os
 //     passos achados em formas. mergeSteps(steps): os passos da mesma ação somados.
 //
@@ -82,6 +83,8 @@ export function countOf(word) {
   const w = String(word ?? '').toLowerCase();
   return COUNTS[w] ?? (Number.isFinite(Number(w)) ? Number(w) : null);
 }
+
+const MAX_MIXES = 8;
 
 /** O nome sem plural e sem o que vem entre parênteses ("Claws (Hybrid Form Only)" -> "claw"). */
 export function stem(s) {
@@ -154,13 +157,21 @@ function usesOf(clause, candidates) {
     .filter(Boolean).map((c) => c.name);
 }
 
+/** "in any combination": cada jeito de repartir `n` ataques entre as ações; se são jeitos demais, só os de uma ação. */
+function mixes(actions, n) {
+  const all = (list, left) => (list.length === 1 ? [[left]] : Array.from({ length: left + 1 }, (_, i) => left - i).flatMap((k) => all(list.slice(1), left - k).map((rest) => [k, ...rest])));
+  const ways = all(actions, n).map((counts) => counts.map((count, i) => ({ index: actions[i].index, name: actions[i].name, count })).filter((s) => s.count));
+  return ways.length > MAX_MIXES ? ways.filter((w) => w.length === 1) : ways;
+}
+
 /** Junta os passos achados em formas; um passo sem ação derruba a forma, um genérico abre uma por ação. */
 function finish(found, clause, candidates) {
   if (!found.length || found.some((f) => !f.actions.length)) return [];
   const uses = usesOf(clause, candidates);
   let forms = [[]];
   for (const f of found.sort((a, b) => a.at - b.at)) {
-    forms = forms.flatMap((steps) => f.actions.map((a) => [...steps, { index: a.index, name: a.name, count: f.n }]));
+    const ways = /\bin any combination\b/.test(clause) ? mixes(f.actions, f.n) : f.actions.map((a) => [{ index: a.index, name: a.name, count: f.n }]);
+    forms = forms.flatMap((steps) => ways.map((way) => [...steps, ...way]));
   }
   return forms.map((steps) => ({ steps, uses }));
 }

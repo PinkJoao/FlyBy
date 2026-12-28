@@ -117,7 +117,7 @@
 //     playCombat). Gasto não bloqueia: a tela avisa e deixa seguir.
 // -----------------------------------------------------------------------------
 
-import { ECONOMY, actionFree, spendUsed } from './playCombat';
+import { ECONOMY, SPENDS, actionFree, spendUsed } from './playCombat';
 import { STAND_INS } from './foundryConsumption';
 
 export const MAIN_ACTIONS = ['Attack', 'Dash', 'Disengage', 'Dodge', 'Help', 'Hide', 'Influence', 'Magic', 'Ready', 'Search', 'Study', 'Utilize'];
@@ -148,6 +148,9 @@ export const ACTION_MEANS = {
   'End Concentration': 'endConcentration',
 };
 
+/** Os tipos de item que se usam com a ação Utilize: equipamento, ferramentas, jogos e instrumentos. */
+const GEAR = new Set(['G', 'T', 'AT', 'GS', 'INS']);
+
 export const OTHER_ACTIONS = ['Opportunity Attack', 'Two-Weapon Fighting', 'Escape a Grapple', 'Don or Doff a Shield', 'End Concentration', 'Improvising an Action'];
 
 /**
@@ -168,7 +171,7 @@ export const ACTION_COSTS = [
   { feature: 'boon of speed', actions: ['Disengage'], cost: 'bonus' },
 ];
 
-const LABELS = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction', free: 'Free', varies: 'Varies', minute: 'Minute', hour: 'Hour' };
+const LABELS = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction', free: 'Free', haste: 'Extra Action', varies: 'Varies', minute: 'Minute', hour: 'Hour' };
 const lower = (s) => String(s ?? '').toLowerCase();
 const titleCase = (s) => s.split(' ').map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
 
@@ -251,7 +254,7 @@ export function offhandAttack(attack, catalog) {
 
 /** O custo está livre neste turno? (fora de combate, sempre) */
 export function costAvailable(cost, state) {
-  if (!state?.combat || !ECONOMY.includes(cost)) return true;
+  if (!state?.combat || !SPENDS.includes(cost)) return true;
   return cost === 'action' ? actionFree(state.combat.used) : !state.combat.used?.[cost];
 }
 
@@ -266,15 +269,18 @@ export function actionContext(catalog, state, inventory = []) {
   const spells = (catalog?.spells ?? []).flatMap((o) => o.spells.filter((s) => s.prepared !== false).map((s) => ({ origin: o, spell: s })));
   const items = (inventory ?? []).filter((e) => e?.raw);
   const typeOf = (e) => String(e.raw.type ?? '').split('|')[0];
+  const usesGear = (e) => GEAR.has(typeOf(e)) && !e.raw.containerCapacity && !e.raw.packContents && !/\b(clothes|robe)\b/i.test(e.raw.name);
   return {
     attacks,
     melee: attacks.filter((a) => a.range === 'melee'),
+    improvised: catalog?.improvised ?? null,
     light: attacks.filter((a) => a.kind === 'weapon' && a.equipped && (a.properties ?? []).includes('L')),
     spells,
     spellCosts: new Set(spells.flatMap(({ spell }) => spellCosts(spell, catalog).map((c) => c.cost)).filter((t) => ECONOMY.includes(t))),
     charged: (catalog?.resources ?? []).filter((r) => r.kind === 'charges'),
     scrolls: items.filter((e) => typeOf(e) === 'SC'),
     usable: items.filter((e) => ['P', 'FD'].includes(typeOf(e))),
+    gear: items.filter((e, i) => usesGear(e) && items.findIndex((x) => x.raw.name === e.raw.name) === i),
     shield: items.some((e) => typeOf(e) === 'S'),
     grappled: !!state?.conditions?.grappled,
     concentrating: !!state?.concentration,
@@ -288,7 +294,7 @@ export function actionRelevant(name, ctx) {
     case 'Attack': return ctx.attacks.length > 0;
     case 'Magic': return ctx.spells.length > 0 || ctx.charged.length > 0 || ctx.scrolls.length > 0;
     case 'Dash': case 'Disengage': return ctx.speed > 0;
-    case 'Utilize': return ctx.usable.length > 0;
+    case 'Utilize': return ctx.usable.length > 0 || ctx.gear.length > 0;
     case 'Opportunity Attack': return ctx.melee.length > 0;
     case 'Two-Weapon Fighting': return ctx.light.length >= 2;
     case 'Escape a Grapple': return ctx.grappled;
@@ -312,6 +318,8 @@ export function basicActionList(catalog, state, ctx = actionContext(catalog, sta
     if (!action || !actionRelevant(name, ctx)) return null;
     const base = { cost: costOf(action), source: null, via: null, with: [], note: null };
     const extra = name === 'Magic' ? ['bonus', 'reaction'].filter((c) => ctx.spellCosts.has(c)).map((cost) => ({ cost, source: 'a spell', via: null, with: [], note: null })) : [];
+    const given = state?.combat ? (state.modifiers ?? []).find((m) => m.extraAction?.includes(name)) : null;
+    if (given) extra.push({ cost: 'haste', source: given.label, via: null, with: [], note: name === 'Attack' ? 'one attack only' : null });
     const progress = name === 'Attack' ? attackProgress(catalog, state) : null;
     const continuing = progress && progress.done > 0 && progress.done < progress.max;
     const costs = [base, ...extra, ...(alts.get(name) ?? [])].map((c) => ({ ...c, label: costLabel(c.cost), available: (continuing && c === base) || costAvailable(c.cost, state) }));
@@ -328,9 +336,9 @@ export function basicActionList(catalog, state, ctx = actionContext(catalog, sta
 export function slotChoices(slot, list, catalog, state) {
   const free = slot === 'action' ? actionFree(state?.combat?.used) : !state?.combat?.used?.[slot];
   const basics = (list ?? [])
-    .map((item) => ({ item, cost: item.costs.find((c) => c.cost === slot) }))
-    .filter((x) => x.cost)
-    .map(({ item, cost }) => ({ kind: 'basic', key: item.key, name: item.name, available: !!cost.available, item: { ...item, costs: item.costs.filter((c) => c.cost === slot) } }));
+    .map((item) => ({ item, costs: item.costs.filter((c) => c.cost === slot || (slot === 'action' && c.cost === 'haste')) }))
+    .filter((x) => x.costs.length)
+    .map(({ item, costs }) => ({ kind: 'basic', key: item.key, name: item.name, available: costs.some((c) => c.available), item: { ...item, costs } }));
   const viaBasic = new Set((list ?? []).flatMap((item) => item.costs.filter((c) => c.via).map((c) => `${c.via.action}|${c.via.activity}`)));
   const covered = new Set(ACTION_COSTS.flatMap((r) => (r.covers ?? []).map((c) => `${r.feature}|${c}`)));
   const features = (catalog?.actions ?? [])

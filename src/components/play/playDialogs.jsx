@@ -24,6 +24,9 @@
 //   askAction(props): como usar uma ação básica da aba Actions (ActionPanel).
 //   askSlot(props): o que a ação, a bônus ou a reação paga (SlotPanel).
 //   askWho(props): a quem dar algo, numa sessão (WhoPanel).
+//   askHold(props): em quem agarrar ou empurrar (HoldPanel).
+//   askUntil({ name, target, source, clock, you }): até quando uma condição dura (UntilPanel); { until }, ou null se a pessoa desistiu. Só
+//     pergunta num combate, e nunca de Prone nem de Exhaustion, que não têm prazo.
 //   askCost(props): com que gasto do turno lançar (CostPanel).
 //   askResource(props): mudar à mão o que resta ou o máximo de um recurso (ResourcePanel).
 //   askRerollDice(props): quais dados do dano ou da cura rolar de novo (RerollDicePanel); fecha com os ids marcados.
@@ -44,6 +47,10 @@ import ActionPanel from './ActionPanel';
 import SlotPanel from './SlotPanel';
 import CostPanel from './CostPanel';
 import WhoPanel from './WhoPanel';
+import HoldPanel from './HoldPanel';
+import UntilPanel from './UntilPanel';
+import { conditionId } from '../../engine/playEffects';
+import { untilChoices } from '../../engine/until';
 import { ABILITY_FULL } from '../builder/labels';
 
 /** Abre um painel num diálogo; resolve com o que o painel fechar, ou null. */
@@ -106,6 +113,12 @@ export function askCast(props) {
   return openPanel(props.spell.name, <CastPanel {...props} />, 440);
 }
 
+/** Até quando a condição dura: { until }, ou null. */
+export async function askUntil({ name, target, source = null, clock, you = null }) {
+  if (!clock || ['prone', 'exhaustion'].includes(conditionId(name))) return { until: null };
+  return openPanel(`${name}: how long?`, <UntilPanel choices={untilChoices({ target, source, clock })} you={you} />, 420);
+}
+
 /** O diálogo do Arcane Recovery e do Natural Recovery; resolve com { picks }. */
 export function askSlotRecovery({ title, ...props }) {
   return openPanel(title, <SlotRecoveryPanel {...props} />, 420);
@@ -147,6 +160,11 @@ export function askSlot({ slotLabel, ...props }) {
 /** A quem dar algo; o título é o que se dá. Resolve com { at, n }, ou null. */
 export function askWho({ title, ...props }) {
   return openPanel(title, <WhoPanel {...props} />, 440);
+}
+
+/** Em quem fazer um Grapple ou um Shove. Resolve com { at, choice }, ou null. */
+export function askHold(props) {
+  return openPanel(props.hold.label, <HoldPanel {...props} />, 440);
 }
 
 /** Com que gasto do turno fazer algo; o título é o que se faz. */

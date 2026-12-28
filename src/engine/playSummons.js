@@ -159,7 +159,7 @@ const lcText = (entries) => JSON.stringify(entries ?? []).replace(/[{]@[a-zA-Z]+
 export function summonTurnOf(entries) {
   const t = lcText(entries);
   const order = /immediately after yours|right after yours|immediately after you/.test(t) ? 'after'
-    : /shares your initiative/.test(t) ? 'shared'
+    : /shares your initiative|acts? (?:during|on) your turn/.test(t) ? 'shared'
       : /(?:rolls?|has) (?:its|their) own initiative|own initiative/.test(t) ? 'own' : null;
   const command = /no action required by you/.test(t) ? 'free'
     : /bonus action to command|(?:take a|as a) bonus action[^.]*(?:command|order|activate)/.test(t) ? 'bonus'

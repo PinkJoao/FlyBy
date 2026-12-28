@@ -40,14 +40,17 @@ export function paperEvent({ state, player, ask, saved = null, now = new Date() 
   const save = ask.what === 'save';
   const taken = !ask.amount ? 0 : !save ? ask.amount : !saved ? ask.amount : ask.onSave === 'none' ? 0 : saveDamage(ask.amount, 'saved');
   const hurts = (save || ask.what === 'damage') && taken > 0;
-  const { concentration } = memberOf(state, player.id);
+  const { concentration, conditions } = memberOf(state, player.id);
+  const lands = !!ask.fell && taken > 0;
   return makeEvent('note', {
     label: `${player.name}: ${askText(ask)}${save ? `: ${saved ? 'saved' : 'failed'}` : ''}`,
+    ops: lands && !conditions.includes('Prone') ? [{ op: 'condition', member: player.id, name: 'Prone', on: true }] : [],
     payload: {
       ...who,
       lines: [
         save && ask.amount ? (taken ? `${taken}${ask.type ? ` ${ask.type}` : ''} damage` : 'No damage') : '',
         hurts && concentration ? `Concentrating on ${concentration.name}: DC ${concentrationDc(taken)} ${ABILITY_NAME.con} save` : '',
+        lands ? 'Prone, if the fall hurt them' : '',
         TELL,
       ].filter(Boolean),
     },

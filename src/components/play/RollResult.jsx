@@ -22,6 +22,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { backStack } from '../../backStack';
+import { namesOf } from '../../engine/targetNames';
 import { diceOf } from '../../engine/rollAsk';
 import { useBackLayer, useLayersOpen } from '../../hooks/useBack';
 import { READ_MS } from '../../session/beats';
@@ -55,7 +56,7 @@ export default function RollResult({ event, steps = [], onAdjust = null, onUndo 
   const [free, setFree] = useState(!covered);
   if (!covered && !free) setFree(true);
   const close = useEffectEvent(onClose);
-  const waits = steps.length > 0 || !!event.rows;
+  const waits = steps.some((s) => !s.soft) || !!event.rows;
   const over = free && (covered || cards > 1);
   useBackLayer(free, onClose, { card: true });
   useEffect(() => {
@@ -107,11 +108,11 @@ export default function RollResult({ event, steps = [], onAdjust = null, onUndo 
           {critical && <Tag tone="success">{['attack', 'damageRoll', 'use'].includes(kind) ? 'Critical' : 'Natural 20'}</Tag>}
           {rolls.isFumble && <Tag tone="danger">Natural 1</Tag>}
           {kind === 'damageRoll' && payload?.types?.length > 0 && <Tag>{payload.types.join(' / ')}</Tag>}
-          {payload?.at?.length > 0 && <Tag>{`At ${payload.at.map((t) => t.name).join(', ')}`}</Tag>}
         </span>
+        {payload?.at?.length > 0 && <span className={styles.note}>{`At ${namesOf(payload.at.map((t) => t.name))}`}</span>}
         {payload?.act && <span className={styles.note}>Sent to the DM</span>}
         {!waits && <Countdown ms={READ_MS} />}
-        {first && <Button variant="primary" block onClick={run(first.onClick)}>{first.label}</Button>}
+        {first && <Button variant={first.soft ? 'default' : 'primary'} block onClick={run(first.onClick)}>{first.label}</Button>}
         {(rest.length > 0 || onAdjust || onUndo) && (
           <span className={styles.more}>
             {rest.map((s) => <Button key={s.label} size="sm" onClick={run(s.onClick)}>{s.label}</Button>)}

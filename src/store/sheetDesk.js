@@ -24,6 +24,9 @@ import { conditionList } from '../engine/playEffects';
 import { vitals } from '../engine/playHealth';
 import { applyCharacterOps, characterOps, currentPlayState } from '../engine/playState';
 import { askAnswer, askDone, askEvents, askText, dropAsk, hasAsk, needsOk } from '../engine/sessionAsk';
+import { clockOf } from '../engine/sessionTable';
+import { letdown } from '../engine/timely';
+import { SOLO, soloClock } from '../engine/until';
 import useCharacterStore from './characterStore';
 import { playDocs } from './liveDocs';
 import useSessionStore, { sayAnswer, setAsk } from './sessionStore';
@@ -54,7 +57,9 @@ export function fulfil({ ask, characterId, catalog, record, total = null }) {
     return;
   }
   setAsk(ask.id, { done: { text: askDone(ask, events, total), dc: events.find((e) => e.payload.concentrationDc)?.payload.concentrationDc ?? null } });
-  events.forEach(record);
+  const table = useSessionStore.getState().guest?.table;
+  const clock = table?.fight ? clockOf(table) : soloClock(state.combat);
+  events.forEach((event) => record(letdown({ state, event, clock, you: table?.fight ? table.you : SOLO })));
   const now = vitals(currentPlayState(playDocs.read(characterId)), catalog);
   const was = vitals(state, catalog);
   if (now.current !== was.current && now.max > 0) setAsk(ask.id, { hp: { from: was.current, to: now.current, max: now.max } });

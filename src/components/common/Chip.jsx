@@ -36,7 +36,7 @@ import styles from './Chip.module.css';
  *   children: any, active?: boolean, onClick?: () => void, onRemove?: () => void,
  *   removeLabel?: string, count?: number|string, icon?: string, tone?: 'info'|'success'|'warning'|'danger',
  *   size?: 'sm'|'md', onCard?: boolean, disabled?: boolean, title?: string, className?: string, add?: boolean,
- *   struck?: boolean, wrap?: boolean, link?: boolean,
+ *   struck?: boolean, wrap?: boolean, link?: boolean, ariaLabel?: string,
  * }} props
  */
 export default function Chip({
@@ -57,6 +57,7 @@ export default function Chip({
   struck = false,
   wrap = false,
   link = false,
+  ariaLabel,
 }) {
   const cls = [
     styles.chip,
@@ -108,7 +109,7 @@ export default function Chip({
 
   if (onClick) {
     return (
-      <button type="button" className={cls} onClick={onClick} aria-pressed={link ? undefined : active} disabled={disabled} title={title}>
+      <button type="button" className={cls} onClick={onClick} aria-pressed={link ? undefined : active} aria-label={ariaLabel} disabled={disabled} title={title}>
         {body}
       </button>
     );

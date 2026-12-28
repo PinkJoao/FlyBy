@@ -17,6 +17,7 @@
 //     que ele está (a sessão). firstDamageOps(catalog, now): a redução do primeiro dano, que os dois ligam.
 //   nextTurnEvent(args): a rodada seguinte (ou `round`), com a economia de volta e o que expirou.
 //   endCombatEvent(args): fecha o combate.
+//   overOps(state, clock): o que o relógio acabou (engine/until). timeUpEvent(args): o mesmo como evento, no relógio da mesa.
 //   economyOp(state, cost, used): marca ou desmarca um custo do turno.
 //   economyEvent(args): marcar ou desmarcar um custo à mão, como evento.
 //   withRounds(modifier, state, rounds): o efeito com a duração em rodadas, se em combate.
@@ -43,7 +44,8 @@
 //     minuto (10 rodadas) lançado na rodada 2 some no começo da rodada 12. A
 //     concentração da magia que expirou termina junto, com os efeitos dela.
 //   - A reação volta no começo do SEU turno (regra), junto com a ação e o bônus.
-//   - ECONOMY são os três custos que a barra mostra.
+//   - ECONOMY são os três custos que a barra mostra; SPENDS tem também a ação a mais do Haste (`used.haste`), que não paga outra coisa além
+//     do que o efeito lista (`extraAction`).
 //   - O MOVIMENTO do turno mora na economia (`used.move` em pés, `used.dash` em
 //     vezes): o "Next turn" o zera junto com a ação. O Dash marca a ação (quem usa
 //     o Cunning Action desmarca à mão e marca o bônus). Andar mais do que sobra
@@ -59,10 +61,14 @@
 import { d20Test } from './dice';
 import { makeEvent } from './playState';
 import { bonusParts, rngFor, d20Options, testParts } from './playActions';
-import { conditionEvent, endConcentrationOps } from './playEffects';
+import { conditionEvent, conditionName, endConcentrationOps } from './playEffects';
+import { isOver, soloClock } from './until';
 import { plainText } from './playFeatures';
 
 export const ECONOMY = ['action', 'bonus', 'reaction'];
+
+/** Os custos que o turno conta: os três e a ação a mais do Haste. */
+export const SPENDS = [...ECONOMY, 'haste'];
 
 const UNIT_ROUNDS = { round: 1, minute: 10, hour: 600 };
 
@@ -131,6 +137,9 @@ export function nextTurnEvent({ state, round: to = null, now = new Date() }) {
       ended.push(g.label);
     }
   }
+  const over = overOps(state, soloClock({ round }));
+  ops.push(...over.ops);
+  ended.push(...over.ended);
   const conc = state.concentration;
   if (conc?.expiresRound != null && round >= conc.expiresRound) {
     ops.push(...endConcentrationOps(state));
@@ -145,10 +154,28 @@ export function nextTurnEvent({ state, round: to = null, now = new Date() }) {
   return makeEvent('combat', { label: `Round ${round}`, ops, payload: { round, ended, after, ...(gained ? { tempHp: gained } : {}) } }, now);
 }
 
-/** Fecha o combate. */
+/** Fecha o combate; o que durava até uma vez acaba com ele. */
 export function endCombatEvent({ state, now = new Date() }) {
-  const unused = (state.modifiers ?? []).filter((m) => m.reduceNext).map((m) => ({ op: 'modifier', remove: m.id }));
-  return makeEvent('combat', { label: 'Combat ended', ops: [{ op: 'combat', value: null }, ...unused], payload: { rounds: state.combat?.round ?? 0 } }, now);
+  const unused = (state.modifiers ?? []).filter((m) => m.reduceNext || m.halveNext).map((m) => ({ op: 'modifier', remove: m.id }));
+  const over = overOps(state);
+  return makeEvent('combat', { label: 'Combat ended', ops: [{ op: 'combat', value: null }, ...unused, ...over.ops], payload: { rounds: state.combat?.round ?? 0, ended: over.ended } }, now);
+}
+
+/** O que acabou pelo relógio (sem ele, tudo o que tem prazo): { ops, ended }. */
+function overOps(state, clock = null) {
+  const done = (until) => until && (!clock || isOver(until, clock));
+  const ids = Object.keys(state.until ?? {}).filter((id) => done(state.until[id]));
+  const mods = (state.modifiers ?? []).filter((m) => done(m.until));
+  return {
+    ops: [...ids.map((id) => ({ op: 'condition', id, level: 0 })), ...mods.map((m) => ({ op: 'modifier', remove: m.id }))],
+    ended: [...ids.map(conditionName), ...mods.map((m) => m.label)],
+  };
+}
+
+/** O que acabou no relógio da mesa, entre uma vez e outra; null sem nada. */
+export function timeUpEvent({ state, clock, now = new Date() }) {
+  const { ops, ended } = overOps(state, clock);
+  return ops.length ? makeEvent('condition', { label: `${ended.join(', ')} ended`, ops, payload: { timeUp: true } }, now) : null;
 }
 
 const FIRST_DAMAGE = /first time you take damage after you roll initiative, you reduce the damage you take by your level/i;
@@ -171,7 +198,7 @@ export function extraActionOp(state, entries) {
 
 /** Marca (ou desmarca) um custo do turno; fora de combate, nada. */
 export function economyOp(state, cost, used = true) {
-  if (!state.combat || !ECONOMY.includes(cost)) return null;
+  if (!state.combat || !SPENDS.includes(cost)) return null;
   return { op: 'combat', value: { ...state.combat, used: used ? spendUsed(state.combat.used, cost) : { ...(state.combat.used ?? {}), [cost]: used } } };
 }
 
@@ -224,7 +251,7 @@ export function dashEvent({ state, speed, feet = 0, text = null, cost = 'action'
   const dash = (used.dash ?? 0) + 1;
   const moved = Math.max(0, Math.trunc(Number(feet) || 0));
   const move = (used.move ?? 0) + moved;
-  const spent = ECONOMY.includes(cost) ? spendUsed(used, cost) : used;
+  const spent = SPENDS.includes(cost) ? spendUsed(used, cost) : used;
   const ops = state.combat ? [{ op: 'combat', value: { ...state.combat, used: { ...spent, dash, move } } }] : [];
   const left = (speed ?? 0) * (1 + dash) - move;
   return makeEvent('combat', { label: moved ? `Dash, ${text ? text.toLowerCase() : `${moved} ft`}` : 'Dash', ops, payload: { dash: true, moved, left } }, now);

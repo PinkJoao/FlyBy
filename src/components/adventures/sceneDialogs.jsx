@@ -13,9 +13,11 @@
 //   showStatBlock(raw): o bloco inteiro, como no livro, na janela de prévia.
 //   askSave({ name }): a salvaguarda pedida a um jogador ligado (session/SendPanels).
 //   askPlayerAction(props): a janela por etapas de uma ação do jogador (PlayerActionPanel), com o gasto no título.
-//   showCombatSummary(summary): o resumo do fim na janela de prévia; resolve 'treasure' ou 'done'.
+//   showCombatSummary(summary, { treasure }): o resumo do fim na janela de prévia, com "Treasure" só quando a cena tem tesouro; resolve 'treasure' ou 'done'.
 //   askInfluence(props): a ação Influence sobre uma pessoa da cena (InfluencePanel).
+//   askTableCheck({ players, vitalsOf }): um teste pedido à mesa (TableCheckPanel).
 //   askSecret(props): o teste de um segredo da cena, os totais ditos contra a CD (CheckTotalsPanel).
+//   askObject(): um objeto que se pode quebrar (ObjectPanel).
 //   askHazardCheck(props): notar ou desarmar uma armadilha, os totais ditos contra a CD (CheckTotalsPanel).
 //
 // DECISÕES E ARMADILHAS
@@ -31,7 +33,10 @@ import { statBlockEntries } from '../../selector/entities/creature';
 import { AimPanel, ApplyPanel, CombatSummaryPanel, PlayerPanel, StartCombatPanel } from './ScenePanels';
 import PlayerActionPanel from './PlayerActionPanel';
 import CheckTotalsPanel from './CheckTotalsPanel';
+import ObjectPanel from './ObjectPanel';
 import InfluencePanel from './InfluencePanel';
+import TableCheckPanel from './TableCheckPanel';
+import { passiveNote } from '../../engine/timely';
 import { ECONOMY_NAME } from './composerDraft';
 
 /** A iniciativa dos jogadores antes do combate. */
@@ -46,7 +51,7 @@ export function askPlayer({ name, ...props }) {
 
 /** A janela por etapas de uma ação do jogador; resolve { log }, { pick, scope, heading, draft } ou null. */
 export function askPlayerAction({ player, economy, ...props }) {
-  return openPanel(`${player.name}: ${ECONOMY_NAME[economy] ?? 'Action'}`, <PlayerActionPanel player={player} economy={economy} {...props} />);
+  return openPanel(props.draft?.title ?? `${player.name}: ${ECONOMY_NAME[economy] ?? 'Action'}`, <PlayerActionPanel player={player} economy={economy} {...props} />);
 }
 
 /** A Influence sobre uma pessoa da cena; resolve { player, skill, dc, total, success } ou null. */
@@ -54,15 +59,20 @@ export function askInfluence({ group, ...props }) {
   return openPanel(`Influence ${group.name}`, <InfluencePanel group={group} {...props} />);
 }
 
+/** Um teste pedido à mesa; resolve { skill, dc, checks } ou null. */
+export function askTableCheck({ players, vitalsOf }) {
+  return openPanel(players.length === 1 ? `Ask ${players[0].name} for a check` : 'Ask for a check', <TableCheckPanel players={players} vitalsOf={vitalsOf} />);
+}
+
 /** O teste de um segredo; resolve { outcome: 'found'|'missed', by, checks } ou null. */
-export async function askSecret({ secret, players }) {
-  const note = secret.passive ? `Anyone whose passive ${secret.skill} is ${secret.dc} or higher notices it without rolling.` : '';
+export async function askSecret({ secret, players, vitalsOf }) {
+  const note = secret.passive ? `Anyone whose passive ${secret.skill} is ${secret.dc} or higher notices it without rolling. ${passiveNote(players, vitalsOf, secret.skill, secret.dc)}`.trim() : '';
   const r = await openPanel(`${secret.skill} DC ${secret.dc}`, <CheckTotalsPanel skill={secret.skill} dc={secret.dc} players={players} note={note} />);
   return r && { ...r, outcome: r.outcome === 'pass' ? 'found' : 'missed' };
 }
 
 /** Notar (`what` 'spot') ou desarmar ('disarm') uma armadilha; resolve { outcome: 'pass'|'fail', by, checks } ou null. */
-export function askHazardCheck({ hazard, what, players }) {
+export function askHazardCheck({ hazard, what, players, vitalsOf }) {
   const rule = what === 'spot' ? hazard.spot : hazard.disarm;
   const spot = what === 'spot';
   return openPanel(`${spot ? 'Spot' : 'Disarm'} ${hazard.name}`, (
@@ -70,7 +80,7 @@ export function askHazardCheck({ hazard, what, players }) {
       skill={rule.skill}
       dc={rule.dc}
       players={players}
-      note={spot ? 'A passive score that meets the DC spots it too.' : 'Usually only one of them tries.'}
+      note={spot ? `A passive score that meets the DC spots it too. ${passiveNote(players, vitalsOf, rule.skill, rule.dc)}`.trim() : 'Usually only one of them tries.'}
       words={spot ? ['spotted it', 'missed it'] : ['disarmed it', 'failed']}
       labels={spot ? ['Spotted', 'Missed'] : ['Disarmed', 'Failed']}
     />
@@ -87,6 +97,11 @@ export function askApply({ title = 'Apply to', ...props }) {
   return openPanel(title, <ApplyPanel {...props} />);
 }
 
+
+/** Um objeto que se pode quebrar; resolve com o bloco, ou null. */
+export function askObject() {
+  return openPanel('An object to break', <ObjectPanel />, 480);
+}
 
 /** O bloco inteiro, como no livro. */
 export function showStatBlock(raw) {
@@ -113,7 +128,7 @@ export function askTargets({ title, ...props }) {
 }
 
 /** O resumo do fim do combate; resolve 'treasure' (abrir a aba Treasure) ou 'done'. */
-export function showCombatSummary(summary) {
+export function showCombatSummary(summary, { treasure = true } = {}) {
   return useDialogStore.getState().open({
     variant: 'preview',
     kicker: 'Combat',
@@ -122,7 +137,7 @@ export function showCombatSummary(summary) {
     dismissable: true,
     showClose: true,
     dismissValue: 'done',
-    actions: [{ label: 'Treasure', value: 'treasure' }, { label: 'Done', value: 'done', tone: 'primary' }],
+    actions: [...(treasure ? [{ label: 'Treasure', value: 'treasure' }] : []), { label: 'Done', value: 'done', tone: 'primary' }],
     maxWidth: 440,
   });
 }

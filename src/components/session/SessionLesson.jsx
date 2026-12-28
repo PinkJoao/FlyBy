@@ -102,7 +102,7 @@ function TurnScene() {
   return (
     <>
       <Box>
-        <p className={styles.said}>{turn === 1 ? 'Round 1. Your turn' : "Round 1. Goblin's turn"}</p>
+        <p className={styles.said}>{turn === 1 ? 'Your turn' : "Goblin's turn"}</p>
         <OrderStrip label="Example order" items={order.map((x, i) => ({ key: x.name, name: x.you ? 'You' : x.name, you: x.you, init: x.init, art: x.art, side: x.side, now: i === turn }))} />
       </Box>
       {turn === 1 && <Try onClick={() => setTurn(2)}>End turn</Try>}

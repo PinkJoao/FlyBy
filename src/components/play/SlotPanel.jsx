@@ -5,7 +5,7 @@
 //   O painel que abre ao tocar num dos botões de combate (CombatControls). Começa pelo que é do personagem: as armas com os
 //   dois botões, as magias e as features com o que resta; depois as ações básicas (as magias e elas em duas colunas); e "Mark it used", para o que o jogador fez fora
 //   da ficha. Fecha com { kind: 'basic', item }, { kind: 'attack', item, attack, roll }, { kind: 'spell', origin, spell },
-//   { kind: 'feature', action, activity }, { kind: 'mark' } ou null.
+//   { kind: 'feature', action, activity }, { kind: 'readied' } (a ação preparada, no topo da reação), { kind: 'mark' } ou null.
 //
 // FUNÇÕES
 //   Row(props): uma linha tocável, com o que resta à direita (`value`); `whole` ocupa as duas colunas.
@@ -55,17 +55,22 @@ function Group({ title, pairs = false, children }) {
  */
 export default function SlotPanel({ list, catalog, state, slotLabel }) {
   const close = useDialogClose();
-  const { attacks, spells, moreSpells, features, basics } = list;
+  const { attacks, spells, moreSpells, features, basics, readied = null } = list;
   const magic = basics.find((b) => b.name === 'Magic');
   return (
     <div className={styles.panel}>
+      {readied && (
+        <Group title="Readied">
+          <Row name={readied} detail="The trigger happened: do it now" onPick={() => close({ kind: 'readied' })} />
+        </Group>
+      )}
       {attacks.length > 0 && (
         <Group title="Attacks">
           {attacks.map((a) => (
             <WeaponRow
               key={a.key}
               attack={a.shown}
-              detail={a.from.name === 'Attack' ? (a.from.item.attacks ? `attack ${a.from.item.attacks.done + 1} of ${a.from.item.attacks.max}` : null) : a.from.name}
+              detail={a.shown.cleave ? 'after a hit, once per turn' : a.from.name === 'Attack' ? (a.from.item.attacks ? `attack ${a.from.item.attacks.done + 1} of ${a.from.item.attacks.max}` : null) : a.from.name}
               catalog={catalog}
               state={state}
               disabled={!a.from.available}
@@ -96,7 +101,7 @@ export default function SlotPanel({ list, catalog, state, slotLabel }) {
           ))}
         </Group>
       )}
-      {!attacks.length && !spells.length && !moreSpells && !basics.length && !features.length && <p className={styles.note}>Nothing you have uses your {slotLabel.toLowerCase()}.</p>}
+      {!attacks.length && !spells.length && !moreSpells && !basics.length && !features.length && !readied && <p className={styles.note}>Nothing you have uses your {slotLabel.toLowerCase()}.</p>}
       <Button variant="link" onClick={() => close({ kind: 'mark' })}>
         Mark the {slotLabel.toLowerCase()} as used
       </Button>

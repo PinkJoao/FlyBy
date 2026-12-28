@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { addRoll, askNews, newsFor, readRoll, rollOf, strikeNews, tableNews } from './sessionFeed';
+import { addRoll, askNews, headline, newsFor, readRoll, rollOf, strikeNews, tableNews } from './sessionFeed';
 
 describe('as rolagens da mesa', () => {
   it('resume o que foi rolado, e só isso', () => {
@@ -52,8 +52,19 @@ describe('as notícias da luta', () => {
     const two = table('o', 1, [row('p', 'Aria'), row('o', 'Ogre 1', 'Bloodied', ['Poisoned']), row('w', 'Wolf', 'Down'), row('x', 'Bat')]);
     expect(tableNews(one, two).map((n) => `${n.who} ${n.text}`)).toEqual(['Ogre 1 is Bloodied', 'Ogre 1 is Poisoned', 'Wolf is down', 'Wolf is no longer Prone', 'Bat joins the fight', 'Ogre 1 Round 1']);
     expect(tableNews(two, two)).toEqual([]);
+    expect(tableNews(table('p', 1, [row('o', 'Ogre 1')]), table('p', 1, [row('o', 'Ogre 1', 'Down', ['Unconscious', 'Prone'])])).map((n) => n.text)).toEqual(['is down']);
     expect(tableNews(null, one)).toMatchObject([{ who: 'Aria', turn: true }]);
     expect(tableNews(one, { ...one, fight: null })).toEqual([]);
+  });
+
+  it('a barra fechada diz primeiro quem caiu nesta vez', () => {
+    const down = (who) => ({ id: who, who, text: 'is down' });
+    const last = { id: 'z', who: 'Ogre', text: 'is Bloodied' };
+    expect(headline([last, down('Goblin 2'), down('Goblin 1'), { id: 't', who: 'Aria', turn: true, text: 'Round 1' }])).toMatchObject({ who: 'Goblin 1 and Goblin 2', text: 'are down' });
+    expect(headline([down('Goblin 3'), down('Goblin 2'), down('Goblin 1')]).who).toBe('Goblin 1 and 2 more');
+    expect(headline([last, { id: 't', turn: true }, down('Goblin 1')])).toBe(last);
+    expect(headline([{ id: 't', turn: true }])).toBeNull();
+    expect(headline([{ id: 't', turn: true, start: true }, last])).toBeNull();
   });
 
   it('a faixa fala com o jogador, sem repetir o que ele rolou', () => {

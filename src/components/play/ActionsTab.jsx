@@ -55,7 +55,7 @@ function ActionCard({ item, readied, inCombat, onAct }) {
       </span>
       <span className={styles.costs}>
         {costs.map((c) => (
-          <Tag key={`${c.cost}|${c.available}`} tone={c.cost} dim={inCombat && !c.available} title={c.source ? `${c.label}, from ${c.source}` : c.label}>
+          <Tag key={`${c.cost}|${c.available}`} tone={c.cost === 'haste' ? 'action' : c.cost} dim={inCombat && !c.available} title={c.source ? `${c.label}, from ${c.source}` : c.label}>
             {c.label}
           </Tag>
         ))}

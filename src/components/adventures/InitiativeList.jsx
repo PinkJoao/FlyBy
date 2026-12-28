@@ -112,7 +112,7 @@ export default function InitiativeList({ order, state, turn, turnMember = null, 
               <Token art={u.art} size={34} side={sideOf(state, u)} className={styles.face} wound={single ? woundWord(single) : null} hp={single?.current ?? null} />
               <span className={styles.name}>
                 {u.name}{group ? ` x${u.members.length}` : ''}
-                {u.kind === 'player' ? <Tag>Player</Tag> : u.kind === 'npc' ? <Tag>NPC</Tag> : null}
+                {u.kind === 'player' ? <Tag>Player</Tag> : u.kind === 'npc' ? <Tag>NPC</Tag> : u.kind === 'ally' ? <Tag>Ally</Tag> : null}
                 {seat?.state === 'lost' && <Tag title="This player's device is not answering">Away</Tag>}
                 {acting && <Tag tone="accent" className="motion-pop">Turn</Tag>}
               </span>

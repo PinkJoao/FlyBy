@@ -22,6 +22,7 @@ import { concentrationEvent, initiativeOrder, memberOf } from '../../engine/scen
 import { tableOf } from '../../engine/sessionTable';
 import { smallFace } from '../../session/face';
 import useSceneCast from '../../hooks/useSceneCast';
+import useAllies from '../../hooks/useAllies';
 import useScenePlay from '../../hooks/useScenePlay';
 import useAdventureStore from '../../store/adventureStore';
 import { serveInbox } from '../../store/sceneDesk';
@@ -44,8 +45,7 @@ export default function SessionTable({ campaignId, scene: open }) {
     };
   }, [open.id, open.at]);
 
-  const play = useScenePlay(open.id);
-  const cast = useSceneCast(read?.scene ?? null, adventure, read?.npcs);
+  const { play, cast } = useAllies(useScenePlay(open.id), useSceneCast(read?.scene ?? null, adventure, read?.npcs));
   const { state, doc } = play;
   const ready = !!state && !!adventure && !!read && !cast.loading;
   const order = ready ? initiativeOrder(state, cast.groups, cast.bonus) : [];

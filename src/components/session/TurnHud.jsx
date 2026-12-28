@@ -2,7 +2,7 @@
 // TurnHud: a luta num HUD flutuante, no topo da ficha do jogador
 // =============================================================================
 // O QUE FAZ
-//   No combate de uma sessão, uma barra que acompanha a rolagem: o rosto de quem age, a rodada e de quem é a vez, a última notícia da luta e
+//   No combate de uma sessão, uma barra que acompanha a rolagem: o rosto de quem age e de quem é a vez, a última notícia da luta (ou a rodada) e
 //   os rostos de quem vem depois. Um toque abre, por cima da ficha, a ordem inteira, o que cada um fez e os botões da sessão.
 //
 // FUNÇÕES
@@ -18,8 +18,8 @@
 // -----------------------------------------------------------------------------
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { newsFor } from '../../engine/sessionFeed';
-import { actingRow } from '../../engine/sessionTable';
+import { headline, newsFor } from '../../engine/sessionFeed';
+import { actingRow, yourMove } from '../../engine/sessionTable';
 import { useBackLayer } from '../../hooks/useBack';
 import { TUT } from '../../tutorial/anchors';
 import Icon from '../common/Icon';
@@ -64,7 +64,7 @@ export default function TurnHud({ guest, dot, line, fix, children }) {
   }, []);
   const { table, status, faces } = guest;
   const news = newsFor(guest.feed ?? [], table);
-  const last = news.find((r) => !r.turn);
+  const last = headline(news);
   const acting = actingRow(table);
   const nameOf = (r) => (r.key === table.you ? 'You' : r.name);
   const lookAt = (r) => ({ art: { src: faces?.[r.face] ?? null, icon: r.side === 'foe' ? 'creatureMonstrosity' : 'portrait' }, side: r.side === 'other' ? null : r.side });
@@ -86,12 +86,12 @@ export default function TurnHud({ guest, dot, line, fix, children }) {
   }));
 
   return (
-    <section ref={box} className={`${styles.hud} ${table.you && table.turn === table.you ? styles.mine : ''} ${status === 'on' ? '' : styles.stale}`} aria-label="Session" data-tour={TUT.SESSION_STRIP}>
+    <section ref={box} className={`${styles.hud} ${yourMove(table) ? styles.mine : ''} ${status === 'on' ? '' : styles.stale}`} aria-label="Session" data-tour={TUT.SESSION_STRIP}>
       <button type="button" className={styles.bar} onClick={() => setOpen(!open)} aria-expanded={open} data-tour={TUT.SESSION_ORDER}>
         {acting && <Token {...lookAt(acting)} size={36} />}
         <span className={styles.text}>
           <span className={styles.now} role="status">{dot}<span>{line}</span></span>
-          {last && <span key={last.id} className={`${styles.last} motion-page`}>{`${last.who} ${last.text ?? last.label}${last.total != null ? ` ${last.total}` : ''}${last.what ? ` ${last.what}` : ''}`}</span>}
+          <span key={last?.id ?? table.round} className={`${styles.last} motion-page`}>{!last ? `Round ${table.round}` : `${last.who} ${last.text ?? last.label}${last.total != null ? ` ${last.total}` : ''}${last.what ? ` ${last.what}` : ''}`}</span>
         </span>
         <span className={styles.coming} aria-hidden="true">
           {comingRows(table).map((r) => <Token key={r.key} {...lookAt(r)} size={24} />)}

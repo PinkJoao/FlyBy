@@ -11,7 +11,9 @@
 //   needsOk(ask): só vale com o sim de quem o recebe, mesmo quando a ficha aplica o resto sozinha: mudar de forma.
 //   immuneTo(condition, { state, catalog }): o que deixa a ficha imune a uma condição (Aura of Courage, Mind Blank), ou null.
 //   readAsk(raw): o pedido recebido, campo a campo, ou null. Por dentro: readModifier(raw, spell, ctx), readEffect(raw), readMark(raw): o efeito, só com o
-//     que a ficha conhece, com a escolha e o círculo de quem lançou (readCtx); readItem(raw): o item, sem o lugar dele na ficha de quem deu; int(v, min, max), word(v, max): um número e um texto dentro do limite.
+//     que a ficha conhece, com a escolha e o círculo de quem lançou (readCtx); readItem(raw): o item, sem o lugar dele na ficha de quem deu; timed(raw): o prazo (`until`) de um pedido, conferido; int(v, min, max), word(v, max): um número e um texto dentro do limite.
+//   damageFields(damage): os tipos de um golpe como UM pedido (`amount` é o total, `parts` os tipos quando são mais de um); damageText(ask): "14 slashing + 1 poison
+//     damage"; readParts(raw): por dentro, os tipos recebidos.
 //   skillCode(name): o código de uma perícia pelo nome ("Perception"), ou null: só perícia se pede à ficha, ferramenta não.
 //   askText(ask): "8 fire damage", "Heals 5 HP", "Prone", "Dexterity save, DC 15".
 //   askEvents({ ask, state, catalog, evasion, total }): os eventos da ficha; na salvaguarda, `total` é o que o jogador rolou.
@@ -26,12 +28,16 @@
 // DECISÕES E ARMADILHAS
 //   - Cada lado só escreve no próprio histórico: o pedido vira um evento da ficha, com as defesas, a Evasion e os temporários que só a
 //     ficha conhece. O mestre manda o dano CHEIO.
+//   - `crit` é um acerto crítico: em quem está a 0 PV vale duas falhas contra a morte.
+//   - Um golpe de dois tipos é um pedido só: em dois, a ficha mostrava dois cartões e pedia duas salvaguardas de concentração. Uma
+//     versão antiga ignora `parts` e aplica o total sem tipo.
 //   - O teste de perícia não diz a CD ao jogador, e não vira evento do pedido: a rolagem já entra no histórico da ficha.
 //   - O evento leva `sid`, o id do pedido: é o que impede o mesmo pedido de valer duas vezes (a página pode fechar entre gravar e
 //     confirmar) e o que o Undo procura.
 //   - Voltar atrás TIRA o evento do histórico em vez de criar um contrário: o estado é a soma dos eventos, então o que veio depois
 //     continua valendo e a conta fecha.
 //   - O efeito e a forma levam o id do pedido (`id`, `gift`): é por ele que o fim, que vem de quem os deu, os acha.
+//   - O pedido `ally` é o que a cena fez a um invocado da ficha (engine/allies): já vem com as defesas contadas, e vira o evento do cartão dele.
 //   - Quem é imune à condição não a recebe: o evento diz por quê, e o mestre fica sabendo.
 //   - Um efeito vindo de fora passa por uma lista de campos: nada além do que a ficha sabe aplicar entra nela.
 // -----------------------------------------------------------------------------
@@ -40,9 +46,12 @@ import { conditionEvent, conditionId, conditionName, conditionWards, DAMAGE_TYPE
 import { ABILITY_NAME } from './playChecks';
 import { healEvent, hurtEvent, maxHpEvent, reviveEvent, stableEvent, tempHpEvent } from './playHealth';
 import { revertOps, transformOps, transformRuleOf } from './playForms';
+import { allyEvent, allyText } from './allies';
 import { makeEvent } from './playState';
 import { withRounds } from './playCombat';
+import { readUntil } from './until';
 import { SKILL_NAME } from './proficiency';
+import { isTool } from './toolSkills';
 import { makeId } from '../schema/character';
 
 const TRAIT = { immune: 'immune', resist: 'resistant', vulnerable: 'vulnerable', 'resist+vulnerable': 'resistant and vulnerable' };
@@ -127,6 +136,28 @@ function readModifier(raw, spell, ctx) {
   };
 }
 
+/** O prazo de um pedido, conferido. */
+const timed = (raw) => {
+  const until = readUntil(raw);
+  return until ? { until } : {};
+};
+
+/** Os tipos de um golpe com mais de um, conferidos. */
+const readParts = (raw) => {
+  const parts = (Array.isArray(raw) ? raw : []).slice(0, 8).map((p) => ({ amount: int(p?.amount, 1, 9999), type: DAMAGE_TYPES.includes(p?.type) ? p.type : '' })).filter((p) => p.amount);
+  return parts.length > 1 ? { parts } : {};
+};
+
+/** "14 slashing + 1 poison damage". */
+export const damageText = (ask) => `${ask.parts ? ask.parts.map((p) => `${p.amount}${p.type ? ` ${p.type}` : ''}`).join(' + ') : `${ask.amount}${ask.type ? ` ${ask.type}` : ''}`} damage`;
+
+/** O dano de um golpe como pedido: um só, com os tipos em `parts` quando são mais de um. */
+export function damageFields(damage) {
+  const parts = damage.filter((d) => d.amount > 0);
+  if (parts.length < 2) return parts[0] ? { amount: parts[0].amount, type: parts[0].type } : {};
+  return { amount: parts.reduce((n, d) => n + d.amount, 0), type: '', parts: parts.map(({ amount, type }) => ({ amount, type })) };
+}
+
 /** O pedido recebido, ou null. */
 export function readAsk(raw) {
   const id = word(raw?.id, 64);
@@ -137,13 +168,13 @@ export function readAsk(raw) {
   const condition = conditionId(word(raw.condition, 40));
   switch (raw.what) {
     case 'damage':
-      return amount ? { ...base, amount, type, save: ['saved', 'failed'].includes(raw.save) ? raw.save : null, max: !!raw.max } : null;
+      return amount ? { ...base, amount, type, ...readParts(raw.parts), ...(raw.crit ? { crit: true } : {}), save: ['saved', 'failed'].includes(raw.save) ? raw.save : null, max: !!raw.max, ...(int(raw.fell, 1, 9999) ? { fell: int(raw.fell, 1, 9999) } : {}) } : null;
     case 'heal':
     case 'temp':
     case 'max':
       return amount ? { ...base, amount } : null;
     case 'condition':
-      return condition ? { ...base, condition, level: int(raw.level, 0, 6) ?? 1, ...(int(raw.less, 1, 6) ? { less: int(raw.less, 1, 6) } : {}) } : null;
+      return condition ? { ...base, condition, level: int(raw.level, 0, 6) ?? 1, ...(int(raw.less, 1, 6) ? { less: int(raw.less, 1, 6) } : {}), ...timed(raw.until) } : null;
     case 'stable':
     case 'inspire':
       return base;
@@ -164,17 +195,26 @@ export function readAsk(raw) {
     case 'effect': {
       const modifier = readModifier(raw.modifier, raw.spell, raw.ctx);
       const rounds = int(raw.modifier?.rounds, 1, 14400);
-      return modifier && { ...base, modifier, rounds };
+      const spell = raw.spell && sourceModifier(word(raw.spell)) ? word(raw.spell) : null;
+      const ctx = spell && { choice: word(raw.ctx?.choice, 40) || null, level: int(raw.ctx?.level, 0, 9), mod: int(raw.ctx?.mod, -5, 10) };
+      return modifier && { ...base, modifier: { ...modifier, ...timed(raw.modifier?.until) }, rounds, ...(spell ? { spell, ctx } : {}) };
     }
     case 'save': {
       const dc = int(raw.dc, 1, 40);
       if (!dc || !Object.hasOwn(ABILITY_NAME, raw.ability)) return null;
       const marks = (Array.isArray(raw.marks) ? raw.marks : []).slice(0, 4).map((c) => conditionId(word(c, 40))).filter(Boolean);
-      return { ...base, ability: raw.ability, dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(amount ? { amount, type } : {}), ...(marks.length ? { marks } : {}) };
+      return { ...base, ability: raw.ability, ...(Object.hasOwn(ABILITY_NAME, raw.or ?? '') ? { or: raw.or } : {}), dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(amount ? { amount, type, ...readParts(raw.parts) } : {}), ...(marks.length ? { marks, ...timed(raw.until) } : {}) };
     }
     case 'check': {
-      const skill = skillCode(raw.skill);
-      return skill && { ...base, skill: SKILL_NAME[skill], mode: ['advantage', 'disadvantage'].includes(raw.mode) ? raw.mode : 'normal' };
+      const tool = isTool(word(raw.skill)) ? word(raw.skill) : null;
+      const skill = tool ?? SKILL_NAME[skillCode(raw.skill)] ?? null;
+      return skill && { ...base, skill, ...(tool ? { tool } : {}), mode: ['advantage', 'disadvantage'].includes(raw.mode) ? raw.mode : 'normal' };
+    }
+    case 'ally': {
+      const list = (v) => (Array.isArray(v) ? v : []).slice(0, 12).map((c) => word(c, 40)).filter(Boolean);
+      const ally = word(raw.ally, 64);
+      const at = int(raw.at, 0, 11);
+      return ally && at != null ? { ...base, ally, at, name: word(raw.name) || 'Companion', damage: int(raw.damage, -9999, 9999) ?? 0, temp: int(raw.temp, -9999, 9999) ?? 0, max: int(raw.max, -9999, 9999) ?? 0, on: list(raw.on), off: list(raw.off) } : null;
     }
     default:
       return null;
@@ -184,7 +224,7 @@ export function readAsk(raw) {
 /** O pedido em poucas palavras. */
 export function askText(ask) {
   switch (ask.what) {
-    case 'damage': return `${ask.amount} ${ask.type ? `${ask.type} ` : ''}damage${ask.save === 'saved' ? ', saved for half' : ''}`;
+    case 'damage': return `${damageText(ask)}${ask.save === 'saved' ? ', saved for half' : ''}${ask.fell ? `, a fall of ${ask.fell} feet` : ''}`;
     case 'heal': return `Heals ${ask.amount} HP`;
     case 'temp': return `${ask.amount} temporary HP`;
     case 'max': return `+${ask.amount} maximum HP`;
@@ -196,8 +236,9 @@ export function askText(ask) {
     case 'form': return `${transformRuleOf(ask.rule).label}: ${ask.beast.name}`;
     case 'item': return `${ask.entry.quantity > 1 ? `${ask.entry.quantity} x ` : ''}${ask.entry.customName || ask.entry.itemId}`;
     case 'end': return `${ask.label} ends`;
+    case 'ally': return allyText(ask);
     case 'check': return `${ask.skill} check`;
-    default: return `${ABILITY_NAME[ask.ability]} save, DC ${ask.dc}`;
+    default: return `${ABILITY_NAME[ask.ability]}${ask.or ? ` or ${ABILITY_NAME[ask.or]}` : ''} save, DC ${ask.dc}`;
   }
 }
 
@@ -219,9 +260,9 @@ export function askEvents({ ask, state, catalog, evasion = false, total = null, 
   const mark = (e) => ({ ...e, payload: { from: ask.from || 'the DM', ...e.payload, sid: ask.id } });
   const { amount, type } = ask;
   const some = (e) => (e ? [mark(e)] : []);
-  const put = (id, level) => {
+  const put = (id, level, until = null) => {
     const by = level > 0 ? immuneTo(id, { state, catalog }) : null;
-    return mark(by ? makeEvent('note', { label: `Immune to ${conditionName(id)}`, payload: { lines: [by], ward: by } }, now) : conditionEvent({ state, id, level, now }));
+    return mark(by ? makeEvent('note', { label: `Immune to ${conditionName(id)}`, payload: { lines: [by], ward: by } }, now) : conditionEvent({ state, id, level, until, now }));
   };
   switch (ask.what) {
     case 'stable': return some(stableEvent({ state, catalog, now }));
@@ -229,26 +270,34 @@ export function askEvents({ ask, state, catalog, evasion = false, total = null, 
     case 'inspire': return state.inspiration ? [] : [mark(makeEvent('modifier', { label: 'Heroic Inspiration gained', ops: [{ op: 'inspiration', value: true }] }, now))];
     case 'item': return [mark(makeEvent('item', { label: `Got ${askText(ask)}`, ops: [{ op: 'inventory', uid: ask.id, before: null, after: { ...ask.entry, uid: ask.id } }] }, now))];
     case 'end': return some(endEvent(ask, state, now));
+    case 'ally': return some(allyEvent({ ask, state, now }));
     case 'form': {
       const rule = transformRuleOf(ask.rule);
       const ops = transformOps({ state, rule, creature: ask.beast, tempHp: ask.temp }).map((o) => (o.set ? { ...o, set: { ...o.set, concentration: false, gift: ask.id } } : o));
       return [mark(makeEvent('form', { label: askText(ask), ops, payload: { form: ask.beast.name } }, now))];
     }
-    case 'damage': return [mark(hurtEvent({ state, catalog, amount, type, save: ask.save, affectMax: ask.max, label, now }))];
-    case 'heal': return [mark(healEvent({ state, catalog, amount, label, now }))];
+    case 'damage': {
+      const hurt = hurtEvent({ state, catalog, amount, type, parts: ask.parts, critical: !!ask.crit, save: ask.save, affectMax: ask.max, label, now });
+      return [mark(hurt), ...(ask.fell && hurt.payload.taken > 0 ? [put('prone', 1)] : [])];
+    }
+    case 'heal':
+      if (state.death?.dead) return [mark(makeEvent('note', { label: 'Dead', payload: { lines: [NO_HEAL], ward: NO_HEAL } }, now))];
+      return [mark(healEvent({ state, catalog, amount, label, now }))];
     case 'temp': return [mark(tempHpEvent({ state, catalog, amount, now }))];
     case 'max': return [mark(maxHpEvent({ state, catalog, amount, now }))];
-    case 'condition': return [put(ask.condition, ask.less ? Math.max(0, (state.conditions?.[ask.condition] ?? 0) - ask.less) : ask.level)];
+    case 'condition': return [put(ask.condition, ask.less ? Math.max(0, (state.conditions?.[ask.condition] ?? 0) - ask.less) : ask.level, ask.until)];
     case 'effect': return [mark(modifierEvent({ modifier: withRounds({ ...makeModifier(ask.modifier), id: ask.id }, state, ask.rounds), now }))];
     case 'check': return [];
     default: {
       const saved = passed(ask, total);
-      const marks = saved ? [] : (ask.marks ?? []).map((id) => put(id, 1));
+      const marks = saved ? [] : (ask.marks ?? []).map((id) => put(id, 1, ask.until));
       if (!amount || (saved && ask.onSave === 'none')) return marks;
-      return [mark(hurtEvent({ state, catalog, amount, type, save: saved ? 'saved' : 'failed', evasion: evasion && ask.ability === 'dex' && ask.onSave === 'half', label, now })), ...marks];
+      return [mark(hurtEvent({ state, catalog, amount, type, parts: ask.parts, save: saved ? 'saved' : 'failed', evasion: evasion && ask.ability === 'dex' && ask.onSave === 'half', label, now })), ...marks];
     }
   }
 }
+
+const NO_HEAL = 'healing does nothing, only magic that returns the dead to life';
 
 /** O que mudou na ficha, numa linha. */
 export function askDone(ask, events, total = null) {
@@ -256,7 +305,8 @@ export function askDone(ask, events, total = null) {
   const heal = events.find((e) => e.kind === 'heal')?.payload;
   const parts = [];
   if (ask.what === 'save') parts.push(`${total} against DC ${ask.dc}: ${passed(ask, total) ? 'saved' : 'failed'}`);
-  if (hurt) parts.push(`${hurt.taken} damage taken${hurt.trait ? ` (${TRAIT[hurt.trait] ?? hurt.trait})` : ''}`);
+  const met = (hurt?.parts ?? []).filter((p) => p.trait).map((p) => `${TRAIT[p.trait]} to ${p.type}`).join(', ') || (hurt?.trait ? TRAIT[hurt.trait] ?? hurt.trait : '');
+  if (hurt) parts.push(`${hurt.taken} damage taken${met ? ` (${met})` : ''}`);
   const marks = (ask.marks ?? []).map(conditionName).filter((name) => events.some((e) => e.kind === 'condition') && !events.some((e) => e.payload?.ward && e.label.endsWith(name)));
   if (marks.length) parts.push(marks.join(', '));
   for (const e of events) if (e.payload?.ward) parts.push(`${e.label} (${e.payload.ward})`);

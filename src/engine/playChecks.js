@@ -30,7 +30,7 @@
 //     crua ("+@prof") e fora do total, embora a rolagem a somasse.
 //   - Teste de FERRAMENTA (`{ type: 'tool', id: nome, ability }`): o jogador
 //     escolhe o atributo (a ferramenta não tem um fixo no 2024), e soma a
-//     proficiência inteira, porque só ferramentas proficientes aparecem para rolar.
+//     proficiência inteira; com `proficient: false` (a que se usa sem saber, ou que o mestre pede), não soma.
 //   - Proficiência guardada como nível (0.5, 1, 2), com o valor já calculado pelo
 //     catálogo: a meia proficiência sai como "Half proficiency".
 // -----------------------------------------------------------------------------
@@ -60,7 +60,7 @@ export function checkPartsOf(catalog, test) {
   if (test.type === 'tool') {
     const a = checks.abilities?.find((x) => x.ability === test.ability);
     const base = a?.checkParts ?? [{ kind: 'ability', ability: test.ability, value: a?.mod ?? 0 }];
-    return [...base, { kind: 'proficiency', level: 1, value: catalog.stats?.profBonus ?? 0 }];
+    return test.proficient === false ? base : [...base, { kind: 'proficiency', level: 1, value: catalog.stats?.profBonus ?? 0 }];
   }
   return null;
 }
@@ -69,7 +69,7 @@ export function checkPartsOf(catalog, test) {
 export function rollOf(catalog, test) {
   if (test.type === 'save') return { kind: 'save', ability: test.id };
   if (test.type === 'initiative') return { kind: 'initiative', ability: 'dex' };
-  if (test.type === 'tool') return { kind: 'check', ability: test.ability, tool: test.id, proficient: true };
+  if (test.type === 'tool') return { kind: 'check', ability: test.ability, tool: test.id, proficient: test.proficient !== false };
   if (test.type === 'skill') {
     const s = catalog.checks?.skills?.find((x) => x.skill === test.id);
     return { kind: 'check', ability: s?.ability, skill: test.id, proficient: (s?.prof ?? 0) >= 1 };

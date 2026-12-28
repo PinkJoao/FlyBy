@@ -8,12 +8,12 @@
 //   useTableTurn(characterId): { mine, ending, end } ou null, sem combate na sessão ou sem lugar nele.
 // -----------------------------------------------------------------------------
 
-import { yourTurn } from '../engine/sessionTable';
+import { yourMove } from '../engine/sessionTable';
 import useSessionStore, { endTurn } from '../store/sessionStore';
 
 export default function useTableTurn(characterId) {
   const guest = useSessionStore((s) => (s.guest?.characterId === characterId ? s.guest : null));
   const table = guest?.table;
   if (!table?.fight || !table.you) return null;
-  return { mine: yourTurn(table), ending: !!guest.ending, end: endTurn };
+  return { mine: yourMove(table), ending: !!guest.ending, end: endTurn };
 }

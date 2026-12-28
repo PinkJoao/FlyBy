@@ -7,7 +7,7 @@
 //
 // FUNÇÕES
 //   SceneLine({ focus, onFocus, light, vision, onLight, conditions, effects, round, onInfo, onRemoveCondition, onRemoveEffect, onAdd,
-//     dataTour }): `conditions` são os nomes; `effects`, as marcas da cena; `onAdd(what)`: 'condition', 'effect', 'custom' ou 'hazard'.
+//     onCheck, dataTour }): `onCheck` pede um teste à mesa; `conditions` são os nomes; `effects`, as marcas da cena; `onAdd(what)`: 'condition', 'effect', 'custom' ou 'hazard'.
 //   Pick({ icon, title, label, items, on, children }): um botão que abre a lista de escolhas. leftOf(e, round): "3 rounds left", ou nada.
 //
 // DECISÕES E ARMADILHAS
@@ -48,7 +48,7 @@ const leftOf = (e, round) => {
   return `${left} round${left === 1 ? '' : 's'} left`;
 };
 
-export default function SceneLine({ focus, onFocus, light, vision, onLight, conditions, effects, round, onInfo, onRemoveCondition, onRemoveEffect, onAdd, dataTour }) {
+export default function SceneLine({ focus, onFocus, light, vision, onLight, conditions, effects, round, onInfo, onRemoveCondition, onRemoveEffect, onAdd, onCheck = null, dataTour }) {
   const look = FOCUS[focus];
   const now = LIGHTS.find((l) => l.value === light);
   return (
@@ -73,6 +73,12 @@ export default function SceneLine({ focus, onFocus, light, vision, onLight, cond
       <Pick icon="plus" title="Add something to the whole scene" label="Add an effect" items={ADDS.map(({ what, ...item }) => ({ ...item, onClick: () => onAdd(what) }))}>
         Effect
       </Pick>
+      {onCheck && (
+        <button type="button" className={styles.pick} title="Ask the players to roll a skill" onClick={onCheck}>
+          <Icon name="dice" />
+          Check
+        </button>
+      )}
       {conditions.map((name) => <Chip key={name} title={noteOf(name) ?? undefined} onClick={() => onInfo(name)} onRemove={() => onRemoveCondition(name)}>{name}</Chip>)}
       {effects.map((e) => <Chip key={e.label} onRemove={() => onRemoveEffect(e.label)} removeLabel={`Remove ${e.label}`}>{[e.label, leftOf(e, round)].filter(Boolean).join(' · ')}</Chip>)}
     </div>

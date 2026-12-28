@@ -105,6 +105,9 @@ export function withSource(draft, entry, prep) {
       concentration: prep.concentration,
       repeat: prep.repeat,
       stage: prep.stage,
+      time: prep.time ?? null,
+      endsOnDamage: !!prep.endsOnDamage,
+      zone: prep.zone ?? null,
     },
   };
 }
@@ -141,8 +144,9 @@ export function logOf(draft, targets) {
       ? Object.fromEntries(picked.map((t) => [t.member ?? t.key, { hit: hitOf(draft, t) }]))
       : draft.mode === 'save' ? draft.outcomes ?? {} : {},
     effects: draft.effects,
+    riders: draft.riders ?? [],
     reaction: !!draft.reaction,
     economy: draft.economy ?? null,
-    source: draft.source ? { name: draft.source.name, concentration: draft.concentrate, repeat: draft.source.repeat, stage: draft.source.stage } : null,
+    source: draft.source ? { name: draft.source.name, concentration: draft.concentrate, repeat: draft.source.repeat, stage: draft.source.stage, time: draft.source.time ?? null, endsOnDamage: !!draft.source.endsOnDamage, zone: draft.source.zone ?? null, held: !!draft.source.held, entry: draft.source.entry?.id ?? null, level: draft.level ?? null } : null,
   };
 }

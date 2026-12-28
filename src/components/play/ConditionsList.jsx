@@ -49,9 +49,9 @@ function standNote({ feet, left }) {
  * A lista das condições.
  * @param {{ conditions: object, concentration: object|null, combat: object|null, onAdd: Function, onSet: Function,
  *   onInfo: Function, onConcentrationSave: Function, onConcentrationEnd: Function,
- *   stand?: { feet: number|null, left: number, onStand: Function }|null }} props
+ *   stand?: { feet: number|null, left: number, onStand: Function }|null, escape?: Function|null }} props
  */
-export default function ConditionsList({ conditions, concentration, combat, inspiration = false, onInspiration = null, onGiveInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, levels = true, stand = null, noteOf = null, nameOf = conditionName }) {
+export default function ConditionsList({ conditions, concentration, combat, inspiration = false, onInspiration = null, onGiveInspiration = null, onAdd, onSet, onInfo, onConcentrationSave, onConcentrationEnd, levels = true, stand = null, escape = null, noteOf = null, nameOf = conditionName }) {
   const listRef = useRef(null);
   useListMotion(listRef);
   const active = Object.entries(conditions ?? {}).filter(([, level]) => level > 0);
@@ -84,6 +84,7 @@ export default function ConditionsList({ conditions, concentration, combat, insp
         {active.map(([id, level]) => {
           const c = CONDITIONS[id];
           const up = id === 'prone' ? stand : null;
+          const out = id === 'grappled' ? escape : null;
           return (
             <li key={id} data-motion-key={id} className={styles.row}>
               <div className={styles.rowMain}>
@@ -93,12 +94,13 @@ export default function ConditionsList({ conditions, concentration, combat, insp
               </div>
               <div className={styles.rowCtrl}>
                 {up?.feet != null && <Button size="sm" onClick={up.onStand}>Stand up</Button>}
+                {out && <Button size="sm" title="Takes the action: Athletics or Acrobatics against the grapple's DC" onClick={out}>Escape</Button>}
                 {levels && c?.levels ? (
                   <>
                     <Stepper value={level} min={0} max={c.levels} editable={false} onChange={(n) => onSet(id, n)} ariaLabel={`${nameOf(id)} level`} />
                   </>
                 ) : (
-                  <Button icon size={up?.feet != null ? 'sm' : 'xs'} onClick={() => onSet(id, 0)} aria-label={`End ${nameOf(id)}`} title="End it">
+                  <Button icon size={out || up?.feet != null ? 'sm' : 'xs'} onClick={() => onSet(id, 0)} aria-label={`End ${nameOf(id)}`} title="End it">
                     <Icon name="close" />
                   </Button>
                 )}

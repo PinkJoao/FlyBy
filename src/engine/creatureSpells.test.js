@@ -80,6 +80,6 @@ describe('castSpellEvent', () => {
   it('spends a legendary action for a legendary spell', () => {
     const gaze = groupsOf('Lich').find((g) => g.name === 'Frightening Gaze');
     const e = castSpellEvent({ state: emptySceneState(), member: 'l#1', name: 'Lich', group: gaze, row: gaze.rows[0], index: 0 });
-    expect(e.ops[0]).toEqual({ op: 'spend', member: 'l#1', key: 'legendary', amount: 1 });
+    expect(e.ops[0]).toEqual({ op: 'spend', member: 'l#1', key: 'legendary' });
   });
 });

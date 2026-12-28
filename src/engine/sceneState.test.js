@@ -341,6 +341,19 @@ describe('effects with mechanics and exhaustion', () => {
     expect(e.ops[0].damage).toBe(5);
   });
 
+  it('a forma dá os PV temporários dela e acaba com eles, sem levar os PV de verdade', () => {
+    const wolf = { label: 'Polymorph: Wolf', form: { name: 'Wolf', source: 'XMM', temp: 11 } };
+    const mark = (on) => markEvent({ member: M, name: 'Ogre', what: 'effect', mark: wolf.label, on, modifier: wolf });
+    const on = apply(emptySceneState(), mark(true));
+    expect(memberView(on, M, 59)).toMatchObject({ current: 59, temp: 11 });
+    const hurt = (amount) => hurtEvent({ state: on, targets: [{ member: M, name: 'Ogre', max: 59, defenses: {} }], amount, type: 'slashing' });
+    expect(memberView(apply(on, hurt(4)), M, 59)).toMatchObject({ current: 59, temp: 7, effects: ['Polymorph: Wolf'] });
+    const over = apply(on, hurt(13));
+    expect(memberView(over, M, 59)).toMatchObject({ current: 57, temp: 0, effects: [] });
+    expect(hurt(13).payload.lines[0]).toContain('Polymorph: Wolf ends');
+    expect(memberView(apply(on, mark(false)), M, 59)).toMatchObject({ temp: 0, effects: [] });
+  });
+
   it('ends an effect measured in rounds at the start of the round it runs out', () => {
     const groups = [{ id: 'm:Ogre|XMM', kind: 'monster', name: 'Ogre', members: [M] }];
     let s = { ...emptySceneState(), initiative: { 'm:Ogre|XMM': 10 }, combat: { on: true, round: 1, turn: 'm:Ogre|XMM' } };

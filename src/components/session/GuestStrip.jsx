@@ -7,7 +7,7 @@
 //
 // FUNÇÕES
 //   GuestStrip({ characterId }): a faixa; nada se este personagem não está numa sessão.
-//   turnText(table): "Round 2. Your turn", ou de quem é, com o aviso de que o jogador é o próximo.
+//   turnText(table): "Your turn", ou de quem é, com o aviso de que o jogador é o próximo.
 //
 // DECISÕES E ARMADILHAS
 //   - As frases de cada estado moram em guestStatus, com a janela Session do menu.
@@ -16,7 +16,7 @@
 // -----------------------------------------------------------------------------
 
 import { useNavigate } from 'react-router-dom';
-import { actingRow, nextRow, yourTurn } from '../../engine/sessionTable';
+import { actingRow, nextRow, yourMove, yourTurn } from '../../engine/sessionTable';
 import useTour from '../../hooks/useTour';
 import { TUT } from '../../tutorial/anchors';
 import { showImageViewer } from '../../store/imageViewerStore';
@@ -27,12 +27,12 @@ import { earlyLine, statusLine } from './guestStatus';
 import { askLeave } from './sessionActions';
 import styles from './Session.module.css';
 
-/** A rodada e de quem é a vez. */
+/** De quem é a vez. */
 function turnText(table) {
   const acting = actingRow(table);
-  const now = yourTurn(table) ? 'Your turn' : acting ? `${acting.name}'s turn` : '';
-  const soon = !yourTurn(table) && table.you && nextRow(table)?.key === table.you ? ', you are next' : '';
-  return `Round ${table.round}. ${now}${soon}`;
+  if (yourTurn(table)) return 'Your turn';
+  const soon = !yourMove(table) && table.you && nextRow(table)?.key === table.you ? ', you are next' : '';
+  return acting ? `${acting.name}'s turn${soon}` : `Round ${table.round}`;
 }
 
 export default function GuestStrip({ characterId }) {
@@ -46,7 +46,7 @@ export default function GuestStrip({ characterId }) {
   const fight = table?.fight ? table : null;
   const over = isOver(status);
   const early = earlyLine(guest);
-  const mine = !!fight && yourTurn(fight);
+  const mine = !!fight && yourMove(fight);
   const picture = guest.picture?.seen && <Button size="sm" onClick={() => showImageViewer([{ src: guest.picture.src, alt: 'From the DM' }])}>Picture</Button>;
   const leave = <Button size="sm" onClick={() => askLeave(guest)}>{over ? 'Close' : early ? 'Cancel' : 'Leave'}</Button>;
   const fix = (
@@ -70,7 +70,7 @@ export default function GuestStrip({ characterId }) {
     <section className={styles.strip} aria-label="Session" data-tour={TUT.SESSION_STRIP}>
       <span className={styles.stripText} role="status">
         {dot}
-        <span>{statusLine(guest)}</span>
+        <span>{status === 'on' && table?.ready != null ? `Initiative ${table.ready}. Waiting for the DM to start the combat.` : statusLine(guest)}</span>
       </span>
       <span className={styles.stripActions}>
         {fix}

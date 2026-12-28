@@ -67,7 +67,7 @@
 
 import { rollFormula, cryptoRng } from './dice';
 import { makeEvent, hpView } from './playState';
-import { healOutcome } from './playHealth';
+import { healOutcome, wakeOps } from './playHealth';
 import { endConcentrationOps, restModifierOps, healDiceMaxed } from './playEffects';
 import { plainText } from './playFeatures';
 
@@ -281,6 +281,7 @@ export function longRestEvent({ state, catalog, rng, now = new Date() }) {
   if (state.tempHp) ops.push({ op: 'hp', temp: -state.tempHp });
   const d = state.death ?? {};
   if (d.success || d.failure || d.stable || d.dead) ops.push({ op: 'death', reset: true });
+  if (hp.current === 0) ops.push(...wakeOps(state));
   const rec = recoveryFor(catalog, state, 'lr', { rng });
   ops.push(...rec.ops);
   lines.push(...rec.lines);

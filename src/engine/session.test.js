@@ -25,7 +25,7 @@ describe('session', () => {
 
   it('os sinais vão e voltam, só com as condições ativas', () => {
     const msg = trip(vitalsOf({ hp: { current: 31, max: 44, temp: 5 }, ac: 18, conditions: { poisoned: 1, prone: 0, exhaustion: 2 }, concentration: { name: 'Bless' } }));
-    expect(msg).toEqual({ t: 'vitals', vitals: { hp: 31, max: 44, temp: 5, ac: 18, conditions: ['Poisoned', 'Exhaustion 2'], concentration: 'Bless' } });
+    expect(msg).toEqual({ t: 'vitals', vitals: { hp: 31, max: 44, temp: 5, ac: 18, conditions: ['Poisoned', 'Exhaustion 2'], concentration: 'Bless', guards: [] } });
     expect(vitalsView(msg.vitals)).toEqual({ current: 31, max: 44, temp: 5, down: false });
     expect(vitalsView({ hp: 0, max: 44, temp: 0 }).down).toBe(true);
   });

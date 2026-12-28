@@ -9,8 +9,9 @@
 // FUNÇÕES
 //   useSceneCast(scene, adventure, npcs): { loading, groups, byId, statsOf(group), maxOf(group),
 //     bonus, memberName(group, member), target(group, member) }.
-//   groupOf(base, raw): um grupo com o bloco lido (stats, max, ac, bonus, defenses, xp) e a imagem pequena (`art`, { src, icon }).
-//   castOf(groups, loading): o objeto do elenco sobre uma lista de grupos.
+//   groupOf(base, raw, ctx): um grupo com o bloco lido (stats, max, ac, bonus, defenses, xp) e a imagem pequena (`art`, { src, icon }).
+//   castOf(groups, loading, bestiary): o objeto do elenco sobre uma lista de grupos. Por dentro, dressed(group, view, bestiary): o grupo com o
+//     bloco da forma em que o membro está (o Polymorph) e o próprio nome e PV; `blockOf(member, state)` o devolve.
 //   soloCast(raw, name, img): o elenco de uma criatura só, para a ficha aberta fora de uma cena.
 //
 // DECISÕES E ARMADILHAS
@@ -31,8 +32,8 @@ import { defensesOf, memberLabel, sceneGroups } from '../engine/sceneState';
 import { applyCreaturePatch, patchFor } from '../engine/creaturePatch';
 
 /** Um grupo com o bloco lido. */
-export function groupOf(base, raw) {
-  const stats = raw ? creatureStats(raw) : null;
+export function groupOf(base, raw, ctx) {
+  const stats = raw ? creatureStats(raw, ctx) : null;
   return {
     ...base,
     ...(raw?.own ? { name: raw.name, notes: base.notes || raw.own.notes } : {}),
@@ -47,19 +48,28 @@ export function groupOf(base, raw) {
   };
 }
 
+/** O grupo com o bloco da forma que um membro tem agora (Polymorph): os PV e o nome continuam os dele. */
+function dressed(group, view, bestiary) {
+  const form = group?.stats && view?.modifiers?.find((m) => m.form)?.form;
+  const raw = form ? pickCreature(bestiary, form.name, form.source) : null;
+  return raw ? { ...group, ...groupOf({}, raw), name: group.name, notes: group.notes, max: group.max, xp: group.xp, form } : group;
+}
+
 /** O objeto do elenco sobre uma lista de grupos. */
-export function castOf(groups, loading = false) {
+export function castOf(groups, loading = false, bestiary = []) {
   const byId = new Map(groups.map((g) => [g.id, g]));
   const bonus = Object.fromEntries(groups.filter((g) => g.stats).map((g) => [g.id, g.bonus]));
   const memberName = memberLabel;
   return {
     loading,
+    bestiary,
     groups,
     byId,
     bonus,
     statsOf: (group) => byId.get(group.groupId ?? group.id)?.stats ?? null,
     maxOf: (group) => byId.get(group.groupId ?? group.id)?.max ?? 0,
     memberName,
+    blockOf: (member, state) => dressed(byId.get(String(member).replace(/#\d+$/, '')) ?? null, state?.members?.[member], bestiary),
     target: (group, member) => ({ member, name: memberName(group, member), max: group.max ?? 0, defenses: group.defenses ?? {} }),
   };
 }
@@ -86,5 +96,5 @@ export default function useSceneCast(scene, adventure, npcs) {
       return groupOf(g, raw ? applyCreaturePatch(raw, patchFor(g, adventure, npcs)) : null);
     });
   }, [scene, adventure, npcs, bestiary.list, bestiary.loading]);
-  return useMemo(() => castOf(groups, bestiary.loading), [groups, bestiary.loading]);
+  return useMemo(() => castOf(groups, bestiary.loading, bestiary.list), [groups, bestiary.loading, bestiary.list]);
 }

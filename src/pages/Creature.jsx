@@ -59,6 +59,7 @@ import { CombatBar, CombatReturn } from '../components/play/CombatControls';
 import { creatureArt, pickCreature } from '../selector/entities/creature';
 import { getScene, listCampaignNpcs, listNpcs, patchNpc, saveNpc } from '../data/adventureRepo';
 import { applyCreaturePatch, patchFor, withMonsterFields, withMonsterPatch } from '../engine/creaturePatch';
+import useAllies from '../hooks/useAllies';
 import useBestiary from '../hooks/useBestiary';
 import useArtViewer from '../hooks/useArtViewer';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -150,8 +151,7 @@ export default function Creature() {
   const img = kind === 'npc' ? npc?.img : own ? own.img : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.img;
   const notes = kind === 'npc' ? npc?.notes : own ? own.notes : adventure?.monsters.find((m) => m.name === target?.name && m.source === target?.source)?.notes;
   const solo = soloCast(raw, name, img, notes);
-  const cast = inScene ? sceneCast : solo;
-  const doc = useScenePlay(inScene ? sid : null);
+  const { play: doc, cast } = useAllies(useScenePlay(inScene ? sid : null), inScene ? sceneCast : solo, inScene);
   useHoldUpdate(!!(inScene && doc.state?.combat.on));
   const actions = useSceneActions({ play: doc, cast });
   const wait = useWaiting(bestiary.loading || npcs === undefined || (inScene && (scene === undefined || !loaded || !doc.state)));

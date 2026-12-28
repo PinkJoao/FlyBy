@@ -20,6 +20,7 @@
 //   apotheosisApplies(catalog, { action, spendKey }): o Arcane Apotheosis pode tirar este gasto
 //     (Metamagic ou Sorcery Points); o jogo pergunta, porque não guarda se o Innate Sorcery está
 //     ativo nem quantos Metamagic já foram no turno. `options.noCost` tira o gasto.
+//   reduceOps(state, label, amount), por dentro: o próximo dano perde o que a feature rolou (Deflect Attacks).
 //   featureModifierOps(state, modifier): a op que liga o efeito da feature só se ele ainda não está ativo: a
 //     Unnerving Aura e o Hungering Might do Wrath of the Wild somavam outro +2 de CA.
 //   activityRollData(catalog, state, activity, scaling): os dados das fórmulas da activity (o `@mod` dela), para o
@@ -33,8 +34,8 @@
 //   saveDcNow(activity, action, state, data): a CD da activity no uso; a que cresce com os
 //     usos (`dcFormula` com `@item.uses.spent`, a Relentless Rage) lê o gasto do estado.
 //   activityLabel(action, activity): o nome do uso; a activity que já contém o nome da
-//     feature fica sozinha ("Channel Divinity: Preserve Life", não "Preserve Life: Channel
-//     Divinity: Preserve Life").
+//     feature fica sozinha, e o que o recurso já diz sai ("Preserve Life", não "Channel Divinity:
+//     Preserve Life"; "Rage", não "Expend Rage").
 //   specialRecovery(action): a regra curada de uma recuperação especial, ou null.
 //   slotRecoveryEvent(args): o Arcane Recovery e o Natural Recovery.
 //   slotRecoveryShort(catalog, state, action): os nomes do que falta para pagar a recuperação (o uso
@@ -104,9 +105,9 @@
 
 import { rollFormula, rollParts, d20Test, cryptoRng } from './dice';
 import { makeEvent, remainingOf, hpView } from './playState';
-import { healOutcome, tempHpOutcome } from './playHealth';
+import { healOutcome, insteadOps, tempHpOutcome } from './playHealth';
 import { bonusParts, rngFor, d20Options, withDiceMax } from './playActions';
-import { featureModifier, healDiceMaxed } from './playEffects';
+import { featureModifier, healDiceMaxed, makeModifier } from './playEffects';
 import { withRounds } from './playCombat';
 import { featureRollOf, spendKeyOf } from './playFeatureRolls';
 
@@ -175,7 +176,7 @@ export function liveRollData(catalog, state) {
 /** O nome de um uso: a feature, a activity, ou as duas quando uma não contém a outra. */
 export function activityLabel(action, activity) {
   const a = String(action?.name ?? '');
-  const b = String(activity?.name ?? '');
+  const b = String(activity?.name ?? '').replace(/^(?:Channel Divinity: |Expend )/, '');
   if (!b || b === a) return a;
   if (b.toLowerCase().includes(a.toLowerCase())) return b;
   if (a.toLowerCase().includes(b.toLowerCase())) return a;
@@ -187,6 +188,13 @@ export function featureModifierOps(state, modifier) {
   if (!modifier) return [];
   if ((state?.modifiers ?? []).some((m) => m.source === modifier.source && m.label === modifier.label)) return [];
   return [{ op: 'modifier', add: state ? withRounds(modifier, state, modifier.maxRounds) : modifier }];
+}
+
+const REDUCED = 'Damage reduced';
+
+/** O próximo dano perde este tanto (Deflect Attacks, Stone's Endurance). */
+function reduceOps(state, label, amount) {
+  return amount > 0 ? [{ op: 'modifier', add: withRounds(makeModifier({ label, source: 'feature', reduceNext: amount, notes: [`The next damage you take is reduced by ${amount}`] }), state, 1) }] : [];
 }
 
 /** Os dados das fórmulas de uma activity: o rollData vivo, a escala e o `@mod` do atributo dela. */
@@ -257,7 +265,9 @@ export function activityEvent({ catalog, state, action, activity, options = {}, 
   const effect = free ? null : featureModifier(action, catalog);
   ops.push(...featureModifierOps(state, effect));
 
-  const healSelf = activity.heal && (options.applyHeal ?? (activity.selfTarget || temp));
+  const reduces = healLabel === REDUCED && !!rolls;
+  if (reduces) ops.push(...reduceOps(state, action.name, rolls.parts.find((p) => p.label === healLabel)?.total ?? 0));
+  const healSelf = !reduces && activity.heal && (options.applyHeal ?? (activity.selfTarget || temp));
   let healed = null;
   let tempGained = null;
   if (healSelf && rolls) {
@@ -266,6 +276,7 @@ export function activityEvent({ catalog, state, action, activity, options = {}, 
     ops.push(...heal.ops);
     if (temp) tempGained = heal.summary;
     else healed = heal.summary;
+    ops.push(...insteadOps(action.name, healed, state));
   }
   const lockRule = free ? null : featureRollOf(action.name);
   const lockKey = lockRule?.lockout ? spendKeyOf(catalog, lockRule.lockout.pool ?? lockRule.spend) : null;
@@ -285,7 +296,8 @@ export function activityEvent({ catalog, state, action, activity, options = {}, 
       save: activity.save ? { abilities: activity.save.abilities, dc: saveDcNow(activity, action, state, data) } : null,
       types: (activity.damage ?? []).flatMap(chosen),
       healed,
-      ...(activity.heal && !temp && !healSelf && rolls ? { heals: rolls.parts.find((p) => p.label === healLabel)?.total ?? 0 } : {}),
+      ...(reduces ? { reduces: rolls.total } : {}),
+      ...(activity.heal && !temp && !healSelf && !reduces && rolls ? { heals: rolls.parts.find((p) => p.label === healLabel)?.total ?? 0 } : {}),
       ...(tempGained ? { temp: tempGained } : {}),
       attack: attack ? { total: attack.total, natural: attack.natural, critical: attack.isCritical } : null,
       effect: effect?.label ?? null,
@@ -441,11 +453,13 @@ export function featureLogEvent({ catalog, state = null, feature, cost = null, s
   ops.push(...featureModifierOps(state, modifier));
   let healed = null;
   let temp = null;
-  if (apply && rolls && state) {
+  if (apply === 'reduce' && rolls && state) ops.push(...reduceOps(state, feature.name, rolls.total));
+  else if (apply && rolls && state) {
     const outcome = apply === 'heal' ? healOutcome(state, catalog, rolls.total) : tempHpOutcome(state, rolls.total, { catalog });
     ops.push(...outcome.ops);
     if (apply === 'heal') healed = outcome.summary;
     else temp = outcome.summary;
+    ops.push(...insteadOps(feature.name, healed, state));
   }
   const poolMax = (catalog.resources ?? []).find((r) => r.key === restore)?.max ?? 0;
   const spentNow = Math.min(state?.spent?.[restore] ?? 0, poolMax);

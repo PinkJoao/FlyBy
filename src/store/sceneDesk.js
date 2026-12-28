@@ -16,14 +16,14 @@
 //     `payload.rolledFor` é a salvaguarda que o mestre rolou por quem está fora.
 //   - Fora do React de propósito: o simulador de quedas (session/drops.test) usa este mesmo caminho.
 //   - Quem ainda não está no grupo (o aceite acabou de sair, e a campanha está sendo gravada) espera na caixa: a mensagem não se perde.
-//   - O fim da vez só vale se ainda é a vez dele, no mesmo combate e na mesma rodada: um "End turn" que esperou a ligação voltar
+//   - O fim da vez só vale se ainda é a vez dele (ou a do que ele invocou, engine/allies) e a que ele viu, no mesmo combate e na mesma rodada: um "End turn" que esperou a ligação voltar
 //     não pode passar a vez de outro. A iniciativa só vale para o pedido, ou o combate, em que foi rolada.
 //   - A iniciativa que chega depois de o combate começar troca a que o app rolou por ele, mas não a que o mestre digitou.
 //   - O que um jogador desfez sai da cena mesmo depois de aplicado, com um aviso; se só o dano saiu, o ataque volta a esperar.
 // -----------------------------------------------------------------------------
 
 import { notify } from '../components/common/notify';
-import { nextTurnEvent, playerInitiativeEvent } from '../engine/sceneState';
+import { nextTurnEvent, playerInitiativeEvent, untouchedFight } from '../engine/sceneState';
 import { dropAct, unact } from '../engine/sessionAct';
 import { answerNoteEvent } from '../engine/sessionAsk';
 import { recordEvent, redoEvent, undoEvent } from '../engine/playState';
@@ -74,7 +74,8 @@ export function serveInbox({ sceneId, play, cast, table }) {
     const wanted = now.calls[from] === 'asked' || state.initiative[unit.id] == null;
     if (!old && !state.combat.on) setCall(from, msg.total);
     else if (!old && wanted) {
-      record(playerInitiativeEvent({ group: unit.id, name: unit.name, value: msg.total, by: 'Rolled on their own device' }));
+      const fresh = !now.acts.length && untouchedFight(sceneDocs.read(sceneId));
+      record(playerInitiativeEvent({ group: unit.id, name: unit.name, value: msg.total, by: 'Rolled on their own device', reseat: fresh ? { state, groups: cast.groups, bonus: cast.bonus, maxOf: cast.maxOf } : null }));
       setCall(from, null);
     }
   }
@@ -92,7 +93,8 @@ export function serveInbox({ sceneId, play, cast, table }) {
     hearSave(msg.ask);
     if (!hearCheck(from, msg)) record(answerNoteEvent({ player: unit, text: msg.text }));
   }
-  if (msg.t === 'endTurn' && table.fight === msg.fight && table.round === msg.round && state.combat.turn === unit.id) {
+  const theirs = state.combat.turn === unit.id || cast.groups?.find((g) => g.id === state.combat.turn)?.ownerId === from;
+  if (msg.t === 'endTurn' && table.fight === msg.fight && table.round === msg.round && theirs && (!msg.turn || msg.turn === table.turn)) {
     record(nextTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, statsOf: cast.statsOf, maxOf: cast.maxOf }));
   }
   return true;

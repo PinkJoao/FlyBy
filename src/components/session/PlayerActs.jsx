@@ -10,10 +10,11 @@
 //   PlayerActs(props): `actions` (useSceneActions) e `sceneId`. As ações em fila, a mais antiga primeiro.
 //   actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run }): o cartão, com o rascunho do turno (draftOf) e as salvaguardas já roladas.
 //   strikeCard({ item, unit, actions, marks }): o ataque de um monstro; o que errou some sozinho, com "It hits instead".
-//   marksOf(id, act): por dentro, as condições que o texto cita, em chips desligados.
+//   marksOf(id, act, member, name): por dentro, a salvaguarda que segue o golpe (a garra do ghoul, o Topple), num chip ligado, ou as
+//     condições que o texto cita, em chips desligados. baseOf(name): o nome sem o número.
 //   lateCard({ card, item, act, chosen, change }): por dentro, o que muda no cartão de um combate que acabou. awayCard(save, unit, actions): a salvaguarda de quem está fora.
-//   spellOf(db, act): a magia da lista de fontes, para as condições e os efeitos dela virem junto; null para o resto.
-//   capital(text): com a primeira letra maiúscula.
+//   spellOf(db, act): a magia, ou a feature curada (Turn Undead), da lista de fontes, para as condições e os efeitos dela virem junto; null para o resto.
+//   capital(text): com a primeira letra maiúscula. coverOf(act): a cobertura ao lado da CA (" +2 half cover").
 //
 // DECISÕES E ARMADILHAS
 //   - Nada muda sem o toque do mestre (N7). "Change" abre a janela por etapas do turno já preenchida: cobertura, outro alvo, outro número.
@@ -31,18 +32,27 @@ import { useState } from 'react';
 import { useData } from '../../data/dataContext';
 import { actText, ageOf, draftOf, hitOfAct, resultText } from '../../engine/sessionAct';
 import sourceEntity from '../../selector/entities/source';
-import useSessionStore, { ruleAct, sayResult, takeAct } from '../../store/sessionStore';
+import useSessionStore, { keepAct, ruleAct, sayResult, takeAct } from '../../store/sessionStore';
 import { actionDraft, hitOf, logOf, withSource } from '../adventures/composerDraft';
-import { attackOutcome, conditionsIn } from '../../engine/strikes';
+import { conditionsIn, riderOf, strikeOutcome } from '../../engine/strikes';
+import { masteryRider, riderText } from '../../engine/mastery';
+import { namesOf } from '../../engine/targetNames';
+import { endsOnDamage, readTime } from '../../engine/until';
+import { coverBonus, coverText } from '../../engine/situation';
 import { ABILITY_NAME } from '../../engine/playChecks';
 import CardStage from './CardStage';
 
+const coverOf = (act) => (act.cover ? ` ${coverBonus(act.cover) ? `+${coverBonus(act.cover)} ` : ''}${coverText(act.cover)}` : '');
+/** O nome do bloco, sem o número do membro ("Ghoul 2"). */
+const baseOf = (name) => name.replace(/ \d+$/, '');
+const MANY = 8;
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A magia de uma ação, na lista de fontes do turno. */
 function spellOf(db, act) {
-  if (!act.key.startsWith('spell:')) return null;
   const name = act.name.replace(/ \(.*$/, '');
+  if (act.key.startsWith('use:')) return sourceEntity.list(db).find((e) => e.kind === 'curated' && name.toLowerCase().endsWith(e.key)) ?? null;
+  if (!act.key.startsWith('spell:')) return null;
   const found = sourceEntity.list(db).filter((e) => e.kind === 'spell' && e.name === name);
   return found.find((e) => e.source === 'XPHB') ?? found[0] ?? null;
 }
@@ -52,18 +62,18 @@ function strikeCard({ item, unit, actions, marks }) {
   const { act } = item;
   const { strikes } = actions;
   const [on] = actions.targets.filter((t) => act.targets.includes(t.key));
-  const outcome = act.ruled ?? attackOutcome({ total: act.total, isCritical: act.critical, isFumble: act.fumble }, on?.ac);
+  const outcome = strikeOutcome(act, on?.ac);
   const action = strikes.actionOf(act.key);
-  const again = action?.save?.dc && `Then a DC ${action.save.dc} ${ABILITY_NAME[action.save.ability.slice(0, 3).toLowerCase()]} save`;
+  const again = action?.save?.dc && `Then a DC ${action.save.dc} ${ABILITY_NAME[action.save.ability.slice(0, 3).toLowerCase()]} save${marks.rider ? ` or ${marks.rider.conditions.join(' and ')}` : ''}`;
   const harms = !!action?.damage?.length;
-  const land = () => actions.applyPlayer(unit, logOf({ ...draftOf(actionDraft(null), act, actions.targets), effects: marks.effects }, actions.targets), item);
+  const land = () => actions.applyPlayer(unit, logOf({ ...draftOf(actionDraft(null), act, actions.targets), effects: marks.effects, riders: marks.riders }, actions.targets), item);
   const card = {
     about: act.id,
     title: `${unit.name} ${{ miss: 'misses', hit: 'hits', crit: 'hits' }[outcome] ?? 'attacks'} ${on?.name ?? 'someone'}`,
     faces: [unit, on].filter(Boolean),
     word: { miss: 'Miss', hit: 'Hit', crit: 'Critical hit' }[outcome] ?? `${act.total} to hit`,
     tone: { miss: 'bad', hit: 'good', crit: 'good' }[outcome] ?? null,
-    lines: [`${act.name}: ${act.total}${on?.ac != null ? ` against AC ${on.ac}` : ', AC not known'}`, outcome && outcome !== 'miss' && again],
+    lines: [`${act.name}: ${act.total}${on?.ac != null ? ` against AC ${on.ac}${coverOf(act)}` : ', AC not known'}`, act.near && outcome === 'crit' && !act.critical && 'A hit from within 5 feet is critical', outcome && outcome !== 'miss' && again],
     later: true,
   };
   if (!outcome) {
@@ -116,17 +126,22 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   const spell = spellOf(db, act);
   const base = actionDraft(act.economy);
   const draft = { ...draftOf(spell ? withSource(base, spell, actions.prepOf(spell, act.level, unit, act.choice)) : base, act, targets), outcomes, ...(mine ? { effects: marks.effects } : {}) };
+  draft.riders = mine ? marks.riders : (draft.riders ?? []).filter(() => !marks.off);
   const chosen = targets.filter((t) => draft.chosen.includes(t.key));
   const creatures = chosen.filter((t) => t.member);
-  const names = chosen.map((t) => t.name).join(', ');
-  const log = logOf(draft, targets);
+  const names = namesOf(chosen.map((t) => t.name));
+  /** Sem alvo, os de pé como botões: um toque põe um no cartão. */
+  const aims = mine || chosen.length || draft.source?.zone ? [] : targets.filter((t) => (act.kind === 'heal' ? !t.member : t.member)).slice(0, MANY).map((t) => ({ label: t.name, on: false, onClick: () => keepAct({ ...item, act: { ...item.act, targets: [t.key] } }) }));
+  const drops = !!act.melee && !mine && actions.previewPlayer(unit, logOf(draft, targets)).some((l) => /, down\b/.test(l));
+  const log = { ...logOf(draft, targets), mercy: drops && marks.mercy };
   const who = { name: unit.name, art: unit.art, side: mine ? unit.side : 'ally' };
   const change = () => actions.logPlayerAction(unit, act.economy, draft, item);
   const card = {
     title: `${unit.name}: ${act.name}${names ? `, on ${names}` : ''}`,
     faces: [who, ...chosen],
     later: true,
-    chips: marks?.chips ?? [],
+    chips: [...(marks?.chips ?? []), ...(drops ? [{ label: 'Knock out', on: marks.mercy, onClick: marks.spare }] : [])],
+    ...(aims.length ? { chips: aims, chipsLabel: 'Targets' } : {}),
     note: age ? `Round ${age}` : null,
     extra: { label: 'Dismiss it', onClick: () => (mine ? actions.strikes.drop(item) : takeAct(item)) },
   };
@@ -137,11 +152,12 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
     if (age === 'late') return lately(card);
     const known = chosen.filter((t) => t.member || t.ac != null);
     const hits = known.length > 0 && known.every((t) => hitOf(draft, t) !== 'miss');
+    const crit = act.critical || act.near;
     const rule = (hit) => () => {
       if (hit) {
         ruleAct(item, 'hit');
-        const said = resultText(act.name, logOf({ ...draft, hits: act.critical ? draft.hits : Object.fromEntries(draft.chosen.map((k) => [k, 'hit'])) }, targets)) ?? `${act.name}: hit`;
-        sayResult(from, said, hitOfAct(act, act.critical ? 'crit' : 'hit', chosen), 'Roll the damage');
+        const said = resultText(act.name, logOf({ ...draft, hits: act.critical ? draft.hits : Object.fromEntries(draft.chosen.map((k) => [k, crit ? 'crit' : 'hit'])) }, targets)) ?? `${act.name}: hit`;
+        sayResult(from, said, hitOfAct(act, crit ? 'crit' : 'hit', chosen), 'Roll the damage');
         return;
       }
       if (creatures.length) run(() => actions.applyPlayer(unit, logOf({ ...draft, hits: Object.fromEntries(draft.chosen.map((k) => [k, 'miss'])) }, targets), item));
@@ -154,7 +170,7 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
       ...card,
       word: act.critical ? 'Critical hit' : `${act.total} to hit`,
       tone: act.critical ? 'good' : null,
-      lines: [act.critical && `${act.total} to hit`, ...chosen.map((t) => (known.includes(t) ? `${t.name}, AC ${t.ac ?? '-'}: ${hitOf(draft, t) === 'miss' ? 'misses' : 'hits'}` : `${t.name}: AC not known`))],
+      lines: [act.critical && `${act.total} to hit`, !chosen.length && 'No target chosen. Who is it?', ...chosen.map((t) => (known.includes(t) ? `${t.name}, AC ${t.ac ?? '-'}${coverOf(act)}: ${hitOf(draft, t) === 'miss' ? 'misses' : 'hits'}` : `${t.name}: AC not known`)), act.near && !act.critical && hits && 'A hit from within 5 feet is critical', act.mode && act.mode !== 'normal' && `Rolled with ${capital(act.mode)}`],
       buttons: [
         { label: 'Miss', primary: known.length > 0 && !hits, onClick: rule(false), busy },
         { label: 'Hit', primary: hits || !known.length, onClick: rule(true), busy },
@@ -165,15 +181,15 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   const effect = actText({ ...act, hit: null, save: null });
   const word = capital(effect || actText(act)) || draft.effects[0]?.name || act.name;
   if (act.kind === 'heal') {
-    return lately({ ...card, word, tone: 'good', lines: [!chosen.length && 'To nobody in this scene'], buttons: [{ label: 'Apply', primary: true, onClick: () => actions.applyHeal(unit, chosen, item), busy: !chosen.length }] });
+    return lately({ ...card, word, tone: 'good', lines: [!chosen.length && 'Who gets it?'], buttons: [{ label: 'Apply', primary: true, onClick: () => actions.applyHeal(unit, chosen, item), busy: !chosen.length }] });
   }
   const rolling = draft.mode === 'save' && creatures.length > 0 && !outcomes;
   const save = effect && act.save && actText({ lines: [], save: act.save });
-  if (!chosen.length) return lately({ ...card, word, lines: [save, 'No target chosen'], buttons: [{ label: 'Choose targets', primary: true, onClick: change }] });
+  if (!chosen.length) return lately({ ...card, word, lines: [save, draft.source?.zone ? 'Who is in the area now?' : 'No target chosen. Who is it?'], buttons: [...(draft.source?.zone ? [{ label: 'Nobody yet', busy, onClick: () => run(() => actions.applyPlayer(unit, log, item)) }] : []), { label: aims.length ? 'More' : 'Choose targets', primary: !aims.length, onClick: change }] });
   return lately({
     ...card,
     word,
-    lines: rolling ? [save] : [...actions.previewPlayer(unit, log).filter((l) => !/^(Also|On): /.test(l)), ...chosen.filter((t) => t.linked).map((t) => `${t.name}: ${log.save ? 'rolls on their own device' : 'goes to their sheet'}`)],
+    lines: rolling ? [save] : [...actions.previewPlayer(unit, log).filter((l) => !/^(Also|On): /.test(l)), ...log.riders.map((r) => `Then a ${riderText(r)}`), ...chosen.filter((t) => t.linked).map((t) => `${t.name}: ${log.save ? 'rolls on their own device' : 'goes to their sheet'}`)],
     buttons: [
       { label: 'Change', onClick: change },
       rolling
@@ -189,7 +205,7 @@ export default function PlayerActs({ actions, sceneId }) {
   const [saves, setSaves] = useState({});
   const [marked, setMarked] = useState({});
   const [busy, setBusy] = useState(false);
-  if (!db || actions.effectPick || host?.asks.length) return null;
+  if (!db) return null;
   const watches = host?.watches;
   const here = !!host?.stage && host.scene?.id === sceneId;
   const acts = here ? host.acts : [];
@@ -202,13 +218,23 @@ export default function PlayerActs({ actions, sceneId }) {
       setBusy(false);
     }
   };
-  /** As condições que o texto da ação cita: os chips, e as ligadas. */
-  const marksOf = (id, act) => {
-    const on = marked[id] ?? [];
+  /** O que o golpe deixa além do dano: os chips, e o que está ligado. */
+  const marksOf = (id, act, member, name) => {
+    const action = member ? actions.strikes.actionOf(act.key) : null;
+    const rider = act.kind === 'cast' ? null : member ? riderOf(action, name) : masteryRider(act.mastery);
+    const on = marked[id] ?? (rider ? [rider.name] : []);
+    const more = { mercy: on.includes('Knock out'), spare: () => flip('Knock out') };
     const flip = (name) => setMarked((all) => ({ ...all, [id]: on.includes(name) ? on.filter((n) => n !== name) : [...on, name] }));
+    if (rider) {
+      const goes = on.includes(rider.name);
+      return { ...more, effects: [], rider, riders: goes ? [rider] : [], off: !goes, chips: act.kind === 'attack' && !member ? [] : [{ label: member ? `Save or ${rider.name}` : rider.name, on: goes, onClick: () => flip(rider.name) }] };
+    }
+    if (!member) return { ...more, effects: [], riders: [], chips: [] };
+    const text = JSON.stringify(action?.text ?? []);
     return {
-      effects: on.map((name) => ({ kind: 'condition', name })),
-      chips: conditionsIn(actions.strikes.actionOf(act.key)).map((name) => ({ label: name, on: on.includes(name), onClick: () => flip(name) })),
+      effects: on.map((n) => ({ kind: 'condition', name: n, time: readTime(text, [name]), endsOnDamage: endsOnDamage(text) })),
+      riders: [],
+      chips: conditionsIn(action).map((n) => ({ label: n, on: on.includes(n), onClick: () => flip(n) })),
     };
   };
   const cards = [...acts.filter((a) => !a.act.ruled), ...actions.strikes.strikes].flatMap((item) => {
@@ -218,11 +244,11 @@ export default function PlayerActs({ actions, sceneId }) {
     const id = `${act.id}|${act.hit?.id ?? act.ruled ?? ''}`;
     if (!unit) return [];
     const more = { outcomes: saves[id] ?? null, setOutcomes: (o) => setSaves((all) => ({ ...all, [id]: o })) };
-    return [{ id, title: `${unit.name}: ${act.name}`, waits: member || age === 'late' ? null : { id: act.id, to: item.from }, build: () => actCard({ item, unit, actions, db, busy, run, age, ...more, marks: member ? marksOf(id, act) : null }) }];
+    return [{ id, title: `${unit.name}: ${act.name}`, waits: member || age === 'late' ? null : { id: act.id, to: item.from }, build: () => actCard({ item, unit, actions, db, busy, run, age, ...more, marks: marksOf(id, act, member, member ? baseOf(unit.name) : null) }) }];
   });
   const waiting = away.flatMap((s) => {
     const unit = actions.playerOf(s.to);
     return unit ? [{ id: `away|${s.ask.id}`, title: `${unit.name} is away`, build: () => awayCard(s, unit, actions) }] : [];
   });
-  return <CardStage cards={[...cards, ...waiting]} watches={watches} />;
+  return <CardStage cards={[...cards, ...waiting]} watches={watches} hidden={!!actions.effectPick || !!host?.asks.length} />;
 }

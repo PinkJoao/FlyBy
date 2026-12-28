@@ -66,14 +66,18 @@
   line-height: 1.3;
 }
 
-.now > span:last-child,
-.last {
+.now > span:last-child {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .last {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: var(--fs-meta);
   line-height: 1.35;
   color: var(--text-dim);

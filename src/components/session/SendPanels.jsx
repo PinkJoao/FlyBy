@@ -6,7 +6,7 @@
 //   "Apply to" de um monstro também usa.
 //
 // FUNÇÕES
-//   SendButtons({ onPick }): os botões; `onPick(what)` recebe 'damage', 'heal', 'condition', 'effect' ou 'save'.
+//   SendButtons({ onPick }): os botões; `onPick(what)` recebe 'damage', 'heal', 'condition', 'effect', 'save' ou 'check'.
 //   SaveFields({ value, onChange, halves }): o atributo, a CD e, com `halves`, o que o sucesso faz ao dano. `value` é { ability, dc, onSave }.
 //   SavePanel(): pede uma salvaguarda, com dano ou sem; fecha com { ability, dc, onSave, amount, type }.
 //
@@ -27,7 +27,7 @@ import DamageTypePicker from '../play/DamageTypePicker';
 import panel from '../play/PlayPanels.module.css';
 import styles from './Session.module.css';
 
-const SENDS = [['damage', 'Damage'], ['heal', 'Heal'], ['condition', 'Condition'], ['effect', 'Effect'], ['save', 'Ask for a save']];
+const SENDS = [['damage', 'Damage'], ['heal', 'Heal'], ['condition', 'Condition'], ['effect', 'Effect'], ['save', 'Ask for a save'], ['check', 'Ask for a check']];
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => ({ value: a, label: abilityName(a) }));
 const ON_SAVE = [['half', 'Half damage'], ['none', 'No damage']];
 

@@ -17,10 +17,16 @@
 
 import { useEffect, useMemo } from 'react';
 import { useData } from '../../data/dataContext';
+import { alliesOf } from '../../engine/allies';
+import { summonGroupView } from '../../engine/playSummons';
 import { auraOf, effectiveAc } from '../../engine/playEffects';
 import { vitals } from '../../engine/playHealth';
+import { guardsOf } from '../../engine/situation';
+import { testBreakdown } from '../../engine/playChecks';
 import { currentPlayState } from '../../engine/playState';
 import { deriveFromDb } from '../../engine/resolve';
+import useBestiary from '../../hooks/useBestiary';
+import { pickCreature } from '../../selector/entities/creature';
 import usePlaySheet from '../../hooks/usePlaySheet';
 import useSessionVitals from '../../hooks/useSessionVitals';
 import useTableSync from '../../hooks/useTableSync';
@@ -41,13 +47,22 @@ function Sheet({ character }) {
   const { state, record } = play;
   const saves = useMemo(() => Object.fromEntries(catalog.checks.abilities.map((a) => [a.ability, a.save])), [catalog]);
 
+  const passives = useMemo(() => (state ? Object.fromEntries(catalog.checks.skills.map((s) => [s.skill, 10 + testBreakdown(catalog, state, { type: 'skill', id: s.skill }).total])) : null), [catalog, state]);
+
+  const summons = state?.summons;
+  const bestiary = useBestiary(!!summons?.length);
+  const allies = useMemo(() => alliesOf((summons ?? []).map((g) => summonGroupView(g, pickCreature(bestiary.list, g.ref?.name, g.ref?.source), catalog.features ?? []))), [summons, bestiary.list, catalog]);
+
   useSessionVitals(character.id, !!state, {
     hp: state ? vitals(state, catalog) : NO_HP,
     ac: state ? effectiveAc(catalog, state) : null,
     conditions: state?.conditions,
     concentration: state?.concentration,
     saves,
+    passives,
     aura: state ? auraOf(state, catalog) : null,
+    guards: guardsOf(state?.modifiers),
+    allies,
   });
   useTableSync({ characterId: character.id, state, catalog, record });
   useEffect(() => {

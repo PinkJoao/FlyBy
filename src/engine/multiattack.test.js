@@ -31,6 +31,11 @@ describe('multiattackPlan', () => {
     expect(plan.options).toEqual([{ label: 'Bite + 2 × Claw', steps: [{ index: 1, name: 'Bite', count: 1 }, { index: 2, name: 'Claw', count: 2 }], uses: [] }]);
   });
 
+  it('reads "in any combination" as every way to share the attacks', () => {
+    const plan = multiattackPlan(block([multi('The hobgoblin makes two attacks, using Greatsword or Longbow in any combination.'), atk('Greatsword'), atk('Longbow', 5, 'r')]));
+    expect(plan.options.map((o) => o.label)).toEqual(['2 × Greatsword', 'Greatsword + Longbow', '2 × Longbow']);
+  });
+
   it('reads the 2014 list after "makes N attacks:" only when the pieces add up', () => {
     const plan = multiattackPlan(block([multi('The ghoul makes two attacks: one with its bite and one with its claws.'), atk('Bite'), atk('Claws')]));
     expect(plan.options[0].label).toBe('Bite + Claws');

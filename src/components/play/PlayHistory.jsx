@@ -225,7 +225,7 @@ function detailOf(event) {
     case 'legendary':
     case 'note':
       for (const l of p.lines ?? []) lines.push(l);
-      if (p.logged) tags.push({ text: 'Logged by you' });
+      if (p.logged && !p.heard) tags.push({ text: 'Logged by you' });
       break;
     case 'use':
       total = p.attack ? p.attack.total : rolls.total ?? null;
@@ -284,6 +284,7 @@ function detailOf(event) {
   }
   if (p.regained) lines.push(p.regained);
   if (p.reroll) lines.push(`${p.reroll.keep ? 'Raised' : 'Rerolled'} by ${p.reroll.source}`);
+  for (const l of p.revealed ?? []) lines.push(l);
   for (const s of Array.isArray(p.spent) ? p.spent : []) lines.push(`${s.name}: ${s.amount} spent`);
   return { total, tags, lines };
 }

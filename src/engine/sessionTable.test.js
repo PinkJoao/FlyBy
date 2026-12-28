@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { createSceneDoc, currentSceneState, endCombatEvent, hurtEvent, initiativeOrder, markEvent, nextTurnEvent, startCombatEvent } from './sceneState';
+import { createSceneDoc, currentSceneState, endCombatEvent, hurtEvent, initiativeOrder, markEvent, nextTurnEvent, playerInitiativeEvent, startCombatEvent, untouchedFight } from './sceneState';
 import { recordEvent } from './playState';
 import { readMessage } from './session';
 import { actingRow, canReact, fightOf, nextRow, syncStep, tableFor, tableOf, woundWord, yourTurn } from './sessionTable';
@@ -50,6 +50,27 @@ describe('sessionTable', () => {
     expect(of['Ogre 1']).toMatchObject({ side: 'foe', face: 'm:Ogre|XMM', hp: null, word: 'Bloodied', conditions: ['Prone'] });
     expect(of['Ogre 2']).toMatchObject({ word: 'Unhurt' });
     expect(of['Old man']).toMatchObject({ side: 'ally', hp: null, word: 'Unhurt' });
+  });
+
+  it('quem rolou depois do começo entra no lugar dele, e a vez refaz só enquanto ninguém agiu', () => {
+    let doc = createSceneDoc('s1');
+    const rec = (e) => { doc = recordEvent(doc, e).doc; };
+    const roll = (group, value) => playerInitiativeEvent({ group, name: group, value, reseat: untouchedFight(doc) ? { state: currentSceneState(doc), groups: GROUPS, bonus: {}, maxOf } : null });
+    rec(startCombatEvent({ state: currentSceneState(doc), groups: GROUPS, players: { 'p:1': 25, 'p:2': 24 }, rng: (faces) => Math.ceil(faces / 2) }));
+    rec(roll('p:1', 3));
+    expect(currentSceneState(doc).combat).toMatchObject({ round: 1, turn: 'p:2' });
+    rec(roll('p:1', 30));
+    expect(currentSceneState(doc).combat.turn).toBe('p:1');
+    rec(hurtEvent({ state: currentSceneState(doc), targets: [{ member: 'm:Ogre|XMM#1', name: 'Ogre 1', max: 60 }], amount: 4 }));
+    rec(roll('p:1', 1));
+    expect(currentSceneState(doc).combat.turn).toBe('p:1');
+  });
+
+  it('quem já rolou e espera o começo sabe disso', () => {
+    const none = { fight: null, round: 1, turn: null, rows: [], init: {} };
+    const heard = readMessage(JSON.parse(JSON.stringify(tableFor(none, 'c1', null, [], false, 14))));
+    expect(heard).toMatchObject({ call: false, ready: 14 });
+    expect(tableFor(fight().table(), 'c1', null, [], false, 14).ready).toBeUndefined();
   });
 
   it('a condição de quem joga no papel aparece para todos', () => {

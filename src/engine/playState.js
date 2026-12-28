@@ -168,7 +168,10 @@ export function applyOp(state, op) {
       const level = Math.max(0, num(op.level));
       if (level > 0) conditions[op.id] = level;
       else delete conditions[op.id];
-      return { ...state, conditions };
+      const until = { ...(state.until ?? {}) };
+      if (level > 0 && op.until) until[op.id] = op.until;
+      else delete until[op.id];
+      return { ...state, conditions, until };
     }
     case 'inspiration':
       return { ...state, inspiration: op.value === true };
@@ -265,6 +268,7 @@ export function normalizePlayDoc(raw, characterId) {
     spent: b.spent && typeof b.spent === 'object' ? { ...b.spent } : {},
     resourceMax: b.resourceMax && typeof b.resourceMax === 'object' ? { ...b.resourceMax } : {},
     conditions: b.conditions && typeof b.conditions === 'object' ? { ...b.conditions } : {},
+    ...(b.until && Object.keys(b.until).length ? { until: { ...b.until } } : {}),
     modifiers: Array.isArray(b.modifiers) ? b.modifiers : [],
     summons: Array.isArray(b.summons) ? b.summons : [],
     form: b.form && typeof b.form === 'object' ? b.form : null,

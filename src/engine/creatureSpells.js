@@ -15,6 +15,8 @@
 //
 // FUNÇÕES
 //   creatureSpells(stats, db): os grupos, com as magias e as ações delas.
+//   legendaryCasts(stats): as ações lendárias que lançam uma magia ("uses Spellcasting to cast Command"), cada uma como um grupo com
+//     `of`, o índice da ação: a ficha a mostra na linha da ação, não na aba Spells.
 //   spellRecharges(stats): as recargas dos grupos (a chave do gasto, o nome, o número), para o começo do turno.
 //   spellOf(tag): o nome, a fonte e a versão de "{@spell Fireball|XPHB} (level 4 version)".
 //   groupName(sc), groupRecharge(sc): o nome sem a marca de recarga e o número dela.
@@ -37,6 +39,7 @@
 //   - O grupo cujo texto lista as magias só em prosa (Coven Magic das bruxas) fica sem linhas: o cabeçalho diz tudo.
 // -----------------------------------------------------------------------------
 
+import { legendaryCost, onceKey } from './creatureTurn';
 import { resolveSpellObj } from './spells';
 import { spellMechanics } from './playCatalog';
 
@@ -101,6 +104,16 @@ function spellAction(raw, row, group, stats) {
   return { name: raw.name, attack, damage: [{ formula, type: mech.damage.types[0] ?? null }, ...more], save, text: [] };
 }
 
+/** As ações lendárias que lançam uma magia, cada uma como um grupo. */
+function legendaryCasts(stats) {
+  return (stats?.legendary ?? []).flatMap((a, i) => {
+    const text = JSON.stringify(a.text ?? []);
+    const tag = text.match(/\bcasts? ([{]@spell [^}]+[}](?: [(]level \d+ version[)])?)/)?.[1];
+    if (!tag) return [];
+    return [{ name: a.name, headerEntries: [], legendary: { [legendaryCost(a.name)]: [tag] }, of: i, once: onceKey(a, i) }];
+  });
+}
+
 /**
  * A conjuração de uma criatura em grupos de jogo.
  * @param {object} stats o creatureStats do bloco (o `spellcasting` cru, os modificadores).
@@ -110,7 +123,7 @@ function spellAction(raw, row, group, stats) {
  *   legendary: number, rows: object[] }[]}
  */
 export function creatureSpells(stats, db = null) {
-  const list = stats?.spellcasting ?? [];
+  const list = [...(stats?.spellcasting ?? []), ...legendaryCasts(stats)];
   const first = list[0] ?? null;
   return list.map((sc, gi) => {
     const ability = sc.ability ?? first?.ability ?? null;
@@ -127,6 +140,7 @@ export function creatureSpells(stats, db = null) {
       recharge: null,
       legendary: 0,
       rows: [],
+      ...(sc.of != null ? { of: sc.of } : {}),
     };
     const add = (tags, use) => tags.forEach((tag, i) => {
       const s = spellOf(tag);
@@ -157,7 +171,7 @@ export function creatureSpells(stats, db = null) {
     for (const [k, tags] of Object.entries(sc.legendary ?? {})) {
       group.legendary = Number.parseInt(k, 10) || 1;
       group.cost = 'legendary';
-      add(tags, () => ({ legendary: group.legendary }));
+      add(tags, () => ({ legendary: group.legendary, ...(sc.once ? { once: sc.once } : {}) }));
     }
     return group;
   });

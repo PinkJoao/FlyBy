@@ -12,6 +12,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
+import { castingPick } from './castingClass';
 import { createCharacter, createClassEntry } from '../schema/character';
 import { deriveSpellcasting } from './resolve';
 import bundle from '../data/srdBundle.json';
@@ -372,6 +373,22 @@ describe('deriveSpellcasting - talento que dá magias por círculo de espaço (E
 
   it('sem espaço de magia, nenhuma origem', () => {
     expect(at('fighter', 5)).toBeUndefined();
+  });
+
+  it('duas classes de atributos diferentes: os espaços juntos dão a Fireball, vale o maior número, e a classe se troca', () => {
+    const of = (bag, ...classes) => {
+      const ch = createCharacter();
+      const feat = { 'feat-0': { kind: 'feat', picks: ['Evocation Adept|AU'], sub: { 'Evocation Adept|AU': bag } } };
+      ch.classes = classes.map(([classId, level], i) => ({ ...createClassEntry(i === 0), classId, source: 'XPHB', level, choices: i ? {} : feat }));
+      return deriveSpellcasting(ch, dbA, { ...ctxG, level: 5, modifiers: { ...ctxG.modifiers, wis: 4, int: 3 } }).origins.find((o) => o.label === 'Evocation Adept');
+    };
+    const both = [['cleric', 3], ['wizard', 2]];
+    expect(of({}, ...both).alwaysPrepared.map((s) => s.raw.name)).toEqual(['Bless', 'Fireball']);
+    expect([of({}, ...both).ability, of({}, ...both).saveDc]).toEqual(['wis', 12 + ctxG.profBonus]);
+    const wizard = castingPick({}, 'int');
+    expect([of(wizard, ...both).ability, of(wizard, ...both).saveDc]).toEqual(['int', 11 + ctxG.profBonus]);
+    expect(of(castingPick(wizard, ''), ...both).ability).toBe('wis');
+    expect(of(wizard, ['cleric', 5]).ability).toBe('wis');
   });
 });
 

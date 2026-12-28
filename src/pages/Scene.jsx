@@ -50,6 +50,7 @@ import { getScene, listNpcs, listScenes, saveScene } from '../data/adventureRepo
 import useMediaQuery from '../hooks/useMediaQuery';
 import useHostScene from '../hooks/useHostScene';
 import useSceneActions from '../hooks/useSceneActions';
+import useAllies from '../hooks/useAllies';
 import useSceneCast from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
 import { WIDE_QUERY } from '../breakpoints';
@@ -138,8 +139,7 @@ function ScenePage() {
     return () => clearTimeout(t);
   }, [ready, play]);
 
-  const doc = useScenePlay(sid);
-  const cast = useSceneCast(scene ?? null, adventure, npcs);
+  const { play: doc, cast } = useAllies(useScenePlay(sid), useSceneCast(scene ?? null, adventure, npcs));
   const actions = useSceneActions({ play: doc, cast });
   useHostScene(sid, play ? doc.state : null, adventure?.campaignId);
   const wide = useMediaQuery(WIDE_QUERY);

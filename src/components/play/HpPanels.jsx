@@ -34,7 +34,7 @@
 //     As defesas do personagem aparecem numa linha abaixo do título (`defenseLine`), não
 //     no tom do Chip: o tom "info" ficava igual ao chip escolhido. A redução fixa (`defenses.reduce`, o
 //     Heavy Armor Master) entra na linha e na conta, antes da resistência, como o evento; a do primeiro dano
-//     (`first`: { label, amount }, o `reduceNext` do Nose for Trouble) também, ou a prévia dizia um número e o evento
+//     e a do próximo (`cutNext`, o nextCuts de engine/playHealth: Nose for Trouble, Deflect Attacks) também, ou a prévia dizia um número e o evento
 //     outro. Sem `defenses` (o
 //     membro de um summon), não há tipo.
 //   - Temporário não soma (XPHB): o padrão fica com o maior, "replace" força o novo.
@@ -58,6 +58,7 @@ import Toggle from '../common/Toggle';
 import Chip from '../common/Chip';
 import { traitFor, adjustDamage, saveDamage, reductionFor } from '../../engine/playHealth';
 import { DAMAGE_TYPES } from '../../engine/playEffects';
+import { FALL_TYPE, fallDice, rollFall } from '../../engine/falling';
 
 const HEAL_KINDS = [
   { value: 'heal', label: 'Heal' },
@@ -181,34 +182,54 @@ export function HealPanel({ vitals: known, maxNote = 'Like Aid: lasts until your
  * O painel de dano: o número, o tipo opcional (com `defenses`) e se corta o máximo.
  * @param {{ vitals: { current: number, max: number, temp: number }, defenses?: object }} props
  */
-export function HurtPanel({ vitals: known, defenses = null, evasion = false, first = null }) {
+export function HurtPanel({ vitals: known, defenses = null, evasion = false, cutNext = null, mercy = false }) {
   const close = useDialogClose();
   const [amount, setAmount] = useState('');
   const [type, setType] = useState('');
   const [affectMax, setAffectMax] = useState(false);
   const [save, setSave] = useState('none');
+  const [feet, setFeet] = useState(null);
+  const [fell, setFell] = useState(0);
+  const [spare, setSpare] = useState(false);
   const vitals = known ?? NO_HP;
   const typed = Math.max(0, Math.floor(Number(amount) || 0));
   const trait = defenses ? traitFor({ defenses }, type) : null;
   const cut = defenses ? reductionFor({ defenses }, type) : null;
-  const less = (cut?.amount ?? 0) + (typed > 0 ? first?.amount ?? 0 : 0);
-  const n = adjustDamage(Math.max(0, saveDamage(typed, save, evasion) - less), trait);
-  const cutNote = [cut && `${cut.label} (-${cut.amount})`, first && `${first.label} (-${first.amount})`].filter(Boolean).join(', ');
+  const first = Math.max(0, saveDamage(typed, save, evasion) - (cut?.amount ?? 0));
+  const next = cutNext?.(first) ?? { left: first, cuts: [] };
+  const n = adjustDamage(next.left, trait);
+  const cutNote = [cut && `${cut.label} (-${cut.amount})`, ...next.cuts.map((c) => `${c.label} (-${c.amount})`)].filter(Boolean).join(', ');
   const toTemp = Math.min(vitals.temp, n);
   const toHp = Math.min(n - toTemp, vitals.current);
   const max = affectMax ? Math.max(0, vitals.max - (n - toTemp)) : vitals.max;
   const current = Math.min(vitals.current - toHp, max);
+  const downs = mercy && !!known && toHp > 0 && current === 0;
+  const rollIt = () => {
+    setAmount(String(rollFall(feet)));
+    setType(FALL_TYPE);
+    setFell(Math.floor(Number(feet)));
+  };
 
   return (
     <form
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        if (typed > 0) close({ amount: typed, type, affectMax, save: save === 'none' ? null : save, evasion });
+        if (typed > 0) close({ amount: typed, type, affectMax, save: save === 'none' ? null : save, evasion, fell, mercy: spare && downs });
       }}
     >
       {known && <p className={styles.now}>{vitals.current} / {vitals.max} HP{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</p>}
       <AmountStepper value={amount} onChange={setAmount} jumps={HP_JUMPS} />
+      {defenses && (feet == null
+        ? <Button variant="link" onClick={() => setFeet('10')}>From a fall</Button>
+        : (
+          <div className={panel.field}>
+            <span className={panel.label}>Height of the fall, in feet</span>
+            <AmountStepper value={feet} onChange={setFeet} unit={10} jumps={[10, 30]} label="Feet fallen" autoFocus={false} />
+            <Button onClick={rollIt} disabled={!fallDice(feet)}>{fallDice(feet) ? `Roll ${fallDice(feet)}` : 'Under 10 feet: no damage'}</Button>
+            <span className={panel.note}>1d6 for every 10 feet, up to 20d6. Taking the damage also means landing Prone.</span>
+          </div>
+        ))}
       {defenses && (
         <div className={panel.field}>
           <span className={panel.label}>Damage type (optional)</span>
@@ -229,6 +250,7 @@ export function HurtPanel({ vitals: known, defenses = null, evasion = false, fir
           <SegmentedControl block ariaLabel="Save for half damage" value={save} onChange={setSave} options={[['none', 'No save'], ['saved', 'Saved'], ['failed', 'Failed']]} />
         </div>
       )}
+      {downs && <Toggle checked={spare} onChange={setSpare} label="Knock out" hint="A melee attack can leave it at 1 HP and Unconscious" />}
       <Toggle checked={affectMax} onChange={setAffectMax} label="Also lowers the hit point maximum" />
       {(trait || cutNote || save !== 'none') && typed > 0 && <p className={panel.note}>{trait ? TRAIT_NOTE[trait] : cutNote || 'After the save'}: {typed} becomes {n}</p>}
       {known && typed > 0 && (

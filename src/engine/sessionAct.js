@@ -14,12 +14,15 @@
 //     mesmo combate, e uma rolagem refeita troca a antiga; a que já está na lista não entra de novo.
 //   ageOf(item, stage): 'late' (de um combate que acabou, ou de outro), a rodada em que foi feito, se já passou, ou null.
 //   unact(acts, from, id): a lista sem o que o jogador desfez, ou null se não estava nela; o ataque volta quando só o dano saiu.
+//   formEffect(act): a forma que uma magia dá a um monstro, como efeito.
+//   nearCrits(hit, chosen): os alvos que um golpe de perto, sem julgamento do mestre, acerta em cheio (Unconscious, Paralyzed).
 //   draftOf(base, act, targets): o rascunho do turno (composerDraft) preenchido, na última etapa.
 //   dropAct(doc, from, id): a cena sem o evento já aplicado, com ele em `dropped`, ou null.
 //   resultText(name, log): o que o jogador ouve de volta ("Longsword: Ogre 1 hit"), ou null.
 //   hitOfAct(act, outcome, targets), readHit(raw): o resultado de um ataque para a ficha ('hit', 'crit' ou 'miss'), e a leitura dele.
 //   healActEvent({ player, act, state, targets }): a cura de um jogador em criaturas da cena, e o que vai aos jogadores ligados.
-//   sentOf(player, log): os pedidos que o turno de um jogador manda aos outros jogadores ligados que ele atingiu.
+//   sentOf(player, log, clock): os pedidos que o turno de um jogador manda aos outros jogadores ligados que ele atingiu, com os prazos
+//     (engine/until). asksOf(log, who): por dentro, os de um alvo; a salvaguarda que segue o golpe vai junto (`riders`). bothOf(ability): "str/dex", o alvo rola a melhor.
 //   Por dentro: int(v, min, max), word(v, max): um número e um texto dentro do limite. baseName(name): sem o "(reroll)" e parecidos.
 //     swap(acts, at, act): a lista com outra ação num lugar.
 //
@@ -35,11 +38,14 @@
 //   - Num dano de tipos misturados com salvaguarda, o pedido a outro jogador leva o total sem tipo: é uma salvaguarda só.
 // -----------------------------------------------------------------------------
 
+import { COVER, coverBonus, landed } from './situation';
 import { healEvent, TELL } from './sceneState';
-import { newAsk } from './sessionAsk';
+import { damageFields, newAsk } from './sessionAsk';
 import { makeEvent } from './playState';
 import { ABILITY_NAME } from './playChecks';
 import { DAMAGE_TYPES } from './playEffects';
+import { masteryEffects, masteryRider, readMastery } from './mastery';
+import { timedEffect } from './until';
 
 const TYPE_AT_END = /(?:\(|^)(\w+)(?:,[^()]*)?\)?\s*$/;
 const KINDS = ['attack', 'damage', 'heal', 'cast'];
@@ -72,16 +78,16 @@ export function actOf(event, { targets = [], economy = null } = {}) {
   const p = event.payload ?? {};
   const name = baseName(event.label);
   const base = { id: event.id, key: p.attackKey ?? p.spellKey ?? name, name, targets, economy, of: p.reroll?.of ?? null };
-  if (event.kind === 'attack') return { ...base, kind: 'attack', total: event.rolls.total, critical: !!p.critical, fumble: !!event.rolls.isFumble };
+  if (event.kind === 'attack') return { ...base, kind: 'attack', total: event.rolls.total, critical: !!p.critical, fumble: !!event.rolls.isFumble, near: !!p.near, cover: p.cover ?? null, mode: p.mode ?? null, mastery: p.mastery ?? null, ...(p.smite ? { smite: true } : {}) };
   if (event.kind === 'damageRoll') {
     const save = p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: p.save.onSave ?? 'half' } : null;
-    return { ...base, kind: 'damage', lines: damageLines(event), critical: !!p.critical, save };
+    return { ...base, kind: 'damage', lines: damageLines(event), critical: !!p.critical, save, mastery: p.mastery ?? null, ...(p.melee ? { melee: true } : {}) };
   }
   if (p.marked && targets.length) {
     const save = p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: 'none' } : null;
     return { ...base, name: p.marked.name, kind: 'cast', level: p.level ?? null, save, choice: p.marked.choice ?? null };
   }
-  if (p.gave && targets.length) return { ...base, name: p.gave, kind: 'cast', level: p.level ?? null, save: p.unwilling && p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: 'none' } : null };
+  if (p.gave && targets.length) return { ...base, name: p.gave, kind: 'cast', level: p.level ?? null, save: p.unwilling && p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: 'none' } : null, ...(p.beast ? { form: p.beast } : {}) };
   if (event.kind === 'item' && event.rolls && !p.healed && targets.length) return { ...base, kind: 'heal', total: event.rolls.total };
   if (event.kind === 'use') {
     const use = { ...base, key: `use:${p.actionKey}|${p.activityId}` };
@@ -91,7 +97,7 @@ export function actOf(event, { targets = [], economy = null } = {}) {
     if (p.attack) return { ...use, kind: 'attack', total: p.attack.total, critical: !!p.attack.critical, fumble: p.attack.natural === 1 };
     if ((p.types ?? []).length && lines.length) return { ...use, kind: 'damage', lines, critical: false, save };
     if (p.heals) return targets.length ? { ...use, kind: 'heal', total: p.heals } : null;
-    return save ? { ...use, kind: 'cast', save } : null;
+    return save ? { ...use, kind: 'cast', save, ...(p.choice ? { choice: p.choice } : {}) } : null;
   }
   if (event.kind === 'healRoll' && !p.healed && targets.length) return { ...base, kind: 'heal', total: event.rolls.total };
   if (event.kind === 'cast' && p.save?.dc && !p.damage && !p.attack && !p.heal) return { ...base, kind: 'cast', level: p.level ?? null, save: { ability: p.save.ability, dc: p.save.dc, onSave: 'none' } };
@@ -114,9 +120,16 @@ export function readAct(raw) {
     total: int(raw.total, -99, 9999),
     critical: !!raw.critical,
     fumble: !!raw.fumble,
+    near: !!raw.near,
+    ...(raw.melee ? { melee: true } : {}),
+    ...(raw.smite ? { smite: true } : {}),
+    mode: ['advantage', 'disadvantage'].includes(raw.mode) ? raw.mode : null,
+    cover: COVER.some((c) => c.value === raw.cover && c.value !== 'none') ? raw.cover : null,
     of: word(raw.of, 64) || null,
     level: int(raw.level, 0, 9),
     choice: word(raw.choice, 20) || null,
+    mastery: readMastery(raw.mastery),
+    ...(word(raw.form?.name, 120) ? { form: { name: word(raw.form.name, 120), source: word(raw.form.source, 40) || null, temp: int(raw.form.temp, 0, 9999) ?? 0 } } : {}),
     lines: (Array.isArray(raw.lines) ? raw.lines : []).slice(0, 13).map((l) => ({ amount: int(l?.amount, 0, 9999) ?? 0, type: DAMAGE_TYPES.includes(l?.type) ? l.type : '' })).filter((l) => l.amount > 0),
     save: dc && Object.hasOwn(ABILITY_NAME, raw.save.ability) ? { ability: raw.save.ability, dc, onSave: raw.save.onSave === 'none' ? 'none' : 'half' } : null,
   };
@@ -165,6 +178,15 @@ export function unact(acts, from, id) {
   return hit ? swap(acts, at, hit) : acts.filter((_, i) => i !== at);
 }
 
+/** A forma que uma magia dá a um monstro (Polymorph), como efeito. */
+function formEffect(act) {
+  const label = `${act.name}: ${act.form.name}`;
+  return { kind: 'effect', name: label, modifier: { label, form: act.form, notes: [`Uses the ${act.form.name} stat block and keeps its own Hit Points; ends with no Temporary Hit Points left`] } };
+}
+
+/** De perto, quem o total acerta num alvo sem defesa leva um crítico. */
+const nearCrits = (hit, chosen) => Object.fromEntries(chosen.filter((t) => t.ac != null && hit.total >= t.ac + coverBonus(hit.cover)).map((t) => [t.key, 'crit']));
+
 /** O turno preenchido, para a janela do mestre. */
 export function draftOf(base, act, targets) {
   const known = new Set(targets.map((t) => t.key));
@@ -179,14 +201,17 @@ export function draftOf(base, act, targets) {
     reaction: act.economy === 'reaction',
     kind: base.source ? 'cast' : 'attack',
     mode,
+    ...(act.form ? { effects: [...(base.effects ?? []), formEffect(act)] } : {}),
     what: act.name,
     chosen,
-    hits: fixed ? Object.fromEntries(chosen.map((k) => [k, fixed])) : {},
+    hits: fixed ? Object.fromEntries(chosen.map((k) => [k, landed(fixed, hit.near)])) : hit?.near ? nearCrits(hit, targets.filter((t) => chosen.includes(t.key))) : {},
+    ...(hit?.cover ? { cover: Object.fromEntries(chosen.map((k) => [k, coverBonus(hit.cover)])) } : {}),
     total: hit ? String(hit.total) : '',
     ...(act.save ? { ability: act.save.ability, dc: String(act.save.dc), onSave: base.source ? base.onSave : act.save.onSave } : {}),
     damage: act.lines.length ? act.lines.map((l) => ({ amount: String(l.amount), type: l.type })) : [{ amount: '', type: '' }],
     step: mode === 'save' ? 'saves' : chosen.length ? 'details' : 'targets',
     trail: mode !== 'save' && !chosen.length ? [] : [back],
+    ...(act.mastery ? { effects: [...(base.effects ?? []), ...masteryEffects(act.mastery)], riders: [masteryRider(act.mastery)].filter(Boolean) } : {}),
   };
 }
 
@@ -212,7 +237,8 @@ export function resultText(name, log) {
 
 /** O resultado de um ataque, para a ficha saber o que rolar: { id, key, name, total, outcome, targets }. */
 export function hitOfAct(act, outcome, targets) {
-  return { id: act.id, key: act.key, name: act.name, total: act.total, outcome, targets: targets.map(({ key, name }) => ({ key, name })) };
+  const graze = outcome === 'miss' && act.mastery?.id === 'graze' ? { graze: act.mastery } : {};
+  return { id: act.id, key: act.key, name: act.name, total: act.total, outcome, targets: targets.map(({ key, name }) => ({ key, name })), ...graze, ...(act.smite && outcome !== 'miss' ? { smite: true } : {}) };
 }
 
 /** O resultado que chegou, conferido, ou null. */
@@ -220,23 +246,41 @@ export function readHit(raw) {
   const id = word(raw?.id, 64);
   if (!id || !word(raw.name) || !['hit', 'crit', 'miss'].includes(raw.outcome)) return null;
   const targets = (Array.isArray(raw.targets) ? raw.targets : []).slice(0, 40).map((t) => ({ key: word(t?.key, 200), name: word(t?.name) })).filter((t) => t.key && t.name);
-  return { id, key: word(raw.key, 200), name: word(raw.name), total: int(raw.total, -99, 9999), outcome: raw.outcome, targets };
+  return { id, key: word(raw.key, 200), name: word(raw.name), total: int(raw.total, -99, 9999), outcome: raw.outcome, targets, ...(raw.graze?.id === 'graze' ? { graze: readMastery(raw.graze) } : {}), ...(raw.smite ? { smite: true } : {}) };
 }
 
 /** O que um turno manda às fichas dos outros jogadores. */
-export function sentOf(player, log) {
+export function sentOf(player, log, clock = null) {
   const from = player.name;
-  const { save, damage, effects } = log;
-  const marks = effects.map((e) => (e.kind === 'condition' ? { what: 'condition', condition: e.name, level: 1 } : e.modifier && { what: 'effect', modifier: e.modifier })).filter(Boolean);
+  return log.targets.filter((t) => t.linked && log.outcomes?.[t.key]?.hit !== 'miss').flatMap((t) => {
+    const who = { target: { key: t.key, name: t.name }, source: player.id ? { key: player.id, name: player.name } : null, clock };
+    return asksOf(log, who, log.outcomes?.[t.key]?.hit === 'crit').map(({ what, ...fields }) => ({ to: t.characterId, ask: newAsk(what, { ...fields, from }) }));
+  });
+}
+
+/** "str/dex": o alvo rola a melhor das duas. */
+const bothOf = (ability) => {
+  const [first, or] = String(ability).split('/');
+  return { ability: first, ...(or ? { or } : {}) };
+};
+
+/** Os pedidos de um turno a um alvo. */
+function asksOf(log, who, crit = false) {
+  const { save, damage } = log;
+  const effects = log.effects.map((e) => timedEffect(e, who));
+  const marks = effects.map((e) => (e.kind === 'condition' ? { what: 'condition', condition: e.name, level: 1, ...(e.until ? { until: e.until } : {}) } : e.modifier && { what: 'effect', modifier: e.modifier })).filter(Boolean);
   if (log.mode === 'heal') {
     const amount = damage.reduce((n, d) => n + d.amount, 0);
-    const heals = [...(amount ? [{ what: 'heal', amount }] : []), ...marks];
-    return log.targets.filter((t) => t.linked).flatMap((t) => heals.map(({ what, ...fields }) => ({ to: t.characterId, ask: newAsk(what, { ...fields, from }) })));
+    return [...(amount ? [{ what: 'heal', amount }] : []), ...marks];
   }
+  const until = effects.map((e) => e.until ?? e.modifier?.until).find(Boolean);
   const asks = save
-    ? [{ what: 'save', ...save, ...(damage.length ? { amount: damage.reduce((n, d) => n + d.amount, 0), type: damage.length === 1 ? damage[0].type : '' } : {}), marks: effects.filter((e) => e.kind === 'condition').map((e) => e.name) }]
-    : [...damage.map((d) => ({ what: 'damage', ...d })), ...marks];
-  return log.targets.filter((t) => t.linked && log.outcomes?.[t.key]?.hit !== 'miss').flatMap((t) => asks.map(({ what, ...fields }) => ({ to: t.characterId, ask: newAsk(what, { ...fields, from }) })));
+    ? [{ what: 'save', ...save, ...bothOf(save.ability), ...damageFields(damage), marks: effects.flatMap((e) => (e.kind === 'condition' ? [e.name] : e.modifier?.conditions ?? [])), ...(until ? { until } : {}) }]
+    : [...(damage.some((d) => d.amount > 0) ? [{ what: 'damage', ...damageFields(damage), ...(crit ? { crit: true } : {}) }] : []), ...marks];
+  return [...asks, ...(log.riders ?? []).map((r) => {
+    const time = timedEffect({ time: r.time }, who).until;
+    return { what: 'save', ability: r.ability, dc: r.dc, onSave: 'none', marks: r.conditions, ...(time ? { until: time } : {}) };
+  })];
 }
 
 /** A cura que um jogador fez nos outros. */

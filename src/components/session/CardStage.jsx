@@ -7,9 +7,9 @@
 //   o tempo que resta e sai sozinho. No mesmo canto, o que ainda espera a resposta de outro aparelho.
 //
 // FUNÇÕES
-//   CardStage({ cards, watches, tells }): `tells` é o que se conta a quem espera sem cartão nesta tela (a reação sendo escolhida); `watches` são os avisos abertos nos outros aparelhos (session/beats); `cards` é a fila: { id, build } ou o cartão pronto; só o da vez é montado. Um cartão: { id, title, faces
+//   CardStage({ cards, watches, tells, hidden }): `hidden` tira a fila da tela sem a desmontar, para o que foi guardado com "Later" não voltar sozinho; `tells` é o que se conta a quem espera sem cartão nesta tela (a reação sendo escolhida); `watches` são os avisos abertos nos outros aparelhos (session/beats); `cards` é a fila: { id, build } ou o cartão pronto; só o da vez é montado. Um cartão: { id, title, faces
 //     ([{ art, side, name }], quem fez primeiro), word, tone ('good' ou 'bad'), lines, hp ({ from, to, max }), later (com o botão "Later"), buttons
-//     ([{ label, onClick, primary, busy }]), chips ([{ label, on, onClick }]), extra (um botão pequeno no corpo: { label, onClick }), pass (some sozinho:
+//     ([{ label, onClick, primary, busy }]), chips ([{ label, on, onClick }], com o nome da lista em `chipsLabel`), extra (um botão pequeno no corpo: { label, onClick }), pass (some sozinho:
 //     faz isto depois de `ms`, ou de READ_MS), note (uma etiqueta sobre o título: de quando é), items ([{ text, onUndo }], linhas com um Undo cada), watch (quem deve saber do prazo: { id, to, by }, store tellWatch), about (o id do aviso de outro aparelho que se
 //     mostra dentro dele) }. Na fila, `waits` ({ id, to, by }) é quem espera a decisão, enquanto o cartão existir.
 //   Wait({ spec, ms }): conta a quem espera que o aviso está aberto. Watch({ w }): o aviso aberto no outro aparelho, com a mesma contagem.
@@ -197,7 +197,7 @@ function Table({ card, place, onLater, watch }) {
         )}
         {card.hp && <Drop key={card.hp.to} hp={card.hp} />}
         {card.chips?.length > 0 && (
-          <div className={styles.chips} role="group" aria-label="Conditions">
+          <div className={styles.chips} role="group" aria-label={card.chipsLabel ?? 'Conditions'}>
             {card.chips.map((c) => <Chip key={c.label} active={c.on} onClick={c.onClick}>{c.label}</Chip>)}
           </div>
         )}
@@ -229,7 +229,7 @@ function Watches({ list }) {
 
 const NONE = [];
 
-export default function CardStage({ cards, watches = NONE, tells = NONE }) {
+export default function CardStage({ cards, watches = NONE, tells = NONE, hidden = false }) {
   const [later, setLater] = useState([]);
   const free = [useLayersOpen() > 0, useTyping()].every((x) => !x);
   const waiting = cards.filter((c) => !later.includes(c.id));
@@ -241,7 +241,7 @@ export default function CardStage({ cards, watches = NONE, tells = NONE }) {
   const others = watches.filter((w) => w !== about);
   const pill = cards.length > 0 && !card && !settling;
   const waits = cards.filter((c) => c.waits);
-  if (!cards.length && !watches.length && !tells.length) return null;
+  if (hidden || (!cards.length && !watches.length && !tells.length)) return null;
   return createPortal(
     <>
       {waits.map((c) => <Wait key={c.waits.id} spec={c.waits} />)}

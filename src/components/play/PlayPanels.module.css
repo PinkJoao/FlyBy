@@ -3,6 +3,7 @@
  * =============================================================================
  * CLASSES
  *   .form, .note, .warn, .short: a coluna, as notas e os avisos em vermelho.
+ *   .total: a linha de um jogador nas janelas do mestre, o nome primeiro (session/PlayerTotal).
  *   .costs, .stepRow: os custos e os contadores (o Stepper).
  *   .field, .label, .input: os campos (os sim ou não são o Toggle comum).
  *   .summon: o bloco "Summon now" do diálogo de conjurar.
@@ -47,6 +48,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.total {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.total > button {
+  min-height: 40px;
+}
+
+.total > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .field {

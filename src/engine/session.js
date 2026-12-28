@@ -29,9 +29,12 @@
 
 import { readAct, readHit } from './sessionAct';
 import { readStruck } from './strikes';
+import { readAllies } from './allies';
 import { readAsk } from './sessionAsk';
 import { readRoll } from './sessionFeed';
 import { isFace } from '../session/face';
+import { readGuards } from './situation';
+import { SKILL_ABILITY } from './proficiency';
 import { classNames, totalLevel } from '../schema/character';
 import { CONDITIONS, conditionName } from './playEffects';
 
@@ -68,7 +71,7 @@ export function readHello(raw) {
 }
 
 /** Os sinais do personagem em jogo. */
-export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, aura = null }) {
+export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, passives = null, aura = null, guards = [], allies = [] }) {
   return {
     t: 'vitals',
     hp: hp.current,
@@ -78,7 +81,10 @@ export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves 
     conditions: Object.entries(conditions).filter(([, level]) => level > 0).map(([id, level]) => `${conditionName(id)}${CONDITIONS[id]?.levels ? ` ${level}` : ''}`),
     concentration: concentration?.name ?? null,
     ...(saves ? { saves } : {}),
+    ...(passives ? { passives } : {}),
     ...(aura ? { aura } : {}),
+    ...(guards.length ? { guards } : {}),
+    ...(allies.length ? { allies } : {}),
   };
 }
 
@@ -102,7 +108,10 @@ export function readVitals(raw) {
     ac: int(raw.ac, 0, 99),
     conditions: names(raw.conditions),
     concentration: text(raw.concentration) || null,
+    guards: readGuards(raw.guards),
+    ...(raw.allies?.length ? { allies: readAllies(raw.allies) } : {}),
     ...(raw.saves ? { saves: Object.fromEntries(ABILITIES.map((a) => [a, int(raw.saves[a], -20, 40) ?? 0])) } : {}),
+    ...(raw.passives ? { passives: Object.fromEntries(Object.keys(SKILL_ABILITY).filter((k) => Number.isFinite(raw.passives[k])).map((k) => [k, int(raw.passives[k], 0, 99)])) } : {}),
   };
 }
 
@@ -123,6 +132,7 @@ function readRow(raw) {
     word: WORDS.includes(raw.word) ? raw.word : null,
     face: text(raw.face, 160) || null,
     conditions: names(raw.conditions),
+    ...(readGuards(raw.guards).length ? { guards: readGuards(raw.guards) } : {}),
   };
 }
 
@@ -138,7 +148,7 @@ export function readTable(raw) {
   const fight = text(raw.fight, 64) || null;
   const rows = fight && Array.isArray(raw.rows) ? raw.rows.slice(0, MAX_ROWS).map(readRow).filter(Boolean) : [];
   const has = (key) => (rows.some((r) => r.key === key) ? key : null);
-  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), init: int(raw.init, -99, 999), call: raw.call === true, ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), rows, mates: (Array.isArray(raw.mates) ? raw.mates : []).slice(0, 20).map(readMate).filter(Boolean) };
+  return { t: 'table', fight, round: int(raw.round, 1, 9999) ?? 1, turn: has(raw.turn), you: has(raw.you), ...(raw.allies?.length ? { allies: keys(raw.allies).filter(has) } : {}), init: int(raw.init, -99, 999), call: raw.call === true, ...(Number.isFinite(raw.ready) ? { ready: int(raw.ready, -99, 999) } : {}), ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), ...(raw.surprised === true ? { surprised: true } : {}), rows, mates: (Array.isArray(raw.mates) ? raw.mates : []).slice(0, 20).map(readMate).filter(Boolean) };
 }
 
 /** Uma mensagem que chegou, conferida, ou null. */
@@ -159,7 +169,7 @@ export function readMessage(raw) {
       return total == null ? null : { t: 'initiative', total, ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), ...whenOf(raw) };
     }
     case 'endTurn':
-      return { t: 'endTurn', fight: text(raw.fight, 64), round: int(raw.round, 1, 9999) };
+      return { t: 'endTurn', fight: text(raw.fight, 64), round: int(raw.round, 1, 9999), ...(raw.turn ? { turn: text(raw.turn, 160) } : {}) };
     case 'ask': {
       const ask = readAsk(raw.ask);
       return ask && { t: 'ask', ask, ...whenOf(raw) };

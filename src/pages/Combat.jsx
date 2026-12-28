@@ -101,6 +101,7 @@ import useMediaQuery from '../hooks/useMediaQuery';
 import { useSwipeNav } from '../hooks/useSwipeNav';
 import useHostScene from '../hooks/useHostScene';
 import useSceneActions from '../hooks/useSceneActions';
+import useAllies from '../hooks/useAllies';
 import useSceneCast from '../hooks/useSceneCast';
 import useScenePlay from '../hooks/useScenePlay';
 import { PHONE_QUERY, WIDE_QUERY } from '../breakpoints';
@@ -213,8 +214,7 @@ export default function Combat() {
     };
   }, [id, sid]);
 
-  const doc = useScenePlay(sid);
-  const cast = useSceneCast(scene ?? null, adventure, npcs);
+  const { play: doc, cast } = useAllies(useScenePlay(sid), useSceneCast(scene ?? null, adventure, npcs));
   const actions = useSceneActions({ play: doc, cast });
   useHostScene(sid, doc.state, adventure?.campaignId);
   const wide = useMediaQuery(WIDE_QUERY);
@@ -273,7 +273,8 @@ export default function Combat() {
     key: x.key,
     label: x.label,
     onClick: x.kind === 'concentration' ? () => actions.concentrationSave(x.member, x.dc)
-      : x.kind === 'repeat' ? () => actions.rollRepeatSave(x.member, x.effect, x.name)
+      : x.kind === 'zone' ? () => actions.catchInZone(x.zone, x.member)
+        : x.kind === 'repeat' ? () => actions.rollRepeatSave(x.member, x.effect, x.name)
         : () => {
           const u = order.find((o) => o.id === x.unit.id);
           if (u) pick(u);
@@ -282,7 +283,7 @@ export default function Combat() {
   /** End combat: o resumo e a volta à cena (na aba Treasure quando o mestre pede). */
   const endCombat = async () => {
     setEnding(true);
-    const r = await actions.endCombat();
+    const r = await actions.endCombat({ treasure: !!scene?.items?.length });
     if (r === null) {
       setEnding(false);
       return;

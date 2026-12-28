@@ -110,7 +110,7 @@ import { turnChoices } from '../../engine/creatureTurn';
 import { TurnHud } from '../play/CombatControls';
 import { askTurn } from './sceneDialogs';
 import { askNumber } from '../common/numberDialog';
-import { askHeal, askHp, askHurt, askModifier, askMove } from '../play/playDialogs';
+import { askHeal, askHp, askHurt, askModifier, askMove, askUntil } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
 import effectSourceEntity from '../../selector/entities/effectSource';
@@ -125,8 +125,11 @@ import { conditionId, featureModifier, sourceModifier, spellEffectChoice } from 
 import { roundsOf, standFeet, withRounds } from '../../engine/playCombat';
 import { jumpReach, moveText, moveWays } from '../../engine/playMove';
 import { damageText } from '../../engine/strikes';
+import { untilText } from '../../engine/until';
+import { grappleDc } from '../../engine/unarmed';
+import { HIDE_DC, hiddenModifier } from '../../engine/hiding';
 import {
-  castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, creatureStandEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, markEvent, memberEffective,
+  castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, creatureStandEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, legendaryOps, markEvent, memberEffective,
   memberLabel, memberMoveLeft, memberPlayState, memberView, rechargeEvent, spendEvent,
   sideOf,
 } from '../../engine/sceneState';
@@ -152,9 +155,9 @@ const clean = (name) => String(name ?? '').replace(/\s*[{]@recharge[^}]*[}]/g, '
 const saveLabel = (save) => `DC ${save.dc ?? '?'} ${abilityName(save.ability)} save`;
 
 /** Uma ação do bloco: o texto, e os botões do que ela rola ou gasta. */
-function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onSaves, onUse, onRecharge, onMulti, claws = null, die = null }) {
+function ActionRow({ action, section, sectionLabel, source, spent, used, onAttack, onDamage, onSaves, onUse, onRecharge, onMulti, out = false, claws = null, die = null }) {
   const name = clean(action.name);
-  const blocked = (action.recharge && spent) || (action.perDay && used >= action.perDay);
+  const blocked = out || (action.recharge && spent) || (action.perDay && used >= action.perDay);
   const damage = damageText(action.damage);
   const saves = onSaves && action.save?.dc && !action.damage.length && !action.attack;
   const buttons = [
@@ -162,7 +165,7 @@ function ActionRow({ action, section, sectionLabel, source, spent, used, onAttac
     ...(action.attack && action.attack.bonus != null ? [{ key: 'attack', label: `Attack ${signed(action.attack.bonus)}`, run: onAttack, primary: true }] : []),
     ...(action.damage.length ? [{ key: 'damage', label: damage, run: onDamage, title: `Roll ${damage}` }] : []),
     ...(saves ? [{ key: 'saves', label: saveLabel(action.save), run: onSaves, disabled: blocked, primary: true, title: 'Choose who makes the saving throw' }] : []),
-    ...(!saves && (action.recharge || (action.perDay && !(action.damage.length && !action.attack)) || (section === 'reactions' && !action.attack)) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
+    ...(!saves && (action.recharge || (action.perDay && !(action.damage.length && !action.attack)) || section === 'legendary' || (section === 'reactions' && !action.attack)) ? [{ key: 'use', label: 'Use', run: onUse, disabled: blocked, primary: !action.attack }] : []),
     ...(action.recharge && spent ? [{ key: 'recharge', label: 'Roll recharge', run: onRecharge }] : []),
   ];
   const preview = () => showFeatureText(
@@ -250,15 +253,17 @@ function TraitRow({ trait, source, used, onUse }) {
  * A ficha de play mode de uma criatura (ou de um grupo delas).
  * @param {{ group: object, play: object, actions: object, identity?: object, initialMember?: number, layout?: 'page'|'turn', used?: object|null, menu?: any, onMember?: (member: string) => void, fold?: { slot: Element|null, head: Function }|null }} props
  */
-export default function CreatureSheet({ group, play, actions, identity = {}, initialMember = 0, layout = 'page', used = null, menu = null, onMember = null, fold = null }) {
+export default function CreatureSheet({ group: own, play, actions, identity = {}, initialMember = 0, layout = 'page', used = null, menu = null, onMember = null, fold = null }) {
   const turnLayout = layout === 'turn';
   const phone = useMediaQuery(PHONE_QUERY);
   const { db } = useData();
-  const { stats, raw } = group;
   const [memberIdx, setMemberIdx] = useState(Math.max(0, initialMember));
+  const member = own.members[Math.min(memberIdx, own.members.length - 1)];
+  const group = actions.blockOf(member) ?? own;
+  const { stats, raw } = group;
   const [tab, setTab] = useState('Actions');
   const spellGroups = creatureSpells(stats, db);
-  const tabs = ['Actions', ...(spellGroups.length ? ['Spells'] : []), ...(group.notes ? ['Notes'] : [])];
+  const tabs = ['Actions', ...(spellGroups.some((g) => g.of == null) ? ['Spells'] : []), ...(group.notes ? ['Notes'] : [])];
   const shown = tabs.includes(tab) ? tab : 'Actions';
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(tabs, shown, setTab, { swipe: !turnLayout && tabs.length > 1 });
   const [picker, setPicker] = useState(null);
@@ -268,7 +273,6 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
     const t = setTimeout(() => maybeStartTutorial('creature-play'), 400);
     return () => clearTimeout(t);
   }, [turnLayout]);
-  const member = group.members[Math.min(memberIdx, group.members.length - 1)];
   const state = play.state;
   const v = memberView(state, member, group.max);
   const many = group.members.length > 1;
@@ -288,7 +292,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
   const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, view: v, quick, ...extra, payload: { member, ...(extra.payload ?? {}) } });
   const eff = memberEffective(stats, v);
   const combatNow = state.combat.on ? state.combat : null;
-  const recordHurt = (r) => play.record(hurtEvent({ state, targets: [target()], amount: r.amount, type: r.type, save: r.save, affectMax: r.affectMax }));
+  const recordHurt = (r) => play.record(hurtEvent({ state, targets: [target()], amount: r.amount, type: r.type, save: r.save, affectMax: r.affectMax, fell: r.fell ?? 0, mercy: !!r.mercy }));
   const recordHeal = (r) => play.record(healEvent({ state, member, name: who, max: group.max, kind: r.kind, amount: r.amount, replace: r.replace }));
   /** Os PV: um número num toque, ou o painel completo de Hurt e de Heal. */
   const changeHp = async ({ top = false } = {}) => {
@@ -297,7 +301,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
     if (r?.kind === 'hurt') return recordHurt(r);
     if (r?.kind === 'heal') return recordHeal(r);
     if (r?.open === 'hurt') {
-      const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: eff.defenses });
+      const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: eff.defenses, mercy: true });
       if (res) recordHurt(res);
     } else if (r?.open === 'heal') {
       const res = await askHeal({ title: `Heal ${who}`, vitals: v, maxNote: 'Raises the maximum for this scene.' });
@@ -305,7 +309,13 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
     }
     return null;
   };
-  const mark = (what, name, on, modifier = null) => play.record(markEvent({ state, member, name: who, what, mark: name, on, modifier }));
+  const mark = (what, name, on, modifier = null, until = null) => play.record(markEvent({ state, member, name: who, what, mark: name, on, modifier, until }));
+  /** Põe uma condição, com o prazo dela num combate. */
+  const addCondition = async (name) => {
+    const { turnMember, clock } = actions;
+    const time = await askUntil({ name, target: { key: member, name: who }, source: turnMember ? { key: turnMember, name: actions.nameOf(turnMember) } : null, clock });
+    if (time) mark('condition', name, true, null, time.until);
+  };
   const setExhaustion = (level) => play.record(exhaustionEvent({ state, member, name: who, level }));
   /** Liga o efeito à concentração de quem se concentra numa magia com o mesmo nome (pergunta quem, se forem vários). */
   const linkConcentration = async (label, modifier) => {
@@ -402,8 +412,9 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
   const legendaryLeft = Math.max(0, stats.legendaryActions - (v.spent.legendary ?? 0));
   const initiative = ownInitiative;
 
-  const choices = turnLayout ? turnChoices({ stats, view: v, plan, spells: spellGroups }) : null;
-  /** Conjura uma magia pelos botões do turno: o gasto, e o que ela rola. */
+  const rows = turnChoices({ stats, view: v, plan, spells: spellGroups });
+  const choices = turnLayout ? rows : null;
+  /** Conjura uma magia: o gasto, os alvos e o que ela rola, num gesto só. */
   const castFromTurn = async ({ group: g, row, index }) => {
     const attackKey = `${member}|spell-${g.index}:${index}`;
     const event = () => castSpellEvent({ state, member, name: who, group: g, row, index });
@@ -413,26 +424,53 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
     if (row.action?.damage?.length) return actions.onDamage(attackKey);
     return null;
   };
+  /** O Hide que chegou a 15 esconde. */
+  const hide = (event) => {
+    if (event.rolls.total < HIDE_DC) return event;
+    const { ops, payload } = markEvent({ state, member, name: who, what: 'effect', mark: 'Hidden', on: true, modifier: hiddenModifier(event.rolls.total) });
+    return { ...event, ops: [...event.ops, ...ops], payload: { ...event.payload, lines: [...(event.payload.lines ?? []), ...(payload.lines ?? [])] } };
+  };
   /** Uma ação básica (Dash, Disengage, Dodge, Hide, Help). */
   const takeBasic = (name) => {
     if (name === 'Dash') return move(true);
-    if (name === 'Hide') return roll('check', 'Hide (Stealth check)', skills.find((k) => k.code === 'ste')?.bonus ?? stats.mods.dex, { ability: 'dex', payload: { economy: 'action' } });
+    if (name === 'Hide') return roll('check', 'Hide (Stealth check)', skills.find((k) => k.code === 'ste')?.bonus ?? stats.mods.dex, { ability: 'dex', payload: { economy: 'action' }, also: hide });
     if (name === 'Dodge') {
       const event = markEvent({ state, member, name: who, what: 'effect', mark: 'Dodge', on: true, modifier: withRounds(featureModifier({ key: 'action:dodge' }), { combat: combatNow }, 1) });
       return play.record({ ...event, payload: { ...event.payload, member, economy: 'action' } });
     }
     return play.record(spendEvent({ member, name: who, action: { name }, section: 'actions', index: 'basic' }));
   };
+  /** Escapar de quem agarra: a melhor entre Athletics e Acrobatics contra a CD do golpe. */
+  const escapeGrapple = () => {
+    const dc = grappleDc(doc, member);
+    const best = ['ath', 'acr'].map((code) => ({ code, bonus: skills.find((k) => k.code === code)?.bonus ?? stats.mods[SKILL_ABILITY[code]] })).reduce((a, b) => (b.bonus > a.bonus ? b : a));
+    const held = v.conditions.find((c) => conditionId(c) === 'grappled');
+    roll('check', `Escape a Grapple (${SKILL_LABEL[best.code]} check)`, best.bonus, {
+      ability: SKILL_ABILITY[best.code],
+      payload: combatNow ? { economy: 'action' } : {},
+      also: (event) => {
+        if (!dc) return event;
+        const free = event.rolls.total >= dc;
+        const line = `${event.rolls.total} against DC ${dc}: ${free ? 'free' : 'still held'}`;
+        return { ...event, ops: [...event.ops, ...(free ? [{ op: 'condition', member, name: held, on: false }] : [])], payload: { ...event.payload, lines: [...(event.payload.lines ?? []), line] } };
+      },
+    });
+  };
   /** Um botão do turno: a lista daquele gasto, e o que a linha escolhida faz. */
   const pickTurn = async (slot) => {
     const label = TURN_LABEL[slot];
     const row = await askTurn({ title: `${who}: ${label}`, slotLabel: label, rows: choices[slot], used: !!used?.[slot], markable: slot !== 'legendary' });
     if (!row) return null;
-    if (row === 'mark') return play.record(spendEvent({ member, name: who, action: { name: `${label} used` }, section: slot === 'action' ? 'actions' : slot, index: 'mark', reaction: slot === 'reaction' }));
+    if (row !== 'mark') return takeRow(row, slot);
+    return play.record(spendEvent({ member, name: who, action: { name: `${label} used` }, section: slot === 'action' ? 'actions' : slot, index: 'mark', reaction: slot === 'reaction' }));
+  };
+  /** Faz o que uma linha do turno diz: o gasto sai com a rolagem ou com o pedido de salvaguarda. */
+  const takeRow = async (row, slot) => {
     if (row.kind === 'multi') return actions.rollMultiattack({ member, name: who, stats, plan, view: v });
     if (row.kind === 'basic') return takeBasic(row.name);
     if (row.kind === 'spell') return castFromTurn(row);
-    if (row.cost) play.record(legendaryEvent({ member, name: who, mode: 'spend', action: row.name, cost: row.cost }));
+    if (row.cast) return castFromTurn(row.cast);
+    const paid = row.cost ? legendaryOps(member, row.cost, row.once) : [];
     const [section, index] = row.follow != null ? ['actions', row.follow] : [row.section, row.index];
     const a = stats[section][index];
     const attackKey = `${member}|${section}:${index}`;
@@ -442,12 +480,12 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
       return roll('attack', row.opportunity ? `Opportunity attack: ${name}` : row.cost && row.name !== name ? `${row.name}: ${name}` : name, a.attack.bonus, {
         payload: { attackKey, name, ...(row.cost ? { economy: 'legendary' } : {}) },
         ...(slot === 'reaction' ? { reaction: member } : {}),
-        spend: key ? [{ op: 'spend', member, key }] : [],
+        spend: [...(key ? [{ op: 'spend', member, key }] : []), ...paid],
       });
     }
-    if (a.damage.length) return actions.onDamage(attackKey);
-    if (a.save?.dc) return actions.callSaves(attackKey);
-    return row.cost ? null : play.record(spendEvent({ member, name: who, action: { ...a, name }, section, index, reaction: slot === 'reaction' }));
+    if (a.damage.length) return actions.onDamage(attackKey, { spend: paid });
+    if (a.save?.dc) return actions.callSaves(attackKey, null, paid);
+    return play.record(row.cost ? legendaryEvent({ member, name: who, mode: 'spend', action: row.name, cost: row.cost, once: row.once }) : spendEvent({ member, name: who, action: { ...a, name }, section, index, reaction: slot === 'reaction' }));
   };
   const hud = choices && unit ? (
     <TurnHud
@@ -602,7 +640,12 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
             onConcentrationSave: askConcentrationSave,
             onConcentrationEnd: () => play.record(concentrationEvent({ state, member, name: who })),
             stand: combatNow ? { feet: standCost, left: moveLeft, onStand: standUp } : null,
+            escape: escapeGrapple,
             onAdd: () => setPicker('condition'),
+            noteOf: (id) => {
+              const time = v.until?.[v.conditions.find((c) => conditionId(c) === id)];
+              return time ? untilText(time) : null;
+            },
             onSet: (id, level) => {
               if (id === 'exhaustion') return setExhaustion(level);
               const name = v.conditions.find((c) => conditionId(c) === id);
@@ -630,6 +673,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
                 {stats[key].map((a, i) => {
                   const attackKey = `${member}|${key}:${i}`;
                   const named = { ...a, name: clean(a.name) };
+                  const row = key === 'legendary' ? rows.legendary.find((r) => r.section === key && r.index === i) : null;
                   return (
                     <ActionRow
                       key={`${key}-${a.name}-${i}`}
@@ -637,12 +681,13 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
                       section={key}
                       sectionLabel={label}
                       source={stats.source}
+                      out={!!row?.out}
                       spent={!!v.spent[`recharge:${key}:${i}`]}
                       used={v.spent[`day:${key}:${i}`] ?? 0}
                       onAttack={(e) => roll('attack', named.name, a.attack.bonus, { payload: { attackKey, name: named.name }, ...(key === 'reactions' ? { reaction: member } : {}) }, !!e?.shiftKey)}
                       onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
-                      onSaves={() => actions.callSaves(attackKey)}
-                      onUse={() => play.record(spendEvent({ member, name: who, action: named, section: key, index: i, reaction: key === 'reactions' }))}
+                      onSaves={() => (row ? takeRow(row, 'legendary') : actions.callSaves(attackKey))}
+                      onUse={() => (row ? takeRow(row, 'legendary') : a.damage.length && !a.attack ? actions.onDamage(attackKey) : play.record(spendEvent({ member, name: who, action: named, section: key, index: i, reaction: key === 'reactions' })))}
                       onRecharge={() => play.record(rechargeEvent({ member, name: who, action: named, key: `recharge:${key}:${i}` }))}
                       claws={combatNow && key === 'actions' && plan?.index === i ? <Claws made={marks.strikes} total={strikeTotal(plan, marks.strikes)} /> : null}
                       die={marks.recharges[`recharge:${key}:${i}`]}
@@ -678,7 +723,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
           </CombatSection>
         )}
         {shown === 'Spells' && (
-          spellGroups.map((g) => {
+          spellGroups.filter((g) => g.of == null).map((g) => {
             const [costLabel, tone] = COST_TAG[g.cost];
             const poolLeft = g.pool ? Math.max(0, g.pool.max - (v.spent[g.pool.key] ?? 0)) : null;
             const rechargeSpent = g.recharge && !!v.spent[g.recharge.key];
@@ -710,7 +755,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
                           stats={stats}
                           db={db}
                           left={spellLeft(row.use)}
-                          onCast={() => play.record(castSpellEvent({ state, member, name: who, group: g, row, index: si }))}
+                          onCast={() => castFromTurn({ group: g, row, index: si })}
                           onAttack={(e) => roll('attack', row.name, row.action.attack.bonus, { payload: { attackKey, name: row.name, ...(['action', 'bonus', 'reaction'].includes(g.cost) ? { economy: g.cost } : {}) } }, !!e?.shiftKey)}
                           onDamage={(e) => actions.onDamage(attackKey, { quick: !!e?.shiftKey })}
                         />
@@ -735,7 +780,7 @@ export default function CreatureSheet({ group, play, actions, identity = {}, ini
             setPicker(null);
             if (conditionId(c.name) === 'exhaustion') setExhaustion(Math.max(1, v.exhaustion));
             else if (conditionId(c.name) === 'concentration') startConcentration();
-            else mark('condition', c.name, true);
+            else addCondition(c.name);
           }}
           onClose={() => setPicker(null)}
         />

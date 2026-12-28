@@ -43,6 +43,8 @@ import { useNavigate } from 'react-router-dom';
 import Button from '../common/Button';
 import Chip from '../common/Chip';
 import Icon from '../common/Icon';
+import { askObject } from './sceneDialogs';
+import { keepOwn } from './ownCreatures';
 import StatStrip from '../common/StatStrip';
 import Stepper from '../common/Stepper';
 import Token from '../common/Token';
@@ -254,6 +256,11 @@ export function CastTab({ scene, adventure, npcs, update, saveNow }) {
     if (found) return setCount(keyOf(ref), found.count + 1);
     return saveNow({ participants: withMonsters(scene, [...monsters, { kind: 'monster', ref: { name: ref.name, source: ref.source }, count: 1 }]) });
   };
+  /** Um objeto que se pode quebrar: fica entre as criaturas do mestre, e entra na cena. */
+  const addObject = async () => {
+    const block = await askObject();
+    if (block) addMonster(await keepOwn({ name: block.name, block }));
+  };
   const toggleNpc = (id) =>
     saveNow({
       participants: npcIds.includes(id)
@@ -329,6 +336,9 @@ export function CastTab({ scene, adventure, npcs, update, saveNow }) {
       <PutChips items={shortcuts.map((m) => ({ key: keyOf(m), name: nameNow(m), onClick: () => addMonster(m) }))} />
       <Button onPage onClick={() => setPicking(true)}>
         <Icon name="plus" /> Monster
+      </Button>
+      <Button onPage onClick={addObject} title="A door, a chest, a statue: something the players can break">
+        <Icon name="plus" /> Object
       </Button>
       {picking && (
         <SelectorPanel

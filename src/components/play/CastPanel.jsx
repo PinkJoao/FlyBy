@@ -46,7 +46,7 @@ import { creatureStats } from '../../engine/creature';
  * O conteúdo do diálogo de lançar.
  * @param {{ catalog: object, state: object, origin: object, spell: object, creatures?: object[] }} props
  */
-export default function CastPanel({ catalog, state, origin, spell, level = null, creatures = [], light = false, transform = null, stores = [], aim = null, give = null }) {
+export default function CastPanel({ catalog, state, origin, spell, level = null, creatures = [], light = false, transform = null, stores = [], aim = null, give = null, spent = null }) {
   const close = useDialogClose();
   const ways = castWays(catalog, state, spell);
   const open = (w) => w.left == null || w.left > 0;
@@ -93,9 +93,10 @@ export default function CastPanel({ catalog, state, origin, spell, level = null,
     <form className={styles.form} onSubmit={submit}>
       <p className={styles.note}>
         {origin.label}
-        {origin.saveDc != null ? ` · DC ${origin.saveDc}` : ''}
-        {origin.attackBonus != null ? ` · attack ${origin.attackBonus >= 0 ? '+' : ''}${origin.attackBonus}` : ''}
+        {spell.mechanics?.save && origin.saveDc != null ? ` · DC ${origin.saveDc}` : ''}
+        {spell.mechanics?.attack && origin.attackBonus != null ? ` · attack ${origin.attackBonus >= 0 ? '+' : ''}${origin.attackBonus}` : ''}
       </p>
+      {spent && /^(slot|pact)/.test(ways.find((w) => w.id === pick)?.key ?? '') && <p className={styles.warn}>You already spent a spell slot this turn, on {spent}: the rule allows one per turn.</p>}
       {spell.concentration && state.concentration && (
         <p className={styles.warn}>Casting it ends your concentration on {state.concentration.name}.</p>
       )}

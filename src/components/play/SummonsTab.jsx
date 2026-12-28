@@ -32,6 +32,7 @@
 
 import { abilityName } from '../../engine/abilityNames';
 import Button from '../common/Button';
+import Chip from '../common/Chip';
 import Tag from '../common/Tag';
 import Icon from '../common/Icon';
 import { turnText } from '../../engine/playSummons';
@@ -105,9 +106,9 @@ function ActionRow({ view, action, onAttack, onDamage }) {
 
 /**
  * A aba de summons.
- * @param {{ views: object[], loading?: boolean, onHp: Function, onAttack: Function, onDamage: Function, onDismiss: Function, onLight?: Function, lightKinds?: Function }} props
+ * @param {{ views: object[], loading?: boolean, onHp: Function, onAttack: Function, onDamage: Function, onDismiss: Function, onCondition: Function, onLight?: Function, lightKinds?: Function }} props
  */
-export default function SummonsTab({ views, loading = false, onHp, onAttack, onDamage, onDismiss, onLight, lightKinds = () => [], dataTour }) {
+export default function SummonsTab({ views, loading = false, onHp, onAttack, onDamage, onDismiss, onCondition, onLight, lightKinds = () => [], dataTour }) {
   const wait = useWaiting(loading);
   if (wait.on) return <PageLoading wait={wait} label="Loading the creatures…" />;
   if (!views.length) return <p className={styles.empty}>No summons right now.</p>;
@@ -145,6 +146,7 @@ export default function SummonsTab({ views, loading = false, onHp, onAttack, onD
                 <li key={m.index} className={styles.row}>
                   <span className={styles.rowText}>
                     <span className={styles.rowName}>{many ? `#${m.index + 1} ` : ''}{m.current ?? '?'} / {m.max ?? '?'} HP{m.temp ? ` · ${m.temp} temp` : ''}</span>
+                    {m.conditions.length > 0 && <span className={styles.rowMetaLine}>{m.conditions.map((c) => <Chip key={c} size="sm" tone="warning" title={`End ${c}`} onClick={() => onCondition(group, m, c)}>{c}</Chip>)}</span>}
                     {m.max == null && stats?.hp?.text && <span className={styles.rowMetaLine}>{stats.hp.text}</span>}
                   </span>
                   <div className={styles.rowSide}>

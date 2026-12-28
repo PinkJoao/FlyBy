@@ -26,7 +26,7 @@
 //   linkOf(secret): o link do convite. renewKey(campaignId, name): outro QR. expelPlayer(campaignId, characterId): tira da campanha.
 //   Mestre: startHost(campaignId), endHost(), acceptAsk(id), refuseAsk(id), hostCode(fresh), readAnswer(code).
 //     showScene(sceneId, fighting): a cena aberta em jogo. showTable(table): a mesa da cena, para todos. takeInbox(id): a mensagem foi tratada.
-//     callInitiative(ids): pede a iniciativa a estes e só a eles; o total de quem já rolou fica. setCall(id, value): o de um só (null esquece).
+//     callInitiative(ids): pede a iniciativa a estes e só a eles; o total de quem já rolou fica. setCall(id, value): o de um só (null esquece). surprise(id, on): com Disadvantage, pedindo de novo a quem já rolou.
 //     hearAct(from, act, when), hearUnact(from, id): o que um jogador fez, com o combate e a rodada dele, ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
 //     hearSave(id): a salvaguarda foi rolada. rollFor(save, total): o mestre a rolou por quem está fora. unrollFor(save): e desfez: ela é pedida de novo.
 //     askChecks(ids, { skill, mode }), hearCheck(from, msg), endChecks(ids): os testes que uma janela do mestre pede às fichas.
@@ -89,12 +89,12 @@
 import { create } from 'zustand';
 import { helloOf, matchPlayer } from '../engine/session';
 import { askText, newAsk } from '../engine/sessionAsk';
-import { addRoll, askNews, rollOf, tableNews } from '../engine/sessionFeed';
+import { addRoll, askNews, rollOf, strikeNews, tableNews } from '../engine/sessionFeed';
 import { notify } from '../components/common/notify';
 import useSettingsStore from './settingsStore';
 import { mergeAct, unact } from '../engine/sessionAct';
 import { endAsk, endId, giftSent, liveGift } from '../engine/gifts';
-import { matesOf, tableFor, yourTurn } from '../engine/sessionTable';
+import { matesOf, tableFor, yourMove } from '../engine/sessionTable';
 import { createPlayer } from '../schema/adventure';
 import { seeWatch, watchLife } from '../session/beats';
 import { afterDice, dropCurtain } from '../session/curtain';
@@ -280,7 +280,10 @@ function matesNow() {
 /** Manda a mesa a todos os jogadores. */
 const tellTable = () => afterDice(() => {
   const mates = matesNow();
-  host?.table((id) => tableFor(table, id, useSessionStore.getState().host?.calls[id] === 'asked' ? useSessionStore.getState().host.called ?? 'now' : null, mates));
+  host?.table((id) => {
+    const { calls = {}, called, surprised } = useSessionStore.getState().host ?? {};
+    return tableFor(table, id, calls[id] === 'asked' ? called ?? 'now' : null, mates, !!surprised?.includes(id), Number.isFinite(calls[id]) ? calls[id] : null);
+  });
 });
 
 /** Conta às fichas quem está ligado, quando isso muda. ATENÇÃO: antes de a cena ser lida, a mesa vazia encerraria o combate nas fichas. */
@@ -508,7 +511,9 @@ export const spreadNews = (line) => line?.text && spreadRoll(line);
 export const sayStruck = (to, struck) => afterDice(() => host?.say(to, withFight({ t: 'struck', struck })));
 export function sayResult(to, said, hit = null, more = '') {
   if (!said) return;
-  spreadNews({ id: `${hit?.id ?? newSecret()}|result`, who: useSessionStore.getState().host?.seats[to]?.hello?.name ?? '', text: said });
+  const who = useSessionStore.getState().host?.seats[to]?.hello?.name ?? '';
+  const struck = hit && strikeNews({ name: who, attack: hit.name, targets: hit.targets.map((t) => t.name), outcome: hit.outcome });
+  spreadNews({ id: `${hit?.id ?? newSecret()}|result`, ...(struck ?? { who, text: `used ${said}` }) });
   afterDice(() => host?.say(to, withFight({ t: 'result', text: more ? `${said}. ${more}` : said, ...(hit ? { hit } : {}) })));
 }
 
@@ -524,15 +529,27 @@ function setCalls(calls) {
 /** Pede a iniciativa a estes personagens e só a eles; o total de quem já rolou fica. */
 export function callInitiative(ids) {
   const calls = useSessionStore.getState().host?.calls;
+  if (!ids.length) setHost({ surprised: [] });
   if (calls) setCalls(Object.fromEntries(ids.map((id) => [id, Number.isFinite(calls[id]) ? calls[id] : 'asked'])));
 }
 
 /** A iniciativa de um personagem: 'asked' pede, um número é o que ele rolou, e null esquece. */
 export function setCall(id, value) {
   const calls = { ...useSessionStore.getState().host?.calls };
-  if (value == null) delete calls[id];
+  if (value == null) {
+    delete calls[id];
+    setHost({ surprised: (useSessionStore.getState().host?.surprised ?? []).filter((x) => x !== id) });
+  }
   else calls[id] = value;
   setCalls(calls);
+}
+
+/** Este jogador foi pego de surpresa, ou não: ele rola (ou rola de novo) assim. */
+export function surprise(id, on) {
+  const now = useSessionStore.getState().host;
+  if (!now) return;
+  setHost({ surprised: [...(now.surprised ?? []).filter((x) => x !== id), ...(on ? [id] : [])] });
+  setCall(id, 'asked');
 }
 
 /** Uma mensagem dos jogadores foi tratada. */
@@ -584,7 +601,7 @@ function openGuest(character, { secret, pass, knock = false, adventure = '', tra
       heard = true;
       const now = useSessionStore.getState().guest;
       const feed = tableNews(now?.table, next).reduce(addRoll, now?.feed ?? []);
-      setGuest({ table: next, feed, ...(next.call && next.asked === now?.table?.asked ? {} : { answered: false }), ...(yourTurn(next) ? {} : { ending: false }) });
+      setGuest({ table: next, feed, ...(next.call && next.asked === now?.table?.asked ? {} : { answered: false }), ...(yourMove(next) && next.turn === now?.table?.turn ? {} : { ending: false }) });
       keepGuest({ table: next });
       clearOld();
     },
@@ -697,9 +714,9 @@ export function sayInitiative(characterId, total) {
 /** O jogador terminou a vez dele. */
 export function endTurn() {
   const now = useSessionStore.getState().guest?.table;
-  if (!guest || !yourTurn(now)) return;
+  if (!guest || !yourMove(now)) return;
   setGuest({ ending: true });
-  guest.say({ t: 'endTurn', fight: now.fight, round: now.round });
+  guest.say({ t: 'endTurn', fight: now.fight, round: now.round, turn: now.turn });
 }
 
 /** O que um cartão da sessão pediu à ficha em jogo, ou null. */

@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createPlayDoc, currentPlayState, emptyPlayState, recordEvent } from './playState';
-import { askAnswer, askDone, askEvents, askNoteEvent, askText, dropAsk, hasAsk, newAsk, readAsk } from './sessionAsk';
+import { askAnswer, damageFields, askDone, askEvents, askNoteEvent, askText, dropAsk, hasAsk, newAsk, readAsk } from './sessionAsk';
 
 const catalog = { stats: { hpMax: 30 }, checks: { concentration: { bonus: 3 } }, rollData: {}, defenses: { resist: ['fire'], immune: [], vulnerable: [] }, features: [] };
 const st = (over = {}) => ({ ...emptyPlayState(), ...over });
@@ -30,6 +30,23 @@ describe('o pedido do mestre', () => {
     const effect = readAsk({ id: 'a', what: 'effect', modifier: { label: 'Slow', effects: [{ targets: ['save:dex', '<b>'], formula: '-2', evil: 1 }, { targets: [] }], concentration: true, rounds: 10 } });
     expect(effect.rounds).toBe(10);
     expect(effect.modifier).toEqual({ label: 'Slow', source: 'spell', duration: 'manual', effects: [{ targets: ['save:dex'], formula: '-2' }], notes: [] });
+  });
+
+  it('um golpe de dois tipos é um pedido só, com a defesa de cada tipo e uma concentração', () => {
+    const fields = damageFields([{ amount: 14, type: 'slashing' }, { amount: 7, type: 'fire' }]);
+    expect(fields).toEqual({ amount: 21, type: '', parts: [{ amount: 14, type: 'slashing' }, { amount: 7, type: 'fire' }] });
+    expect(damageFields([{ amount: 5, type: 'cold' }, { amount: 0, type: 'fire' }])).toEqual({ amount: 5, type: 'cold' });
+    const ask = readAsk(newAsk('damage', fields));
+    expect(askText(ask)).toBe('14 slashing + 7 fire damage');
+    const events = askEvents({ ask, state: st({ concentration: { name: 'Bless' } }), catalog });
+    expect(events).toHaveLength(1);
+    expect(events[0].payload).toMatchObject({ taken: 17, concentrationDc: 10 });
+    expect(askDone(ask, events)).toBe('17 damage taken (resistant to fire)');
+    const down = st({ damage: 30 });
+    expect(askEvents({ ask: readAsk(newAsk('damage', { ...fields, crit: true })), state: down, catalog })[0].ops.find((o) => o.op === 'death').failure).toBe(2);
+    expect(askEvents({ ask, state: down, catalog })[0].ops.find((o) => o.op === 'death').failure).toBe(1);
+    const [half] = askEvents({ ask: readAsk(newAsk('save', { ability: 'dex', dc: 15, onSave: 'half', ...fields })), state: st(), catalog, total: 18 });
+    expect(half.payload.taken).toBe(8);
   });
 
   it('diz o pedido em poucas palavras', () => {
@@ -74,7 +91,16 @@ describe('o pedido do mestre', () => {
     expect(ask).toMatchObject({ what: 'check', skill: 'Perception', mode: 'advantage' });
     expect(ask).not.toHaveProperty('dc');
     expect([askText(ask), askAnswer(ask, [], 17), askEvents({ ask, state: emptyPlayState(), catalog })]).toEqual(['Perception check', 'Perception check, 17', []]);
-    expect(readAsk(newAsk('check', { skill: "Thieves' Tools" }))).toBeNull();
+    expect(readAsk(newAsk('check', { skill: "Thieves' Tools" }))).toMatchObject({ skill: "Thieves' Tools", tool: "Thieves' Tools" });
+    expect(readAsk(newAsk('check', { skill: 'Whistling' }))).toBeNull();
+  });
+
+  it('a queda: o dano, e Prone só para quem se machuca; e a salvaguarda de dois atributos', () => {
+    const fall = readAsk(newAsk('damage', { amount: 9, type: 'bludgeoning', fell: 30 }));
+    expect(askText(fall)).toBe('9 bludgeoning damage, a fall of 30 feet');
+    expect(askEvents({ ask: fall, state: emptyPlayState(), catalog }).map((e) => e.kind)).toEqual(['damage', 'condition']);
+    const save = readAsk(newAsk('save', { ability: 'str', or: 'dex', dc: 14, onSave: 'none', marks: ['prone'] }));
+    expect(askText(save)).toBe('Strength or Dexterity save, DC 14');
   });
 
   it('a cena guarda o que mandou, e a quem', () => {
@@ -82,5 +108,11 @@ describe('o pedido do mestre', () => {
     const e = askNoteEvent({ player: { id: 'p:1', name: 'Aria', characterId: 'c1' }, asks: [ask] });
     expect(e.label).toBe('Aria: Heals 5 HP');
     expect(e.payload.sent).toEqual([{ to: 'c1', ask }]);
+  });
+
+  it('o efeito de uma magia chega inteiro depois de relido duas vezes (o Haste dado por um aliado)', () => {
+    const once = readAsk({ id: 'g', what: 'effect', spell: 'Haste', ctx: { level: 3, mod: 4 }, modifier: { label: 'Haste' } });
+    const twice = readAsk(JSON.parse(JSON.stringify(once)));
+    expect(twice.modifier).toMatchObject({ label: 'Haste', ac: 2, speedTimes: 2 });
   });
 });

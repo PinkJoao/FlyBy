@@ -42,6 +42,8 @@
 import { useState } from 'react';
 import { ACTION_MEANS, ACTION_SKILLS, offhandAttack } from '../../engine/playBasicActions';
 import { testBreakdown } from '../../engine/playChecks';
+import { isTool } from '../../engine/toolSkills';
+import { HOLDS } from '../../engine/unarmed';
 import { remainingOf } from '../../engine/playState';
 import { attackRolls } from './attackText';
 import { formatBonus } from '../../engine/math';
@@ -51,6 +53,7 @@ import Button from '../common/Button';
 import Collapse from '../common/Collapse';
 import EntryContent from '../common/EntryContent';
 import HelpFields from './HelpFields';
+import MovePanel from './MovePanel';
 import styles from './ActionPanel.module.css';
 import econ from './econ.module.css';
 
@@ -69,7 +72,7 @@ export function CostRow({ cost, selected, inCombat, onPick }) {
   const spent = inCombat && !cost.available;
   return (
     <li>
-      <button type="button" role="radio" aria-checked={selected} className={[styles.costRow, selected ? styles.costRowOn : null, econ[cost.cost]].filter(Boolean).join(' ')} onClick={onPick}>
+      <button type="button" role="radio" aria-checked={selected} className={[styles.costRow, selected ? styles.costRowOn : null, econ[cost.cost === 'haste' ? 'action' : cost.cost]].filter(Boolean).join(' ')} onClick={onPick}>
         <span className={selected ? `${styles.radio} ${styles.radioOn}` : styles.radio} aria-hidden="true" />
         <span className={styles.pickMain}>
           <span className={styles.pickName}>{cost.label}</span>
@@ -98,8 +101,9 @@ function Pick({ name, detail, value, onPick }) {
 
 const attackDetail = (a) => [...new Set([...(a.damage?.types ?? []).slice(0, 1), ...(a.damage?.extra ?? []).map((x) => x.type)])].concat(a.mastery ? [`mastery ${a.mastery}`] : []).filter(Boolean).join(', ');
 
-/** Uma arma, com o botão de atacar e o de só o dano. */
+/** Uma arma, com o botão de atacar e o de só o dano; o golpe desarmado também agarra e empurra. */
 export function WeaponRow({ attack, detail = null, catalog, state, disabled = false, onRoll }) {
+  const holds = attack.kind === 'unarmed' && !attack.form ? HOLDS : [];
   const about = [detail, attackDetail(attack)].filter(Boolean).join(' · ');
   return (
     <li className={styles.weapon}>
@@ -111,6 +115,7 @@ export function WeaponRow({ attack, detail = null, catalog, state, disabled = fa
         {attackRolls(attack, state, catalog).map((r, i) => (
           <Button key={r.roll} size="sm" variant={i ? 'default' : 'primary'} disabled={disabled} onClick={() => onRoll(r.roll)} title={r.title}>{r.label}</Button>
         ))}
+        {holds.map((h) => <Button key={h.id} size="sm" disabled={disabled} onClick={() => onRoll(h.id)}>{h.label}</Button>)}
       </span>
     </li>
   );
@@ -133,7 +138,7 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
   const readied = state.combat?.used?.readied ?? null;
 
   const twoWeapons = item.name === 'Two-Weapon Fighting';
-  const attacks = item.name === 'Opportunity Attack' ? ctx.melee : twoWeapons ? ctx.light : ctx.attacks;
+  const attacks = item.name === 'Opportunity Attack' ? ctx.melee : twoWeapons ? ctx.light : [...ctx.attacks, ctx.improvised].filter(Boolean);
   const free = twoWeapons && attacks.some((a) => String(a.mastery ?? '').toLowerCase() === 'nick');
 
   return (
@@ -199,7 +204,10 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
       {means === 'item' && (
         <ul className={styles.list}>
           {ctx.usable.map((e) => (
-            <Pick key={e.uid ?? e.raw.name} name={e.raw.name} value={`x${e.quantity ?? 1}`} onPick={() => done({ kind: 'item', entry: e })} />
+            <Pick key={e.uid ?? e.raw.name} name={e.raw.name} detail="Uses one up" value={`x${e.quantity ?? 1}`} onPick={() => done({ kind: 'item', entry: e })} />
+          ))}
+          {ctx.gear.map((e) => (
+            <Pick key={e.uid ?? e.raw.name} name={e.raw.name} detail={isTool(e.raw.name) ? 'Roll a check with it' : 'You keep it'} value={(e.quantity ?? 1) > 1 ? `x${e.quantity}` : null} onPick={() => done({ kind: 'gear', entry: e })} />
           ))}
         </ul>
       )}
@@ -221,9 +229,7 @@ export default function ActionPanel({ item, ctx, catalog, state, rule }) {
       {means === 'help' && <HelpFields help={ctx.help} catalog={catalog} state={state} onDone={(r) => done({ kind: 'help', ...r })} />}
 
       {means === 'dash' && (
-        <Button variant="primary" block onClick={() => done({ kind: 'dash' })}>
-          Dash
-        </Button>
+        <MovePanel dash {...ctx.move} cost={null} onDone={(move) => done({ kind: 'dash', move })} />
       )}
 
       {means === 'ready' &&

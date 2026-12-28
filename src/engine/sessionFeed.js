@@ -10,6 +10,7 @@
 //   strikeNews({ name, attack, targets, outcome }), askNews(ask): o golpe de um monstro, e o que o mestre mandou a uma ficha, em palavras; null se não se conta.
 //   tableNews(prev, next): as linhas do que mudou de uma mesa para a outra: a vez, quem entrou, quem caiu ou sangra, as condições. A da vez tem `turn`.
 //   newsFor(feed, table): as da faixa de quem espera, com "You" no lugar do nome dele e sem as rolagens dele.
+//   headline(all): a notícia que o HUD mostra fechado, só desta luta (`start` marca o começo dela): quem caiu nesta vez na frente do resto, várias quedas numa frase.
 //   readRoll(raw): uma linha recebida, conferida, ou null: uma rolagem (`total`) ou uma notícia (`text`).
 //   addRoll(feed, roll): as últimas da mesa, da mais nova para a mais velha; `gone` tira a linha.
 //   Por dentro: text(v, max): um texto curto, sem quebras de linha.
@@ -21,8 +22,9 @@
 //   - Rolar de novo ou refazer manda a mesma linha com o mesmo id: ela troca, não repete.
 // -----------------------------------------------------------------------------
 
+import { namesOf } from './targetNames';
 import { ABILITY_NAME } from './playChecks';
-import { askText } from './sessionAsk';
+import { askText, damageText } from './sessionAsk';
 
 const WHAT = { check: '', attack: 'to hit', damageRoll: 'damage', healRoll: 'healing', use: '', deathSave: '', concentrationCheck: '' };
 const MARKS = ['critical', 'natural 1'];
@@ -43,14 +45,14 @@ export function rollOf(event) {
 /** O golpe de um monstro, em palavras, ou null. */
 export function strikeNews({ name, attack, targets, outcome }) {
   const verb = { hit: 'hits', crit: 'critically hits', miss: 'misses' }[outcome];
-  return verb && targets.length ? { who: name, text: `${verb} ${targets.join(', ')}${attack ? ` with ${attack}` : ''}` } : null;
+  return verb && targets.length ? { who: name, text: `${verb} ${namesOf(targets)}${attack ? ` with ${attack}` : ''}` } : null;
 }
 
 /** O que um pedido do mestre faz a um jogador, em palavras; as condições a mesa conta, e um teste é só dele. */
 export function askNews(ask) {
   const from = ask.from ? ` from ${ask.from}` : '';
   switch (ask.what) {
-    case 'damage': return `took ${ask.amount} ${ask.type ? `${ask.type} ` : ''}damage${from}`;
+    case 'damage': return `took ${damageText(ask)}${from}`;
     case 'heal': return `healed ${ask.amount} HP${from}`;
     case 'temp': return `got ${ask.amount} temporary HP${from}`;
     case 'effect': return `got ${ask.modifier.label}`;
@@ -64,6 +66,9 @@ export function askNews(ask) {
     default: return null;
   }
 }
+
+/** O que vem junto de cair: "is down" e "is back up" já dizem. */
+const FALLEN = ['Unconscious', 'Prone', 'Incapacitated'];
 
 /** O que mudou de uma mesa para a outra. */
 export function tableNews(prev, next) {
@@ -84,10 +89,10 @@ export function tableNews(prev, next) {
       else if (old.word === 'Down') say('is back up');
       else if (row.word === 'Bloodied') say('is Bloodied');
     }
-    for (const c of row.conditions.filter((x) => !old.conditions.includes(x))) say(`is ${c}`);
-    for (const c of old.conditions.filter((x) => !row.conditions.includes(x))) say(`is no longer ${c}`);
+    for (const c of row.conditions.filter((x) => !old.conditions.includes(x) && !(row.word === 'Down' && FALLEN.includes(x)))) say(`is ${c}`);
+    for (const c of old.conditions.filter((x) => !row.conditions.includes(x) && !(old.word === 'Down' && FALLEN.includes(x)))) say(`is no longer ${c}`);
   }
-  if (acting && (!same || prev.turn !== next.turn || prev.round !== next.round)) news.push({ id: at, who: acting.name, text: `Round ${next.round}`, turn: true });
+  if (acting && (!same || prev.turn !== next.turn || prev.round !== next.round)) news.push({ id: at, who: acting.name, text: `Round ${next.round}`, turn: true, ...(same ? {} : { start: true }) });
   return news;
 }
 
@@ -99,6 +104,18 @@ export function newsFor(feed, table) {
     return r.text?.includes(me) ? { ...r, text: r.text.replace(me, 'you') } : r;
   };
   return feed.filter((r) => r.who !== 'You').map((r) => (me ? you(r) : r));
+}
+
+/** A notícia que o HUD mostra fechado: quem caiu há pouco vale mais que a última linha, e várias quedas viram uma. */
+export function headline(all) {
+  const start = all.findIndex((r) => r.start);
+  const news = start === -1 ? all : all.slice(0, start + 1);
+  const said = news.filter((r) => !r.turn);
+  const cut = news.findIndex((r) => r.turn);
+  const fell = (cut === -1 ? news : news.slice(0, cut)).filter((r) => r.text === 'is down' || r.text === 'are down');
+  if (!fell.length) return said[0] ?? null;
+  const names = [...new Set(fell.map((r) => r.who))].reverse();
+  return { ...fell[0], id: `${fell[0].id}|${names.length}`, who: names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(' and '), text: names.length > 1 || names[0] === 'You' ? 'are down' : 'is down' };
 }
 
 /** Uma linha que chegou, conferida. */

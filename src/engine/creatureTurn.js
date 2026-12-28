@@ -11,10 +11,11 @@
 //   detailOf(action, left): a linha de baixo ("+6 to hit, 2d8 + 4 bludgeoning, DC 17 DEX save").
 //   followOf(entry, actions): o índice do ataque que uma ação lendária manda fazer ("makes one Rend attack"), ou null.
 //   legendaryCost(name): quantas ações lendárias ela custa ("(Costs 2 Actions)").
+//   onceKey(entry, index): a chave do gasto de uma ação lendária que diz "can't take this action again until the start of its next turn".
 //   legendaryLeft(stats, view): quantas restam.
 //   plainName(name), prose(entries): o nome sem as marcas de recarga e uso, e o texto sem as marcas do 5etools.
 //   signed(n): "+6" ou "-1".
-//   blockRow(stats, view, section, index): por dentro, a linha de uma ação do bloco. spellRow(stats, view, group, row, index): a de uma magia.
+//   blockRow(stats, view, section, index, spells): por dentro, a linha de uma ação do bloco; `cast`, a magia que ela lança. spellRow(stats, view, group, row, index): a de uma magia.
 //
 // DECISÕES E ARMADILHAS
 //   - Nada aqui trava: um gasto usado continua abrindo a lista. Só o que tem uso contado e acabou fica desligado (`out`).
@@ -40,6 +41,9 @@ function prose(entries) {
 /** O custo de uma ação lendária. */
 export const legendaryCost = (name) => Number(String(name ?? '').match(/Costs ([0-9]+) Actions/i)?.[1]) || 1;
 
+/** A chave do gasto de uma ação lendária que não se repete até a próxima vez, ou null. */
+export const onceKey = (entry, index) => (/can't take this action again until the start/i.test(prose(entry?.text)) ? `once:legendary:${index}` : null);
+
 /** Quantas ações lendárias restam. */
 export const legendaryLeft = (stats, view) => Math.max(0, (stats?.legendaryActions ?? 0) - (view?.spent?.legendary ?? 0));
 
@@ -62,13 +66,16 @@ export function detailOf(action, left = null) {
 }
 
 /** A linha de uma ação do bloco. */
-function blockRow(stats, view, section, index) {
+function blockRow(stats, view, section, index, spells = []) {
   const a = stats[section][index];
   const used = view.spent[`day:${section}:${index}`] ?? 0;
   const recharging = !!a.recharge && !!view.spent[`recharge:${section}:${index}`];
   const cost = section === 'legendary' ? legendaryCost(a.name) : 0;
-  const left = a.perDay ? `${Math.max(0, a.perDay - used)} of ${a.perDay} left today` : a.recharge ? (recharging ? 'Spent until it recharges' : `Recharge ${a.recharge === 6 ? '6' : `${a.recharge}-6`}`) : cost > 1 ? `Costs ${cost}` : null;
+  const once = section === 'legendary' ? onceKey(a, index) : null;
+  const done = !!once && !!view.spent[once];
+  const left = done ? 'Not again until its next turn' : a.perDay ? `${Math.max(0, a.perDay - used)} of ${a.perDay} left today` : a.recharge ? (recharging ? 'Spent until it recharges' : `Recharge ${a.recharge === 6 ? '6' : `${a.recharge}-6`}`) : cost > 1 ? `Costs ${cost}` : null;
   const text = prose(a.text);
+  const cast = section === 'legendary' ? spells.find((g) => g.of === index) ?? null : null;
   const told = a.attack || a.damage.length || a.save?.dc ? null : text.length > 110 ? `${text.slice(0, 107).trimEnd()}...` : text;
   return {
     key: `${section}:${index}`,
@@ -77,9 +84,11 @@ function blockRow(stats, view, section, index) {
     index,
     name: plainName(a.name),
     detail: [detailOf(a, left), told].filter(Boolean).join('. ') || null,
-    out: recharging || (!!a.perDay && used >= a.perDay) || cost > legendaryLeft(stats, view),
+    out: done || recharging || (!!a.perDay && used >= a.perDay) || cost > legendaryLeft(stats, view),
     ...(cost ? { cost } : {}),
+    ...(once ? { once } : {}),
     ...(told ? { follow: followOf(a, stats.actions) } : {}),
+    ...(cast ? { cast: { group: cast, row: cast.rows[0], index: 0 } } : {}),
   };
 }
 
@@ -98,14 +107,14 @@ function spellRow(stats, view, group, row, index) {
 export function turnChoices({ stats, view, plan = null, spells = [] }) {
   const out = {};
   for (const [slot, section] of Object.entries(SECTIONS)) {
-    const rows = (stats[section] ?? []).map((_, i) => blockRow(stats, view, section, i));
+    const rows = (stats[section] ?? []).map((_, i) => blockRow(stats, view, section, i, spells));
     const multi = slot === 'action' && plan ? rows.filter((r) => r.index === plan.index).map((r) => ({ ...r, kind: 'multi' })) : [];
     const rest = rows.filter((r) => !multi.some((m) => m.key === r.key));
     const attacks = (r) => (stats[section][r.index].attack ? 0 : 1);
     out[slot] = [
       ...multi,
       ...rest.sort((a, b) => attacks(a) - attacks(b) || a.index - b.index),
-      ...spells.filter((g) => g.cost === slot).flatMap((g) => g.rows.map((row, i) => spellRow(stats, view, g, row, i))),
+      ...spells.filter((g) => g.cost === slot && g.of == null).flatMap((g) => g.rows.map((row, i) => spellRow(stats, view, g, row, i))),
     ];
   }
   const melee = (stats.actions ?? []).findIndex((a) => a.attack?.kind?.includes('melee'));

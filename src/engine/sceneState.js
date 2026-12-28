@@ -24,6 +24,9 @@
 //   num(n), clamp(n, lo, hi), cap(word), signed(n): números e textos.
 //   Estado e documento
 //     emptySceneState(), emptyMember(): o estado e o membro descansados.
+//     placeKeys(order), clockOf(state, order, maxOf): os lugares e o relógio dos prazos (engine/until). endEffectOps(state, member, label): o fim
+//       de um efeito e das condições que só ele trazia. overOps(state, groups, clock): o que o relógio acabou. brokenOps(state, member, temp): o que um
+//       dano desfaz, com a forma que fica sem PV temporários. formOver(view, toTemp): a forma que acabou, em texto. joinEvents(event, more): dois cartões num só.
 //     applySceneOp(state, op), applySceneEvent(state, event): o redutor puro.
 //     createSceneDoc(sceneId), normalizeSceneDoc(raw, sceneId), currentSceneState(doc).
 //   Leitura
@@ -56,19 +59,20 @@
 //       ou uma unidade sai da ordem.
 //     carriedState(m), isFresh(m), carryOverEvent(opts): o que um NPC leva de uma cena a outra, o membro ainda
 //       descansado, e o estado de outra cena gravado nesta.
-//     spendEvent(opts), rechargeEvent(opts), legendaryEvent(opts): gastar e recuperar.
+//     spendEvent(opts), rechargeEvent(opts), legendaryEvent(opts): gastar e recuperar. legendaryOps(member, cost, once): o gasto de uma ação lendária.
 //     castSpellEvent(opts): uma magia lançada (o uso, a concentração).
 //     startCombatEvent(opts), nextTurnEvent(opts), endCombatEvent(opts): o combate.
 //   combatSummary(opts): o resumo do fim (rodadas, quem caiu, o XP dividido, os PV dos NPCs); summaryLines(summary): as linhas
 //     dele no card.
-//     playerInitiativeEvent(opts): a iniciativa de um jogador mudada à mão.
+//     playerInitiativeEvent(opts): a iniciativa de um jogador mudada durante o combate; `reseat` ({ state, groups, bonus, maxOf }) refaz quem começa,
+//     para quem rolou depois do começo não tirar a primeira rodada de ninguém. untouchedFight(doc): se ninguém agiu ainda.
 //     sceneOf(state), sceneConditionEvent(opts), sceneEffectEvent(opts): as condições e os efeitos da própria cena.
 //     playedOf(doc): quando a cena foi jogada pela última vez.
 //     groupAttitude(state, group), isFoe(state, group), sideOf(state, unit), peopleOf(state, groups), attitudeEvent(opts): a atitude de um grupo
 //       agora (a do jogo, ou a de entrada), se ele é inimigo, quem vai na seção People, e a troca dela.
 //     INFLUENCE_CHECKS, influenceDc(raw), influenceMode(attitude), influenceEvent(opts), influenceFailures(doc, group): a ação
 //       Influence do XPHB (as abordagens, a CD padrão do bloco, a vantagem pela atitude, o card e as abordagens que falharam).
-//     secretFound(state, id), secretTally(state, secrets), secretEvent(opts), snippet(text): um segredo achado (e por quem),
+//     secretFound(state, id), secretTally(state, secrets), secretEvent(opts), tableCheckEvent(opts) (o teste que o mestre pediu à mesa), snippet(text): um segredo achado (e por quem),
 //       quantos foram achados, o card de achado, perdido ou escondido de novo, e o começo do texto para o rótulo.
 //     hazardState(state, id), hazardCheckEvent(opts), hazardTriggerEvent(opts),
 //       hazardResetEvent(opts), hazardRuleLines(hazard): uma armadilha ou um perigo agora, o card
@@ -217,6 +221,10 @@
 //     turnEconomy conta a vez pela chave do membro. O membro que toma iniciativa própria na vez dele leva a vez junto.
 // -----------------------------------------------------------------------------
 
+import { SURPRISED } from './situation';
+import { isOver, leaveText, timedEffect } from './until';
+import { firstOnly, revealed } from './hiding';
+import { zoneReminders, zonesEndOps } from './zones';
 import { abilityName } from './abilityNames';
 import { d20Test, rollFormula, rollParts } from './dice';
 import { adjustDamage, concentrationDc, saveDamage, traitFor } from './playHealth';
@@ -225,11 +233,15 @@ import {
 } from './playEffects';
 import { makeEvent } from './playState';
 import { spellRecharges } from './creatureSpells';
+import { plainName } from './creatureTurn';
 import { attackSteps } from './multiattack';
 import { bonusParts, d20Options, rngFor } from './playActions';
 import { ATTITUDES, attitudeOf as entryAttitude, talkOf } from '../schema/adventure';
 
 const PART_LABEL = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
+
+/** O efeito que só vale para o próximo ataque contra o alvo. */
+const NEXT_HIT = 'Guiding Bolt';
 
 export const SCENE_DOC_VERSION = 1;
 /** O fim da linha de um jogador que não está ligado. */
@@ -278,6 +290,14 @@ export function applySceneOp(state, op) {
         if (field === 'effects') {
           const rest = m.modifiers.filter((x) => x.label !== op.name);
           next.modifiers = op.on && op.modifier ? [...rest, { ...op.modifier, label: op.name }] : rest;
+          const left = m.modifiers.find((x) => x.label === op.name && x.form);
+          if (op.on && op.modifier?.form) next.temp = Math.max(m.temp, num(op.modifier.form.temp));
+          else if (left && !op.on) next.temp = 0;
+        }
+        if (field === 'conditions') {
+          next.until = { ...(m.until ?? {}) };
+          if (op.on && op.until) next.until[op.name] = op.until;
+          else delete next.until[op.name];
         }
         if (field === 'conditions' && conditionId(op.name) === 'exhaustion') next.exhaustion = op.on ? Math.max(1, m.exhaustion) : 0;
         return next;
@@ -477,7 +497,7 @@ export function sideOf(state, unit) {
 
 /** Quem vai na seção People: quem não está hostil, e quem entrou não hostil e azedou. */
 export function peopleOf(state, groups) {
-  return groups.filter((g) => g.kind !== 'player' && (!isFoe(state, g) || groupAttitude(null, g) !== 'hostile'));
+  return groups.filter((g) => g.kind !== 'player' && !g.owner && (!isFoe(state, g) || groupAttitude(null, g) !== 'hostile'));
 }
 
 /** A troca de atitude de um grupo. */
@@ -571,6 +591,13 @@ export function secretEvent({ secret, outcome, by = [], checks = [], fromName = 
     ops: outcome === 'missed' ? [] : [{ op: 'secret', id: secret.id, found: outcome === 'found', by }],
     payload: { lines, secret: { id: secret.id, outcome, by } },
   }, now);
+}
+
+/** Um teste que o mestre pediu à mesa, com os totais; null sem nenhum. */
+export function tableCheckEvent({ skill, dc = null, checks, now = new Date() }) {
+  if (!checks.length) return null;
+  const lines = checks.map((c) => `${c.player}: ${c.total}${dc == null ? '' : c.total >= dc ? ', makes it' : ', does not'}`);
+  return makeEvent('note', { label: `${skill} check${dc == null ? '' : `, DC ${dc}`}`, ops: [], payload: { lines } }, now);
 }
 
 /** Uma armadilha ou um perigo agora (`{ spotted, disarmed, triggered }`), ou null se nada aconteceu com ele. */
@@ -783,12 +810,12 @@ export const actsAtZero = (stats) => (stats?.traits ?? []).some((t) => /starts i
 
 /**
  * Os lugares da vez em ordem: o jogador e cada membro de pé de um grupo, um depois do outro, na iniciativa do
- * grupo; quem caiu só quando é a vez dele, ou quando o texto conta com o turno dele a 0 (a regeneração do Troll).
+ * grupo; o invocado que divide a vez do dono (`rides`) não tem uma; quem caiu só quando é a vez dele, ou quando o texto conta com o turno dele a 0 (a regeneração do Troll).
  * @returns {{ unit: object, member: string|null }[]}
  */
 export function turnSlots(state, order, maxOf = (u) => u.max) {
   const out = [];
-  for (const u of order) {
+  for (const u of order.filter((x) => !x.rides || x.id === state?.combat?.turn)) {
     if (u.kind === 'player' || !u.members.length) {
       out.push({ unit: u, member: null });
       continue;
@@ -853,7 +880,7 @@ export function rechargeKeys(stats) {
   const out = [];
   for (const section of ['actions', 'bonus', 'reactions', 'legendary']) {
     (stats?.[section] ?? []).forEach((a, i) => {
-      if (a.recharge) out.push({ key: `recharge:${section}:${i}`, name: a.name, recharge: a.recharge });
+      if (a.recharge) out.push({ key: `recharge:${section}:${i}`, name: plainName(a.name), recharge: a.recharge });
     });
   }
   return [...out, ...spellRecharges(stats)];
@@ -885,8 +912,8 @@ export function testEvent({ label, bonus, kind, ability, conditions = [], exhaus
   return makeEvent(kind === 'attack' ? 'attack' : 'check', {
     label,
     rolls,
-    ops,
-    payload: { ...payload, mode: rolls.mode, effects: applied.labels, ...(applied.autoFail ? { autoFail: true } : {}) },
+    ops: [...ops, ...(payload.member ? [...new Set([...modifiers.filter((m) => applied.uses?.includes(m.id)), ...revealed(modifiers, kind)])].map((m) => ({ op: 'effect', member: payload.member, name: m.label, on: false })) : [])],
+    payload: { ...payload, mode: rolls.mode, effects: applied.labels, ...(applied.autoFail ? { autoFail: true } : {}), ...(applied.near ? { near: true } : {}), ...(options.cover && options.cover !== 'none' ? { cover: options.cover } : {}) },
   }, now);
 }
 
@@ -906,7 +933,7 @@ export function damageRollEvent({ label, damage, critical = false, modifiers = [
  * Dano em um ou vários membros, cada um pelas defesas dele; o temporário absorve primeiro.
  * @param {{ state: object, targets: { member: string, name: string, max: number, defenses?: object }[], amount: number, type?: string, save?: string|null, affectMax?: boolean, label?: string, now?: Date }} opts
  */
-export function hurtEvent({ state, targets, amount, type = '', save = null, onSave = 'half', affectMax = false, label, now = new Date() }) {
+export function hurtEvent({ state, targets, amount, type = '', save = null, onSave = 'half', affectMax = false, fell = 0, mercy = false, label, now = new Date() }) {
   const ops = [];
   const lines = [];
   const checks = [];
@@ -917,14 +944,21 @@ export function hurtEvent({ state, targets, amount, type = '', save = null, onSa
     const own = t.save ?? save;
     const taken = own === 'saved' && onSave === 'none' ? 0 : adjustDamage(saveDamage(amount, own), trait);
     const toTemp = Math.min(v.temp, taken);
-    const toHp = Math.min(taken - toTemp, v.current);
-    ops.push({ op: 'hp', member: t.member, damage: toHp, temp: -toTemp, ...(affectMax ? { max: -(taken - toTemp) } : {}) });
+    const full = Math.min(taken - toTemp, v.current);
+    const spared = mercy && full === v.current && v.current > 0;
+    const toHp = spared ? v.current - 1 : full;
+    ops.push({ op: 'hp', member: t.member, damage: toHp, temp: -toTemp, ...(affectMax ? { max: -(taken - toTemp) } : {}) }, ...(taken > 0 ? brokenOps(state, t.member, v.temp - toTemp) : []));
     const to = Math.max(0, v.current - toHp);
     const extra = [trait && { immune: 'immune', resist: 'resisted', vulnerable: 'vulnerable', 'resist+vulnerable': 'resisted, vulnerable' }[trait], toTemp && `${toTemp} from temporary`].filter(Boolean);
     if (t.saveLine) lines.push(t.saveLine);
-    lines.push(`${t.name}: ${taken} damage${extra.length ? ` (${extra.join(', ')})` : ''}, ${v.current} to ${to} HP${to === 0 ? ', down' : ''}`);
+    lines.push(`${t.name}: ${taken} damage${extra.length ? ` (${extra.join(', ')})` : ''}, ${v.current} to ${to} HP${to === 0 ? ', down' : spared ? ', knocked out' : ''}${formOver(v, toTemp)}`);
+    if (spared) ops.push({ op: 'condition', member: t.member, name: 'Unconscious', on: true });
+    if (fell && taken > 0 && !v.conditions.includes('Prone')) {
+      ops.push({ op: 'condition', member: t.member, name: 'Prone', on: true });
+      lines.push(`${t.name}: Prone`);
+    }
     if (v.concentration && taken > 0) {
-      if (to === 0) {
+      if (to === 0 || spared) {
         ops.push(...endMemberConcentrationOps(state, t.member));
         lines.push(`${t.name}: concentration on ${v.concentration.name} ends`);
       } else {
@@ -935,7 +969,7 @@ export function hurtEvent({ state, targets, amount, type = '', save = null, onSa
   }
   const single = targets.length === 1;
   return makeEvent('damage', {
-    label: label ?? (single ? `${targets[0].name} takes damage` : `Damage to ${targets.length} creatures`),
+    label: label ?? (single ? (fell ? `${targets[0].name} falls ${fell} ft` : `${targets[0].name} takes damage`) : `Damage to ${targets.length} creatures`),
     ops,
     payload: {
       taken: single ? first?.taken ?? 0 : num(amount),
@@ -1056,7 +1090,8 @@ export function carryOverEvent({ state, member, name, max, from, now = new Date(
  * diálogo; os dados da mesa seguem em ordem pelos ataques e o resto o app rola.
  * @param {{ member: string, name: string, stats: object, option: object, conditions?: string[], exhaustion?: number, modifiers?: object[], options?: object, rng?: Function, now?: Date }} opts
  */
-export function multiattackEvents({ member, name, stats, option, conditions = [], exhaustion = 0, modifiers = [], options = {}, rng, now = new Date() }) {
+export function multiattackEvents({ member, name, stats, option, conditions = [], exhaustion = 0, modifiers = [], effects = null, options = {}, rng, now = new Date() }) {
+  const later = effects ? applyEffects(effects.filter((e) => !firstOnly(e)), options.effectIds ?? null) : null;
   const seq = rngFor(options, rng);
   const rest = { ...options, manual: [] };
   return attackSteps(option).map((step, i) => testEvent({
@@ -1065,8 +1100,8 @@ export function multiattackEvents({ member, name, stats, option, conditions = []
     kind: 'attack',
     conditions,
     exhaustion,
-    modifiers,
-    options: rest,
+    modifiers: i ? [] : modifiers,
+    options: i && later ? { ...rest, applied: later } : rest,
     rng: seq,
     now,
     payload: {
@@ -1112,15 +1147,15 @@ export function healEvent({ state, member, name, max, kind, amount, replace = fa
  * Uma condição ou um efeito posto (`on`) ou tirado num membro. Com o `state`, uma condição que incapacita termina a
  * concentração do membro (e o que dependia dela) no mesmo evento.
  */
-export function markEvent({ state = null, member, name, what, mark, on, modifier = null, now = new Date() }) {
+export function markEvent({ state = null, member, name, what, mark, on, modifier = null, until = null, now = new Date() }) {
   const condition = what === 'condition';
   const was = state ? memberOf(state, member).concentration : null;
   const ends = condition && on && was && incapacitates(mark) ? endMemberConcentrationOps(state, member) : [];
-  const lines = [on ? (condition ? 'Condition added' : 'Effect added') : (condition ? 'Condition removed' : 'Effect removed')];
+  const lines = [on ? (condition ? `Condition added${until ? `, ${leaveText(until, member)}` : ''}` : 'Effect added') : (condition ? 'Condition removed' : 'Effect removed')];
   if (ends.length) lines.push(`Concentration on ${was.name} ends`);
   return makeEvent(condition ? 'condition' : 'modifier', {
     label: on ? `${name}: ${mark}` : `${name}: ${mark} ended`,
-    ops: [{ op: condition ? 'condition' : 'effect', member, name: mark, on, ...(modifier && on ? { modifier } : {}) }, ...ends],
+    ops: [{ op: condition ? 'condition' : 'effect', member, name: mark, on, ...(modifier && on ? { modifier } : {}), ...(until && on && condition ? { until } : {}) }, ...ends],
     payload: { lines },
   }, now);
 }
@@ -1139,7 +1174,7 @@ export function incapacitates(name) {
 /** Termina a concentração de um membro e tira, de todos os membros, os efeitos que dependiam dela. */
 export function endMemberConcentrationOps(state, member) {
   if (!memberOf(state, member).concentration) return [];
-  const ops = [{ op: 'concentration', member, value: null }];
+  const ops = [{ op: 'concentration', member, value: null }, ...zonesEndOps(sceneOf(state).effects, member)];
   for (const [id, m] of Object.entries(state.members ?? {})) {
     for (const mod of m.modifiers ?? []) {
       if (mod.concentrationOf !== member) continue;
@@ -1260,9 +1295,9 @@ export function spendEvent({ member, name, action, section, index, reaction = fa
  * @param {{ state: object, member: string, name: string, group: object, row: object, index: number, now?: Date }} opts
  */
 export function castSpellEvent({ state, member, name, group, row, index, now = new Date() }) {
-  const ops = [];
+  const ops = revealed(memberOf(state, member).modifiers, 'cast').map((m) => ({ op: 'effect', member, name: m.label, on: false }));
   const use = row.use;
-  if (use?.legendary) ops.push({ op: 'spend', member, key: 'legendary', amount: use.legendary });
+  if (use?.legendary) ops.push(...legendaryOps(member, use.legendary, use.once));
   else if (use?.key) ops.push({ op: 'spend', member, key: use.key });
   const lines = [];
   if (group.cost === 'reaction') {
@@ -1308,11 +1343,17 @@ export function rechargeEvent({ member, name, action, key, rng, now = new Date()
   }, now);
 }
 
+/** O gasto de uma ação lendária; `once`, a chave da que não se repete até a próxima vez. */
+export const legendaryOps = (member, cost = 1, once = null) => [
+  { op: 'spend', member, key: 'legendary', ...(cost > 1 ? { amount: cost } : {}) },
+  ...(once ? [{ op: 'spend', member, key: once }] : []),
+];
+
 /** Gastar uma ação lendária (`spend`) ou devolver todas (`refill`). */
-export function legendaryEvent({ member, name, mode, action = null, cost = 1, now = new Date() }) {
+export function legendaryEvent({ member, name, mode, action = null, cost = 1, once = null, now = new Date() }) {
   return makeEvent('legendary', {
     label: mode === 'spend' ? `${name}: ${action ?? 'legendary action'}` : `${name}: legendary actions back`,
-    ops: [mode === 'spend' ? { op: 'spend', member, key: 'legendary', ...(cost > 1 ? { amount: cost } : {}) } : { op: 'restore', member, key: 'legendary' }],
+    ops: mode === 'spend' ? legendaryOps(member, cost, once) : [{ op: 'restore', member, key: 'legendary' }],
     payload: { lines: [mode === 'spend' ? (cost > 1 ? `${cost} spent` : 'One spent') : 'All back'] },
   }, now);
 }
@@ -1322,14 +1363,15 @@ export function legendaryEvent({ member, name, mode, action = null, cost = 1, no
  * com as condições do primeiro membro); cada jogador traz o número que disse ou um d20 puro.
  * @param {{ state: object, groups: object[], bonus: Record<string, number>, conditions?: Record<string, string[]>, players?: Record<string, number|null>, rng?: Function, now?: Date }} opts
  */
-export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, marks = {}, players = {}, waiting = [], rng, now = new Date() }) {
+export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, marks = {}, players = {}, waiting = [], surprised = [], rng, now = new Date() }) {
   const ops = [];
   const parts = [];
   const lines = [];
   const after = { ...state, initiative: {} };
   const held = new Set(waiting);
+  const caught = new Set(surprised);
   for (const g of groups) {
-    if (held.has(g.id)) continue;
+    if (held.has(g.id) || (g.ally && g.ally.order !== 'own')) continue;
     let value;
     if (g.kind === 'player') {
       const said = players[g.id];
@@ -1337,13 +1379,13 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, m
         value = num(said);
         lines.push(`${g.name}: ${value}`);
       } else {
-        const r = d20Test(rng ? { rng } : {});
+        const r = d20Test({ disadvantage: caught.has(g.id) ? 1 : 0, ...(rng ? { rng } : {}) });
         value = r.total;
         parts.push({ ...r.parts[0], label: g.name, total: r.total });
       }
     } else {
       const view = marks[g.id] ?? { conditions: conditions[g.id] ?? [] };
-      const applied = applyEffects(memberRollEffects(view.conditions ?? [], { kind: 'initiative' }, view));
+      const applied = applyEffects([...memberRollEffects(view.conditions ?? [], { kind: 'initiative' }, view), ...(caught.has(g.id) ? [SURPRISED] : [])]);
       const r = d20Test({ parts: [{ label: 'Initiative', formula: num(bonus[g.id]) }, ...applied.parts], ...d20Options({ applied }), ...(rng ? { rng } : {}) });
       value = r.total;
       parts.push({ label: g.name, formula: `1d20${signed(num(bonus[g.id]))}`, total: r.total, groups: r.parts.flatMap((p) => p.groups) });
@@ -1358,7 +1400,7 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, m
     label: 'Combat starts',
     rolls: parts.length ? { parts } : null,
     ops,
-    payload: { round: 1, started: true, lines: [...lines, first ? `First: ${slotName(first)}` : '', held.size ? `Not in the fight yet: ${groups.filter((g) => held.has(g.id)).map((g) => g.name).join(', ')}` : ''].filter(Boolean) },
+    payload: { round: 1, started: true, lines: [...lines, caught.size ? `Surprised: ${groups.filter((g) => caught.has(g.id)).map((g) => g.name).join(', ')}` : '', first ? `First: ${slotName(first)}` : '', held.size ? `Not in the fight yet: ${groups.filter((g) => held.has(g.id)).map((g) => g.name).join(', ')}` : ''].filter(Boolean) },
   }, now);
 }
 
@@ -1385,7 +1427,7 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
   const acting = slot.member ? [slot.member] : [];
   for (const member of acting) {
     const spent = memberOf(state, member).spent;
-    for (const k of ['move', 'dash']) if (spent[k]) ops.push({ op: 'restore', member, key: k });
+    for (const k of ['move', 'dash', ...Object.keys(spent).filter((x) => x.startsWith('once:'))]) if (spent[k]) ops.push({ op: 'restore', member, key: k });
   }
   if (stats) {
     const recharges = rechargeKeys(stats);
@@ -1409,15 +1451,10 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
       }
     });
   }
+  const over = overOps(state, groups, { keys: placeKeys(order), turn: slot.member ?? next.id, round });
+  ops.push(...over.ops);
+  lines.push(...over.lines);
   if (round > state.combat.round) {
-    for (const [member, m] of Object.entries(state.members ?? {})) {
-      for (const mod of m.modifiers ?? []) {
-        if (mod.rounds && mod.startRound != null && round >= mod.startRound + mod.rounds) {
-          ops.push({ op: 'effect', member, name: mod.label, on: false });
-          lines.push(`${memberName(groups, member)}: ${mod.label} ended`);
-        }
-      }
-    }
     for (const e of sceneOf(state).effects) {
       if (e.rounds && e.startRound != null && round >= e.startRound + e.rounds) {
         ops.push({ op: 'sceneEffect', name: e.label, on: false });
@@ -1431,6 +1468,54 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
     ops,
     payload: { round, turn: next.id, member: slot.member, ...(recharged.length ? { recharges: recharged } : {}), lines: [wrap && at !== -1 ? `Round ${round}` : '', ...lines].filter(Boolean) },
   }, now);
+}
+
+/** As chaves dos lugares da ordem, como a mesa as manda às fichas. */
+export const placeKeys = (order) => orderPlaces(order).map(({ unit, member }) => member ?? unit.id);
+
+/** O relógio dos prazos (engine/until) agora, ou null fora de um combate. */
+export function clockOf(state, order, maxOf = (u) => u.max) {
+  const unit = state?.combat.on ? order.find((u) => u.id === state.combat.turn) : null;
+  return unit ? { keys: placeKeys(order), turn: turnMemberOf(state, unit, maxOf) ?? unit.id, round: state.combat.round } : null;
+}
+
+/** Tira um efeito de um membro, com as condições que só ele trazia. */
+export function endEffectOps(state, member, label) {
+  const m = memberOf(state, member);
+  const mod = (m.modifiers ?? []).find((x) => x.label === label);
+  const others = (m.modifiers ?? []).filter((x) => x.label !== label).flatMap((x) => x.conditions ?? []);
+  return [
+    { op: 'effect', member, name: label, on: false },
+    ...(mod?.conditions ?? []).filter((c) => m.conditions.includes(c) && !others.includes(c)).map((c) => ({ op: 'condition', member, name: c, on: false })),
+  ];
+}
+
+/** O texto da forma que o dano acabou, ou vazio. */
+const formOver = (v, toTemp) => (toTemp && toTemp === v.temp ? v.modifiers.filter((m) => m.form).map((m) => `; ${m.label} ends`).join('') : '');
+
+/** O que um dano desfaz no membro (o sono, o medo do Turn Undead, a forma sem os PV temporários dela). */
+const brokenOps = (state, member, temp = 1) => (memberOf(state, member).modifiers ?? []).filter((m) => m.endsOnDamage || (m.form && temp <= 0)).flatMap((m) => endEffectOps(state, member, m.label));
+
+/** O que acabou pelo relógio (sem ele, tudo o que tem prazo): { ops, lines }. */
+function overOps(state, groups, clock = null) {
+  const done = (until) => until && (!clock || isOver(until, clock));
+  const ops = [];
+  const lines = [];
+  for (const [member, m] of Object.entries(state.members ?? {})) {
+    const ended = [];
+    for (const [name, until] of Object.entries(m.until ?? {})) {
+      if (!done(until)) continue;
+      ops.push({ op: 'condition', member, name, on: false });
+      ended.push(name);
+    }
+    for (const mod of m.modifiers ?? []) {
+      if (!done(mod.until) && !(clock && mod.rounds && mod.startRound != null && clock.round >= mod.startRound + mod.rounds)) continue;
+      ops.push(...endEffectOps(state, member, mod.label));
+      ended.push(mod.label);
+    }
+    if (ended.length) lines.push(`${memberName(groups, member)}: ${ended.join(', ')} ended`);
+  }
+  return { ops, lines };
 }
 
 /**
@@ -1521,25 +1606,41 @@ export function summaryLines(summary) {
 }
 
 /** Fim do combate: a iniciativa de todos é esquecida; com `summary` (combatSummary), o card leva o resumo. */
-export function endCombatEvent({ state, summary = null, now = new Date() }) {
+export function endCombatEvent({ state, groups = [], summary = null, now = new Date() }) {
+  const over = overOps(state, groups);
+  over.ops.push(...sceneOf(state).effects.filter((e) => e.zone).map((e) => ({ op: 'sceneEffect', name: e.label, on: false })));
   const round = Math.max(1, num(state.combat.round));
   const clock = clockEndOps(state, round * ROUND_SECONDS, round);
   return makeEvent('combat', {
     label: 'Combat ends',
-    ops: [{ op: 'combat', on: false, round: 0, turn: null }, ...clock.ops],
+    ops: [{ op: 'combat', on: false, round: 0, turn: null }, ...clock.ops, ...over.ops],
     payload: summary
-      ? { summary, lines: [...summaryLines(summary), ...clock.lines] }
-      : { lines: [`After ${state.combat.round} round${state.combat.round === 1 ? '' : 's'}`, ...clock.lines] },
+      ? { summary, lines: [...summaryLines(summary), ...clock.lines, ...over.lines] }
+      : { lines: [`After ${state.combat.round} round${state.combat.round === 1 ? '' : 's'}`, ...clock.lines, ...over.lines] },
   }, now);
 }
 
-/** A iniciativa de um jogador mudada à mão, durante o combate. */
-export function playerInitiativeEvent({ group, name, value, by = 'Set by hand', now = new Date() }) {
-  return makeEvent('combat', {
-    label: `${name}: initiative ${value}`,
-    ops: [{ op: 'initiative', group, value: num(value) }],
-    payload: { lines: [by] },
-  }, now);
+/** Se o combate começou e ninguém agiu ainda: desde o começo, só iniciativas. */
+export function untouchedFight(doc) {
+  const events = doc.events.slice(0, doc.cursor);
+  const start = events.findLastIndex((e) => e.kind === 'combat' && e.payload?.started);
+  return start !== -1 && events.slice(start + 1).every((e) => e.kind === 'combat' && (e.ops ?? []).some((o) => o.op === 'initiative'));
+}
+
+/** A iniciativa de um jogador mudada durante o combate; com `reseat`, a vez vai para quem ficou em primeiro. */
+export function playerInitiativeEvent({ group, name, value, by = 'Set by hand', reseat = null, now = new Date() }) {
+  const ops = [{ op: 'initiative', group, value: num(value) }];
+  const lines = [by];
+  if (reseat) {
+    const { state, groups, bonus, maxOf } = reseat;
+    const next = { ...state, initiative: { ...state.initiative, [group]: num(value) }, combat: { ...state.combat, turn: null, member: null } };
+    const [slot] = turnSlots(next, initiativeOrder(next, groups, bonus), maxOf);
+    if (slot && slot.unit.id !== state.combat.turn) {
+      ops.push({ op: 'combat', turn: slot.unit.id, member: slot.member });
+      lines.push(`First: ${slotName(slot)}`);
+    }
+  }
+  return makeEvent('combat', { label: `${name}: initiative ${value}`, ops, payload: { lines } }, now);
 }
 
 /**
@@ -1599,9 +1700,10 @@ const ECONOMY_TAG = { bonus: ' (bonus action)', free: ' (free action)', reaction
  *   damage?: { amount: number|string, type?: string }[], save?: { ability: string, dc: number, onSave: 'half'|'none' }|null,
  *   outcomes?: Record<string, { hit?: 'hit'|'miss'|'crit', saved?: boolean, line?: string, lrKey?: string }>,
  *   effects?: { kind: 'condition'|'effect', name: string, modifier?: object }[], concentration?: { name: string }|null,
- *   economy?: 'action'|'bonus'|'free'|'reaction'|null, now?: Date }} opts
+ *   economy?: 'action'|'bonus'|'free'|'reaction'|null, clock?: object|null, now?: Date }} opts
  */
-export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], concentration = null, reaction = false, economy = null, now = new Date() }) {
+export function playerResultEvent({ state, player, playerId = null, what = '', text = '', mode, targets = [], damage = [], save = null, outcomes = {}, effects = [], concentration = null, reaction = false, economy = null, clock = null, mercy = false, now = new Date() }) {
+  const source = playerId ? { key: playerId, name: player } : null;
   const spent = economy ?? (reaction ? 'reaction' : null);
   const ops = [];
   const lines = [];
@@ -1615,7 +1717,7 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
   const others = targets.filter((x) => !x.member && x.linked !== false).map((x) => x.name);
   const heals = mode === 'heal' ? parts.reduce((n, d) => n + d.amount, 0) : 0;
   if (text) lines.push(text);
-  if (mode === 'save' && save) lines.push(`DC ${num(save.dc)} ${abilityName(save.ability)} save${parts.length ? `, ${save.onSave === 'none' ? 'no damage' : 'half damage'} on a success` : ''}`);
+  if (mode === 'save' && save) lines.push(`DC ${num(save.dc)} ${String(save.ability).split('/').map(abilityName).join(' or ')} save${parts.length ? `, ${save.onSave === 'none' ? 'no damage' : 'half damage'} on a success` : ''}`);
   for (const tg of targets.filter((x) => x.member)) {
     const v = memberView(state, tg.member, tg.max);
     const o = outcomes[tg.member] ?? {};
@@ -1645,12 +1747,14 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
     }
     if (taken > 0) {
       const toTemp = Math.min(v.temp, taken);
-      const toHp = Math.min(taken - toTemp, v.current);
-      ops.push({ op: 'hp', member: tg.member, damage: toHp, temp: -toTemp });
+      const full = Math.min(taken - toTemp, v.current);
+      const spared = mercy && full === v.current && v.current > 0;
+      const toHp = spared ? v.current - 1 : full;
+      ops.push({ op: 'hp', member: tg.member, damage: toHp, temp: -toTemp }, ...(spared ? [{ op: 'condition', member: tg.member, name: 'Unconscious', on: true }] : []), ...brokenOps(state, tg.member, v.temp - toTemp));
       const to = Math.max(0, v.current - toHp);
-      head.push(`${pieces.join(' + ')}${pieces.length > 1 ? ` = ${taken}` : ''} damage${toTemp ? ` (${toTemp} from temporary)` : ''}, ${v.current} to ${to} HP${to === 0 ? ', down' : ''}`);
+      head.push(`${pieces.join(' + ')}${pieces.length > 1 ? ` = ${taken}` : ''} damage${toTemp ? ` (${toTemp} from temporary)` : ''}, ${v.current} to ${to} HP${to === 0 ? ', down' : spared ? ', knocked out' : ''}${formOver(v, toTemp)}`);
       if (v.concentration) {
-        if (to === 0) {
+        if (to === 0 || spared) {
           ops.push(...endMemberConcentrationOps(state, tg.member));
           head.push(`concentration on ${v.concentration.name} ends`);
         } else {
@@ -1660,12 +1764,14 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
     } else if (affected && parts.length && mode !== 'effect' && mode !== 'heal') {
       head.push(pieces.length ? `${pieces.join(' + ')}: no damage` : 'no damage');
     }
+    if (mode === 'attack' && (v.modifiers ?? []).some((m) => m.label === NEXT_HIT)) ops.push(...endEffectOps(state, tg.member, NEXT_HIT));
     const lands = mode === 'attack' ? affected : mode === 'save' ? !saved : true;
     if (lands) {
       let ended = false;
-      for (const e of effects) {
+      for (const raw of effects) {
+        const e = timedEffect(raw, { target: { key: tg.member, name: tg.name }, source, clock });
         if (e.kind === 'condition') {
-          ops.push({ op: 'condition', member: tg.member, name: e.name, on: true });
+          ops.push({ op: 'condition', member: tg.member, name: e.name, on: true, ...(e.until ? { until: e.until } : {}) });
           if (!ended && v.concentration && incapacitates(e.name)) {
             ops.push(...endMemberConcentrationOps(state, tg.member));
             ended = true;
@@ -1699,8 +1805,9 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
         : [parts.length && mode !== 'effect' && `${total} damage`, marks].filter(Boolean).join('; ');
     lines.push(`${tg.name}: ${said ? `${said}. ` : ''}${TELL}`);
     if (mode === 'save' || !tg.key) continue;
-    for (const e of effects) {
-      ops.push({ op: e.kind === 'condition' ? 'condition' : 'effect', member: tg.key, name: e.name, on: true, ...(e.modifier ? { modifier: e.modifier } : {}) });
+    for (const raw of effects) {
+      const e = timedEffect(raw, { target: { key: tg.key, name: tg.name }, source, clock });
+      ops.push({ op: e.kind === 'condition' ? 'condition' : 'effect', member: tg.key, name: e.name, on: true, ...(e.modifier ? { modifier: e.modifier } : {}), ...(e.until ? { until: e.until } : {}) });
       for (const c of e.modifier?.conditions ?? []) ops.push({ op: 'condition', member: tg.key, name: c, on: true });
     }
   }
@@ -1722,6 +1829,12 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
       ...(checks.length ? { concentration: checks } : {}),
     },
   }, now);
+}
+
+/** O mesmo cartão com o que uma segunda conta fez (a salvaguarda que segue o golpe). */
+export function joinEvents(event, more) {
+  if (!more) return event;
+  return { ...event, ops: [...event.ops, ...more.ops], payload: { ...event.payload, lines: [...event.payload.lines, ...more.payload.lines] } };
 }
 
 /**
@@ -1823,6 +1936,13 @@ export function offTurnReminders({ state, doc, order, statsOf, maxOf }) {
   for (const c of pendingConcentrationChecks(doc, state)) {
     out.push({ kind: 'concentration', key: `concentration:${c.member}`, label: `${c.name} · concentration DC ${c.dc}`, member: c.member, dc: c.dc });
   }
+  const place = (s) => (s?.member && s.unit.kind !== 'player' && !memberView(state, s.member, maxOf(s.unit)).down ? { member: s.member, name: slotName(s) } : null);
+  out.push(...zoneReminders({
+    effects: sceneOf(state).effects,
+    slot: place(slots[at]),
+    before: place(prevSlot),
+    done: (zone, m) => sinceTurn.some((e) => e.payload?.zone === zone && e.payload.targets?.includes(m)),
+  }));
   if (prev && prev.kind !== 'player') {
     for (const m of prevSlot.member ? [prevSlot.member] : prev.members) {
       const v = memberView(state, m, maxOf(prev));

@@ -58,7 +58,7 @@ Open **Campaigns** on the home screen and prepare your game: a party, a world, a
 
 ### Play together
 
-Start a session and your players join from their own phones with a QR code or a link. Their hit points and armor class show up on your screen, the damage and saves you ask for land on their sheets, and what they roll comes back to you. The devices connect directly to each other, at the same table or far apart, and everyone can still play without it.
+Start a session and your players join from their own phones with a QR code or a link. Their hit points and armor class show up on your screen, the damage and saves you ask for land on their sheets, and what they roll comes back to you. What a character does to an ally, like a heal, Bless or Help, lands on that ally's sheet, and conditions come and go with the turns. The devices connect directly to each other, at the same table or far apart, and everyone can still play without it.
 
 <p align="center"><img src="docs/images/table.png" alt="The same fight on two phones: the Dungeon Master sees Aria's hit points and armor class, with buttons to send damage, healing or a condition to that sheet; Aria's phone says it is that player's turn" width="66%"></p>
 

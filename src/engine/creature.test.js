@@ -113,4 +113,13 @@ describe('o dano condicional e o tipo à escolha', () => {
     expect(creatureStats({ cr: '17', dex: 10, initiative: { proficiency: 2 } }).initiative).toBe(12);
     expect(creatureStats({ cr: '1', dex: 14 }).initiative).toBe(2);
   });
+
+  it('lê o dano fixo de um acerto, sem dado', () => {
+    const hit = (text) => parseAction({ name: 'Bite', entries: [`{@atkr m} {@hit 3}, reach 5 ft. {@h}${text}`] }).damage;
+    expect(hit('1 Slashing damage.')).toEqual([{ formula: '1', type: 'slashing' }]);
+    expect(hit('1 bludgeoning damage plus 1 piercing damage.')).toEqual([{ formula: '1', type: 'bludgeoning' }, { formula: '1', type: 'piercing' }]);
+    expect(hit('1 Piercing damage plus 2 ({@damage 1d4}) Poison damage.')).toEqual([{ formula: '1', type: 'piercing' }, { formula: '1d4', type: 'poison' }]);
+    expect(hit('1 piercing damage in raven form, or 4 ({@damage 1d8}) piercing damage.')).toEqual([{ formula: '1d8', type: 'piercing' }]);
+    expect(hit('5 ({@damage 1d6 + 2}) Piercing damage.')).toEqual([{ formula: '1d6 + 2', type: 'piercing' }]);
+  });
 });

@@ -8,12 +8,15 @@
 // FUNÇÕES
 //   fightOf(doc): o id do combate em curso (o do evento que o começou), ou null.
 //   tableOf({ doc, state, order, maxOf, seats }): a mesa inteira, sem dono: { fight, round, turn, rows, init }.
-//     Em cada linha, `face` é o nome do retrato (session/face), que vai uma vez só, à parte.
-//   tableFor(table, characterId, asked, mates): a mensagem para um jogador, com o lugar dele (`you`) e, se a iniciativa dele é pedida, o id do pedido.
+//     Em cada linha, `guards` são os efeitos que pesam nos ataques contra ele (engine/situation; `guarded` os põe só quando há), e `face` é o nome do retrato (session/face), que vai uma vez só, à parte.
+//   tableFor(table, characterId, asked, mates, surprised): a mensagem para um jogador, com o lugar dele (`you`) e, se a iniciativa dele é pedida, o id do pedido,
+//     que é outro quando ele foi pego de surpresa: quem já rolou rola de novo, com Disadvantage.
 //     `mates` são os outros jogadores ligados; matesOf(party, seats): todos eles, com a aura que dão.
 //   woundWord(view): "Unhurt", "Hurt", "Bloodied" ou "Down"; null sem PV conhecidos.
-//   actingRow(table), nextRow(table): quem age agora e quem vem depois; `yourTurn(table)`: é a vez deste jogador?
+//   actingRow(table), nextRow(table): quem age agora e quem vem depois; `yourTurn(table)`: é a vez deste jogador? `yourMove(table)`: ou de algo que ele
+//     invocou (engine/allies)?
 //   canReact(table): este jogador ainda pode usar uma Reação?
+//   clockOf(table): o relógio dos prazos (engine/until) na ordem da mesa, ou null.
 //   syncStep({ table, combat, seen }): o que a ficha faz para acompanhar a mesa: { kind: 'start'|'turn'|'end', fight, round, init } ou null.
 //
 // DECISÕES E ARMADILHAS
@@ -24,6 +27,7 @@
 //     no mesmo instante.
 // -----------------------------------------------------------------------------
 
+import { guardsOf } from './situation';
 import { conditionId } from './playEffects';
 import { actsAtZero, memberView, orderPlaces, sideOf, slotName, turnMemberOf } from './sceneState';
 import { vitalsView } from './session';
@@ -48,6 +52,8 @@ export function woundWord({ current, max }) {
   return current * 2 <= max ? 'Bloodied' : 'Hurt';
 }
 
+const guarded = (guards) => (guards?.length ? { guards } : {});
+
 /** A mesa inteira de um combate, ou sem combate. */
 export function tableOf({ doc, state, order, maxOf, seats = {} }) {
   const fight = state?.combat.on ? fightOf(doc) : null;
@@ -58,10 +64,10 @@ export function tableOf({ doc, state, order, maxOf, seats = {} }) {
     if (unit.kind === 'player') {
       const vitals = seats[unit.characterId]?.vitals;
       const hp = vitals ? vitalsView(vitals) : null;
-      return { key, name, face: unit.id, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? memberView(state, key, 0).conditions };
+      return { key, name, face: unit.id, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? memberView(state, key, 0).conditions, ...guarded(vitals?.guards) };
     }
     const v = memberView(state, member, maxOf(unit));
-    return { key, name, face: unit.groupId ?? unit.id, side: sideOf(state, unit) ?? 'other', hp: null, word: woundWord(v), conditions: v.conditions, ...(v.down && actsAtZero(unit.stats) ? { rises: true } : {}) };
+    return { key, name, face: unit.groupId ?? unit.id, side: sideOf(state, unit) ?? 'other', hp: null, word: woundWord(v), conditions: v.conditions, ...guarded(guardsOf(v.modifiers)), ...(unit.ownerId ? { owner: unit.ownerId, hp: { current: v.current, max: v.max, temp: v.temp } } : {}), ...(v.down && actsAtZero(unit.stats) ? { rises: true } : {}) };
   });
   const unit = order.find((u) => u.id === state.combat.turn) ?? null;
   const init = Object.fromEntries(order.filter((u) => u.characterId).map((u) => [u.characterId, state.initiative[u.id]]));
@@ -74,23 +80,30 @@ export function matesOf(party, seats) {
 }
 
 /** A mensagem da mesa para um jogador. */
-export function tableFor(table, characterId, asked = null, mates = []) {
+export function tableFor(table, characterId, asked = null, mates = [], surprised = false, ready = null) {
   const { init, rows, ...rest } = table;
   return {
     t: 'table',
     ...rest,
     mates: mates.filter((m) => m.who !== characterId).map(({ key, name, aura }) => ({ key, name, ...(aura ? { aura } : {}) })),
     call: !!asked,
-    ...(asked ? { asked } : {}),
+    ...(ready != null && !rest.fight ? { ready } : {}),
+    ...(asked ? { asked: surprised ? `${asked}!` : asked } : {}),
+    ...(asked && surprised ? { surprised: true } : {}),
     you: rows.find((r) => r.who === characterId)?.key ?? null,
+    allies: rows.filter((r) => r.owner === characterId).map((r) => r.key),
     init: init[characterId] ?? null,
     rows: rows.map((row) => {
       const seen = { ...row };
       delete seen.who;
+      delete seen.owner;
       return seen;
     }),
   };
 }
+
+/** O relógio dos prazos (engine/until), pela mesa. */
+export const clockOf = (table) => ({ keys: table.rows.map((r) => r.key), turn: table.turn, round: table.round });
 
 /** Quem age agora. */
 export const actingRow = (table) => table.rows.find((r) => r.key === table.turn) ?? null;
@@ -108,6 +121,9 @@ export function nextRow(table) {
 
 /** É a vez deste jogador? */
 export const yourTurn = (table) => !!table?.fight && !!table.you && table.turn === table.you;
+
+/** É a vez dele, ou de algo que ele invocou? Quem age é ele. */
+export const yourMove = (table) => yourTurn(table) || (!!table?.fight && !!table.turn && (table.allies ?? []).includes(table.turn));
 
 const NO_REACTION = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 

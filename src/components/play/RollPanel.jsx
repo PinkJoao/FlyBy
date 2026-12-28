@@ -29,7 +29,9 @@
 //     o dado de cada; a Lance: montado com uma mão ou a pé com duas).
 //   RollPanel(props): o conteúdo do diálogo.
 //     changeGrip(next): troca a empunhadura e liga ou desliga os efeitos que dependem dela.
-//     changeAim(keys): troca os alvos e liga ou desliga o dado do alvo ferido (Toll the Dead).
+//     changeAim(keys): troca os alvos e liga ou desliga o que depende deles: o dado do alvo ferido (Toll the Dead) e o estado
+//       do alvo (Prone, Dodge). `cover` ('attack' ou 'save') mostra a cobertura: a do alvo, que o mestre soma à CA, ou a própria,
+//       que soma numa salvaguarda de Dexterity.
 //     submit(e): fecha com as opções.
 //
 // DECISÕES E ARMADILHAS
@@ -66,6 +68,7 @@ import { validateFormula, resolveMode, resolveRefs } from '../../engine/dice';
 import DamageTypePicker from './DamageTypePicker';
 import { forgoDice, withDiceMin } from '../../engine/playActions';
 import { effectsByAim } from '../../engine/playEffects';
+import { COVER, coverBonus, coverPart } from '../../engine/situation';
 import { useDialogClose } from '../common/dialogContext';
 import SegmentedControl from '../common/SegmentedControl';
 import useSettingsStore from '../../store/settingsStore';
@@ -128,7 +131,7 @@ function shownFormula(text, data) {
  * @param {{ kind: 'd20'|'damage', parts: { label: string, formula: string|number }[], rollData: object,
  *   defaultMode?: string, defaultCritical?: boolean, versatileDice?: string|null, note?: string, healOption?: boolean, effects?: object[] }} props
  */
-export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal', defaultCritical = false, canCrit = true, versatileDice = null, hands = null, defaultGrip = 'one', shield = null, damageTypes = null, note = '', healOption = false, effects = [], aim = null, start = null }) {
+export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal', defaultCritical = false, canCrit = true, versatileDice = null, hands = null, defaultGrip = 'one', shield = null, damageTypes = null, note = '', healOption = false, effects = [], aim = null, cover: covers = null, start = null }) {
   const close = useDialogClose();
   const [mode, setMode] = useState(start?.mode ?? defaultMode);
   const [bonus, setBonus] = useState(start?.bonus ?? '');
@@ -142,6 +145,7 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
   const [manualText, setManualText] = useState('');
   const [applyHeal, setApplyHeal] = useState(!!start?.applyHeal);
   const [at, setAt] = useState(start?.at ?? aim?.picked ?? []);
+  const [cover, setCover] = useState(start?.cover ?? 'none');
   const [effectIds, setEffectIds] = useState(() => start?.effectIds ?? effects.filter((e) => e.defaultOn).map((e) => e.id));
   const rollRef = useRef(null);
 
@@ -166,23 +170,25 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
   /** Troca os alvos; o dado do alvo ferido e o extra contra o marcado acompanham. */
   const changeAim = (keys) => {
     setAt(keys);
-    const follow = effectsByAim(effects.filter((e) => e.wounded || e.mark), aim, keys);
-    if (follow.length && keys.length) setEffectIds((ids) => [...ids.filter((id) => !follow.some((e) => e.id === id)), ...follow.filter((e) => e.defaultOn).map((e) => e.id)]);
+    const follow = effectsByAim(effects.filter((e) => e.wounded || e.mark || e.on), aim, keys);
+    if (follow.length) setEffectIds((ids) => [...ids.filter((id) => !follow.some((e) => e.id === id)), ...follow.filter((e) => e.defaultOn).map((e) => e.id)]);
   };
+  const seen = effects.filter((e) => !e.on || e.on.some((k) => at.includes(k)));
+  const asksCover = covers === 'save' || (covers === 'attack' && at.some(Boolean));
   const shieldWarning = gripHands && grip === 'two' && shield && !shield.handsFree ? `Your ${shield.name} is equipped: holding the weapon with two hands needs it off` : '';
 
   /** Fecha com as opções escolhidas. */
   const submit = (e) => {
     e.preventDefault();
     if (bonusError || manualError) return;
-    close({ mode, bonus: String(bonus).trim(), manual: manual ?? [], critical, versatile, applyHeal, effectIds, ...(aim ? { at: applyHeal ? [] : at } : {}), ...(damageType ? { damageType } : {}) });
+    close({ mode, bonus: String(bonus).trim(), manual: manual ?? [], critical, versatile, applyHeal, effectIds, ...(aim ? { at: applyHeal ? [] : at } : {}), ...(damageType ? { damageType } : {}), ...(asksCover ? { cover, extraParts: covers === 'save' ? [coverPart(cover)].filter(Boolean) : [] } : {}) });
   };
 
   return (
     <form className={styles.form} onSubmit={submit}>
       <p className={styles.formula}>
         {previewFormula(
-          { kind, parts: [...parts, ...on.filter((e) => e.part).map((e) => (forgo && e.part.forgoable ? { ...e.part, formula: forgoDice(e.part.formula, forgo, rollData) } : e.part))], versatileDice, rollData },
+          { kind, parts: [...parts, ...(covers === 'save' && coverPart(cover) ? [coverPart(cover)] : []), ...on.filter((e) => e.part).map((e) => (forgo && e.part.forgoable ? { ...e.part, formula: forgoDice(e.part.formula, forgo, rollData) } : e.part))], versatileDice, rollData },
           { mode: netMode, bonus, critical, versatile, rerollOnes: on.some((e) => e.rerollOnes), elven: on.some((e) => e.elven), twice: on.some((e) => e.twice), swap: on.find((e) => e.dice)?.dice ?? null, diceMin: on.reduce((m, e) => (e.diceMin ? Math.max(m ?? 0, e.diceMin) : m), null) },
         )}
       </p>
@@ -191,9 +197,9 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
 
       {aim && !applyHeal && <AimField aim={aim} value={at} onChange={changeAim} />}
 
-      {effects.length > 0 && (
+      {seen.length > 0 && (
         <div className={styles.effects}>
-          {effects.map((e) => (
+          {seen.map((e) => (
             <Toggle
               key={e.id}
               size="sm"
@@ -216,6 +222,14 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
           options={MODES}
           onChange={setMode}
         />
+      )}
+
+      {asksCover && (
+        <div className={styles.field}>
+          <span className={styles.label}>{covers === 'save' ? 'Your cover' : 'Cover of the target'}</span>
+          <SegmentedControl role="radiogroup" ariaLabel="Cover" value={cover} options={COVER.filter((c) => covers === 'attack' || c.value !== 'total')} onChange={setCover} />
+          {cover !== 'none' && <span className={styles.hint}>{cover === 'total' ? 'It cannot be targeted directly' : `+${coverBonus(cover)} to ${covers === 'save' ? 'your save' : 'its AC, counted when the DM reads the hit'}`}</span>}
+        </div>
       )}
 
       {healOption && (

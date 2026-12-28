@@ -12,7 +12,7 @@
 //   TARGET_EFFECTS: o registro curado por nome (minúsculo): magias cujo efeito no alvo só o texto dá (Bane, Slow, Sleep,
 //     Faerie Fire), as ações da mesa (Grapple, Shove) e manobras e features (Stunning Strike, Trip Attack). Cada entrada:
 //     `kind` (action, feature, ou nada para magia), `mode`, `save` ({ abilities, chooses, onSave }), `conditions`,
-//     `conditionChoices`, `chosen(escolha)` (o efeito pela escolha de quem lançou: o atributo do Hex), `modifier` (os campos do efeito, o vocabulário do playEffects), `repeat`, `stage`, `note`.
+//     `conditionChoices`, `chosen(escolha)` (o efeito pela escolha de quem lançou: o atributo do Hex), `modifier` (os campos do efeito, o vocabulário do playEffects), `repeat`, `stage`, `time` (até quando, engine/until), `endsOnDamage`, `zone` (a área que pega de novo, engine/zones), `note`.
 //   targetEffectsOf(source, opts): o preparo de uma fonte ({ kind: 'spell', raw } ou { kind: 'curated', key }) no círculo
 //     `level` e no nível `casterLevel` (os cantrips), com a `choice` do jogador,: { what, mode, save, damage, effects, conditionChoices, concentration,
 //     repeat, levels, note }.
@@ -21,6 +21,7 @@
 //   spellHealLine(raw, level): a linha de cura, ou null quando a cura não é o que a magia faz ao ser lançada.
 //   onSaveOf(raw): 'half' quando o texto diz metade no sucesso, senão 'none'.
 //   addDice(base, per, n): o dado base mais n vezes o dado do upcast.
+//   spellTime(raw): por dentro, até quando dura o que a magia deixa (engine/until), só nas sem concentração.
 //   ABILITY: o nome inteiro do 5e.tools para as três letras. titleCase(s): cada palavra com a inicial maiúscula.
 //
 // DECISÕES E ARMADILHAS
@@ -40,10 +41,15 @@
 // -----------------------------------------------------------------------------
 
 import { damagePairs, spellMechanics } from './playCatalog';
+import { readTime } from './until';
+import { zoneWhen } from './zones';
 
 export const ABILITY = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
 
 const FULL = Object.fromEntries(Object.entries(ABILITY).map(([name, ab]) => [ab, name[0].toUpperCase() + name.slice(1)]));
+
+/** "Until the start of your next turn". */
+const YOURS = { whose: 'source', when: 'start' };
 
 export const TARGET_EFFECTS = {
   hex: {
@@ -69,9 +75,10 @@ export const TARGET_EFFECTS = {
     repeat: true,
   },
   'faerie fire': { modifier: { label: 'Faerie Fire', notes: ['Attack rolls against it have Advantage; it gains no benefit from being Invisible'] } },
-  'ray of frost': { modifier: { label: 'Ray of Frost', speed: -10, notes: ['Speed 10 feet lower until the start of the caster\'s next turn'] } },
-  'guiding bolt': { modifier: { label: 'Guiding Bolt', notes: ['The next attack roll against it before the end of the caster\'s next turn has Advantage'] } },
-  sleep: { conditions: ['Incapacitated'], conditionChoices: [], repeat: true, stage: 'Unconscious' },
+  'ray of frost': { time: YOURS, modifier: { label: 'Ray of Frost', speed: -10, notes: ['Speed 10 feet lower until the start of the caster\'s next turn'] } },
+  'guiding bolt': { time: { whose: 'source', when: 'end' }, modifier: { label: 'Guiding Bolt', notes: ['The next attack roll against it before the end of the caster\'s next turn has Advantage'] } },
+  sleep: { conditions: ['Incapacitated'], conditionChoices: [], repeat: true, stage: 'Unconscious', endsOnDamage: true },
+  'hypnotic pattern': { conditions: ['Charmed', 'Incapacitated'], conditionChoices: [], endsOnDamage: true },
   'hold person': { repeat: true },
   'hold monster': { repeat: true },
   "jim's glowing coin": { modifier: { label: "Jim's Glowing Coin", effects: [{ targets: ['skill:prc', 'initiative'], mode: 'disadvantage', label: 'Distracted' }] } },
@@ -128,14 +135,18 @@ export const TARGET_EFFECTS = {
   },
   shove: {
     kind: 'action', source: 'XPHB', mode: 'save', save: { abilities: ['str', 'dex'], chooses: true, onSave: 'none' },
-    conditionChoices: ['Prone'], note: 'Prone, or pushed 5 feet away; DC 8 + the player\'s Strength modifier + Proficiency Bonus',
+    conditionChoices: ['Prone'], conditionOf: { prone: ['Prone'] }, note: 'Prone, or pushed 5 feet away; DC 8 + the player\'s Strength modifier + Proficiency Bonus',
   },
   'stunning strike': {
     kind: 'feature', source: 'XPHB', mode: 'save', save: { abilities: ['con'], onSave: 'none' },
-    conditions: ['Stunned'], note: 'Until the start of the Monk\'s next turn; on a success its Speed is halved and the next attack against it has Advantage',
+    conditions: ['Stunned'], time: YOURS, note: 'Until the start of the Monk\'s next turn; on a success its Speed is halved and the next attack against it has Advantage',
   },
   'trip attack': { kind: 'feature', source: 'XPHB', mode: 'save', save: { abilities: ['str'], onSave: 'none' }, conditions: ['Prone'], note: 'Add the Superiority Die to the damage' },
-  'menacing attack': { kind: 'feature', source: 'XPHB', mode: 'save', save: { abilities: ['wis'], onSave: 'none' }, conditions: ['Frightened'], note: 'Add the Superiority Die to the damage; Frightened until the end of the Fighter\'s next turn' },
+  'menacing attack': { kind: 'feature', source: 'XPHB', mode: 'save', save: { abilities: ['wis'], onSave: 'none' }, conditions: ['Frightened'], time: { whose: 'source', when: 'end' }, note: 'Add the Superiority Die to the damage; Frightened until the end of the Fighter\'s next turn' },
+  'turn undead': {
+    kind: 'feature', source: 'XPHB', mode: 'save', save: { abilities: ['wis'], onSave: 'none' }, conditions: ['Frightened', 'Incapacitated'],
+    time: { minute: true }, endsOnDamage: true, note: 'It moves as far from the Cleric as it can; ends early if it takes damage or the Cleric is Incapacitated or dies',
+  },
   'pushing attack': { kind: 'feature', source: 'XPHB', mode: 'save', save: { abilities: ['str'], onSave: 'none' }, note: 'Add the Superiority Die to the damage; pushed up to 15 feet on a failure' },
 };
 
@@ -175,6 +186,13 @@ export function spellHealLine(raw, level) {
   return { dice: `${addDice(m.heal.dice, m.upcast, extra)}${m.heal.addMod ? ' + spellcasting modifier' : ''}`, type: '' };
 }
 
+/** O prazo das condições de uma magia sem concentração: o que o texto diz, ou o minuto da duração dela. */
+function spellTime(raw) {
+  if (raw.duration?.some((d) => d.concentration)) return null;
+  const d = raw.duration?.[0]?.duration;
+  return readTime(JSON.stringify(raw.entries ?? [])) ?? (d?.type === 'minute' && d.amount === 1 ? { minute: true } : null);
+}
+
 const HEALS_NOW = /\bregains?\b|\brestor(?:e|es|ing)\b/i;
 
 /** As entradas curadas que não são magia: as ações da mesa e as features. */
@@ -195,11 +213,13 @@ export function targetEffectsOf(source, { level = null, casterLevel = 1, choice 
       mode: e.mode ?? 'effect',
       save: e.save ? { ability: e.save.abilities[0], abilities: e.save.abilities, chooses: !!e.save.chooses, onSave: e.save.onSave ?? 'none' } : null,
       damage: [],
-      effects: [...(e.conditions ?? []).map((name) => ({ kind: 'condition', name })), ...(e.modifier ? [{ kind: 'effect', name: e.modifier.label, modifier: e.modifier }] : [])],
+      effects: [...(e.conditions ?? e.conditionOf?.[choice] ?? []).map((name) => ({ kind: 'condition', name })), ...(e.modifier ? [{ kind: 'effect', name: e.modifier.label, modifier: e.modifier }] : [])],
       conditionChoices: e.conditionChoices ?? [],
       concentration: false,
       repeat: !!e.repeat,
       stage: e.stage ?? null,
+      time: e.time ?? null,
+      endsOnDamage: !!e.endsOnDamage,
       levels: null,
       note: e.note ?? '',
     };
@@ -225,6 +245,9 @@ export function targetEffectsOf(source, { level = null, casterLevel = 1, choice 
     concentration: !!raw.duration?.some((d) => d.concentration),
     repeat: !!curated.repeat || /repeats? the sav/i.test(JSON.stringify(raw.entries ?? [])),
     stage: curated.stage ?? null,
+    time: curated.time ?? spellTime(raw),
+    endsOnDamage: !!curated.endsOnDamage,
+    zone: saves.length || damage.length ? zoneWhen(raw) : null,
     levels: raw.level > 0 ? { min: raw.level, max: 9, at } : null,
     note: curated.note ?? '',
   };

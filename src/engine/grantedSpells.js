@@ -23,6 +23,7 @@
 //   parseSpellChooseFilter(expr): a expressão de filtro de um `{choose}`.
 //   spellChooseLabel(pool, count): "Choose 2 Cleric cantrips"; um `label` curado na folha (o
 //     nome da feature, "Spell Mastery") vai na frente.
+//   followsSlots(raw): a entidade dá magias pelo círculo dos espaços e não diz o atributo delas?
 //   grantedSpells(additionalSpells, level, opts): magias, atributo, escolhas. `opts.maxSlotLevel` é o maior círculo de espaço de quem conjura.
 //   additionalSpellChoices(additionalSpells, level, bag, idPrefix): só os
 //     descritores de escolha (o que parseChoices consome).
@@ -57,6 +58,9 @@
 // -----------------------------------------------------------------------------
 
 const GRANTING_BUCKETS = ['known', 'prepared', 'innate'];
+
+/** Dá magias pelo círculo dos espaços, sem dizer o atributo (os "X Adept")? */
+export const followsSlots = (raw) => !!raw?.additionalSpells?.some((g) => !g.ability && Object.keys(g.prepared ?? {}).some((k) => /^s\d$/.test(k)));
 
 /**
  * Interpreta uma string de magia do 5etools.

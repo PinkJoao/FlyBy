@@ -7,7 +7,7 @@
 //   andar. Fecha com { feet, cost, way }, ou null. Quem o abre é o playDialogs.jsx.
 //
 // FUNÇÕES
-//   MovePanel(props): o conteúdo do diálogo. `ways` vêm de engine/playMove; `leftOf(speed)`: o que sobra no turno com aquele deslocamento.
+//   MovePanel(props): o conteúdo do diálogo; com `onDone`, dentro de outra janela (o Dash do ActionPanel). `ways` vêm de engine/playMove; `leftOf(speed)`: o que sobra no turno com aquele deslocamento.
 //
 // DECISÕES E ARMADILHAS
 //   - O número anda de 5 em 5 pés, com saltos de 10 e 30 (AmountStepper, o mesmo
@@ -36,8 +36,9 @@ const FEET_JUMPS = [10, 30];
  * O painel de andar ou correr.
  * @param {{ dash: boolean, ways: object[], leftOf: (speed: number) => number, moved?: number, prone?: boolean, cost?: string|null }} props
  */
-export default function MovePanel({ dash, ways: all, leftOf, moved = 0, prone = false, cost: spends = 'action' }) {
-  const close = useDialogClose();
+export default function MovePanel({ dash, ways: all, leftOf, moved = 0, prone = false, cost: spends = 'action', onDone = null }) {
+  const shut = useDialogClose();
+  const close = onDone ?? shut;
   const ways = dash ? all.filter((w) => !w.pose) : all;
   const [id, setId] = useState(prone ? 'crawl' : 'walk');
   const [feet, setFeet] = useState('');

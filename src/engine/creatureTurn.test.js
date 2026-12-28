@@ -9,6 +9,8 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
+import { creatureSpells } from './creatureSpells';
+import { legendaryOps } from './sceneState';
 import { followOf, legendaryCost, turnChoices } from './creatureTurn';
 
 const rend = { name: 'Rend', attack: { bonus: 10, kind: 'melee' }, damage: [{ formula: '2d6 + 6', type: 'slashing' }], save: null, text: [] };
@@ -41,5 +43,16 @@ describe('o turno de um monstro', () => {
     expect(followOf({ text: ['It makes one Tail attack.'] }, stats.actions)).toBeNull();
     expect(legendaryCost('Wing Attack (Costs 2 Actions)')).toBe(2);
     expect(legendaryCost('Pounce')).toBe(1);
+  });
+
+  it('a ação lendária que lança uma magia vem com ela, e não se repete antes da próxima vez', () => {
+    const dread = { name: 'Dread', attack: null, damage: [], save: null, text: ["The dragon uses {@action Spellcasting} to cast {@spell Command|XPHB} (level 2 version). The dragon can't take this action again until the start of its next turn."] };
+    const own = { ...stats, legendary: [pounce, dread], spellcasting: [] };
+    const casts = creatureSpells(own);
+    expect(casts).toMatchObject([{ of: 1, cost: 'legendary', rows: [{ name: 'Command', version: 2, use: { legendary: 1, once: 'once:legendary:1' } }] }]);
+    const rows = (spent) => turnChoices({ stats: own, view: view(spent), spells: casts }).legendary;
+    expect(rows({})).toMatchObject([{ name: 'Pounce', out: false }, { name: 'Dread', out: false, once: 'once:legendary:1', cast: { row: { name: 'Command' } } }]);
+    expect(rows({ 'once:legendary:1': 1 })[1]).toMatchObject({ out: true });
+    expect(legendaryOps('m', 1, 'once:legendary:1')).toEqual([{ op: 'spend', member: 'm', key: 'legendary' }, { op: 'spend', member: 'm', key: 'once:legendary:1' }]);
   });
 });

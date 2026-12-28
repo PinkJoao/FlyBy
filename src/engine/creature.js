@@ -20,6 +20,7 @@
 //     vira `recharge: 5`) e os usos por dia ("(3/Day)" vira `perDay: 3`; "(3/Day, or 4/Day in Lair)" vira 3, o
 //     número fora do covil). Um dano que não é o primeiro leva `condition` quando a frase começa por "If"/"When" ou
 //     quando ele termina em "damage if..." (o Goblin); com "or N damage if..." (os enxames), leva também `instead`: troca o primeiro; "A, B, or C damage (your choice" leva `typeOptions`.
+//   flatDamage(text): o dano fixo de um acerto, sem dado (a coruja, o rato: "1 Slashing damage"), que também se rola e se manda.
 //   objectSummons(objects): os objetos que uma feature cria (Eldritch Cannon) como bloco.
 //   conditionalDamage(damage, { id, source, advantage, view }): o dano condicionado como efeitos da janela de rolar; "had Advantage" e o próprio
 //     "is Bloodied" vêm ligados quando a mesa já sabe. noTags(s): o texto sem as marcações.
@@ -167,6 +168,12 @@ export function conditionalDamage(damage, { id = 'extra', source = 'action', adv
   });
 }
 
+/** O dano sem dado de um acerto ("Hit: 1 Slashing damage", e o "plus 1 poison damage" que o segue). */
+function flatDamage(text) {
+  const hit = text.match(/[{]@h[}]\s*((?:\d+ [A-Za-z]+ damage(?: plus )?)+)(?! in \w+ form)/)?.[1] ?? '';
+  return [...hit.matchAll(/(\d+) ([A-Za-z]+) damage/g)].filter((m) => DAMAGE_TYPE.test(` ${m[2]} damage`)).map((m) => ({ formula: m[1], type: m[2].toLowerCase() }));
+}
+
 /**
  * Uma ação com o ataque, os danos e a salvaguarda.
  * @returns {{name:string, attack:{bonus:number|null, kind:string}|null, damage:{formula:string,type:string|null}[], save:{ability:string,dc:number|null}|null, text:string}}
@@ -189,6 +196,7 @@ export function parseAction(entry, ctx = {}) {
   const variants = [];
   let lastType = null;
   let lastEnd = 0;
+  for (const m of flatDamage(text)) damage.push(m);
   for (const m of text.matchAll(/[{]@damage ([^}]+)[}]([^{"]{0,120})/g)) {
     let type = m[2].match(DAMAGE_TYPE)?.[1]?.toLowerCase() ?? null;
     const byForm = [...(m[2].match(/^ of ([^.]*?) damage/)?.[1] ?? '').matchAll(/([A-Za-z]+) [(]([A-Za-z]+)[)]/g)];

@@ -82,6 +82,9 @@
 //       acima), no lançamento e no efeito que outro pôs.
 //     attackOrDamage(attack, kind, cost, extraOps), withAmmo(event, attack): o ataque ou o dano de uma arma, pelo botão tocado;
 //      a munição no mesmo evento (nada com Settings > Track ammunition desligado).
+//     graze(event): o dano do Graze depois de um erro (engine/mastery).
+//     hitSpellsOf(attack), castOnHit(attack): as magias que somam a um acerto, e lançar uma. struckBy(name, aim): quem levou o golpe de onde a
+//     feature vem. moveCtx(): o que a janela de andar precisa. (engine/timely)
 //     damageOf(event, critical), resultSteps(event): o dano que segue um ataque, e o próximo passo no cartão do resultado.
 //     featureEffectFromHistory(event): o dano ou a cura de uma feature que rolou só o
 //       ataque, sem gastar de novo.
@@ -141,7 +144,8 @@
 //     react(): a reação a um golpe da mesa: usou uma ou desistiu.
 //     standUp(): levanta do Prone gastando os pés.
 //     moveFeet(dash): o Move e o Dash do card de movimento (quantos pés).
-//     rollTool(name): o teste de uma ferramenta, com o atributo escolhido.
+//     rollTool(name): o teste de uma ferramenta, com o atributo escolhido. toolTest(id, ability): a descrição dele. testEffects(test): os
+//       efeitos de um teste, com a vantagem da perícia na ferramenta. holdOn(attack, kind, cost, ops): o Grapple e o Shove (engine/unarmed).
 //   withOps(event, ops): o evento com operações a mais na frente (o gasto de Focus
 //     ou dos usos da feature que deu o custo alternativo, num evento só).
 //   chosenOptions(character, db): as opções de classe escolhidas, resolvidas (as formas especiais
@@ -260,6 +264,7 @@
 //     alerta e nada é gravado.
 // -----------------------------------------------------------------------------
 
+import { SURPRISED, isMelee, rangeEdges, targetEdges } from '../engine/situation';
 import FoldedSheet from '../components/common/FoldedSheet';
 import { acRows } from '../components/common/acRows';
 import { pageTop } from '../components/common/pageTop';
@@ -278,7 +283,7 @@ import { directionOf, slideClass } from '../motion';
 import { transformRuleOf, transformOps, revertOps, formTempHp, formStats, formEligible, wildShapeOf, formEventId } from '../engine/playForms';
 import creatureEntity, { beastFormEntity } from '../selector/entities/creature';
 import {
-  vitals as vitalsOf, healEvent, tempHpEvent, maxHpEvent, hurtEvent, deathSaveEvent, concentrationEvent, concentrationCheckEvent,
+  vitals as vitalsOf, nextCuts, healEvent, tempHpEvent, maxHpEvent, hurtEvent, deathSaveEvent, concentrationEvent, concentrationCheckEvent,
 } from '../engine/playHealth';
 import { shortRestEvent, longRestEvent, hitDiceLeft, hitDiceEvent } from '../engine/playRest';
 import { learnedNow, restProficiencies, restProficiencyModifier } from '../engine/restLearn';
@@ -293,14 +298,20 @@ import { castWays, castEvent, spellAttackOf, healParts, spellHealEvent, castTrig
 import {
   rollEffects, applyEffects, featureModifier, effectiveAc, effectiveSpeed, effectiveSpeeds, effectiveSenses, conditionEvent, modifierEvent, removeModifierEvent, conditionId, sourceModifier, makeModifier, effectiveDefenses, conditionList, fixedRollBonus, attackRollContext, defaultGrip, spellModifier, spellEffectChoice, spellEffectReplacesRoll, spellMarks, castOnceEffects, woundedEffects,
 } from '../engine/playEffects';
+import { grazeEvent, grazeText, masteryOf, vexOps } from '../engine/mastery';
+import { hideOps, reveal } from '../engine/hiding';
+import { clockOf } from '../engine/sessionTable';
+import { soloClock, untilText } from '../engine/until';
 import { testParts, rollTestEvent, rollAttackEvent, damageParts, rollDamageEvent, canCrit, lastAttackCritical, withDiceMax } from '../engine/playActions';
 import { itemUseEvent, ammoOps, itemCostOf, healOf, quantityOp, rawEntry, replicateEvent, storeSpellEvent, takeStoredOp } from '../engine/playInventory';
 import {
-  ECONOMY, startCombatEvent, nextTurnEvent, endCombatEvent, economyEvent, economyOp, extraActionOp, costOfActivation, withRounds, roundsOf,
+  ECONOMY, SPENDS, startCombatEvent, nextTurnEvent, endCombatEvent, economyEvent, economyOp, extraActionOp, costOfActivation, withRounds, roundsOf,
   movementLeft, moveEvent, standFeet, standUpEvent, dashEvent, readyEvent, readiedReactionEvent,
 } from '../engine/playCombat';
 import { jumpReach, moveText, moveWays } from '../engine/playMove';
-import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice, askWho } from '../components/play/playDialogs';
+import { HOLDS, attackByKey, holdDc, holdEvent } from '../engine/unarmed';
+import { isTool, toolSkillEffects } from '../engine/toolSkills';
+import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice, askWho, askUntil, askHold } from '../components/play/playDialogs';
 import RestLearnPanel from '../components/play/RestLearnPanel';
 import ActionsTab from '../components/play/ActionsTab';
 import { actionContext, attackStepOp, basicActionList, costAvailable, offhandAttack, slotChoices, spellCosts } from '../engine/playBasicActions';
@@ -310,6 +321,8 @@ import InventoryTab from '../components/play/InventoryTab';
 import SummonsTab from '../components/play/SummonsTab';
 import useRollDesk from '../hooks/useRollDesk';
 import { turnList } from '../engine/turnList';
+import { allyEvent } from '../engine/allies';
+import { hitSpells, letdown, ridesHit, slotSpent, sneakEffects, sneakOn, struckLast } from '../engine/timely';
 import TurnSweep from '../components/play/TurnSweep';
 import RollResult from '../components/play/RollResult';
 import { damageText } from '../components/play/attackText';
@@ -336,7 +349,7 @@ import useTutorialStore, { maybeStartTutorial } from '../store/tutorialStore';
 import { clearSpot } from '../components/common/clearSpot';
 import { TUT } from '../tutorial/anchors';
 import { ABILITY_FULL } from '../components/builder/labels';
-import { rollOf } from '../engine/playChecks';
+import { rollOf, testBreakdown } from '../engine/playChecks';
 import AbilityCards from '../components/play/AbilityCards';
 import PlayTiles from '../components/play/PlayTiles';
 import ProficienciesCard from '../components/builder/ProficienciesCard';
@@ -574,14 +587,18 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const level = totalLevel(character);
   const { current: hpNow, max: hpMax } = hp;
   useEffect(() => noteSeen(character.id, { hp: hpNow, max: hpMax, level }), [character.id, hpNow, hpMax, level]);
-  const called = useSessionStore((s) => s.guest?.characterId === character.id && !!s.guest.table?.call);
+  const surprised = useSessionStore((s) => !!s.guest?.table?.surprised);
+  const called = useSessionStore((s) => s.guest?.characterId === character.id && (!!s.guest.table?.call || s.guest.table?.ready != null || (s.guest.status === 'on' && !!s.guest.table && s.guest.table.fight == null)));
   const todo = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.todo : null));
   const session = useTableTurn(character.id);
+  const table = useSessionStore((s) => (s.guest?.characterId === character.id && s.guest.table?.fight ? s.guest.table : null));
+  const clock = table ? clockOf(table) : soloClock(state.combat);
   const hitDice = hitDiceLeft(catalog, state);
 
   /** Pergunta no diálogo (ou não: o atalho, "Roll at once"), rola, grava o evento e mostra o resultado; `after` recebe o evento gravado, e `told` é a que o mestre já recebeu (não se ajusta). */
-  const roll = async (build, { aim: aimKind = null, after = null, told = false, ...dialog }, quick, effects = [], cost = null) => {
+  const roll = async (build, { aim: aimKind = null, after = null, told = false, edges = null, also = null, ...dialog }, quick, plain = [], cost = null) => {
     const aim = acts.aimOf(aimKind);
+    const effects = edges ? [...plain, ...edges(aim?.targets)] : plain;
     const options = await desk.choose({ dialog, effects, aim, quick });
     if (!options) return;
     const write = async (chosen) => {
@@ -594,7 +611,8 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       }
       const riders = riderSpendOps(chosen.applied, catalog);
       if (riders.ops.length) event = { ...event, ops: [...event.ops, ...riders.ops], payload: { ...event.payload, spent: riders.lines } };
-      const done = record(aim ? acts.aimed(event, aim, chosen.at ?? aim.picked) : event, cost, { still: chosen.tape.replay && !chosen.tape.fresh });
+      const aimed = aim ? acts.aimed(event, aim, chosen.at ?? aim.picked) : event;
+      const done = record(also ? also(aimed) : aimed, cost, { still: chosen.tape.replay && !chosen.tape.fresh });
       if (!told) desk.keep(done, { dialog, effects, aim, options: chosen, again: write });
       after?.(done);
       return done;
@@ -603,7 +621,8 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
 
   /** Grava o evento (com o custo do turno, em combate) e mostra o resultado ou o aviso. */
-  const record = (event, cost = null, opts = {}) => {
+  const record = (plain, cost = null, opts = {}) => {
+    const event = letdown({ state, event: reveal(state, plain), clock, you: acts.you });
     const op = cost ? economyOp(state, cost) : null;
     const final = acts.mark(op ? { ...event, ops: [...event.ops, op] } : event, cost);
     if (final.rolls) desk.show(final, opts);
@@ -628,11 +647,11 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   /** O Hurt do card de HP; com concentração, o dano já pede o save de CON. */
   const openHurt = async () => {
     const evasion = (catalog.features ?? []).some((f) => f === 'evasion' || f === 'leading evasion') && !conditionList(state).ids.includes('incapacitated');
-    const next = (state.modifiers ?? []).find((m) => m.reduceNext);
-    const r = await askHurt({ vitals: hp, defenses: effectiveDefenses(catalog, state), evasion, first: next ? { label: next.label, amount: next.reduceNext } : null });
+    const r = await askHurt({ vitals: hp, defenses: effectiveDefenses(catalog, state), evasion, cutNext: (n) => nextCuts(state, n) });
     if (!r) return;
     const event = hurtEvent({ state, catalog, amount: r.amount, type: r.type, affectMax: r.affectMax, save: r.save, evasion: r.evasion });
-    record(event);
+    const lands = r.fell && event.payload.taken > 0 ? conditionEvent({ state, id: 'prone', level: 1 }).ops : [];
+    record({ ...withOps(event, lands), ...(r.fell ? { label: `Fell ${r.fell} ft` } : {}) });
     if (event.payload.concentrationDc) rollConcentration(event.payload.concentrationDc);
   };
 
@@ -707,14 +726,17 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const addCondition = () => setPicker('condition');
 
   /** A condição escolhida no painel seletor; a concentração pergunta no quê. */
-  const pickCondition = (raw) => {
+  const pickCondition = async (raw) => {
     setPicker(null);
     if (raw.name === 'Concentration') {
       startConcentration();
       return;
     }
     const id = conditionId(raw.name);
-    if (!state.conditions?.[id]) record(conditionEvent({ state, id, level: 1 }));
+    if (state.conditions?.[id]) return;
+    const by = table?.rows.find((r) => r.key === table.turn && r.key !== acts.you);
+    const time = await askUntil({ name: raw.name, target: { key: acts.you, name: 'You' }, source: by ? { key: by.key, name: by.name } : null, clock, you: acts.you });
+    if (time) record(conditionEvent({ state, id, level: 1, until: time.until }));
   };
 
   /** A regra de uma condição, status ou doença, no popup do app. */
@@ -910,6 +932,12 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     actions: [{ label: 'Pay', value: 'pay' }, { label: 'Free', value: 'free', tone: 'primary' }],
   });
 
+  /** Quem levou o golpe, quando a feature vem dele (Stunning Strike). */
+  const struckBy = (name, aim) => {
+    const rides = aim && ridesHit((catalog.featureList ?? []).find((f) => f.name === name)?.entries);
+    return rides ? struckLast(play.doc).filter((k) => aim.targets.some((t) => t.key === k)) : [];
+  };
+
   /** Usa uma feature: pergunta o que ela precisa, avisa o que falta, grava. */
   const applyFeature = async (action, activity, extra = {}) => {
     const weaponRule = !extra.free && !extra.only ? weaponRuleOf(action.name) : null;
@@ -919,12 +947,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const needs = activity.scalable || activity.heal || activity.attack || (activity.damage ?? []).length > 0
       || (activity.consumes ?? []).some((c) => c.spellSlot != null);
     let options = {};
-    const aim = acts.aimOf(activity.attack ? 'one' : activity.heal ? 'heal' : activity.save || (activity.damage ?? []).length ? 'many' : null);
+    const reach = acts.aimOf(activity.attack ? 'one' : activity.heal ? 'heal' : activity.save || (activity.damage ?? []).length ? 'many' : null);
+    const struck = activity.save ? struckBy(action.name, reach) : [];
+    const aim = struck.length ? { ...reach, picked: struck } : reach;
+    const asks = needs || !!(aim && activity.save);
     const gift = giftOfFeature(action.name, catalog);
     const giftAim = gift && acts.giveTo(gift);
     const who = giftAim ? await askWho({ title: action.name, aim: giftAim }) : null;
     if (giftAim && !who) return;
-    if (needs) {
+    if (asks) {
       options = await askUse({ title: activityLabel(action, activity), catalog, state, action, activity, only, aim });
       if (!options) return;
     }
@@ -948,7 +979,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       return;
     }
     if (who) event = acts.give(event, { label: action.name, asks: gift.asksOf({}) }, who.at);
-    record(aim && needs ? acts.aimed(event, aim, options.at ?? []) : event, extra.free ? null : costOfActivation(activity.activation?.type));
+    record(aim && asks ? acts.aimed(event, aim, options.at ?? []) : event, extra.free ? null : costOfActivation(activity.activation?.type));
     if (castsFamiliar(action.name)) await summonFromFeature(action);
   };
 
@@ -1052,7 +1083,12 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const pay = spend ?? use?.spend ?? null;
     const amount = spend ? 1 : use?.spent ?? 1;
     if (pay && amount > 0 && leftOf(catalog, state, pay) < amount && !(await confirm({ title: 'Not enough left', message: 'There is not enough left to pay for this. Use it anyway?', confirmLabel: 'Use anyway' }))) return;
-    record(featureLogEvent({ catalog, state, feature, cost, spend: pay, amount, modifier, save: use?.save ?? null, roll: use?.roll ?? null, apply: use?.apply ?? null, restore: use?.restore ?? null, restoreUpTo: use?.restoreUpTo ?? null, option: optionLabel, lockout: use?.lockout ?? null }), cost);
+    const aim = use?.save ? acts.aimOf('many') : null;
+    const struck = struckBy(feature.name, aim);
+    const at = !aim ? null : struck.length ? struck : (await askWho({ title: feature.name, aim, confirmLabel: 'Use' }))?.at;
+    if (aim && !at) return;
+    const aimed = (event) => (aim ? acts.aimed(event, aim, at) : event);
+    record(aimed(featureLogEvent({ catalog, state, feature, cost, spend: pay, amount, modifier, save: use?.save ?? null, roll: use?.roll ?? null, apply: use?.apply ?? null, restore: use?.restore ?? null, restoreUpTo: use?.restoreUpTo ?? null, option: optionLabel, lockout: use?.lockout ?? null })), cost);
   };
 
   /** O ajuste à mão de um recurso (o mestre tira, dá ou muda o máximo): o painel e o evento. */
@@ -1134,7 +1170,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const giftAim = giftAt(spell.level) && acts.giveTo(giftAt(spell.level), aim);
     let at = null;
     if (!way || creatures.length || light || transformRule || stores.length || targeted || aim || giftAim) {
-      const r = await askCast({ catalog, state, origin, spell, level, creatures, light, transform: transformRule, stores, aim, give: giftAim ? { aim: giftAim, at: giftAt } : null });
+      const r = await askCast({ catalog, state, origin, spell, level, creatures, light, transform: transformRule, stores, aim, spent: state.combat && cost.cost !== 'reaction' ? slotSpent(play.doc) : null, give: giftAim ? { aim: giftAim, at: giftAt } : null });
       if (!r) return;
       at = r.at;
       way = way ?? r.way;
@@ -1177,6 +1213,9 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       weaponOps = await weaponStateOps(weaponRule, { slot: way.level, abilityKey: origin.ability, concentration: spell.concentration ? spell.key : null, origin });
       if (!weaponOps) return;
     }
+    const beast = transformRule && (transformSelf || others.length) ? await chooseForm(transformRule) : null;
+    if (transformRule && (transformSelf || others.length) && !beast) return;
+    const beastTemp = beast ? formTempHp(transformRule, { stats: formStats(beast) }) : 0;
     const takeOp = way.stored ? takeStoredOp(character, way.stored.uid, way.stored.index) : null;
     const mark = marks && aim ? aim.targets.find((t) => at?.includes(t.key)) : null;
     const cast = castEvent({ catalog, state, origin, spell, way, onSelf, choice, mark: mark ? { key: mark.key, name: mark.name } : null });
@@ -1185,7 +1224,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const mine = onSelf && !targeted ? asks.flatMap((x) => askEvents({ ask: { ...x, id: cast.id }, state, catalog })).flatMap((e) => e.ops) : [];
     const castEv = withOps(aim && !giftAim ? acts.aimed(cast, aim, at ?? []) : given, [...mine, ...(cost.spend ? [{ op: 'spend', key: cost.spend.key, amount: cost.spend.amount }] : []), ...summonExtra, ...(takeOp ? [takeOp] : [])]);
     const weaponPick = strikeWith?.name ?? (weaponOps.find((o) => o.add)?.add?.notes?.[0] ?? '').replace(`${spell.name}: `, '');
-    record({ ...castEv, ops: [...castEv.ops, ...weaponOps], payload: { ...castEv.payload, ...(weaponPick && weaponPick !== spell.name ? { option: weaponPick } : {}) } }, costOfActivation(cost.cost));
+    record({ ...castEv, ops: [...castEv.ops, ...weaponOps], payload: { ...castEv.payload, ...(cost.cost === 'reaction' ? { reaction: true } : {}), ...(beast ? { beast: { name: beast.name, source: beast.source, temp: beastTemp } } : {}), ...(weaponPick && weaponPick !== spell.name ? { option: weaponPick } : {}) } }, costOfActivation(cost.cost));
     const tempFormula = spellTempFormula(spell, way.level);
     if (tempFormula) {
       const vigor = way.id === 'free' && spell.castType === 'will' && (catalog.features ?? []).includes('fiendish vigor') && /^false life$/i.test(spell.name);
@@ -1203,10 +1242,10 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       return;
     }
     if (summon) setTab('Summons');
-    if (transformRule && (transformSelf || others.length)) {
-      await bestiary.load();
-      setFormPick({ rule: transformRule, self: transformSelf, to: others, label: spell.name, conc: !!spell.concentration, by: cast.id });
-      setPicker('form');
+    if (beast) {
+      const event = makeEvent('form', { label: `${transformRule.label}: ${beast.name}`, ops: transformSelf ? transformOps({ state, rule: transformRule, creature: beast, tempHp: beastTemp }) : [], payload: transformSelf ? { form: beast.name } : { logged: true } });
+      const willing = others.filter((k) => !acts.foes.some((t) => t.key === k));
+      if (transformSelf || willing.length) record(willing.length ? acts.give(event, { label: spell.name, asks: [{ what: 'form', rule: spell.name, beast: { name: beast.name, source: beast.source }, temp: beastTemp }], conc: !!spell.concentration, by: cast.id }, willing) : event);
       return;
     }
     if (spell.mechanics?.damage?.dice && spellEffectReplacesRoll(spell, catalog)) return;
@@ -1390,12 +1429,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
 
 
-  const rollTest = (test, name, quick, cost = null, extraOps = []) =>
+  /** Os efeitos de um teste, com a vantagem que a perícia dá ao teste de uma ferramenta. */
+  const testEffects = (test) => [...rollEffects(state, catalog, rollOf(catalog, test)), ...(test.type === 'tool' && test.proficient ? toolSkillEffects(catalog, test.id, SKILL_LABEL) : [])];
+
+  const rollTest = (test, name, quick, cost = null, extraOps = [], also = null) =>
     roll(
       (options) => withOps(rollTestEvent({ catalog, test, name, options }), extraOps),
-      { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData },
+      { title: name, also, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, cover: state.combat && test.type === 'save' && test.id === 'dex' ? 'save' : null },
       quick,
-      rollEffects(state, catalog, rollOf(catalog, test)),
+      testEffects(test),
       cost,
     );
 
@@ -1410,8 +1452,10 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   /** A salvaguarda ou o teste que o mestre pediu: resolve com o total, ou null se o jogador fechou a rolagem. */
   const rollAsked = async (ask) => {
     const check = ask.what === 'check';
-    const test = check ? { type: 'skill', id: skillCode(ask.skill) } : { type: 'save', id: ask.ability };
-    const name = check ? askText(ask) : `${ABILITY_FULL[ask.ability]} save`;
+    const totalOf = (id) => testBreakdown(catalog, state, { type: 'save', id }).total;
+    const saves = ask.or && totalOf(ask.or) > totalOf(ask.ability) ? ask.or : ask.ability;
+    const test = ask.tool ? toolTest(ask.tool, 'dex') : check ? { type: 'skill', id: skillCode(ask.skill) } : { type: 'save', id: saves };
+    const name = check ? askText(ask) : `${ABILITY_FULL[saves]} save`;
     const why = check ? 'The DM asked for it' : `DC ${ask.dc}${ask.from ? `, from ${ask.from}` : ''}`;
     let total = null;
     await roll(
@@ -1422,14 +1466,17 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       },
       { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, defaultMode: ask.mode, note: `${why}. The result goes to the DM`, told: true },
       false,
-      rollEffects(state, catalog, rollOf(catalog, test)),
+      testEffects(test),
     );
     return total;
   };
   useTableAsks({ characterId: character.id, ready: !!play.state, catalog, record: play.record, rollAsked });
 
+  /** O teste de uma ferramenta; quem não é proficiente nela rola só o atributo. */
+  const toolTest = (id, ability) => ({ type: 'tool', id, ability, proficient: (derived.tools ?? []).some((t) => t.toLowerCase() === id.toLowerCase()) });
+
   /** O teste de uma ferramenta: pergunta o atributo e rola. */
-  const rollTool = async (name) => {
+  const rollTool = async (name, cost = null) => {
     const r = await ask({
       title: name,
       message: 'Which ability does this check use? The DM says; Dexterity is the usual one for hands-on tools.',
@@ -1437,7 +1484,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       actions: [{ label: 'Cancel', value: false }, { label: 'Next', value: true, tone: 'primary' }],
     });
     const ability = r?.values?.ability;
-    if (r?.action && ability) rollTest({ type: 'tool', id: name, ability }, `${name} (${ABILITY_FULL[ability]})`);
+    if (r?.action && ability) rollTest(toolTest(name, ability), `${name} (${ABILITY_FULL[ability]})`, false, cost);
   };
 
   /** As vistas dos grupos de summon: a criatura resolvida e os PV de cada membro (com as invocações do familiar). */
@@ -1455,15 +1502,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     record(summonVitalsEvent({ group, member, kind: kind === 'hurt' ? 'hurt' : r.kind, amount: r.amount, replace: r.replace, affectMax: r.affectMax }));
   };
 
-  /** O ataque e o dano de uma ação de summon, sem os efeitos do jogador. */
-  const summonRoll = (view, action, kind) => {
+  /** O ataque e o dano de uma ação de summon, sem os efeitos do jogador; os alvos e o cartão do mestre são os mesmos. */
+  const summonRoll = (view, action, kind, critical = false) => {
     const base = summonAttack(view.group, action, view.stats);
     const typeOptions = summonDamageTypes(view, catalog, action);
     const atk = typeOptions && base.damage ? { ...base, damage: { ...base.damage, typeOptions } } : base;
     if (kind === 'attack') {
-      roll((options) => rollAttackEvent({ catalog, attack: atk, options }), { title: `${atk.name}: attack`, kind: 'd20', parts: [{ label: 'Attack', formula: atk.attack?.bonus ?? 0 }], rollData: catalog.rollData }, false, []);
+      roll((options) => rollAttackEvent({ catalog, attack: atk, options }), { title: `${atk.name}: attack`, aim: 'one', cover: 'attack', edges: (targets) => targetEdges(targets, { melee: !/ranged/.test(action.attack?.kind ?? '') }), kind: 'd20', parts: [{ label: 'Attack', formula: atk.attack?.bonus ?? 0 }], rollData: catalog.rollData }, false, []);
     } else {
-      roll((options) => rollDamageEvent({ catalog, attack: atk, options }), { title: `${atk.name}: damage`, kind: 'damage', parts: damageParts(atk), rollData: catalog.rollData, canCrit: canCrit(atk), damageTypes: typeOptions }, false, [...summonConditionalEffects(action, view.stats), ...summonRiders(view, catalog, state, action)]);
+      roll((options) => rollDamageEvent({ catalog, attack: atk, options }), { title: `${atk.name}: damage`, aim: canCrit(atk) ? 'one' : 'many', kind: 'damage', parts: damageParts(atk), rollData: catalog.rollData, defaultCritical: critical && canCrit(atk), canCrit: canCrit(atk), damageTypes: typeOptions }, false, [...summonConditionalEffects(action, view.stats), ...summonRiders(view, catalog, state, action)]);
     }
   };
 
@@ -1537,7 +1584,6 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
   /** A forma escolhida no painel depois de uma magia de transformação. */
   const pickForm = (m) => {
-    const rule = formPick?.rule;
     const pick = formPick?.summon;
     setPicker(null);
     setFormPick(null);
@@ -1547,11 +1593,16 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       setTab('Summons');
       return;
     }
-    if (!rule) return;
-    const { self = true, to = [], label, conc, by } = formPick;
-    const temp = formTempHp(rule, { stats: formStats(m) });
-    const event = makeEvent('form', { label: `${rule.label}: ${m.name}`, ops: self ? transformOps({ state, rule, creature: m, tempHp: temp }) : [], payload: self ? { form: m.name } : { logged: true } });
-    record(to.length ? acts.give(event, { label: label ?? rule.label, asks: [{ what: 'form', rule: label, beast: { name: m.name, source: m.source }, temp }], conc, by }, to) : event);
+    formPick?.resolve?.(m);
+  };
+
+  /** Pergunta a forma de uma magia de transformação antes de lançá-la; null se fechou. */
+  const chooseForm = async (rule) => {
+    await bestiary.load();
+    return new Promise((resolve) => {
+      setFormPick({ rule, resolve });
+      setPicker('form');
+    });
   };
 
   /** Sai da forma (o Wild Shape gasta a Ação Bônus). */
@@ -1583,6 +1634,20 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     if (await confirm({ title: `Dismiss ${group.label}?`, message: 'It leaves the Summons tab. You can undo it in the history.', confirmLabel: 'Dismiss' })) record(dismissEvent(group));
   };
 
+  /** As magias que somam a um acerto deste ataque (Divine Smite). */
+  const hitSpellsOf = (attack) => (attack && ['weapon', 'unarmed'].includes(attack.kind)
+    ? hitSpells({ catalog, state, melee: isMelee(attack), conditionOf: (s) => resolveSpellObj(db, s.name, s.source)?.time?.[0]?.condition })
+    : []);
+
+  /** Lança uma delas, depois de escolher qual. */
+  const castOnHit = async (attack) => {
+    const list = hitSpellsOf(attack);
+    const pick = list.length > 1
+      ? await ask({ title: 'On this hit', message: 'Which spell? It takes your bonus action, and its damage adds to the hit.', actions: [...list.map((x, i) => ({ label: x.spell.name, value: i })), { label: 'Cancel', value: null }] })
+      : 0;
+    if (list[pick]) await castSpell(list[pick].origin, list[pick].spell, 'bonus');
+  };
+
   const rollAttack = (attack, quick, spend = false, cost = 'action', extraOps = []) =>
     roll(
       (options) => {
@@ -1592,10 +1657,13 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       {
         title: `${attack.name}: attack`,
         aim: 'one',
+        cover: 'attack',
+        edges: (targets) => [...targetEdges(targets, { melee: isMelee(attack) }), ...rangeEdges(attack)],
         kind: 'd20',
         parts: attack.toHit?.parts ?? [{ label: 'Spell attack', formula: attack.attack?.bonus ?? 0 }],
         rollData: catalog.rollData,
         note: attackNotes(attack, catalog),
+        also: (event) => (hitSpellsOf(attack).length ? { ...event, payload: { ...event.payload, smite: true } } : event),
       },
       quick,
       rollEffects(state, catalog, attackRollContext(attack, 'attack', catalog)),
@@ -1609,7 +1677,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     return { ...event, ops: [...event.ops, ...ammo.ops], payload: { ...event.payload, ammo: ammo.ammo, ammoLeft: ammo.left, ammoMissing: ammo.missing } };
   };
 
-  const rollDamage = (attack, { critical = false, castUsed = [] } = {}, quick = false, spend = false, cost = null, extraOps = []) =>
+  const rollDamage = (attack, { critical = false, castUsed = [], mode = null } = {}, quick = false, spend = false, cost = null, extraOps = []) =>
     roll(
       (options) => {
         const event = withOps(rollDamageEvent({ catalog, attack, options }), typeof extraOps === 'function' ? extraOps(options) : extraOps);
@@ -1618,6 +1686,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       {
         title: `${attack.name}: damage`,
         aim: canCrit(attack) ? 'one' : 'many',
+        also: (event) => (state.combat && masteryOf(attack, catalog)?.id === 'vex' ? withOps(event, vexOps({ state, clock, you: acts.you, target: event.payload.at?.[0] ?? null })) : event),
         kind: 'damage',
         parts: damageParts(attack),
         rollData: catalog.rollData,
@@ -1631,13 +1700,22 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         note: [attack.save ? `The target makes a DC ${attack.save.dc} ${ABILITY_FULL[attack.save.ability] ?? ''} saving throw` : '', attackNotes(attack, catalog)].filter(Boolean).join('. '),
       },
       quick,
-      [...castOnceEffects(rollEffects(state, catalog, attackRollContext(attack, 'damage', catalog)), castUsed), ...woundedEffects(attack), ...(attack.extras ?? []), ...itemExtraEffects(attack)],
+      [...sneakEffects(castOnceEffects(rollEffects(state, catalog, attackRollContext(attack, 'damage', catalog)), castUsed), sneakOn({ attack, mode, doc: play.doc })), ...woundedEffects(attack), ...(attack.extras ?? []), ...itemExtraEffects(attack)],
       spend ? cost : null,
     );
 
   /** O ataque ou o dano de uma arma, pelo botão tocado: o custo do turno, o passo do Extra Attack e a munição vão em quem for rolado. */
   const attackOrDamage = (attack, kind, cost, extraOps = []) =>
     kind === 'damage' ? rollDamage(attack, {}, false, true, cost, extraOps) : rollAttack(attack, false, true, cost, extraOps);
+
+  /** Agarrar ou empurrar com o Unarmed Strike: o alvo faz a salvaguarda, que o mestre recebe pronta. */
+  const holdOn = async (attack, kind, cost, extraOps = []) => {
+    const aim = acts.aimOf('one');
+    const r = await askHold({ hold: HOLDS.find((h) => h.id === kind), dc: holdDc(attack, catalog), aim });
+    if (!r) return;
+    const event = withOps(holdEvent({ attack, catalog, kind, choice: r.choice }), extraOps);
+    record(aim ? acts.aimed(event, aim, r.at) : event, cost);
+  };
 
   /** O ataque ou o dano de uma arma na aba Inventory: o mesmo da ação Attack (o passo do Extra Attack, o gasto, a munição). */
   const attackFromInventory = (attack, kind) => {
@@ -1647,8 +1725,10 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
   /** O "Roll damage" do cartão de um ataque no histórico. */
   const damageFromHistory = async (attackKey, { level = null, name = null, ...opts } = {}) => {
+    const pet = summonViews.flatMap((view) => [...(view.stats?.actions ?? []), ...(view.stats?.bonus ?? []), ...(view.stats?.reactions ?? [])].map((action) => ({ view, action }))).find(({ view, action }) => summonAttack(view.group, action, view.stats).key === attackKey);
+    if (pet) return summonRoll(pet.view, pet.action, 'damage', !!opts.critical);
     const offhand = String(attackKey).endsWith('#offhand');
-    const base = catalog.attacks.find((a) => a.key === (offhand ? String(attackKey).slice(0, -'#offhand'.length) : attackKey));
+    const base = attackByKey(catalog, offhand ? String(attackKey).slice(0, -'#offhand'.length) : attackKey);
     const origin = base ? null : catalog.spells.find((o) => o.spells.some((s) => s.key === attackKey));
     const spell = origin?.spells.find((s) => s.key === attackKey);
     const fromSpell = spell ? { ...spellAttackOf(origin, spell, level ?? spell.level), ...(name ? { name } : {}) } : null;
@@ -1739,20 +1819,32 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
   const startCombat = async (quick) => {
     await roll(
-      (options) => startCombatEvent({ catalog, options }),
+      (options) => {
+        const event = startCombatEvent({ catalog, options });
+        return called ? { ...event, label: 'Initiative', ops: [], payload: { effects: event.payload.effects } } : event;
+      },
       { title: 'Initiative', kind: 'd20', parts: testParts(catalog, { type: 'initiative' }), rollData: catalog.rollData, note: called ? 'The total goes to the DM' : 'Starts combat at round 1', after: (e) => sayInitiative(character.id, e.rolls.total) },
       quick,
-      rollEffects(state, catalog, { kind: 'initiative', ability: 'dex' }),
+      [...rollEffects(state, catalog, { kind: 'initiative', ability: 'dex' }), ...(called && surprised ? [SURPRISED] : [])],
     );
   };
 
   const rollInitiative = (quick) => (state.combat && !called ? rollTest({ type: 'initiative' }, 'Initiative', quick) : startCombat(quick));
 
   /** O Move e o Dash do card de movimento: quantos pés, e quanto sobra. */
-  const moveFeet = async (dash, cost = 'action', extraOps = []) => {
+  const moveCtx = () => {
     const prone = conditionList(state).ids.includes('prone');
-    const ways = moveWays({ speeds: effectiveSpeeds(catalog, state), reach: jump, prone, standFeet: standCost, jumpSpell: (state.modifiers ?? []).some((m) => m.label === 'Jump') });
-    const r = await askMove({ dash, ways, leftOf: (speed) => movementLeft(state, speed), moved: state.combat?.used?.move ?? 0, prone, cost: dash ? cost : null });
+    return {
+      ways: moveWays({ speeds: effectiveSpeeds(catalog, state), reach: jump, prone, standFeet: standCost, jumpSpell: (state.modifiers ?? []).some((m) => m.label === 'Jump') }),
+      leftOf: (speed) => movementLeft(state, speed),
+      moved: state.combat?.used?.move ?? 0,
+      prone,
+    };
+  };
+
+  /** Anda ou corre; o Dash da janela da ação já traz os pés em `known`. */
+  const moveFeet = async (dash, cost = 'action', extraOps = [], known = null) => {
+    const r = known ?? await askMove({ dash, ...moveCtx(), cost: dash ? cost : null });
     if (!r) return;
     if (r.way.pose) {
       if (r.way.pose === 'stand') standUp();
@@ -1780,7 +1872,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const takeAction = async (item) => {
     const rule = (db?.actions?.action ?? []).find((a) => a.name === item.name && a.source === 'XPHB') ?? null;
     const help = item.name === 'Help' && acts.giveTo({ limit: 1, single: true, self: false });
-    const r = await askAction({ item, ctx: help ? { ...actionCtx, help: { aim: help, foes: acts.foes } } : actionCtx, catalog, state, rule });
+    const r = await askAction({ item, ctx: help ? { ...actionCtx, help: { aim: help, foes: acts.foes } } : item.name === 'Dash' ? { ...actionCtx, move: moveCtx() } : actionCtx, catalog, state, rule });
     if (r) await doAction(item, r);
   };
 
@@ -1792,8 +1884,9 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const viaEvent = owner && activity ? activityEvent({ catalog, state, action: owner, activity }) : null;
     const effect = viaEvent ? featureModifier(item.action, catalog) : null;
     const extra = [...(viaEvent?.ops ?? []), ...featureModifierOps(state, effect)];
-    const cost = ECONOMY.includes(r.cost.cost) ? r.cost.cost : null;
-    const step = r.kind === 'attack' && item.name === 'Attack' && !r.cost.via ? attackStepOp(catalog, state) : null;
+    const cost = SPENDS.includes(r.cost.cost) ? r.cost.cost : null;
+    const step = r.kind === 'attack' && item.name === 'Attack' && !r.cost.via && cost !== 'haste' ? attackStepOp(catalog, state) : null;
+    if (r.kind === 'attack' && HOLDS.some((h) => h.id === r.roll)) return holdOn(r.attack, r.roll, step ? null : cost ?? 'action', step ? [...extra, step] : extra);
     if (r.kind === 'attack' && step) return attackOrDamage(r.attack, r.roll, null, [...extra, step]);
     if (r.kind === 'attack' && item.name === 'Two-Weapon Fighting') return attackOrDamage(offhandAttack(r.attack, catalog), r.roll, String(r.attack.mastery ?? '').toLowerCase() === 'nick' ? 'attack' : cost ?? 'bonus', extra);
     if (r.kind === 'attack') return attackOrDamage(r.attack, r.roll, cost ?? 'action', extra);
@@ -1801,8 +1894,9 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     if (r.kind === 'spell') return castSpell(r.origin, r.spell);
     if (r.kind === 'charge') return spendCharge(r.resource, cost);
     if (r.kind === 'item') return consumeItem(r.entry);
-    if (r.kind === 'skill') return rollTest({ type: 'skill', id: r.skill }, r.name, false, cost, extra);
-    if (r.kind === 'dash') return moveFeet(true, cost, extra);
+    if (r.kind === 'gear') return isTool(r.entry.raw.name) ? rollTool(r.entry.raw.name, cost) : record(makeEvent('use', { label: `Utilize: ${r.entry.raw.name}`, ops: extra, payload: { logged: true } }), cost);
+    if (r.kind === 'skill') return rollTest({ type: 'skill', id: r.skill }, r.name, false, cost, extra, item.name === 'Hide' ? (event) => withOps(event, hideOps(state, event.rolls.total)) : null);
+    if (r.kind === 'dash') return moveFeet(true, cost, extra, r.move);
     if (r.kind === 'ready') return record(withOps(readyEvent({ state, trigger: r.trigger, cost }), extra));
     if (r.kind === 'readiedReaction') return record(readiedReactionEvent({ state }));
     if (r.kind === 'endConcentration') return endConcentration();
@@ -1815,17 +1909,29 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const damageOf = (event, critical = false) =>
     event.kind === 'use'
       ? featureEffectFromHistory(event)
-      : damageFromHistory(event.payload?.attackKey, { critical: critical || !!event.payload?.critical, level: event.payload?.level ?? null, name: event.payload?.name ?? null });
+      : damageFromHistory(event.payload?.attackKey, { critical: critical || !!event.payload?.critical || !!event.payload?.near, level: event.payload?.level ?? null, name: event.payload?.name ?? null, mode: event.rolls?.mode ?? null });
 
   /** O próximo passo no cartão de um resultado: o dano de um ataque que o mestre não vai julgar. */
   const resultSteps = (event) => {
     const p = event.payload ?? {};
-    if (p.act || event.rolls.isFumble) return [];
+    const held = event.kind === 'check' && /^Escape a Grapple/.test(event.label) && state.conditions?.grappled ? [{ label: 'I got free', onClick: () => setCondition('grappled', 0) }] : [];
+    if (held.length) return held;
+    const swing = event.kind === 'attack' && p.mastery?.id === 'graze' && !p.critical && !p.act ? [{ label: `${grazeText(p.mastery)}${event.rolls.isFumble ? '' : ', on a miss'}`, onClick: () => graze(event) }] : [];
+    const again = state.inspiration && !event.rolls.isCritical ? rerollOptions(event, catalog, state).find((o) => o.id === 'heroic-inspiration') : null;
+    const inspired = again ? [{ label: 'Use Heroic Inspiration', soft: true, onClick: () => record(rerollEvent({ event, catalog, option: again })) }] : [];
+    if (p.act || event.rolls.isFumble) return [...swing, ...inspired];
     const spell = catalog.spells.flatMap((o) => o.spells).find((x) => x.key === p.attackKey);
-    const strikes = event.kind === 'attack' && (spell ? !!spell.mechanics?.damage?.dice : catalog.attacks.find((a) => a.key === p.attackKey)?.damage !== null);
-    if (!strikes && !(event.kind === 'use' && p.only === 'attack')) return [];
+    const strikes = event.kind === 'attack' && (spell ? !!spell.mechanics?.damage?.dice : attackByKey(catalog, p.attackKey)?.damage !== null);
+    if (!strikes && !(event.kind === 'use' && p.only === 'attack')) return inspired;
     const heals = event.kind === 'use' && !(p.types ?? []).length;
-    return [{ label: `${heals ? 'Roll healing' : 'Roll damage'}${p.critical || event.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => damageOf(event) }];
+    return [{ label: `${heals ? 'Roll healing' : 'Roll damage'}${p.critical || p.near || event.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => damageOf(event) }, ...(p.smite ? [{ label: 'Smite', onClick: () => castOnHit(attackByKey(catalog, p.attackKey)) }] : []), ...swing, ...inspired];
+  };
+
+  /** O dano do Graze, depois de um erro. */
+  const graze = (event) => {
+    const attack = catalog.attacks.find((a) => a.key === String(event.payload.attackKey).replace('#offhand', ''));
+    const e = attack && grazeEvent({ attack, mastery: event.payload.mastery });
+    if (e) record(event.payload.at ? { ...e, payload: { ...e.payload, at: event.payload.at } } : e);
   };
 
   const nextTurn = () => record(nextTurnEvent({ state }));
@@ -1844,6 +1950,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     else if (r.kind === 'attack') await doAction(r.item, { kind: 'attack', cost: r.item.costs.find((c) => c.available) ?? r.item.costs[0], attack: r.attack, roll: r.roll });
     else if (r.kind === 'spell') await castSpell(r.origin, r.spell, slot);
     else if (r.kind === 'feature') await applyFeature(r.action, r.activity);
+    else if (r.kind === 'readied') record(readiedReactionEvent({ state }));
     else if (r.kind === 'mark') record(economyEvent({ state, cost: slot, used: true }));
   };
 
@@ -1857,10 +1964,14 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   useEffect(() => {
     if (!todo || !play.state) return;
     setTodo(null);
-    if (todo === 'initiative') startCombat(false);
+    if (todo === 'smite') queueMicrotask(() => castOnHit(attackByKey(catalog, play.doc.events.slice(0, play.doc.cursor).findLast((e) => e.kind === 'attack')?.payload?.attackKey)));
+    else if (todo === 'initiative') startCombat(false);
     else if (todo === 'reaction') queueMicrotask(react);
     else if (todo.concentration) rollConcentration(todo.concentration);
-    else if (todo.damage) {
+    else if (todo.graze) {
+      const e = play.doc.events.find((x) => x.id === todo.graze);
+      if (e) graze(e);
+    } else if (todo.damage) {
       const e = play.doc.events.find((x) => x.id === todo.damage.id);
       if (e) damageOf(e, todo.damage.critical);
     }
@@ -2005,6 +2116,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
             onSet: setCondition,
             stand: state.combat ? { feet: standCost, left: movementLeft(state, walkSpeed), onStand: standUp } : null,
             onInfo: conditionInfo,
+            noteOf: (id) => (state.until?.[id] ? untilText(state.until[id], acts.you) : null),
             onConcentrationSave: askConcentrationSave,
             onConcentrationEnd: endConcentration,
           }}
@@ -2070,6 +2182,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
               onAttack={(v, a) => summonRoll(v, a, 'attack')}
               onDamage={(v, a) => summonRoll(v, a, 'damage')}
               onDismiss={dismissSummon}
+              onCondition={(group, m, name) => record(allyEvent({ ask: { ally: group.id, at: m.index, name: group.label, damage: 0, temp: 0, max: 0, on: [], off: [name] }, state }))}
               onLight={lightRoll}
               dataTour={TUT.PLAY_SUMMONS}
               lightKinds={lightKinds}
@@ -2168,7 +2281,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
             ? !formPick.summon.creatures.some((c) => c.name === m.name && c.source === m.source)
             : !formEligible(m, formPick?.rule, { level: baseCatalog.stats.level }))}
           onSelect={pickForm}
-          onClose={() => { setPicker(null); setFormPick(null); }}
+          onClose={() => { setPicker(null); setFormPick(null); formPick?.resolve?.(null); }}
         />
       )}
       {picker === 'effect' && (

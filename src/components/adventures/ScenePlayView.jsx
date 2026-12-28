@@ -96,6 +96,7 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
   if (wait.on) return <PageLoading wait={wait} shape="tiles" n={2} label="Loading the scene…" />;
 
   const players = cast.groups.filter((g) => g.kind === 'player');
+  const vitalsOf = (p) => seats[p.characterId]?.vitals;
   /** O texto de uma armadilha do dado, aberto no toque, ou null. */
   const readHazard = (h) => {
     const raw = h.ref ? trapHazardEntity.list(db).find((x) => x.name === h.ref.name && x.source === h.ref.source) : null;
@@ -104,13 +105,13 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
   /** Notar ou desarmar: os totais contra a CD, ou na hora quando desarmar não pede teste. */
   const hazardCheck = async (h, what) => {
     const rule = what === 'spot' ? h.spot : h.disarm;
-    const r = rule ? await askHazardCheck({ hazard: h, what, players }) : { outcome: 'pass', by: [], checks: [] };
+    const r = rule ? await askHazardCheck({ hazard: h, what, players, vitalsOf }) : { outcome: 'pass', by: [], checks: [] };
     if (r) play.record(hazardCheckEvent({ state, hazard: h, what, ...r }));
   };
   /** O que se faz com um segredo, na aba Finds. */
   const secretActions = {
     check: async (x) => {
-      const r = await askSecret({ secret: x, players });
+      const r = await askSecret({ secret: x, players, vitalsOf });
       if (r) play.record(secretEvent({ secret: x, ...r }));
     },
     reveal: (x, fromName) => play.record(secretEvent({ secret: x, outcome: 'found', fromName })),
@@ -188,6 +189,7 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
         onRemoveCondition={(name) => play.record(sceneConditionEvent({ name, on: false }))}
         onRemoveEffect={(name) => play.record(sceneEffectEvent({ name, on: false }))}
         onAdd={onAdd}
+        onCheck={players.length ? () => actions.askCheckOf(players) : null}
         dataTour={TUT.SCENE_LINE}
       />
 

@@ -107,6 +107,10 @@ describe('o que o jogador fez', () => {
     const area = draftOf(actionDraft('action'), sent(fireball, { targets: ['ogre#1'] }), TARGETS);
     expect(area).toMatchObject({ mode: 'save', step: 'saves', ability: 'dex', dc: '15', onSave: 'half' });
     expect(draftOf(actionDraft('action'), sent(attack), TARGETS)).toMatchObject({ step: 'targets', trail: [] });
+    const at = TARGETS.find((t) => t.ac != null);
+    const close = (total) => draftOf(actionDraft('action'), { ...sent(attack), targets: [at.key], total, critical: false, fumble: false, near: true }, TARGETS).hits;
+    expect(close(at.ac)).toEqual({ [at.key]: 'crit' });
+    expect(close(at.ac - 1)).toEqual({});
   });
 
   it('o jogador ouve só o resultado, e os outros ligados recebem o pedido', () => {
@@ -136,5 +140,11 @@ describe('o que o jogador fez', () => {
     expect(r.doc.events.map((e) => e.id)).toEqual(['other']);
     expect(r.doc.cursor).toBe(1);
     expect(dropAct(after, 'bram', 'h')).toBeNull();
+  });
+
+  it('a forma do Polymorph vem com a magia e vira efeito do monstro', () => {
+    const act = readAct({ id: 'f', kind: 'cast', name: 'Polymorph', targets: ['ogre#1'], save: { ability: 'wis', dc: 15, onSave: 'none' }, form: { name: 'Wolf', source: 'XMM', temp: 11 } });
+    expect(act.form).toEqual({ name: 'Wolf', source: 'XMM', temp: 11 });
+    expect(readAct({ ...act, form: { temp: 3 } }).form).toBeUndefined();
   });
 });

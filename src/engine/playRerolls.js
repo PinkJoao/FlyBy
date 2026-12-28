@@ -67,6 +67,7 @@ import { rollParts, cryptoRng } from './dice';
 import { makeEvent, remainingOf } from './playState';
 import { spendKeyOf } from './playFeatureRolls';
 import { plainText } from './playFeatures';
+import { attackByKey } from './unarmed';
 
 const DICE_REROLLS = {
   piercer: { on: ['damageRoll'], type: 'piercing', max: () => 1, note: 'once per turn, an attack that deals Piercing damage; you must use the new roll' },
@@ -97,7 +98,7 @@ export function rerollableDice(event) {
 export function rerollDiceOptions(event, catalog, state) {
   if (!event || !['damageRoll', 'healRoll'].includes(event.kind) || (event.ops ?? []).length || !rerollableDice(event).length) return [];
   const key = String(event.payload?.attackKey ?? '');
-  const attack = (catalog.attacks ?? []).find((a) => a.key === key);
+  const attack = attackByKey(catalog, key);
   const spell = key.startsWith('spell:') || attack?.kind === 'spell' || attack?.kind === 'cantrip' || event.kind === 'healRoll';
   const types = (event.payload?.types ?? []).map((t) => String(t).toLowerCase());
   const features = new Set(catalog.features ?? []);
@@ -168,7 +169,7 @@ export const REROLL_FEATURES = [...Object.keys(REROLLS), ...Object.keys(DICE_RER
 /** O tipo da rolagem de um evento e o que o filtro precisa, ou null. */
 export function rollKindOf(event, catalog) {
   if (event?.kind === 'attack') {
-    const attack = (catalog.attacks ?? []).find((a) => a.key === event.payload?.attackKey);
+    const attack = attackByKey(catalog, event.payload?.attackKey);
     return { kind: 'attack', spell: attack ? attack.kind === 'spell' || attack.kind === 'cantrip' : false, weapon: attack ? attack.kind === 'weapon' || attack.kind === 'unarmed' : false };
   }
   if (event?.kind !== 'check' || !event.rolls) return null;

@@ -61,5 +61,6 @@ export function turnList(slot, choices, ctx, catalog, state) {
     moreSpells: many ? spells.length : 0,
     features: choices.features.map((f) => ({ ...f, left: usesText(state, catalog, f.activity.consumes?.[0]?.key ?? f.action.pool) })),
     basics: choices.basics.filter((b) => !covered.has(b.key)),
+    readied: slot === 'reaction' ? state.combat?.used?.readied ?? null : null,
   };
 }

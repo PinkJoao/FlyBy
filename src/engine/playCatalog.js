@@ -296,6 +296,7 @@ import { consumptionTargetItem, CONSUMES_BY_NAME } from './foundryConsumption';
 import { itemSpeeds, isActiveItem, plainItemText, weaponExtraDamage, boundSpellRule, storeRuleOf, storedLevels, itemChargeMax, chargeCostOf } from './itemEffects';
 import { tableColumnAt } from './grantedSpellUses';
 import { REROLL_FEATURES } from './playRerolls';
+import { improvisedAttack } from './unarmed';
 import { actorRollEffects } from './playActorEffects';
 import { proseRollEffects, proseUses } from './playProseEffects';
 
@@ -1689,6 +1690,7 @@ export function derivePlayCatalog(character, db, { derived = null, actor } = {})
     proseEffects: proseRollEffects(featuresOfActor, { activated, bridged, chosenTypes: () => (character.classes ?? []).flatMap((c) => collectChoicePicks(c.choices ?? {}, 'resist')) }).filter((e) => !e.part || !validateFormula(e.part.formula, rollData)),
     proseUses: uses,
     attacks,
+    improvised: improvisedAttack(d, { proficient: features.includes('tavern brawler') }),
     actions,
     resources,
     spells: [...spellOrigins(d.spellcasting, level, { ritualAdept: features.includes('ritual adept') }), ...itemSpells.origins],

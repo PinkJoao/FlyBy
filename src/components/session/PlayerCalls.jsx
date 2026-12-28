@@ -8,7 +8,7 @@
 //
 // FUNÇÕES
 //   PlayerCalls(): os cartões, ou nada.
-//   hitCard(hit, look, roll): o resultado de um ataque. struckCard(struck, look, react, still): o ataque de um monstro nele; `still`, sem Reação. askCard(item, opts): o de um pedido; `open` leva à ficha em jogo, para rolar. doneCard(item, base, act): o do que já foi feito. backCard(items, act): o resumo do que esperava por ele.
+//   hitCard(hit, look, roll): o resultado de um ataque; o erro com Graze oferece o dano dele. struckCard(struck, look, react, still): o ataque de um monstro nele; `still`, sem Reação. askCard(item, opts): o de um pedido; `open` leva à ficha em jogo, para rolar. doneCard(item, base, act): o do que já foi feito. backCard(items, act): o resumo do que esperava por ele.
 //   lookOf(guest, me): o retrato de alguém da mesa pela chave da linha ou pelo nome.
 //   capital(text): com a primeira letra maiúscula.
 //
@@ -30,8 +30,10 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CONDITIONS, conditionLines } from '../../engine/playEffects';
 import { ABILITY_NAME } from '../../engine/playChecks';
-import { askText, needsOk } from '../../engine/sessionAsk';
+import { askText, damageText, needsOk } from '../../engine/sessionAsk';
 import { canReact } from '../../engine/sessionTable';
+import { grazeText } from '../../engine/mastery';
+import { namesOf } from '../../engine/targetNames';
 import useCharacterStore from '../../store/characterStore';
 import { showImageViewer } from '../../store/imageViewerStore';
 import { REACT_MS, readTime } from '../../session/beats';
@@ -63,10 +65,10 @@ function lookOf(guest, me) {
 }
 
 /** O resultado de um ataque. */
-function hitCard(hit, look, roll) {
-  const { id, name, outcome, total, targets } = hit;
+function hitCard(hit, look, roll, smite) {
+  const { id, name, outcome, total, targets, graze } = hit;
   const drop = () => dropHits((h) => h.id === id);
-  const on = targets.map((t) => t.name).join(', ');
+  const on = namesOf(targets.map((t) => t.name));
   const miss = outcome === 'miss';
   return {
     id: `hit|${id}`,
@@ -75,7 +77,7 @@ function hitCard(hit, look, roll) {
     word: miss ? 'Miss' : outcome === 'crit' ? 'Critical hit' : 'Hit',
     tone: miss ? 'bad' : 'good',
     lines: [total != null && `${total} to hit`],
-    ...(miss ? { pass: drop } : { later: true, buttons: [{ label: 'Roll damage', primary: true, onClick: roll }], extra: { label: 'No damage this time', onClick: drop } }),
+    ...(graze ? { later: true, buttons: [{ label: grazeText(graze), primary: true, onClick: () => { drop(); roll(); } }], extra: { label: 'No damage this time', onClick: drop } } : miss ? { pass: drop } : { later: true, buttons: [...(hit.smite ? [{ label: 'Smite', onClick: smite }] : []), { label: 'Roll damage', primary: true, onClick: roll }], extra: { label: 'No damage this time', onClick: drop } }),
   };
 }
 
@@ -104,14 +106,15 @@ function doneCard({ id, ask, done, hp }, base, act, open) {
     : ask.what === 'effect' ? ask.modifier.notes ?? []
       : SAYS[ask.what] ? [SAYS[ask.what]]
         : hp && ask.what === 'heal' ? [] : done.text.split('. ');
+  if (ask.parts && ask.what === 'damage') lines.unshift(ask.parts.map((p) => `${p.amount} ${p.type}`).join(' + '));
   const watch = { id, by: ask.from || null };
   return {
     ...base,
-    word: ask.what === 'save' ? (failed ? 'Failed' : 'Saved') : ward ? ward[1] : capital(askText(ask)),
+    word: ask.what === 'save' ? (failed ? 'Failed' : 'Saved') : ward ? ward[1] : ask.parts ? `${ask.amount} damage` : capital(askText(ask)),
     tone: ward ? 'good' : failed || ask.what === 'damage' ? 'bad' : ['heal', 'save', 'stable', 'revive', 'inspire'].includes(ask.what) ? 'good' : null,
     lines,
     hp,
-    ...(done.dc ? { later: true } : { pass: () => setAsk(id), ms: readTime(lines), watch }),
+    ...(done.dc ? { later: true } : { pass: () => setAsk(id), ms: readTime(lines), ...(['damage', 'save'].includes(ask.what) ? { watch } : {}) }),
     buttons: [
       { label: 'Undo', onClick: () => { tellWatch({ ...watch, end: 'undone' }); setAsk(id, { back: 'you' }); } },
       { label: 'OK', primary: !done.dc, onClick: () => setAsk(id) },
@@ -154,7 +157,7 @@ function askCard(item, { me, look, open, askFirst }) {
   if (done) return doneCard(item, base, act, open);
   base.waits = { id: `ask|${id}`, by: ask.from || null };
   if (ask.what === 'save') {
-    const stake = ask.amount ? `${ask.amount} ${ask.type ? `${ask.type} ` : ''}damage on a failure, ${ask.onSave === 'none' ? 'none' : 'half'} on a success. Your sheet takes it for you.` : 'The result goes straight to the DM.';
+    const stake = ask.amount ? `${damageText(ask)} on a failure, ${ask.onSave === 'none' ? 'none' : 'half'} on a success. Your sheet takes it for you.` : 'The result goes straight to the DM.';
     return { ...base, title: `${from}: roll a ${ABILITY_NAME[ask.ability]} save`, word: `DC ${ask.dc}`, lines: [stake], later: true, buttons: [{ label: 'Roll the save', primary: true, onClick: act({ go: true }) }] };
   }
   if (ask.what === 'check') {
@@ -189,18 +192,20 @@ export default function PlayerCalls() {
   const asks = (guest.asks ?? []).filter((a) => a.ask && !a.back);
   const asked = (a) => askCard(a, { me, look: (name) => (name ? see(name) : null), open, askFirst });
   const away = askFirst ? [] : asks.filter((a) => a.away && a.done && (a.ask.what !== 'save' || a.total != null));
+  const struck = strucks.filter((s) => s.id !== guest.reacting?.id).map((s) => struckCard(s, look, () => { setTodo('reaction'); open(); }, !canReact(guest.table)));
   const cards = [
     guest.table?.call && !guest.answered && {
       id: `call|${guest.table.fight ?? guest.table.round}`,
       title: 'Roll for initiative',
       faces: [me],
-      lines: ['The DM is starting a combat. The total goes straight to the order.'],
+      lines: ['The DM is starting a combat. The total goes straight to the order.', guest.table.surprised && 'You are surprised: roll with Disadvantage'],
       later: true,
       buttons: [{ label: 'Roll initiative', primary: true, onClick: () => { setTodo('initiative'); open(); } }],
     },
     ...asks.filter((a) => !a.done).map(asked),
-    ...hits.map((h) => hitCard(h, look, () => { setTodo({ damage: { id: h.id, critical: h.outcome === 'crit' } }); open(); })),
-    ...strucks.filter((s) => s.id !== guest.reacting?.id).map((s) => struckCard(s, look, () => { setTodo('reaction'); open(); }, !canReact(guest.table))),
+    ...struck.filter((c) => c.watch),
+    ...hits.map((h) => hitCard(h, look, () => { setTodo(h.graze ? { graze: h.id } : { damage: { id: h.id, critical: h.outcome === 'crit' } }); open(); }, () => { setTodo('smite'); open(); })),
+    ...struck.filter((c) => !c.watch),
     away.length > 0 && backCard(away, me, open),
     ...asks.filter((a) => a.done && !away.includes(a)).map(asked),
     picture?.seen === false && {

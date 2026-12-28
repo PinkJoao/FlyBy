@@ -108,6 +108,8 @@ import { showAbility } from './abilityAbout';
 import OptionCards from './OptionCards';
 import PickSet from './PickSet';
 import { changeLines, derivedOf } from './derivedOf';
+import CastingClass from './CastingClass';
+import { followsSlots } from '../../engine/grantedSpells';
 import { withReplaced } from '../../engine/whatIf';
 import { choicesComplete } from '../wizard/createGuideContext';
 import Button from '../common/Button';
@@ -886,18 +888,20 @@ function FeatChoice({ choice, entry, picks, onChange, db, owned, character, spel
       entity: featEntity,
       raw,
       done: choicesComplete(inside, bag, db, level),
-      inner: inside.length ? (
-        <ChoiceList
-          choices={inside}
-          bag={bag}
-          db={db}
-          owned={owned}
-          character={character}
-         
-          spellsOwned={spellsOwned}
-          onChange={(subBag) => onChange(withSub(featId, subBag))}
-          whatIf={(subBag) => whatIf(withSub(featId, subBag))}
-        />
+      inner: inside.length || followsSlots(raw) ? (
+        <div className={styles.list}>
+          <ChoiceList
+            choices={inside}
+            bag={bag}
+            db={db}
+            owned={owned}
+            character={character}
+            spellsOwned={spellsOwned}
+            onChange={(subBag) => onChange(withSub(featId, subBag))}
+            whatIf={(subBag) => whatIf(withSub(featId, subBag))}
+          />
+          <CastingClass raw={raw} bag={bag} character={character} db={db} onChange={(subBag) => onChange(withSub(featId, subBag))} />
+        </div>
       ) : null,
     };
   };

@@ -26,7 +26,7 @@
 //   d20Options(options): o modo somado aos efeitos, o piso e o limiar, e `physical`
 //     quando o jogador digitou o dado da mesa.
 //   rollTestEvent(args): o evento de um teste de d20.
-//   rollAttackEvent(args): o evento do acerto de um ataque.
+//   rollAttackEvent(args): o evento do acerto de um ataque. masteryPayload(attack, catalog, onAttack): a mastery que vai com ele ou com o dano.
 //   lastAttackCritical(doc): o último ataque foi crítico? Para o dano que se soma a ele.
 //   canCrit(attack): o dano pode ser crítico? Só com rolagem de ataque; o de salvaguarda e o automático
 //     nunca, e rollDamageEvent ignora o `critical` pedido fora disso.
@@ -58,6 +58,7 @@
 import { d20Test, rollParts, sequenceRng, tapeRng, cryptoRng, resolveRefs } from './dice';
 import { makeEvent } from './playState';
 import { checkPartsOf, partLabel } from './playChecks';
+import { masteryOf } from './mastery';
 
 /**
  * As partes de um teste de d20 do catálogo.
@@ -133,13 +134,19 @@ export function d20Options(options = {}) {
  */
 export function rollTestEvent({ catalog, test, name, options = {}, rng, now = new Date() }) {
   const result = d20Test({
-    parts: [...testParts(catalog, test), ...(options.applied?.parts ?? []), ...bonusParts(options)],
+    parts: [...testParts(catalog, test), ...(options.applied?.parts ?? []), ...(options.extraParts ?? []), ...bonusParts(options)],
     ...d20Options(options),
     data: catalog.rollData,
     rng: rngFor(options, rng),
   });
   const effects = options.applied?.labels ?? [];
   return makeEvent('check', { label: name, payload: { test, mode: result.mode, effects, autoFail: !!options.applied?.autoFail }, rolls: result }, now);
+}
+
+/** A mastery que vai com o ataque (o Graze, no erro) ou com o dano (Sap, Slow, Topple). */
+function masteryPayload(attack, catalog, onAttack) {
+  const mastery = masteryOf(attack, catalog);
+  return mastery && mastery.id !== 'vex' && (mastery.id === 'graze') === onAttack ? { mastery } : {};
 }
 
 /**
@@ -158,7 +165,7 @@ export function rollAttackEvent({ catalog, attack, options = {}, rng, now = new 
   });
   return makeEvent('attack', {
     label: attack.name,
-    payload: { attackKey: attack.key, mode: result.mode, critical: result.isCritical, effects: options.applied?.labels ?? [], ...(attack.kind === 'spell' && attack.level != null ? { level: attack.level, name: attack.name } : {}) },
+    payload: { attackKey: attack.key, mode: result.mode, critical: result.isCritical, effects: options.applied?.labels ?? [], ...(options.applied?.near ? { near: true } : {}), ...(options.cover && options.cover !== 'none' ? { cover: options.cover } : {}), ...(attack.kind === 'spell' && attack.level != null ? { level: attack.level, name: attack.name } : {}), ...masteryPayload(attack, catalog, true) },
     rolls: result,
   }, now);
 }
@@ -246,7 +253,9 @@ export function rollDamageEvent({ catalog, attack, options = {}, rng, now = new 
       critical,
       versatile: !!(options.versatile && attack.versatile),
       save: attack.save ?? null,
+      ...(attack.range === 'melee' ? { melee: true } : {}),
       effects: options.applied?.labels ?? [],
+      ...masteryPayload(attack, catalog, false),
     },
     rolls: result,
   }, now);

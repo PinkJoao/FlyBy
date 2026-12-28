@@ -42,6 +42,8 @@ const chip = (r, faces) => ({
   name: r.name,
   hp: r.word === 'Unhurt' ? '' : r.word,
   hurt: r.word ? r.word !== 'Unhurt' : null,
+  conditions: r.conditions ?? [],
+  guards: r.guards ?? [],
   side: r.side === 'other' ? null : r.side,
   art: { src: faces?.[r.face] ?? null, icon: r.side === 'foe' ? 'creatureMonstrosity' : 'portrait' },
 });

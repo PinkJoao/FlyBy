@@ -24,7 +24,7 @@
 // DECISÕES E ARMADILHAS
 //   - Cada linha tem o desenho do que a feature faz (FeatureMark), no lugar do emblema da escola nas magias.
 //   - A vista fica lembrada no aparelho (settingsStore.featuresView). A busca vale para a vista aberta e oferece "By source", que tem tudo.
-//   - O que está sempre valendo não tem botão: cartões que viram (TraitCard), com o texto curto no verso.
+//   - O que está sempre valendo não tem botão: cartões com o texto na frente (TraitCard), que só abrem quando ele não cabe.
 //   - "After rest" agrupa pelo que devolve o uso (o texto de recoveryText); o Use ali continua, com a pergunta de sempre.
 //   - O "Use" do pool sozinho ("Spend one ...") fica aceso com o pool vazio: o `logFeature` do Play.jsx pergunta
 //     "Use it anyway?" e o evento marca o que faltou, como os outros caminhos.

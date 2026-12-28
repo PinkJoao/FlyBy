@@ -8,7 +8,8 @@
 // FUNÇÕES
 //   cut(text, max): corta numa palavra. paragraph(entries): o primeiro texto corrido.
 //   plainTags(text): o texto sem as tags ("{@variantrule Size|XPHB}" vira "Size", "{@dc 15}" vira "DC 15").
-//   flatText(entries): o texto corrido, com o nome das partes e sem as tabelas.
+//   flowOf(entries, say): junta os textos de uma árvore de entries, com o nome das partes e sem as tabelas, cada um passado por `say`.
+//   flatText(entries): o texto corrido, sem as tags; taggedText(entries): o mesmo, com elas, para os links seguirem tocáveis.
 //   blurbOf(entries, max): o primeiro parágrafo, sem tags, cortado numa palavra.
 //   listItem(entries, name): o texto do item nomeado de uma lista ("Utilize:"), ou null.
 //   toolBlurb(raw): o que a ferramenta permite (Utilize), senão o primeiro parágrafo; toolAbility(raw): o atributo dela.
@@ -52,21 +53,27 @@ function paragraph(entries) {
   return '';
 }
 
-/** O texto corrido de uma árvore de entries, com os nomes das partes. */
-export function flatText(entries) {
+/** Os textos de uma árvore de entries numa linha só, com os nomes das partes. */
+function flowOf(entries, say) {
   const out = [];
   const walk = (e) => {
-    if (typeof e === 'string') out.push(plainTags(e));
+    if (typeof e === 'string') out.push(say(e));
     else if (Array.isArray(e)) e.forEach(walk);
     else if (e && typeof e === 'object') {
       if (e.type === 'table') return;
-      if (e.type === 'item' && e.name) out.push(`${plainTags(e.name).replace(/[.:]$/, '')}:`);
+      if (e.type === 'item' && e.name) out.push(`${say(e.name).replace(/[.:]$/, '')}:`);
       walk(e.entries ?? e.items ?? (e.entry ? [e.entry] : []));
     }
   };
   walk(entries);
   return out.join(' ');
 }
+
+/** O texto corrido de uma árvore de entries, sem as tags. */
+export const flatText = (entries) => flowOf(entries, plainTags);
+
+/** O texto corrido com as tags, para quem o desenha com os links. */
+export const taggedText = (entries) => flowOf(entries, (s) => s.trim());
 
 /** O primeiro parágrafo, sem tags. */
 export function blurbOf(entries, max = 150) {

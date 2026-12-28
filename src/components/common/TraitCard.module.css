@@ -1,20 +1,57 @@
 /* =============================================================================
- * TraitCard.module.css: um traço ou uma feature num cartão que vira
+ * TraitCard.module.css: um traço ou uma feature num cartão, com o texto na frente
  * =============================================================================
  * CLASSES
- *   .trait: a frente; .icon, .name, .note (de onde vem), .says (as primeiras linhas). .back: o texto no verso.
+ *   .card: o cartão; .opens: o texto não coube, e o toque abre a janela; .touched: mudado pela linhagem. .open: o botão que cobre o cartão.
+ *   .more: a seta do que abre. .icon, .name, .note (de onde vem), .says (o texto, até sete linhas).
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Só no cartão que abre o texto deixa o toque passar para o botão de baixo; os links dele continuam tocáveis.
  * -------------------------------------------------------------------------- */
 
-.trait {
+.card {
+  composes: card from './Card.module.css';
+  composes: press from './Press.module.css';
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-content: center;
+  align-content: start;
   align-items: center;
   gap: 6px 8px;
-  height: 100%;
+  min-width: 0;
   min-height: 112px;
   box-sizing: border-box;
   padding: 10px 12px;
+  transition: scale var(--dur-tap) ease, background-color var(--dur-tap) ease;
+}
+
+.touched {
+  border-color: var(--accent);
+}
+
+.opens:hover {
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--bg-soft));
+}
+
+.open {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-card);
+  background: none;
+  cursor: pointer;
+}
+
+.more {
+  position: absolute;
+  top: 12px;
+  right: 8px;
+  display: grid;
+  font-size: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
 }
 
 .icon {
@@ -24,12 +61,15 @@
 }
 
 .name {
-  padding-right: 12px;
   font-size: var(--fs-body);
   font-weight: 600;
   line-height: 1.25;
   color: var(--text-h);
   overflow-wrap: anywhere;
+}
+
+.opens > .name {
+  padding-right: 10px;
 }
 
 .note {
@@ -45,12 +85,19 @@
   color: var(--text);
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: 7;
+  line-clamp: 7;
   overflow: hidden;
 }
 
-.back {
-  padding: 0 4px 4px;
-  font-size: var(--fs-meta);
+.opens > .icon,
+.opens > .name,
+.opens > .note,
+.opens > .says {
+  position: relative;
+  pointer-events: none;
+}
+
+.opens > .says [role='button'] {
+  pointer-events: auto;
 }

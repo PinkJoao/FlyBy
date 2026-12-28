@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   A espécie abre com a arte do livro, ou uma paisagem dela, o nome e os números (tamanho, deslocamento, resistência),
-//   cada um tocável para a regra. Depois a linhagem (LineagePicker), as escolhas, e os traços em cartões: o texto curto vira no lugar, o longo abre a janela.
+//   cada um tocável para a regra. Depois a linhagem (LineagePicker), as escolhas, e os traços em cartões: o texto na frente, e o que não cabe abre a janela.
 //
 // FUNÇÕES
 //   capitalize(s): o rótulo (o nome real da raça resolvida).

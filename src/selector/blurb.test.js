@@ -4,11 +4,17 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { blurbOf, languageBlurb, listItem, optionBlurb, plainTags, toolAbility, toolBlurb } from './blurb';
+import { blurbOf, flatText, languageBlurb, listItem, optionBlurb, plainTags, taggedText, toolAbility, toolBlurb } from './blurb';
 
 const kit = { entries: [{ type: 'list', items: [{ type: 'item', name: 'Ability:', entries: ['Dexterity'] }, { type: 'item', name: 'Utilize:', entries: ['Pick a lock ({@dc 15}), or disarm a trap ({@dc 15})'] }] }] };
 
 describe('blurb', () => {
+  it('o texto corrido sai sem as tags, ou com elas para os links', () => {
+    const trait = [{ type: 'list', items: [{ type: 'item', name: 'Resist.', entries: ['You have {@variantrule Resistance|XPHB}.'] }] }, { type: 'table', rows: [['1']] }];
+    expect(flatText(trait)).toBe('Resist: You have Resistance.');
+    expect(taggedText(trait)).toBe('Resist: You have {@variantrule Resistance|XPHB}.');
+  });
+
   it('tira as tags, também as aninhadas', () => {
     expect(plainTags('Gain {@variantrule Proficiency|XPHB|Proficiency Bonus} on {@dc 15} and {@hit 5}')).toBe('Gain Proficiency Bonus on DC 15 and +5');
     expect(plainTags('{@b Uses {@spell Shield|XPHB}} now')).toBe('Uses Shield now');

@@ -33,6 +33,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import FoldedSheet from '../components/common/FoldedSheet';
+import Reshape from '../components/common/Reshape';
 import TopRow from '../components/common/TopRow';
 import { fileToPortrait } from '../components/common/imageFile';
 import { showImageSource } from '../components/common/imageSourceDialog';
@@ -103,8 +104,14 @@ function ScenePage() {
     last.set(sid, t);
     setChosen(t);
   };
+  const [asked, setAsked] = useState(navState);
+  if (navState !== asked) {
+    setAsked(navState);
+    if (navState?.tab) setChosen(navState.tab);
+  }
   const { ref: tabsRef, open: openTab, slide: tabSlide } = useTabSwipe(SCENE_TABS, tab, setTab);
   const [headEl, setHeadEl] = useState(null);
+  const root = useRef(null);
   const timer = useRef(null);
   const pending = useRef(null);
   const imageInput = useRef(null);
@@ -193,7 +200,8 @@ function ScenePage() {
   };
 
   return (
-    <div className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`}>
+    <div ref={root} className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`}>
+      <Reshape at={play} root={() => root.current} />
       <TopRow
         watch={headEl}
         back={<BackButton to={`/adventure/${id}`} label="adventure" />}
@@ -254,8 +262,8 @@ function ScenePage() {
         />
       ) : (
         <>
-          <TabBar items={sceneTabItems(scene, adventure.party.length + scene.participants.length)} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock className={styles.tabBar} data-tour={TUT.SCENE_TABS} />
-          <div ref={tabsRef}>
+          <TabBar items={sceneTabItems(scene, adventure.party.length + scene.participants.length)} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock className={styles.tabBar} data-tour={TUT.SCENE_TABS} data-flip="tabs" data-flip-fade="" />
+          <div ref={tabsRef} data-flip="panel-build" data-flip-after="" data-flip-out="">
             <div key={tab} className={`${styles.panel} ${tabSlide}`}>
               {tab === 'Story' && <SceneStory scene={scene} update={update} onImage={viewImages} onAddImage={openImage} />}
               {tab === 'Cast' && <CastTab scene={scene} adventure={adventure} npcs={npcs} update={update} saveNow={saveNow} />}

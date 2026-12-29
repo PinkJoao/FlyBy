@@ -21,7 +21,7 @@
 //
 // FUNÇÕES
 //   Combat(): a página. Por dentro: pick(unit, member) (o foco; sem membro, o da vez ou o primeiro de pé), step(delta) (o
-//     lugar seguinte ou o anterior), endCombat() (o resumo e a volta à cena, na aba Treasure quando o mestre pede).
+//     lugar seguinte ou o anterior), endCombat() (o resumo, e a aba Finds quando o mestre pede).
 //   placeKey(place): a chave "unidade|membro" de um lugar da vez.
 //   SwipeCenter({ onPrev, onNext, can, at, ...props }): a zona do centro com o arrastar para o lado (useSwipeNav), que volta ao alto quando `at` muda; fica montada
 //     enquanto a ficha de dentro troca, para os ouvintes do toque não se perderem.
@@ -31,8 +31,8 @@
 // DECISÕES E ARMADILHAS
 //   - Selecionar é olhar: o foco guarda a vez E a rodada em que foi escolhido, e com a vez nova volta sozinho a quem age; olhando outro, "Back to <quem
 //     age>" flutua no pé da ficha (no celular, sobre a barra do pé).
-//   - Sem combate a página volta à cena, salvo depois do "End combat" daqui (`ending`): a janela do resumo ainda está
-//     aberta, e a volta sai depois dela, com `state.tab` 'Finds' quando o mestre toca Treasure. Desfazer o "Combat starts" também volta à cena.
+//   - Sem combate a página volta à cena na hora, também depois do "End combat" daqui: o resumo abre sobre a cena, e o Treasure dele leva à aba (`state.tab`).
+//     O Hold segura a tela como estava até a cena chegar. Desfazer o "Combat starts" também volta à cena.
 //   - Os hooks do jogo (useScenePlay, useSceneCast, useSceneActions) rodam antes dos retornos antecipados, como na cena.
 //   - A ficha do centro leva a chave da unidade e do membro: trocar de ator remonta a ficha no membro certo.
 //   - O filtro do histórico começa em All (C4) e fica como o mestre deixou ao trocar de ator (store/chatStore); o terceiro segue o ator em foco.
@@ -49,7 +49,6 @@
 // -----------------------------------------------------------------------------
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
 import Chip from '../components/common/Chip';
@@ -62,14 +61,14 @@ import { usedOf } from '../components/adventures/economyOf';
 import OrderHud from '../components/combat/OrderHud';
 import OrderPanel, { PanelHead } from '../components/combat/OrderPanel';
 import { dmRows, lastLine } from '../components/combat/orderRows';
+import Hold from '../components/common/Hold';
 import TopRow from '../components/common/TopRow';
 import SceneLog from '../components/adventures/SceneLog';
 import { undoOf } from '../components/adventures/undoOf';
-import { ChatButton } from '../components/chat/ChatPanel';
 import { DmScenery } from '../components/chat/Scenery';
 import { useShowScenery } from '../hooks/useScenery';
 import SceneOverlays from '../components/adventures/SceneOverlays';
-import { BackPod, CombatBar } from '../components/play/CombatControls';
+import { CombatBar } from '../components/play/CombatControls';
 import { getScene, listNpcs, saveScene } from '../data/adventureRepo';
 import { eventAbout, eventActors, memberLabel, memberView, orderPlaces, sceneConditionEvent, slotName, turnEconomy } from '../engine/sceneState';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -131,7 +130,6 @@ export default function Combat() {
   const [scene, setScene] = useState(undefined);
   const [npcs, setNpcs] = useState([]);
   const [focus, setFocus] = useState(null);
-  const [ending, setEnding] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [shown, setShown] = useState({ key: null, dir: null });
   const [foldSlot, setFoldSlot] = useState(null);
@@ -180,7 +178,7 @@ export default function Combat() {
   if (wait.on) return <div className={styles.page}><PageLoading wait={wait} shape="combat" label="Loading the combat…" /></div>;
   if (!adventure || !scene || scene.adventureId !== id) return <Navigate to={`/adventure/${id}`} replace />;
   const scenePath = `/adventure/${id}/play/scene/${sid}`;
-  if (!combatOn) return ending ? <div className={styles.page}><p className={styles.muted}>The combat is over.</p></div> : <Navigate to={scenePath} replace />;
+  if (!combatOn) return <><Hold still /><Navigate to={scenePath} replace /></>;
 
   const order = actions.order;
   const places = orderPlaces(order);
@@ -226,15 +224,10 @@ export default function Combat() {
           if (u) pick(u);
         },
   }));
-  /** End combat: o resumo e a volta à cena (na aba Treasure quando o mestre pede). */
+  /** End combat: a volta à cena vem sozinha, e o resumo abre sobre ela (na aba Finds quando o mestre toca Treasure). */
   const endCombat = async () => {
-    setEnding(true);
     const r = await actions.endCombat({ treasure: !!scene?.items?.length });
-    if (r === null) {
-      setEnding(false);
-      return;
-    }
-    navigate(scenePath, { replace: true, state: r === 'treasure' ? { tab: 'Finds' } : null });
+    if (r === 'treasure') navigate(scenePath, { replace: true, state: { tab: 'Finds' } });
   };
 
   const group = unit && unit.kind !== 'player' ? cast.byId.get(unit.groupId ?? unit.id) ?? null : null;
@@ -297,7 +290,9 @@ export default function Combat() {
   const sceneName = scene.name || 'Untitled scene';
 
   return (
-    <div className={`${styles.page} ${phone ? `${styles.withBar}${looking ? ` ${styles.withBack}` : ''}` : styles.fixed} motion-page`}>
+    <>
+    <Hold>
+    <div className={`${styles.page} ${phone ? styles.withBar : styles.fixed} motion-page`} data-page-ready="">
       {phone && (
         <>
           <TopRow
@@ -314,18 +309,7 @@ export default function Combat() {
         {!phone && (
           <OrderPanel
             {...orderProps}
-            head={(
-              <PanelHead back={<BackButton to={scenePath} label="scene" />} sub={sceneName}>
-                {!wide && (
-                  <>
-                    <DmScenery {...setting} />
-                    <ChatButton {...chat} onClick={openLog} tour={TUT.COMBAT_HISTORY} />
-                  </>
-                )}
-              </PanelHead>
-            )}
-            turn={turn}
-            turnTour={TUT.SCENE_TURN_POD}
+            head={<PanelHead back={<BackButton to={scenePath} label="scene" />} sub={sceneName} />}
           />
         )}
         <SwipeCenter className={phone ? styles.center : `${styles.center} fade-scroll-bottom`} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS} at={shown.key} onPrev={() => step(-1)} onNext={() => step(1)} can={places.length > 1}>
@@ -335,28 +319,29 @@ export default function Combat() {
           </div>
         </SwipeCenter>
         {wide && (
-          <aside className={styles.logZone} data-tour={TUT.COMBAT_HISTORY}>
-            <SceneLog play={doc} actions={actions} scene={sid} campaignId={adventure.campaignId} focus={logFilter} tools={<DmScenery {...setting} />} />
+          <aside className={styles.logZone} data-log="" data-tour={TUT.COMBAT_HISTORY}>
+            <SceneLog play={doc} actions={actions} scene={sid} campaignId={adventure.campaignId} focus={logFilter} />
           </aside>
         )}
       </div>
 
-      {!wide && historyOpen && <SceneLog play={doc} actions={actions} scene={sid} campaignId={adventure.campaignId} focus={logFilter} tools={<DmScenery {...setting} />} onClose={() => setHistoryOpen(false)} />}
-      {phone && (
-        <CombatBar
-          onHistory={openLog}
-          chat={chat}
-          scenery={<DmScenery {...setting} float />}
-          undo={undoOf(doc)}
-          turn={turn}
-          back={back}
-          historyTour={TUT.COMBAT_HISTORY}
-          turnTour={TUT.SCENE_TURN_POD}
-        />
-      )}
+      {!wide && historyOpen && <SceneLog play={doc} actions={actions} scene={sid} campaignId={adventure.campaignId} focus={logFilter} onClose={() => setHistoryOpen(false)} />}
+      <CombatBar
+        place="fight"
+        onHistory={wide ? null : openLog}
+        chat={chat}
+        scenery={<DmScenery {...setting} />}
+        undo={undoOf(doc)}
+        turn={turn}
+        back={back}
+        historyTour={TUT.COMBAT_HISTORY}
+        turnTour={TUT.SCENE_TURN_POD}
+      />
       <PassSweep passed={passed} round={state.combat.round} />
-      {!phone && back && createPortal(<BackPod back={back} float />, document.body)}
       <SceneOverlays actions={actions} sceneId={sid} />
     </div>
+    </Hold>
+    {null}
+    </>
   );
 }

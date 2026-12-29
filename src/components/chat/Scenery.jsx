@@ -6,9 +6,9 @@
 //   cada uma aberta em tela cheia pode ser mostrada, fixada ou virar a da cena. O jogador abre as duas primeiras partes, quando quiser.
 //
 // FUNÇÕES
-//   DmScenery({ scene, adventure, onScene, float }): o do mestre; `onScene(patch)` grava a cena. PlayerScenery({ characterId, float }): o do jogador, ou nada sem
-//     imagem nenhuma. `float`: o do pé do celular (CombatControls), no lugar do botão do topo do chat.
-//   Por dentro: SceneryButton({ float, groups, actions, note }): o botão e a janela; Thumbs({ group, open }): as miniaturas de uma parte.
+//   DmScenery({ scene, adventure, onScene }): o do mestre; `onScene(patch)` grava a cena. PlayerScenery({ characterId }): o do jogador, ou nada sem
+//     imagem nenhuma. Os dois moram na barra do pé (play/CombatControls), logo acima dos comandos, em toda tela.
+//   Por dentro: SceneryButton({ groups, actions, note }): o botão e a janela; Thumbs({ group, open }): as miniaturas de uma parte.
 //
 // DECISÕES E ARMADILHAS
 //   - Nada vai sozinho aos jogadores: uma imagem guardada na cena pode ser um segredo. Só "Use as scene", "Pin" e "Show to the players" mostram.
@@ -20,7 +20,6 @@ import { useState } from 'react';
 import useScenery from '../../hooks/useScenery';
 import useAdventureStore from '../../store/adventureStore';
 import { showImageViewer } from '../../store/imageViewerStore';
-import Button from '../common/Button';
 import Icon from '../common/Icon';
 import { notify } from '../common/notify';
 import PreviewLayer from '../common/PreviewLayer';
@@ -45,18 +44,16 @@ function Thumbs({ group, open }) {
   );
 }
 
-function SceneryButton({ float, groups, actions = null, note = null }) {
+function SceneryButton({ groups, actions = null, note = null }) {
   const [open, setOpen] = useState(false);
   const all = [...new Set(groups.flatMap((g) => g.pics))];
   const view = (src) => showImageViewer(all.map((s, i) => ({ src: s, alt: `Picture ${i + 1}` })), all.indexOf(src), actions);
   const tap = () => (!actions && all.length === 1 ? view(all[0]) : setOpen(true));
   return (
     <>
-      {float ? (
-        <span className={controls.pod}>
-          <button type="button" className={`${controls.btn} ${controls.cmd}`} onClick={tap} aria-label="Scenery" title="Scenery"><Icon name="scenery" /></button>
-        </span>
-      ) : <Button icon onClick={tap} title="Scenery" aria-label="Scenery"><Icon name="scenery" /></Button>}
+      <span className={`${controls.pod} motion-pop`}>
+        <button type="button" className={`${controls.btn} ${controls.cmd}`} onClick={tap} aria-label="Scenery" title="Scenery"><Icon name="scenery" /></button>
+      </span>
       {open && (
         <PreviewLayer title="Scenery" maxWidth={560} onClose={() => setOpen(false)}>
           <div className={styles.shelves}>
@@ -69,7 +66,7 @@ function SceneryButton({ float, groups, actions = null, note = null }) {
   );
 }
 
-export function DmScenery({ scene, adventure, onScene, float = false }) {
+export function DmScenery({ scene, adventure, onScene }) {
   const campaign = useAdventureStore((s) => s.campaigns.find((c) => c.id === adventure.campaignId));
   const save = useAdventureStore((s) => s.save);
   const pinned = adventure.pinned ?? [];
@@ -89,15 +86,15 @@ export function DmScenery({ scene, adventure, onScene, float = false }) {
     { title: 'Pinned', pics: pinned, none: 'None yet. The players open the pinned ones whenever they want.' },
     { title: 'Only you see these', pics: rest, none: 'No other picture. Add them in the Story tab of the scene, the adventure or the campaign.' },
   ];
-  return <SceneryButton float={float} groups={groups} actions={actions} />;
+  return <SceneryButton groups={groups} actions={actions} />;
 }
 
-export function PlayerScenery({ characterId, float = false }) {
+export function PlayerScenery({ characterId }) {
   const list = useScenery(characterId);
   if (!list.length) return null;
   const groups = [
     { title: 'This scene', pics: list.filter((p) => p.now).map((p) => p.pic) },
     { title: 'Pinned by the DM', pics: list.filter((p) => p.pinned).map((p) => p.pic) },
   ];
-  return <SceneryButton float={float} groups={groups} />;
+  return <SceneryButton groups={groups} />;
 }

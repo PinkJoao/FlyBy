@@ -5,8 +5,10 @@
  *   .row, .in: a linha presa no alto, de borda a borda, e a grade de dentro. O fundo é o ::before; `data-lifted` diz que ela saiu do lugar.
  *   .start, .center, .end: voltar com a identidade dobrada, o Build | Play, e o guia ou a mesa com o menu.
  *   .fold: o lugar da identidade dobrada; `data-folded` diz que ela está à vista.
- *   .over: na ficha do meio do combate, na largura dela e por cima do nome, com o toque passando por onde não há botão; a identidade só se dobra ao sair pelo alto.
- *   .mark: o marcador do lugar da linha (useStuck).
+ *   .over: na ficha do meio do combate, na largura dela e por cima do nome, com o toque passando por onde não há botão; a identidade só se dobra ao sair pelo alto, e o fundo
+ *     acende com ela, nunca antes: solto da dobra, ele cobria o retrato e o nome.
+ *   .mark: o marcador do lugar da linha (useStuck). ATENÇÃO: `absolute` pede a página posicionada (`:where(:has(> .row))`): sem isso ele não rola com ela, e a
+ *     linha se dava como presa desde o começo, com o fundo aceso.
  *
  * DECISÕES E ARMADILHAS
  *   - Altura 56 px: as abas grudam em --tabbar-top, 55 px, um a menos para não sobrar um fio entre as duas em telas de densidade quebrada.
@@ -26,6 +28,10 @@
   width: 1px;
   height: 0;
   margin-top: 48px;
+}
+
+:where(:has(> .row)) {
+  position: relative;
 }
 
 :has(> .row) {
@@ -81,7 +87,8 @@
   transition: opacity var(--dur-enter) var(--ease), border-color var(--dur-tap) ease;
 }
 
-.row[data-lifted]::before {
+.row:not(.over)[data-lifted]::before,
+.row.over[data-folded]::before {
   opacity: 1;
   border-bottom-color: var(--border);
 }
@@ -175,6 +182,11 @@
       animation: lift linear both;
       animation-timeline: --flyby-page;
       animation-range: 0px 32px;
+    }
+
+    .row.over::before {
+      animation-timeline: --flyby-top;
+      animation-range: exit 12% exit 60%;
     }
 
     .fold {

@@ -34,6 +34,8 @@
 //   - A espera antes de pedir de novo conta batidas, não o relógio: um celular que dormiu 5 min acorda com "5 min de queda",
 //     e pediria antes de a ligação original ter o segundo que ela leva para voltar.
 //   - O jogador que recarrega a página não tem ligação nenhuma: ele pede na hora (`again` falso) e o mestre atende na hora.
+//   - A volta que pisca (caiu de novo em menos de BLINK_MS) é a mesma volta: sem isso, o silêncio contava zero, e o resumo do que esperava
+//     por quem recarregou não aparecia.
 //   - Os sinais são mandados de novo a cada volta: um canal que já morreu aceita a mensagem sem erro.
 //   - A sala encerrada tem uma marca: sem ela, quem dormiu no fim da sessão tentaria voltar por horas. Para quem está chegando, a mesma
 //     marca é "o mestre ainda não abriu": o aparelho olha de novo a cada 10 s e pede sozinho quando ela sai.
@@ -53,6 +55,7 @@ const PATIENCE = 5;
 const RENEW = 60;
 const BYE_MS = 400;
 const HURRY = 3;
+const BLINK_MS = 1000;
 
 /** Se o mestre está com a sessão aberta. */
 export const isOpen = async (at) => !(await lookAt(at)).mark;
@@ -72,6 +75,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
   let trying = null;
   let status = 'starting';
   let gap = Infinity;
+  let backAt = 0;
   let joined = !!pass && !knock;
   let name = '';
   let looking = false;
@@ -172,11 +176,15 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
     if (state === 'connected') {
       const back = l !== link || status !== 'on';
       const { seen = 0 } = link?.view() ?? {};
+      if (back) {
+        const quiet = l === link ? l.view().gap : seen ? Date.now() - seen : Infinity;
+        gap = Date.now() - quiet - backAt < BLINK_MS ? Math.max(gap, quiet) : quiet;
+        backAt = Date.now();
+      }
       if (l !== link) {
-        gap = seen ? Date.now() - seen : Infinity;
         link?.close();
         link = l;
-      } else if (back) gap = l.view().gap;
+      }
       if (back) {
         drop();
         beats = 0;

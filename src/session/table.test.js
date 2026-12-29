@@ -169,6 +169,7 @@ describe('a sessão', () => {
   it('quanto durou o silêncio: uma piscada, uma ausência e uma página recarregada', async () => {
     const w = world();
     const { t, p } = await seated(w);
+    await settle(5000);
     w.cut();
     await settle(1500);
     w.heal();
@@ -185,6 +186,27 @@ describe('a sessão', () => {
     expect(back.status()).toBe('on');
     expect(back.guest.view().gap).toBe(Infinity);
     t.host.close?.();
+  });
+
+  it('a volta que pisca é a mesma volta: a ausência não vira zero', async () => {
+    const w = world();
+    const { p } = await seated(w);
+    p.guest.stop();
+    const back = player(w, { ...p.welcome, tray: p.tray });
+    const seen = [];
+    back.guest.ask();
+    for (let i = 0; i < 400 && back.status() !== 'on'; i += 1) await settle(20);
+    seen.push(back.guest.view().gap);
+    w.cut();
+    w.heal();
+    seen.push(back.guest.view().gap);
+    await settle(5000);
+    w.cut();
+    await settle(1500);
+    w.heal();
+    await settle();
+    seen.push(back.guest.view().gap);
+    expect(seen).toEqual([Infinity, Infinity, 1500]);
   });
 
   it('a que não volta é refeita sem o mestre tocar em nada', async () => {

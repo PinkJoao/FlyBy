@@ -268,6 +268,7 @@ import { rollEdges } from '../engine/surroundings';
 import { burnRoll } from '../engine/trials';
 import { bodyActs } from '../components/play/bodyActs';
 import { showPlace } from '../components/common/placeDialog';
+import Reshape from '../components/common/Reshape';
 import FoldedSheet from '../components/common/FoldedSheet';
 import { acRows } from '../components/common/acRows';
 import { pageTop } from '../components/common/pageTop';
@@ -347,7 +348,7 @@ import SpendPod from '../components/combat/SpendPod';
 import { lastLine, soloRows, spendSlots } from '../components/combat/orderRows';
 import TableOrder from '../components/session/TableOrder';
 import BackButton from '../components/common/BackButton';
-import ChatPanel, { ChatButton, ChatDrawer } from '../components/chat/ChatPanel';
+import ChatPanel, { ChatDrawer } from '../components/chat/ChatPanel';
 import { PlayerScenery } from '../components/chat/Scenery';
 import { guestLook } from '../components/session/tableLook';
 import { useChatDoor } from '../store/chatStore';
@@ -543,12 +544,6 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     return () => clearTimeout(t);
   }, [activeTab, tourOpen, hasSpells]);
 
-  useEffect(() => {
-    if (!inCombat) return undefined;
-    const t = setTimeout(() => maybeStartTutorial('play-combat'), 300);
-    return () => clearTimeout(t);
-  }, [inCombat]);
-
   const onSummonsTab = activeTab === 'Summons' && !bestiary.loading;
   useEffect(() => {
     if (!onSummonsTab) return undefined;
@@ -575,6 +570,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   useChatDoor(wide ? null : character.id, openLog);
   const guest = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest : null));
   const table = useSessionStore((s) => (s.guest?.characterId === character.id && s.guest.table?.fight ? s.guest.table : null));
+  const fightNow = (!!table || inCombat) && !!(phone ? hudSlot : orderSlot);
+  const [inFight, setInFight] = useState(false);
+  const fight = fightNow && (inFight || !rollShow);
+  if (fight !== inFight) setInFight(fight);
+  useEffect(() => {
+    if (!inCombat || !fight) return undefined;
+    const t = setTimeout(() => maybeStartTutorial('play-combat'), 300);
+    return () => clearTimeout(t);
+  }, [inCombat, fight]);
   const clock = table ? clockOf(table) : soloClock(state.combat);
   const places = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.table?.places : null)) ?? NO_PLACES;
   const senses = effectiveSenses(derived.senses, state);
@@ -1407,18 +1411,12 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
 
   /** O descanso longo: mostra o que vai voltar e grava. */
-  /** No meio de uma luta, os dois descansos num botão só. */
-  const pickRest = async () => {
-    const r = await ask({ title: 'Rest', message: 'In the middle of a fight, make sure the DM agrees.', actions: [{ label: 'Short rest', value: 'short' }, { label: 'Long rest', value: 'long' }] });
-    if (r === 'short') shortRest();
-    if (r === 'long') longRest();
-  };
   const longRest = async () => {
     const event = longRestEvent({ state, catalog });
     const lines = event.payload.lines;
     const ok = await confirm({
       title: 'Long rest',
-      message: lines.length ? lines.map((l) => `${l.name}: ${l.detail}`).join('\n') : 'You are fully rested; nothing to recover.',
+      message: [fight && 'In the middle of a fight, make sure the DM agrees.', ...(lines.length ? lines.map((l) => `${l.name}: ${l.detail}`) : ['You are fully rested; nothing to recover.'])].filter(Boolean).join('\n'),
       confirmLabel: 'Finish long rest',
     });
     if (!ok) return;
@@ -2016,23 +2014,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     state.form.endsAtZeroTemp ? 'Ends when its temporary HP run out' : null,
     state.form.kind === 'wildShape' && INCAPACITATING.some((id) => state.conditions?.[id]) ? 'Incapacitated: Wild Shape ends' : null,
   ].filter(Boolean).join(' · ');
-  const fight = (!!table || !!state.combat) && !!(phone ? hudSlot : orderSlot);
-  const turnBox = { round: state.combat?.round ?? table?.round ?? 1, ready: turnDone, onNextTurn: nextTurn, onEndCombat: endCombat };
-  const scenery = <PlayerScenery characterId={character.id} />;
-  const orderHead = (
-    <PanelHead back={<BackButton to="/" label="characters" />} sub={table ? guest.adventure : null}>
-      {!wide && scenery}
-      {!wide && <ChatButton {...chatOf} onClick={openLog} tour={TUT.PLAY_HISTORY} />}
-    </PanelHead>
-  );
+  const orderHead = <PanelHead back={<BackButton to="/" label="characters" />} sub={table ? guest.adventure : null} />;
   const orderTaps = { used: state.combat ? slotUsed : null, onCondition: conditionInfo, onAttack: attackRow };
   /** A ordem do combate, da mesa ou de quem joga sem ela, no lugar da tela. */
   const orderView = !fight ? null : table ? (
     phone ? <TableOrder guest={guest} as={OrderHud} {...orderTaps} />
-      : <TableOrder guest={guest} as={OrderPanel} {...orderTaps} head={orderHead} turn={turnBox} session={session ?? { mine: false }} turnTour={TUT.PLAY_TURN_POD} />
+      : <TableOrder guest={guest} as={OrderPanel} {...orderTaps} head={orderHead} />
   ) : (() => {
     const own = { rows: soloRows({ state, hp, art: { src: character.meta.portrait, icon: portraitIcon(character) } }), title: 'Your turn', news: lastLine(play.doc) };
-    return phone ? <OrderHud {...own} /> : <OrderPanel {...own} head={orderHead} turn={turnBox} turnTour={TUT.PLAY_TURN_POD} />;
+    return phone ? <OrderHud {...own} /> : <OrderPanel {...own} head={orderHead} />;
   })();
   const undoBox = { onUndo: undo, onRedo: redo, canUndo: play.canUndo, canRedo: play.canRedo, last: lastApplied?.label, next: nextUndone?.label };
   const chat = {
@@ -2041,7 +2031,6 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     undo: undoBox,
     onClear: clearHistory,
     focus: MINE,
-    tools: scenery,
     me: { name: character.meta.name, key: guest?.table?.you, id: character.id },
     look: guestLook(guest, { name: 'You', side: 'ally', art: { src: character.meta.portrait, icon: portraitIcon(character) } }),
     empty: 'Nothing rolled yet. Your rolls and actions show up here, and you can undo them.',
@@ -2087,12 +2076,8 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       )}
       {levelSlot && createPortal(
         <div className={styles.restGroup} data-flip="slot-mode" data-flip-morph="">
-          {fight ? <button type="button" className={styles.restBtn} onClick={pickRest}>Rest</button> : (
-            <>
-              <button type="button" className={styles.restBtn} onClick={shortRest}>Short rest</button>
-              <button type="button" className={styles.restBtn} onClick={longRest}>Long rest</button>
-            </>
-          )}
+          <button type="button" className={styles.restBtn} onClick={shortRest}>Short rest</button>
+          <button type="button" className={styles.restBtn} onClick={longRest}>Long rest</button>
         </div>,
         levelSlot,
       )}
@@ -2200,7 +2185,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         data-flip-fade=""
       />
 
-      <div ref={swipeRef} data-flip="panel-play" data-flip-after="">
+      <div ref={swipeRef} data-flip="panel-play" data-flip-after="" data-flip-out="">
         <div key={activeTab} className={`${sheetPage.panel} ${slideClass(tabDir)}`}>
           {activeTab === 'Actions' && <ActionsTab list={basicActions} state={state} onAct={takeAction} dataTour={TUT.PLAY_ROLLS} />}
 
@@ -2254,22 +2239,22 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
       <TurnSweep round={state.combat?.round ?? null} session={session} />
 
-      {(!wide && (phone || !fight)) && (
-        <CombatBar
-          onHistory={openLog}
-          chat={chatOf}
-          scenery={<PlayerScenery characterId={character.id} float />}
-          undo={undoBox}
-          turn={state.combat ? { round: state.combat.round, ready: turnDone, onNextTurn: nextTurn, onEndCombat: endCombat } : null}
-          session={session}
-          quiet={!state.combat}
-          historyTour={TUT.PLAY_HISTORY}
-          turnTour={TUT.PLAY_TURN_POD}
-        />
-      )}
+      <CombatBar
+        place={fight ? 'fight' : 'sheet'}
+        onHistory={wide ? null : openLog}
+        chat={chatOf}
+        scenery={<PlayerScenery characterId={character.id} />}
+        undo={undoBox}
+        turn={fight && state.combat ? { round: state.combat.round, ready: turnDone, onNextTurn: nextTurn, onEndCombat: endCombat } : null}
+        session={session}
+        quiet={!fight}
+        historyTour={TUT.PLAY_HISTORY}
+        turnTour={TUT.PLAY_TURN_POD}
+      />
       {!wide && historyOpen && <ChatDrawer {...chat} onClose={() => setHistoryOpen(false)} />}
       {fight && createPortal(orderView, phone ? hudSlot : orderSlot)}
-      {state.combat && <SpendPod slots={spendSlots(slotUsed)} round={state.combat.round} onPick={pickSlot} tour={TUT.PLAY_COMBAT} />}
+      <Reshape at={fight} root={() => document.querySelector('[data-reshape]')} />
+      {fight && state.combat && <SpendPod slots={spendSlots(slotUsed)} round={state.combat.round} onPick={pickSlot} tour={TUT.PLAY_COMBAT} />}
 
       {picker === 'condition' && (
         <SelectorPanel

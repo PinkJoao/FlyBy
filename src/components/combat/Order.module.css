@@ -8,11 +8,10 @@
  *   .hud, .open, .float: o lugar do HUD na página (a altura não muda ao abrir) e a caixa que flutua. .stale: com a ligação caída.
  *   .line, .title, .news, .badge, .chevron, .fix, .sheet, .chips, .actions: a linha do HUD, a lista aberta, os avisos e os botões do pé.
  *   .faces, .face, .faceToken, .faceSide, .facePips, .faceBar, .num, .picked: a fileira de rostos.
- *   .panel, .head, .where, .panelChips, .scroll: a coluna. .box, .boxLine, .boxTitle, .boxNews, .boxFix, .round, .cmds, .cmd, .go, .ready, .end, .prev: o pé dela.
- *   order-ready (keyframes): o "Next turn" que acende com a ação gasta.
+ *   .panel, .head, .where, .panelChips, .scroll: a coluna. .turnLine, .boxTitle, .boxNews, .boxFix: de quem é a vez, logo abaixo do título dela.
  *
  * DECISÕES E ARMADILHAS
- *   - Uma cor só nas duas telas: a vez do jogador não tinge o HUD nem o pé, só a linha dele.
+ *   - Uma cor só nas duas telas: a vez do jogador não tinge o HUD, só a linha dele.
  *   - O HUD fica logo abaixo dos 56 px do topo; as abas prendem embaixo dele (--hud-room, do OrderHud.jsx).
  *   - Ele passa por cima da linha do topo (z-index 31 contra 30): com as abas presas, o fundo dela desce até elas e o cobria.
  *   - O toque de cada linha é a camada .hit; o botão dos PV fica por cima dela (z-index).
@@ -59,7 +58,6 @@
 
 .hit:focus-visible,
 .hpTap:focus-visible,
-.cmd:focus-visible,
 .face:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -444,23 +442,12 @@ button.face {
   overflow-y: auto;
 }
 
-.box {
+.turnLine {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin: var(--space-2) var(--space-3) var(--space-3);
-  padding: 10px 12px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--bg-soft);
-}
-
-.boxLine {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: 2px;
+  padding: var(--space-1) var(--space-3) var(--space-2);
 }
 
 .boxTitle {
@@ -474,82 +461,8 @@ button.face {
   color: var(--text-h);
 }
 
-.round {
-  flex: none;
-  font-size: var(--fs-meta);
-  font-weight: 700;
-  color: var(--accent);
-}
-
 .boxNews {
   font-size: var(--fs-meta);
   line-height: 1.35;
   color: var(--text-dim);
-}
-
-.cmds {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.cmd {
-  composes: press from '../common/Press.module.css';
-  appearance: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 42px;
-  height: 42px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-field);
-  background: var(--bg);
-  color: var(--text-h);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.cmd:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.end {
-  color: var(--danger-text);
-}
-
-.prev svg {
-  transform: scaleX(-1);
-}
-
-.go {
-  flex: 1;
-  border-color: var(--accent-border);
-  background: var(--accent-bg);
-}
-
-.go.ready:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  animation: order-ready var(--dur-big) ease-out;
-}
-
-@keyframes order-ready {
-  from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
-  }
-  to {
-    box-shadow: 0 0 0 12px transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .go.ready:not(:disabled) {
-    animation: none;
-  }
 }

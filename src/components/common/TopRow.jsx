@@ -48,7 +48,7 @@ function useFolded(el, over) {
 export default function TopRow({ back, center = null, end, watch = null, fold = null, foldRef, over = false }) {
   const mark = useRef(null);
   const row = useRef(null);
-  const lifted = useStuck(mark, row);
+  const lifted = useStuck(mark, row, true, -1);
   const folded = useFolded(watch, over);
   return (
     <>

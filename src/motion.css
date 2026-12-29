@@ -23,12 +23,17 @@
  *   ::view-transition-*(travel-portrait, travel-name): o retrato e o nome que vão do card do personagem ao topo da ficha, e
  *     de volta (hooks/usePageTravel.js); com `data-travel-lines` (o nome em duas linhas), um some antes do outro.
  *
+ *   ::view-transition-*(scene-order, scene-hud, scene-log, scene-foot, scene-spend): da cena ao combate do mestre, e de volta (`data-travel-scene`,
+ *     hooks/usePageTravel.js): a ordem entra pela esquerda (no celular, do alto), o histórico e a barra do pé vão ao lugar novo, o resto se cruza.
+ *
+ *   [data-ghost]: a cópia do que sumiu, saindo (src/reshape.js): nada dentro dela recomeça.
+ *
  * DECISÕES E ARMADILHAS
  *   - Só ENTRADA, ao montar: as abas, os passos e os números já remontam a
  *     cada troca, então basta a classe, sem biblioteca e sem a View Transitions
  *     API (que ainda falta em parte dos navegadores e congela a tela durante a
- *     troca). As exceções são a troca Lista | Cards do seletor e a viagem
- *     do retrato: um elemento que MUDA de forma entre dois layouts, que a
+ *     troca). As exceções são a troca Lista | Cards do seletor, a viagem
+ *     do retrato e a da cena ao combate: um elemento que MUDA de forma entre dois layouts, que a
  *     classe de entrada não faz; sem a API, a troca só acontece, sem animação.
  *   - O fundo dessa troca esmaece de uma vez, a velha e a nova juntas (o par do
  *     navegador soma as duas e a tela fica opaca): com a saída mais curta e a entrada
@@ -125,6 +130,12 @@
   }
 }
 
+[data-ghost],
+[data-ghost] * {
+  animation: none !important;
+  transition: none !important;
+}
+
 [data-travel-page] {
   view-transition-name: none;
 }
@@ -192,6 +203,72 @@
   animation: motion-vt-in var(--dur-enter) ease-out calc(var(--dur-tap) / 2) both;
 }
 
+[data-travel-scene] :is(.motion-page, .motion-rise, .motion-pop, .motion-next) {
+  animation-duration: calc(var(--dur-tap) * 0.01);
+}
+[data-travel-scene] [data-order-panel] {
+  view-transition-name: scene-order;
+}
+[data-travel-scene] [data-order-hud] {
+  view-transition-name: scene-hud;
+}
+[data-travel-scene] [data-log] {
+  view-transition-name: scene-log;
+}
+[data-travel-scene] [data-foot] {
+  view-transition-name: scene-foot;
+}
+[data-travel-scene] [data-spend] {
+  view-transition-name: scene-spend;
+}
+::view-transition-group(scene-log),
+::view-transition-group(scene-foot) {
+  animation-duration: var(--dur-slide);
+  animation-timing-function: var(--ease);
+}
+::view-transition-group(scene-log) {
+  overflow: clip;
+}
+::view-transition-old(scene-log),
+::view-transition-new(scene-log),
+::view-transition-old(scene-foot),
+::view-transition-new(scene-foot) {
+  height: 100%;
+  object-fit: none;
+  object-position: 0 0;
+  animation-duration: var(--dur-slide);
+}
+::view-transition-old(scene-foot),
+::view-transition-new(scene-foot) {
+  object-position: 100% 100%;
+}
+::view-transition-new(scene-order):only-child,
+::view-transition-new(scene-spend):only-child {
+  animation: motion-from-left var(--dur-enter) var(--ease) both;
+}
+::view-transition-old(scene-order):only-child,
+::view-transition-old(scene-spend):only-child {
+  animation: motion-from-left var(--dur-exit) ease-in reverse both;
+}
+::view-transition-new(scene-hud):only-child {
+  animation: motion-from-top var(--dur-enter) var(--ease) both;
+}
+::view-transition-old(scene-hud):only-child {
+  animation: motion-from-top var(--dur-exit) ease-in reverse both;
+}
+
+@keyframes motion-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-56px);
+  }
+}
+@keyframes motion-from-top {
+  from {
+    opacity: 0;
+    transform: translateY(-56px);
+  }
+}
 @keyframes motion-vt-in {
   from {
     opacity: 0;

@@ -50,7 +50,7 @@ export function Mark({ kind }) {
 export function CreatureHead({ headRef = null, art, hue, seed, size = 88, side = null, onArt = null, artLabel = '', life = null, name, onName = null, nameLabel, placeholder, dice = null, sub, source, aside = null }) {
   const field = onName && <input className={styles.nameField} value={name} onChange={(e) => onName(e.target.value)} placeholder={placeholder} aria-label={nameLabel} />;
   return (
-    <div ref={headRef} className={styles.head} data-fold-from={headRef ? '' : undefined}>
+    <div ref={headRef} className={styles.head} data-flip="who" data-flip-fade="move" data-fold-from={headRef ? '' : undefined}>
       <LivePortrait round size={size} src={art?.src} icon={art?.icon} hue={hue} seed={seed} side={side} onClick={onArt} title={artLabel}>{life}</LivePortrait>
       <div className={styles.title}>
         {field ? (dice ? <NameDice {...dice} name={name} onName={onName}>{field}</NameDice> : field) : <h2 className={styles.name}>{name}{source && <SourceTag className={styles.source} source={source} />}</h2>}

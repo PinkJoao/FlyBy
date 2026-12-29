@@ -32,7 +32,7 @@ const KIND = {
  */
 export default function SpendPod({ slots, onPick, round = null, tour }) {
   return createPortal(
-    <div key={round} data-floats="" className={`${styles.pod} ${styles.float} ${styles.left} ${styles.lighting}`} role="group" aria-label="Turn" data-tour={tour}>
+    <div key={round} data-floats="" data-spend="" data-flip="pod-spend" data-flip-from="left" className={`${styles.pod} ${styles.float} ${styles.left} ${styles.lighting}`} role="group" aria-label="Turn" data-tour={tour}>
       {slots.map(({ slot, used = false, none = false, left }) => {
         const { label, icon } = KIND[slot];
         const now = slot === 'free' ? null : none ? 'nothing to use' : left != null ? `${left} left` : used ? 'used' : 'available';

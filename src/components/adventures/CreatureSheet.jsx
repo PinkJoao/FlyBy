@@ -606,6 +606,7 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
         />
       </StatTop>
 
+      <div className={styles.sheet} data-flip="panel-play" data-flip-after="" data-flip-out="">
       <div className={styles.marks}>
         {stats.legendaryActions > 0 && tag('Legendary actions', legendaryLeft, stats.legendaryActions, legendaryLine)}
         {resist && tag('Legendary resistance', Math.max(0, resist.max - resist.used), resist.max, resistLine)}
@@ -755,6 +756,7 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
           })
         )}
         {shown === 'Notes' && <p className={styles.notes}>{group.notes}</p>}
+      </div>
       </div>
       </div>
 

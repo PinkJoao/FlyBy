@@ -244,8 +244,8 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
         source={identity.onName ? null : raw.source}
         sub={<button type="button" className={styles.kind} onClick={changeKind} title="Change the size, the type and the alignment">{line}</button>}
       />
-      {sub && <p className={styles.muted}>{sub}</p>}
-      <div className={styles.tools}>
+      {sub && <p className={styles.muted} data-flip="creature-from" data-flip-after="" data-flip-out="">{sub}</p>}
+      <div className={styles.tools} data-flip="creature-tools" data-flip-after="" data-flip-out="">
         {tools}
         <Button size="sm" onClick={scale} disabled={!table.size}>Stronger or weaker</Button>
         {!isEmptyPatch(patch) && <Button size="sm" variant="link" onClick={() => onChange({})}>Back to the original</Button>}
@@ -318,6 +318,7 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
           ))}
         </StatGrid>
       </StatTop>
+      <div className={styles.sheet} data-flip="panel-build" data-flip-after="" data-flip-out="">
       <SkillRow skills={skillsOf(stats)} onEdit={() => run(editSkills({ skills: Object.fromEntries(Object.entries(shown.skill ?? {}).filter(([, v]) => typeof v !== 'object').map(([k, v]) => [k, numberOf(v)])), mods: stats.mods, pb: numbers.pb, edited: patch.skill !== undefined }))} />
       <FactLine facts={factsOf(stats).map(([l, t, k]) => [l, t, k, mark(...(k === 'immune' ? ['immune', 'conditionImmune'] : k === 'senses' ? ['senses', 'passive'] : k === 'speed' ? [] : [k]))])} onEdit={changeFact} />
 
@@ -372,6 +373,8 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
           <NotesField key={notes} value={notes} onSave={onNotes} />
         </section>
       )}
+
+      </div>
 
       {copying && <SelectorPanel entity={creatureEntity} db={copyDb} currentId={null} heading="Copy from which creature?" onSelect={copyFrom} onClose={() => setCopying(false)} />}
       {picking && (

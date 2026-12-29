@@ -8,10 +8,16 @@
 //   (portrait, name) vão do lugar antigo ao novo e o resto da página entra esmaecendo, como sempre.
 //   Na volta, a lista rola até o card do personagem, com ou sem animação.
 //
+//   Entre as telas de uma cena em Play (a cena, o combate, a ficha de uma criatura dela, a cena seguinte), a tela antiga fica à vista até a nova estar
+//   pronta, e as duas se cruzam, com a ordem, o histórico e o pé indo cada um ao seu lugar.
+//
 // FUNÇÕES
 //   TRAVEL: o `state` de quem abre a ficha pelo card.
 //   travelOf(from, to): o id do personagem que viaja entre dois endereços do router, ou null.
 //   usePageTravel(location): o endereço que a tela mostra agora. Por dentro, arrive: troca a página e rola a lista.
+//   betweenScenes(from, to): se os dois endereços são telas de uma cena em Play. crossScenes(arrive, native): a View Transition entre elas.
+//   pageReady(): espera a tela nova marcar que está pronta (`data-page-ready`), até READY_MS.
+//   settled(): a troca de tela que acabou de começar chegou ao fim (para abrir uma janela só depois dela).
 //   play(id, arrive): a View Transition; devolve false quando não há (sem a API, "reduzir movimento", gesto do sistema).
 //   cardOf(id): o card do personagem na Home, ou null.
 //   piecesOf(id): as peças à vista, { portrait, name }: as do card na Home, as do topo na ficha.
@@ -37,20 +43,27 @@
 //   - Os nomes da transição são postos só durante a troca: um nome repetido na página a cancela.
 //   - Voltar antes de a ida acabar: a viagem nova limpa a anterior antes de começar (`endTrip`), senão o fim atrasado dela
 //     apagaria os nomes que a nova acabou de pôr, nas mesmas peças.
+//   - Entre as telas da cena a página inteira entra na foto: sem isso a tela apagava e acendia, vazia, enquanto a nova lia os dados. O toque perdido são os
+//     0,24 s da troca. As animações de entrada da própria tela caem para 1 ms enquanto isso (motion.css): duas entradas juntas tremiam.
+//   - A tela antiga espera a nova até READY_MS: com 600 ms, um aparelho lento ainda mostrava a página vazia no meio.
+//   - Dentro da troca o navegador não desenha: nada de requestAnimationFrame para esperar a tela nova, só o MutationObserver.
 //   - A animação está em motion.css (travel-portrait, travel-name).
 // -----------------------------------------------------------------------------
 
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigationType } from 'react-router-dom';
-import { reducedMotion } from '../motion';
+import { DUR, reducedMotion } from '../motion';
 import { imagesReady } from '../components/common/imagesReady';
 
 /** O `state` de quem abre a ficha pelo card. */
 export const TRAVEL = { fromCard: true };
 
 const SHEET = /^\/(?:build|play)\/([^/]+)$/;
+const IN_SCENE = /^\/adventure\/[^/]+\/play\/scene\//;
 const PIECES = ['portrait', 'name'];
+const READY_MS = 1200;
+let trip = null;
 
 let nativeSwipe = false;
 let endTrip = null;
@@ -67,13 +80,28 @@ export function travelOf(from, to) {
   return null;
 }
 
+/** Espera a troca de tela que acabou de começar, se houver uma. */
+export async function settled() {
+  await new Promise((done) => {
+    setTimeout(done, DUR.tap);
+  });
+  await trip;
+}
+
+/** Os dois endereços são telas de uma cena em Play? */
+export function betweenScenes(from, to) {
+  return from.pathname !== to.pathname && IN_SCENE.test(from.pathname) && IN_SCENE.test(to.pathname);
+}
+
 /** O endereço que a tela mostra: o do router, ou o anterior enquanto a transição tira a foto. */
 export default function usePageTravel(location) {
   const popped = useNavigationType() === 'POP';
   const [shown, setShown] = useState(location);
   const moving = useRef(false);
   const id = travelOf(shown, location);
-  if (!id && shown !== location) setShown(location);
+  const inScene = betweenScenes(shown, location);
+  const travels = !!id || inScene;
+  if (!travels && shown !== location) setShown(location);
 
   const arrive = useEffectEvent(() => {
     moving.current = false;
@@ -82,12 +110,50 @@ export default function usePageTravel(location) {
   });
 
   useLayoutEffect(() => {
-    if (!id || moving.current) return;
+    if (!travels || moving.current) return;
     moving.current = true;
-    if (!play(id, () => arrive(), popped && nativeSwipe)) queueMicrotask(() => arrive());
-  }, [id, popped]);
+    const native = popped && nativeSwipe;
+    if (!(inScene ? crossScenes(() => arrive(), native) : play(id, () => arrive(), native))) queueMicrotask(() => arrive());
+  }, [id, inScene, travels, popped]);
 
-  return id ? shown : location;
+  return travels ? shown : location;
+}
+
+/** Espera a tela nova estar pronta, sem passar do limite. */
+function pageReady() {
+  const there = () => document.querySelector('[data-page-ready]');
+  if (there()) return Promise.resolve();
+  return new Promise((done) => {
+    const seen = new MutationObserver(() => there() && end());
+    const t = setTimeout(end, READY_MS);
+    function end() {
+      seen.disconnect();
+      clearTimeout(t);
+      done();
+    }
+    seen.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-page-ready'] });
+  });
+}
+
+/** A View Transition entre as telas de uma cena; false quando não há. */
+function crossScenes(arrive, native) {
+  if (native || !document.startViewTransition || reducedMotion()) return false;
+  endTrip?.();
+  const root = document.documentElement;
+  root.dataset.travelScene = '';
+  const clear = () => {
+    if (endTrip !== clear) return;
+    endTrip = null;
+    delete root.dataset.travelScene;
+  };
+  endTrip = clear;
+  const vt = document.startViewTransition(async () => {
+    arrive();
+    await pageReady();
+  });
+  vt.ready.catch(() => {});
+  trip = vt.finished.then(clear, clear);
+  return true;
 }
 
 /** A View Transition da troca de página; false quando não há. */

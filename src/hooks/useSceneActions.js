@@ -129,6 +129,7 @@ import { guardsOf, landed, rangeEdges, targetEdges } from '../engine/situation';
 import { sureDamage, traitEdges } from '../engine/strikes';
 import useSessionStore, { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
+import { settled } from './usePageTravel';
 
 const signed = (n) => (n >= 0 ? `+${n}` : String(n));
 const PART_TITLE = { attack: 'Attack', save: 'Save bonus', check: 'Modifier', initiative: 'Initiative bonus' };
@@ -256,6 +257,7 @@ export default function useSceneActions({ play, cast }) {
     callInitiative([]);
     const summary = combatSummary({ doc: play.doc, state, groups: cast.groups });
     play.record(endCombatEvent({ state, groups: cast.groups, summary }));
+    await settled();
     return showCombatSummary(summary, { treasure });
   };
 

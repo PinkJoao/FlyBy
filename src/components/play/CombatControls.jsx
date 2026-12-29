@@ -2,24 +2,26 @@
 // CombatControls: os comandos do combate, por cima da tela
 // =============================================================================
 // O QUE FAZ
-//   A barra do pé do celular, a MESMA do jogador e do mestre, e os pods que levam de volta: ao combate, a quem age, à cena. Os botões de ação são do
-//   SpendPod, e fora do celular quem passa a vez é o pé da coluna da ordem (OrderPanel).
+//   A barra do pé, a MESMA do jogador e do mestre, no celular e no computador, e os pods que levam de volta: ao combate, a quem age, à cena.
+//   Os botões de ação são do SpendPod.
 //
 // FUNÇÕES
 //   RoundBadge({ round }): a rodada, com o número que rola.
-//   CombatBar({ onHistory, undo, chat, turn, session, aside, scenery, back, quiet, historyTour, turnTour }): a barra do pé: à esquerda o histórico, o
-//     Undo e o Redo; à direita, em combate, os comandos de turno. `aside`: outro pod à direita, no lugar deles. `undo`
+//   CombatBar({ place, onHistory, undo, chat, turn, session, aside, scenery, back, quiet, historyTour, turnTour }): a barra do pé: à esquerda o
+//     histórico, o Undo e o Redo (sem `onHistory`, nada: ele está ao lado); `place` diz de que coluna ela é o pé fora do celular; à direita, em combate, os comandos de turno. `aside`: outro pod à direita, no lugar deles. `undo`
 //     ({ onUndo, onRedo, canUndo, canRedo, last, next }); `turn` são as props do TurnPod, ou null fora de combate, e aí a barra fica
 //     mais apagada (`quiet`); numa sessão (`session`), só a rodada e o "End turn"; `back`, o "Back to <quem age>", e `scenery`, o botão do cenário (chat/Scenery), logo acima, à direita.
 //   HistoryPod({ onHistory, undo, chat, tour }): o pod da esquerda da CombatBar; `chat` ({ side, owner }) dá o nome e as não lidas (hooks/useChat).
-//   TurnPod(props): End combat, voltar uma vez (só quem tem para onde, `onPrev`), a rodada e Next turn num pod só.
-//   BackPod({ back, float }): o "Back to <quem age>" em pod: na CombatBar, ou (`float`) no pé da ficha fora do celular.
+//   TurnPod(props): End combat, voltar uma vez (só quem tem para onde, `onPrev`), a rodada e Next turn num pod só; numa mesa (`session`), a rodada e o "End turn".
+//   BackPod({ back }): o "Back to <quem age>" em pod, na CombatBar.
 //   CombatReturn(props): fora da página de combate (a cena, a aventura, a ficha da criatura), o pod com a rodada e "Back to
 //     combat", que leva de volta a ela.
 //   ScenePod({ round, creatures, onCombat, onStart, next, onNext, tour }): os comandos da cena do mestre fora da página de combate:
 //     "Initiative", ou "Combat" com a rodada, e a próxima cena.
 //
 // DECISÕES E ARMADILHAS
+//   - Fora do celular ela é o pé da COLUNA do meio, nunca da tela toda: por cima do histórico ao lado, os comandos da cena se misturavam ao título e aos
+//     botões dele. As larguras das colunas estão no CSS, por `place`: se a página mudar de largura, mude lá.
 //   - Com a ação gasta (`ready`) o botão de passar a vez acende e pulsa uma vez.
 //   - Símbolos em vez de texto: "pular" para a próxima vez, bandeira para encerrar. O nome vai no aria-label e no title.
 //   - Todo botão que flutua tem 42 px, os de ação e os da barra; em 360 px os dois pods cabem lado a lado.
@@ -52,20 +54,25 @@ function RoundBadge({ round }) {
   );
 }
 
-/** End combat, voltar uma vez, a rodada e Next turn num pod só. */
-function TurnPod({ round, ready = false, onPrev, canPrev, onNextTurn, onEndCombat, tour }) {
+/** End combat, voltar uma vez, a rodada e Next turn num pod só; numa mesa, só a rodada e o "End turn". */
+function TurnPod({ round, ready = false, onPrev, canPrev, onNextTurn, onEndCombat, session = null, tour }) {
+  const go = session ? { off: !session.mine || session.ending, onClick: session.end, name: 'End turn', title: session.mine ? 'End your turn' : 'Not your turn' }
+    : { off: false, onClick: onNextTurn, name: 'Next turn', title: 'Next turn' };
+  const lit = !session || session.mine;
   return (
-    <span className={styles.pod} data-tour={tour}>
-      <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.end}`} onClick={onEndCombat} aria-label="End combat" title="End combat">
-        <Icon name="endCombat" />
-      </button>
-      {onPrev && (
+    <span className={styles.pod} data-tour={tour} data-flip="pod-turn" data-flip-from="bottom">
+      {!session && (
+        <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.end}`} onClick={onEndCombat} aria-label="End combat" title="End combat">
+          <Icon name="endCombat" />
+        </button>
+      )}
+      {!session && onPrev && (
         <button type="button" className={`${styles.btn} ${styles.cmd} ${styles.prev}`} onClick={onPrev} disabled={!canPrev} aria-label="Previous turn" title="Back one turn">
           <Icon name="nextTurn" />
         </button>
       )}
       <RoundBadge round={round} />
-      <button type="button" className={`${styles.btn} ${styles.next}${ready ? ` ${styles.ready}` : ''}`} onClick={onNextTurn} aria-label="Next turn" title="Next turn">
+      <button type="button" className={lit ? `${styles.btn} ${styles.next}${ready ? ` ${styles.ready}` : ''}` : `${styles.btn} ${styles.cmd}`} onClick={go.onClick} disabled={go.off} aria-label={go.name} title={go.title}>
         <Icon name="nextTurn" />
       </button>
     </span>
@@ -73,9 +80,9 @@ function TurnPod({ round, ready = false, onPrev, canPrev, onNextTurn, onEndComba
 }
 
 /** O "Back to <quem age>" em pod, acima dos comandos. */
-export function BackPod({ back, float = false }) {
+function BackPod({ back }) {
   return (
-    <button type="button" className={`${styles.pod} ${styles.backPod} ${styles.barBack} ${float ? styles.backFloat : ''} motion-pop`} onClick={back.onClick} title={back.label}>
+    <button type="button" className={`${styles.pod} ${styles.backPod} ${styles.barBack} motion-pop`} onClick={back.onClick} title={back.label}>
       <Icon name="chevronLeft" />
       <span className={styles.backLabel}>{back.label}</span>
     </button>
@@ -117,31 +124,23 @@ export function ScenePod({ round = null, creatures, onCombat, onStart, next, onN
 }
 
 /**
- * No celular, a barra do pé do jogo, do jogador e do mestre.
- * @param {{ onHistory: Function, undo: object, chat?: { side: string, owner: string }|null, aside?: object|null, scenery?: object|null, turn?: object|null, session?: object|null, back?: { label: string, onClick: Function }|null,
+ * O pé do jogo, do jogador e do mestre, em toda largura.
+ * @param {{ place?: 'fight'|'sheet'|'scene', onHistory?: Function|null, undo: object, chat?: { side: string, owner: string }|null, aside?: object|null, scenery?: object|null, turn?: object|null, session?: object|null, back?: { label: string, onClick: Function }|null,
  *   quiet?: boolean, historyTour?: string, turnTour?: string }} props
  */
-export function CombatBar({ onHistory, undo, chat = null, aside = null, scenery = null, turn = null, session = null, back = null, quiet = false, historyTour, turnTour }) {
+export function CombatBar({ place = 'sheet', onHistory = null, undo = null, chat = null, aside = null, scenery = null, turn = null, session = null, back = null, quiet = false, historyTour, turnTour }) {
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--foot-h', '58px');
     return () => root.style.removeProperty('--foot-h');
   }, []);
   return createPortal(
-    <div data-floats="" className={quiet ? `${styles.bar} ${styles.quiet}` : `${styles.bar} motion-rise`}>
+    <div data-floats="" data-foot="" className={[styles.bar, styles[place], quiet ? styles.quiet : 'motion-rise'].join(' ')}>
       {(back || scenery) && <div className={styles.barTop}>{back && <BackPod back={back} />}{scenery}</div>}
       <div className={styles.barRow}>
-        <HistoryPod onHistory={onHistory} undo={undo} chat={chat} tour={historyTour} />
+        {onHistory ? <HistoryPod onHistory={onHistory} undo={undo} chat={chat} tour={historyTour} /> : <span />}
         {aside}
-        {turn && !session && <TurnPod {...turn} tour={turnTour} />}
-        {turn && session && (
-          <span className={`${styles.pod} motion-rise`} data-tour={turnTour}>
-            <RoundBadge round={turn.round} />
-            <button type="button" className={session.mine ? `${styles.btn} ${styles.next}${turn.ready ? ` ${styles.ready}` : ''}` : `${styles.btn} ${styles.cmd}`} onClick={session.end} disabled={!session.mine || session.ending} aria-label="End turn" title={session.mine ? 'End your turn' : 'Not your turn'}>
-              <Icon name="nextTurn" />
-            </button>
-          </span>
-        )}
+        {turn && <TurnPod {...turn} session={session} tour={turnTour} />}
       </div>
     </div>,
     document.body,

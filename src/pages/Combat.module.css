@@ -8,8 +8,7 @@
  *   .center, .logZone: a ficha e o histórico (a ordem é o OrderPanel). Fora do celular o centro rola e esmaece no topo e no pé (.fade-scroll-bottom: o topo tem a linha presa).
  *   .slide: o que desliza ao trocar de ator, com a largura da ficha do jogador.
  *   .menuRoom: ao lado do nome, o lugar dos botões da linha do topo, que fica por cima dele (TopRow, `over`).
- *   .withBar: no celular, o espaço da barra do pé (CombatBar) no fim da página; .withBack, mais o do "Back to
- *     <quem age>" que sobe sobre ela.
+ *   .withBar: no celular, o espaço da coluna de ações sobre a barra do pé (CombatBar) no fim da página.
  *   .muted: as linhas de apoio.
  *
  * DECISÕES E ARMADILHAS
@@ -110,6 +109,7 @@
 .zones2 .slide,
 .zones3 .slide {
   padding-top: 8px;
+  padding-bottom: 112px;
 }
 
 .zones1 .center {
@@ -134,11 +134,7 @@
 }
 
 .withBar {
-  padding-bottom: calc(76px + env(safe-area-inset-bottom));
-}
-
-.withBack {
-  padding-bottom: calc(124px + env(safe-area-inset-bottom));
+  padding-bottom: calc(284px + env(safe-area-inset-bottom));
 }
 
 .muted {

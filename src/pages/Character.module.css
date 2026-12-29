@@ -12,7 +12,9 @@
  *     (--fight-side), e a ordem e a ficha de 761 a 1139px. São as medidas da página de combate do mestre (Combat.module.css): mude nas duas. Quem diz que há
  *     combate é a coluna preenchida ([data-order-panel]). A sobra de 50 px de cada lado da ficha é o lugar dos botões de ação, e igual nos dois lados deixa o
  *     Build | Play no centro.
- *   - No celular, em combate, quem é cabe numa linha: o retrato de 60 px, o nome e o "Rest". Fora dele o retrato volta ao tamanho de sempre.
+ *   - No celular, em combate, quem é fica ao lado do retrato, de 84 px: o nome e, logo abaixo, os dois descansos, sempre à vista;
+ *    nas duas faixas em que a coluna do meio é estreita, no computador, o mesmo arranjo: ao lado do nome, os descansos o cortavam.
+ *   - No celular, em combate, o fim da ficha tem o espaço da coluna de ações (236 px): sem ele a última linha ficava atrás dela. Fora dele o retrato volta ao tamanho de sempre.
  *   - A página é o .page da ficha (Builder.module.css), 760px centrados; tudo aqui
  *     é o que vem em volta dela.
  *   - A COLUNA DO HISTÓRICO (360px) aparece a partir de 1140px, o WIDE_QUERY do
@@ -48,25 +50,57 @@
   display: contents;
 }
 
+@media (min-width: 761px) and (max-width: 939px), (min-width: 1140px) and (max-width: 1319px) {
+  .withSide:has([data-order-panel]) [data-who] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 16px;
+  }
+
+  .withSide:has([data-order-panel]) [data-who] > * {
+    align-self: center;
+    justify-self: start;
+    width: 100%;
+    margin: 0;
+  }
+
+  .withSide:has([data-order-panel]) [data-who] > :first-child {
+    grid-row: 1 / 3;
+    width: auto;
+  }
+}
+
 @media (max-width: 760px) {
+  .withSide:has([data-order-hud]) > :first-child {
+    padding-bottom: calc(236px + env(safe-area-inset-bottom));
+  }
+
   .withSide:has([data-order-hud]) [data-who] {
-    flex-direction: row;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 12px;
     margin-bottom: 12px;
     text-align: left;
   }
 
   .withSide:has([data-order-hud]) [data-who] > * {
     align-self: center;
+    justify-self: start;
+    width: 100%;
     margin: 0;
   }
 
+  .withSide:has([data-order-hud]) [data-who] > :first-child {
+    grid-row: 1 / 3;
+    width: auto;
+  }
+
   .withSide:has([data-order-hud]) [data-who] [data-stage] {
-    --size: 60px !important;
+    --size: 84px !important;
   }
 
   .withSide:has([data-order-hud]) [data-who] img {
-    max-height: 60px;
+    max-height: 84px;
   }
 
   .withSide:has([data-order-hud]) [data-who] input {
@@ -150,7 +184,7 @@
     box-sizing: border-box;
     width: min(760px, calc(100% - 100px));
     margin: 0 auto;
-    padding: 8px 12px 96px;
+    padding: 8px 12px 136px;
   }
 
   .withSide:has([data-order-panel]) .back {

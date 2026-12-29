@@ -326,7 +326,7 @@ export function BuilderInner({ character, db, save, derived, activeTab, setActiv
         data-flip-fade=""
       />
 
-      <div ref={swipeRef} data-flip="panel-sheet" data-flip-after="">
+      <div ref={swipeRef} data-flip="panel-sheet" data-flip-after="" data-flip-out="">
         <div key={activeTab} className={`${styles.panel} ${slideClass(tabDir)}`}>
           {activeTab === 'Species' && (
             <SpeciesTab

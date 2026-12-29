@@ -7,7 +7,7 @@
 //   - as abas Story, Cast e Finds, as mesmas do Build (sceneParts): o texto para ler, quem está aqui (SceneCast) e o que há para achar
 //     (SceneFinds);
 //   - a barra do pé (CombatBar): o histórico, o Undo e o Redo, e à direita "Initiative" (ou a volta ao combate) e a próxima cena.
-//     A partir de 1140 px o histórico é a coluna ao lado, com os mesmos comandos no alto dela.
+//     A partir de 1140 px o histórico é a coluna ao lado, e a barra é o pé da cena, sem o pod dele.
 //   Tocar num monstro ou NPC abre a ficha da criatura dentro da cena; num jogador, o painel curto. O combate em si mora na página de
 //   combate (pages/Combat.jsx).
 //
@@ -30,7 +30,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import TabBar from '../common/TabBar';
 import { CombatBar, ScenePod } from '../play/CombatControls';
-import controls from '../play/CombatControls.module.css';
 import SceneCast from './SceneCast';
 import SceneLine from './SceneLine';
 import SceneLog from './SceneLog';
@@ -178,7 +177,7 @@ export default function ScenePlayView({ scene, adventure, onScene, play, cast, a
   );
 
   const main = (
-    <div className={wide ? styles.main : `${styles.main} ${styles.foot}`}>
+    <div className={`${styles.main} ${styles.foot}`} data-page-ready="">
       <SceneLine
         focus={scene.focus ?? ''}
         onFocus={onFocus}
@@ -198,9 +197,9 @@ export default function ScenePlayView({ scene, adventure, onScene, play, cast, a
         dataTour={TUT.SCENE_LINE}
       />
 
-      <TabBar items={sceneTabItems(scene, cast.groups.length)} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock className={page.tabBar} data-tour={TUT.SCENE_TABS} />
+      <TabBar items={sceneTabItems(scene, cast.groups.length)} active={tab} onChange={openTab} ariaLabel="Scene sections" stick dock className={page.tabBar} data-tour={TUT.SCENE_TABS} data-flip="tabs" data-flip-fade="" />
 
-      <div ref={tabsRef}>
+      <div ref={tabsRef} data-flip="panel-play" data-flip-after="" data-flip-out="">
         <div key={tab} className={`${styles.panel} ${tabSlide}`}>
           {tab === 'Story' && <SceneStory scene={scene} play onImage={onImage} />}
           {tab === 'Cast' && (
@@ -224,17 +223,16 @@ export default function ScenePlayView({ scene, adventure, onScene, play, cast, a
         </div>
       </div>
 
-      {!wide && (
-        <CombatBar
-          onHistory={openLog}
-          chat={{ side: 'host', owner: campaignId }}
-          undo={undoOf(play)}
-          aside={pod}
-          scenery={<DmScenery {...setting} float />}
-          historyTour={TUT.SCENE_LOG}
-        />
-      )}
-      {!wide && history && <SceneLog play={play} actions={actions} scene={scene.id} campaignId={campaignId} tools={<DmScenery {...setting} />} onClose={() => setHistory(false)} />}
+      <CombatBar
+        place="scene"
+        onHistory={wide ? null : openLog}
+        chat={{ side: 'host', owner: campaignId }}
+        undo={undoOf(play)}
+        aside={pod}
+        scenery={<DmScenery {...setting} />}
+        historyTour={TUT.SCENE_LOG}
+      />
+      {!wide && history && <SceneLog play={play} actions={actions} scene={scene.id} campaignId={campaignId} onClose={() => setHistory(false)} />}
 
       {picker === 'condition' && (
         <SelectorPanel
@@ -284,9 +282,8 @@ export default function ScenePlayView({ scene, adventure, onScene, play, cast, a
   return (
     <div className={styles.columns}>
       {main}
-      <aside className={styles.side} data-tour={TUT.SCENE_LOG}>
-        <div className={controls.sceneDock}>{pod}</div>
-        <SceneLog play={play} actions={actions} scene={scene.id} campaignId={campaignId} tools={<DmScenery {...setting} />} />
+      <aside className={styles.side} data-log="" data-flip="side" data-flip-from="right" data-tour={TUT.SCENE_LOG}>
+        <SceneLog play={play} actions={actions} scene={scene.id} campaignId={campaignId} />
       </aside>
     </div>
   );

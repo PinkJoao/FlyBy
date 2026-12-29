@@ -113,7 +113,7 @@ export default function OrderHud({ rows, title, news = null, dot = null, label =
   });
 
   return (
-    <section ref={box} className={`${styles.hud} ${open ? styles.open : ''} ${stale ? styles.stale : ''}`} style={open ? { height } : undefined} aria-label={label} data-tour={tour} data-order-hud="">
+    <section ref={box} className={`${styles.hud} ${open ? styles.open : ''} ${stale ? styles.stale : ''}`} style={open ? { height } : undefined} aria-label={label} data-tour={tour} data-order-hud="" data-flip="order" data-flip-from="top">
       <div className={styles.float}>
         <div className={styles.line} data-tour={barTour}>
           <button type="button" className={styles.hit} onClick={toggle} aria-expanded={open} aria-label="Initiative list" title={waiting.length ? `Initiative list (${waiting.length} not in the fight yet)` : 'Initiative list'} />

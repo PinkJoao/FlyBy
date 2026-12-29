@@ -40,6 +40,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../components/common/BackButton';
+import Reshape from '../components/common/Reshape';
 import TopRow from '../components/common/TopRow';
 import ModeSwitch from '../components/common/ModeSwitch';
 import AppMenu from '../components/common/AppMenu';
@@ -111,6 +112,7 @@ export default function Creature() {
   const { db } = useData();
   const timer = useRef(null);
   const fileRef = useRef(null);
+  const rootRef = useRef(null);
   const pendingSave = useRef(null);
   const showArt = useArtViewer();
 
@@ -324,7 +326,8 @@ export default function Creature() {
   ) : null;
 
   return (
-    <div className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`}>
+    <div ref={rootRef} className={`${styles.page} ${play && wide ? styles.pageWide : ''} motion-page`} data-page-ready={waiting ? undefined : ''}>
+      <Reshape at={play} root={() => rootRef.current} />
       <TopRow
         watch={headEl}
         foldRef={setFoldSlot}
@@ -341,7 +344,7 @@ export default function Creature() {
       {!waiting && play && sheet && (wide ? (
         <div className={scenePlay.columns}>
           <div className={scenePlay.main}>{sheet}</div>
-          <aside className={scenePlay.side}>
+          <aside className={scenePlay.side} data-log="" data-flip="side" data-flip-from="right">
             <SceneLog play={doc} actions={actions} scene={sid} campaignId={campaignId} />
           </aside>
         </div>

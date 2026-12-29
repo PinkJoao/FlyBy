@@ -2,15 +2,14 @@
 // ChatPanel: o que se fez, o que se disse e o que se mostrou, numa lista só
 // =============================================================================
 // O QUE FAZ
-//   O painel do jogador e do mestre, com ou sem uma mesa: o topo com o cenário, desfazer e refazer, o filtro, a lista (engine/chat) com os botões do
+//   O painel do jogador e do mestre, com ou sem uma mesa: o topo com desfazer e refazer, o filtro, a lista (engine/chat) com os botões do
 //   próximo passo nos cartões, e, com a mesa, o campo de escrever.
 //
 // FUNÇÕES
 //   ChatPanel(props): `side` e `owner` como no useChat; `doc`, o documento de jogo deste aparelho, ou null; `undo` ({ onUndo, onRedo, canUndo, canRedo, last,
 //     next }); `scene`, a cena aberta; `focus` ({ name, event, line }), de quem é o terceiro filtro; `me` ({ name, key, id }); `look(name)`, os rostos;
-//     `cards`, o que os cartões fazem (PlayHistory); `empty`, a frase da lista vazia; `onClear`, só do jogador; `tools`, o botão do cenário.
+//     `cards`, o que os cartões fazem (PlayHistory); `empty`, a frase da lista vazia; `onClear`, só do jogador.
 //   ChatDrawer({ onClose, ...props }): o painel na gaveta, onde ele não cabe ao lado.
-//   ChatButton({ side, owner, onClick, tour }): o botão que a abre, com quantas não lidas.
 //   Por dentro: ChatTools(props): os símbolos do topo; toolsOf(chat, props): o que eles fazem; useStickToEnd(): a lista presa à última linha; Unread({ n }): o número; nobody(): sem rosto.
 //
 // DECISÕES E ARMADILHAS
@@ -23,7 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { chatItems, isTalk } from '../../engine/chat';
 import useChat from '../../hooks/useChat';
 import { filePicture } from '../../session/picture';
-import useChatStore, { setFilter, useReading, useUnread } from '../../store/chatStore';
+import useChatStore, { setFilter, useReading } from '../../store/chatStore';
 import { showImageViewer } from '../../store/imageViewerStore';
 import { sayChat, sendPicture } from '../../store/sessionStore';
 import Button from '../common/Button';
@@ -39,10 +38,9 @@ const NEAR = 48;
 const nobody = () => null;
 
 /** O cenário, desfazer, refazer e, para o jogador, limpar. */
-function ChatTools({ undo, onClear, canClear, tools }) {
+function ChatTools({ undo, onClear, canClear }) {
   return (
     <span className={styles.actions}>
-      {tools}
       {undo && (
         <>
           <Button icon onClick={undo.onUndo} disabled={!undo.canUndo} title={undo.last ? `Undo: ${undo.last}` : 'Nothing to undo'} aria-label="Undo"><Icon name="undo" /></Button>
@@ -55,7 +53,7 @@ function ChatTools({ undo, onClear, canClear, tools }) {
 }
 
 /** O que o topo faz, com a lista de agora. */
-const toolsOf = (chat, { doc, undo, onClear, tools }) => ({ undo, tools, onClear: onClear && (() => onClear(chat.clear)), canClear: !!doc?.events.length || chat.feed.some((l) => !isTalk(l)) });
+const toolsOf = (chat, { doc, undo, onClear }) => ({ undo, onClear: onClear && (() => onClear(chat.clear)), canClear: !!doc?.events.length || chat.feed.some((l) => !isTalk(l)) });
 
 /** A caixa que rola fica na última linha, até alguém subir. */
 function useStickToEnd() {
@@ -83,7 +81,7 @@ function useStickToEnd() {
   return { box, onScroll, away, toEnd };
 }
 
-export default function ChatPanel({ side, owner, doc = null, undo = null, scene = null, focus = null, me = null, look = nobody, cards = {}, empty, onClear = null, tools = null, heading = true }) {
+export default function ChatPanel({ side, owner, doc = null, undo = null, scene = null, focus = null, me = null, look = nobody, cards = {}, empty, onClear = null, heading = true }) {
   const chat = useChat(side, owner);
   const { feed, linked, talks, title } = chat;
   const picked = useChatStore((s) => s.filters[owner]);
@@ -110,7 +108,7 @@ export default function ChatPanel({ side, owner, doc = null, undo = null, scene 
       {heading && (
         <div className={styles.head}>
           <h2 className={styles.title}>{title}</h2>
-          <ChatTools {...toolsOf(chat, { doc, undo, onClear, tools })} />
+          <ChatTools {...toolsOf(chat, { doc, undo, onClear })} />
         </div>
       )}
       {options.length > 1 && <SegmentedControl block size="row" className={styles.filter} ariaLabel={`Show in the ${title.toLowerCase()}`} value={filter} onChange={(v) => setFilter(owner, v)} options={options} />}
@@ -137,15 +135,4 @@ export function ChatDrawer({ onClose, ...props }) {
 /** Quantas não lidas, por cima de um botão. */
 export function Unread({ n }) {
   return n > 0 ? <span key={n} className={`${styles.unread} motion-pop`} aria-hidden="true">{n > 9 ? '9+' : n}</span> : null;
-}
-
-export function ChatButton({ side, owner, onClick, tour }) {
-  const { title, icon } = useChat(side, owner);
-  const unread = useUnread(owner);
-  return (
-    <Button icon className={styles.opener} onClick={onClick} title={title} aria-label={unread ? `${title}, ${unread} new` : title} data-tour={tour}>
-      <Icon name={icon} />
-      <Unread n={unread} />
-    </Button>
-  );
 }

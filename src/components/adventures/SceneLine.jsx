@@ -55,7 +55,7 @@ export default function SceneLine({ focus, onFocus, light, vision, onLight, cond
   const look = FOCUS[focus];
   const now = LIGHTS.find((l) => l.value === light);
   return (
-    <div className={styles.line} data-tour={dataTour}>
+    <div className={styles.line} data-tour={dataTour} data-flip="scene-line" data-flip-after="" data-flip-out="">
       <Pick
         icon={look?.icon ?? 'focus'}
         title="What the scene is about"

@@ -47,12 +47,12 @@ export default function IdentityBlock({
   return (
     <div className={styles.identity} data-tour={tour} data-who="">
       {onImage && (
-        <div className={styles.portraitWrap}>
+        <div className={styles.portraitWrap} data-flip="who-face" data-flip-size="">
           <LivePortrait src={image} icon={icon} alt={imageAlt} title={imageTitle} hue={hue} seed={seed} onClick={onImage} travel>{life}</LivePortrait>
           {imageExtra}
         </div>
       )}
-      <div className={styles.nameWrap}>
+      <div className={styles.nameWrap} data-flip="who-name" data-flip-fade="move">
         {dice ? <NameDice {...dice} name={name} onName={onName}>{field}</NameDice> : field}
         <span className={`${styles.nameRule} ornate-rule ornate-rule-center`} aria-hidden="true" />
         {sub != null && <p className={styles.sub}>{sub}</p>}

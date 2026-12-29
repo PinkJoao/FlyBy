@@ -6,11 +6,12 @@
  *   .float, .left, .right: o que fica fixo na tela: os botões de ação numa coluna à esquerda (SpendPod), e à direita o .returnPod.
  *   .btn, .action, .bonus, .reaction, .legendary, .free, .cmd, .end: os botões redondos de ícone; cada gasto com a cor dele.
  *   .spent, .count: o gasto usado, que ainda abre, e o número que resta.
- *   .word: um botão com palavra (a cena do mestre). .sceneDock: os comandos da cena no alto da coluna do histórico.
+ *   .word: um botão com palavra (a cena do mestre).
  *   .round, .roundLabel, .roundValue: a rodada.
- *   .bar, .barRow, .barBack, .next, .prev, .quiet: a barra do pé do celular (CombatBar): os dois pods nas pontas, o Next turn no accent, voltar uma vez (o mesmo
+ *   .bar, .barRow, .barBack, .next, .prev, .quiet: a barra do pé (CombatBar): os dois pods nas pontas, o Next turn no accent, voltar uma vez (o mesmo
  *     ícone espelhado), e acima, centrado, o "Back to <quem age>"; .quiet, a barra fora de combate, mais apagada até o toque.
- *   .backPod, .backLabel, .backFloat: o pod que é ele mesmo o botão; .backFloat o põe no pé da ficha, fora do celular.
+ *   .fight, .sheet, .scene: de que coluna a barra é o pé, fora do celular: a do meio do combate, a ficha do jogador e a cena do mestre.
+ *   .backPod, .backLabel: o pod que é ele mesmo o botão.
  *   .returnPod, .backTwo, .backStrong: o "Back to combat" fora da cena, em duas linhas (CombatReturn).
  *   .ready: o botão de passar a vez, aceso com a ação gasta. .lighting: os gastos que acendem um a um na rodada nova.
  *   light-up, ready-ring (keyframes): os dois movimentos.
@@ -21,8 +22,9 @@
  *   - O que fica preso ao pé da tela soma --dock-h, a altura da barra de abas do rodapé
  *     (a TabBar com `dock`), e desce essa altura (--dock-down) quando ela não está presa lá, num movimento
  *     só. Nada some enquanto a barra passa: ela vai por trás.
- *   - No celular a coluna fica acima da barra do pé e respeita a área segura. A partir de 761px ela mora na sobra à esquerda da ficha, ao lado da coluna da
- *     ordem (--fight-side), embaixo: a ficha deixa ali 62 px (Character.module.css, Combat.module.css).
+ *   - A coluna dos gastos fica acima da barra do pé e respeita a área segura. A partir de 761px ela mora na sobra à esquerda da ficha, ao lado da coluna da
+ *     ordem (--fight-side): a ficha deixa ali 62 px (Character.module.css, Combat.module.css). De 1140 px em diante não há pod à esquerda, e ela desce ao pé.
+ *   - As contas de .sheet e .scene são as da grade de cada página (Character.module.css; Adventure.module.css e ScenePlay.module.css): 50vw é o centro da tela.
  *   - Cores só por token: --econ-action (azul), --econ-bonus (verde),
  *     --econ-reaction (amarelo), as mesmas das etiquetas de custo.
  * ----------------------------------------------------------------------------- */
@@ -55,7 +57,12 @@
 @media (min-width: 761px) {
   .left {
     left: calc(var(--fight-side) + 4px);
-    bottom: 12px;
+  }
+}
+
+@media (min-width: 1140px) {
+  .left {
+    bottom: 10px;
     translate: none;
   }
 }
@@ -151,12 +158,6 @@
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-
-.sceneDock {
-  display: flex;
-  justify-content: flex-end;
-  padding-bottom: var(--space-3);
 }
 
 .returnPod {
@@ -257,17 +258,30 @@
   padding: 4px 16px 4px 10px;
 }
 
-.backFloat {
-  position: fixed;
-  z-index: 25;
-  bottom: 14px;
-  left: 50%;
-  translate: -50% 0;
+@media (min-width: 761px) {
+  .fight {
+    left: calc(var(--fight-side) + 8px);
+  }
 }
 
-@media (min-width: 761px) and (max-width: 1139px) {
-  .backFloat {
-    left: calc(50% + var(--fight-side) / 2);
+@media (min-width: 1140px) {
+  .fight {
+    left: calc(var(--fight-side) + 66px);
+    right: calc(var(--fight-side) + 10px);
+  }
+
+  .sheet {
+    right: calc(50vw - 188px);
+  }
+
+  .scene {
+    right: calc(50vw - min(590px, 50vw) + 440px);
+  }
+}
+
+@media (min-width: 1560px) {
+  .sheet {
+    right: calc(50vw - 372px);
   }
 }
 

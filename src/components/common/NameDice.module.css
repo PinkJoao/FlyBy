@@ -20,26 +20,26 @@
   min-width: 0;
 }
 
-.box.box > input {
+.box.box > :is(input, textarea) {
   width: 100%;
   font-size: clamp(16px, calc((100cqi - 88px) * 1.62 / var(--name-length)), var(--name-size));
   line-height: calc(var(--name-size) * 1.36);
   box-sizing: border-box;
 }
 
-.box.box:not(.quiet) > input,
-.quiet.quiet:focus-within > input {
+.box.box:not(.quiet) > :is(input, textarea),
+.quiet.quiet:focus-within > :is(input, textarea) {
   padding-right: 44px;
 }
 
-.box.centered:not(.quiet) > input,
-.quiet.centered:focus-within > input {
+.box.centered:not(.quiet) > :is(input, textarea),
+.quiet.centered:focus-within > :is(input, textarea) {
   padding-left: 44px;
 }
 
 @media (max-width: 560px) {
-  .box.phone:not(.quiet) > input,
-  .quiet.phone:focus-within > input {
+  .box.phone:not(.quiet) > :is(input, textarea),
+  .quiet.phone:focus-within > :is(input, textarea) {
     padding-left: 44px;
   }
 }
@@ -85,7 +85,7 @@
     visibility: visible;
   }
 
-  .quiet.quiet:hover > input {
+  .quiet.quiet:hover > :is(input, textarea) {
     padding-right: 44px;
   }
 }

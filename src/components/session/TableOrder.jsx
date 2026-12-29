@@ -9,7 +9,7 @@
 //   TableOrder({ guest, as, used, onAttack, onCondition, ...rest }): `as` é o OrderHud (celular, e a ficha em Build) ou o OrderPanel (a coluna do computador); `used` são os
 //     gastos do jogador, da ficha dele. `onAttack(row, now)` e `onCondition(id)`, da ficha em Play, deixam tocar numa linha: abre o cartão dela (WhoCard),
 //     `now` diz se é a vez dele. O resto vai para a peça.
-//   turnText(table): "Your turn", ou de quem é, com o aviso de que o jogador é o próximo.
+//   turnText(table): "Your turn", ou de quem é. isNext(table): se o jogador é o próximo.
 //   FixButtons({ guest }): tentar de novo, ou ler um código.
 //
 // DECISÕES E ARMADILHAS
@@ -33,9 +33,11 @@ import styles from './Session.module.css';
 function turnText(table) {
   const acting = actingRow(table);
   if (yourTurn(table)) return 'Your turn';
-  const soon = !yourMove(table) && table.you && nextRow(table)?.key === table.you ? ', you are next' : '';
-  return acting ? `${acting.name}'s turn${soon}` : `Round ${table.round}`;
+  return acting ? `${acting.name}'s turn` : `Round ${table.round}`;
 }
+
+/** O jogador é o próximo a agir? */
+const isNext = (table) => !!actingRow(table) && !yourTurn(table) && !yourMove(table) && !!table.you && nextRow(table)?.key === table.you;
 
 /** Os botões que refazem a ligação. */
 export function FixButtons({ guest }) {
@@ -62,6 +64,7 @@ export default function TableOrder({ guest, as: Order, used = null, onAttack = n
       label="Session"
       rows={tableRows({ table, faces, used })}
       title={status === 'on' ? turnText(table) : statusLine(guest)}
+      soon={status === 'on' && isNext(table) ? 'You are next' : null}
       news={last ? { id: last.id, text: newsText(last) } : null}
       dot={<span className={`${styles.dot} ${status === 'on' ? styles.on : styles.off}`} aria-hidden="true" />}
       onPick={onCondition && pick}

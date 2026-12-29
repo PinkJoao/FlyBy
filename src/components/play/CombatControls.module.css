@@ -27,6 +27,7 @@
  *   - As contas de .sheet e .scene são as da grade de cada página (Character.module.css; Adventure.module.css e ScenePlay.module.css): 50vw é o centro da tela.
  *   - Cores só por token: --econ-action (azul), --econ-bonus (verde),
  *     --econ-reaction (amarelo), as mesmas das etiquetas de custo.
+ *   - Num celular estreito (até 380 px), os botões da barra do pé se juntam: com os dois grupos cheios, o da próxima vez saía da tela.
  * ----------------------------------------------------------------------------- */
 
 .pod {
@@ -372,4 +373,23 @@
 .btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (max-width: 380px) {
+  .barRow > .pod {
+    gap: 2px;
+    padding: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  .bar {
+    left: 4px;
+    right: 4px;
+  }
+
+  .barRow .btn {
+    width: 40px;
+    height: 40px;
+  }
 }

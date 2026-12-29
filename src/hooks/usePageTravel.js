@@ -22,7 +22,7 @@
 //   cardOf(id): o card do personagem na Home, ou null.
 //   piecesOf(id): as peças à vista, { portrait, name }: as do card na Home, as do topo na ficha.
 //   inSight(el): se o meio do elemento está na tela e dentro do que rola em volta dele.
-//   wraps(el): se o nome do card quebrou em mais de uma linha.
+//   wraps(el): se o nome quebrou em mais de uma linha.
 //   textWidth(el): a largura do texto do nome (num título ou num campo).
 //   scrollToCard(card): põe o card no meio da lista (ou do carrossel) quando ele ficou fora da vista.
 //
@@ -223,15 +223,15 @@ function inSight(el) {
   return true;
 }
 
-/** Se o nome do card quebrou em mais de uma linha. */
+/** Se o nome quebrou em mais de uma linha. */
 function wraps(el) {
-  return el.tagName !== 'INPUT' && el.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(el).lineHeight);
+  return el.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(el).lineHeight);
 }
 
 /** A largura do texto do nome, num título ou num campo. */
 function textWidth(el) {
   const room = el.getBoundingClientRect().width;
-  if (el.tagName !== 'INPUT') {
+  if (el.value === undefined) {
     const range = document.createRange();
     range.selectNodeContents(el);
     return Math.min(room, Math.ceil(range.getBoundingClientRect().width));

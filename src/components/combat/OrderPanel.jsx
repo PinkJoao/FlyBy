@@ -48,14 +48,14 @@ function TurnLine({ title, news, dot, fix, stale }) {
 
 /**
  * A coluna da ordem.
- * @param {{ head: any, chips?: any[], rows: object[], title: string, news?: { id: string, text: string }|null, dot?: any, fix?: any, stale?: boolean,
+ * @param {{ head: any, chips?: any[], rows: object[], title: string, soon?: string|null, news?: { id: string, text: string }|null, dot?: any, fix?: any, stale?: boolean,
  *   label?: string, tour?: string, onPick?: Function|null, onHp?: Function|null, waiting?: object[], onJoin?: Function }} props
  */
-export default function OrderPanel({ head, chips = [], rows, title, news = null, dot = null, fix = null, stale = false, label = 'Combat', tour, ...list }) {
+export default function OrderPanel({ head, chips = [], rows, title, soon = null, news = null, dot = null, fix = null, stale = false, label = 'Combat', tour, ...list }) {
   return (
     <section className={`${styles.panel} ${stale ? styles.stale : ''}`} aria-label={label} data-order-panel="" data-flip="order" data-flip-from="left">
       {head}
-      <TurnLine title={title} news={news} dot={dot} fix={fix} stale={stale} />
+      <TurnLine title={soon ? `${title}. ${soon}` : title} news={news} dot={dot} fix={fix} stale={stale} />
       {chips.length > 0 && <div className={styles.panelChips}>{chips}</div>}
       <div className={`${styles.scroll} fade-scroll`}>
         <OrderList rows={rows} tour={tour} {...list} />

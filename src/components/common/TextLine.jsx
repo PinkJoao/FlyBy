@@ -6,7 +6,7 @@
 //   notas usam a mesma linha.
 //
 // FUNÇÕES
-//   AutoTextarea(props): textarea que acompanha a altura do texto (mede em useLayoutEffect, sem flash, e no resize).
+//   AutoTextarea(props): textarea que acompanha a altura do texto (mede em useLayoutEffect, sem flash, e quando a largura dele muda).
 //   LineField(props): o campo aberto.
 //   TextLine(props): `text`, `note` (a data da nota), `editing`, `label` (o nome para o leitor de tela), `placeholder`, `onOpen`, `onText`,
 //     `onRemove`, `onDone`. `multiline` deixa o Enter quebrar a linha; sem ele, o Enter termina.
@@ -34,8 +34,14 @@ export function AutoTextarea({ value, innerRef = null, ...props }) {
       el.style.height = `${el.scrollHeight + border}px`;
     };
     fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
+    let wide = el.offsetWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.offsetWidth === wide) return;
+      wide = el.offsetWidth;
+      fit();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [value, ref]);
   return <textarea ref={ref} value={value} {...props} />;
 }

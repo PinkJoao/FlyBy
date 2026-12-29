@@ -2071,11 +2071,11 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         />
       )}
       {lifeSlot && play.state && createPortal(
-        <PortraitLife hp={hp} ward={warded} medals={medals} flare={flare} feel />,
+        <PortraitLife hp={hp} ward={warded} medals={medals} flare={flare} round={fight} feel />,
         lifeSlot,
       )}
       {levelSlot && createPortal(
-        <div className={styles.restGroup} data-flip="slot-mode" data-flip-morph="">
+        <div className={`${styles.restGroup} ${fight ? styles.restStack : ''}`} data-flip="slot-mode" data-flip-morph="">
           <button type="button" className={styles.restBtn} onClick={shortRest}>Short rest</button>
           <button type="button" className={styles.restBtn} onClick={longRest}>Long rest</button>
         </div>,

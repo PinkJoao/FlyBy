@@ -6,7 +6,7 @@
 //   lista e sem janela. Usado na parada do nome do guia, na ficha e no NPC do mestre.
 //
 // FUNÇÕES
-//   NameDice({ species, db, name, onName, quiet, centered, children }): o campo (`children`, um input) e o dado. `quiet`: o dado só aparece
+//   NameDice({ species, db, name, onName, quiet, centered, children }): o campo (`children`, um input ou um textarea) e o dado. `quiet`: o dado só aparece
 //     com o campo em uso, ou com o mouse sobre ele. `centered`: o texto do campo é centrado (em 'phone', só no celular), e a folga do dado
 //     vai dos dois lados. `size`: a letra do campo, em px, que diminui para o nome comprido caber.
 //
@@ -34,7 +34,7 @@ export default function NameDice({ species = '', db = null, name = '', onName, q
     recent.current = [...recent.current, next].slice(-REMEMBER);
     onName(next);
     play(box.current.querySelector('svg'), [{ transform: 'none' }, { transform: 'rotate(200deg) scale(1.2)' }, { transform: 'rotate(360deg)' }], { duration: DUR.big });
-    play(box.current.querySelector('input'), [{ opacity: 0.2 }, { opacity: 1 }], { duration: DUR.enter });
+    play(box.current.querySelector('input, textarea'), [{ opacity: 0.2 }, { opacity: 1 }], { duration: DUR.enter });
   };
   return (
     <span ref={box} className={[styles.box, quiet && styles.quiet, centered && (centered === 'phone' ? styles.phone : styles.centered)].filter(Boolean).join(' ')} style={{ '--name-size': `${size}px`, '--name-length': Math.max(8, name.length) }}>

@@ -25,6 +25,7 @@ import { paperMarks } from '../../engine/paper';
 import { vitalsView } from '../../engine/session';
 import useSessionStore, { useSeats } from '../../store/sessionStore';
 import { showImageViewer } from '../../store/imageViewerStore';
+import { FIGHT_FACE } from '../combat/fightFace';
 import SpendPod from '../combat/SpendPod';
 import { spendSlots } from '../combat/orderRows';
 import Chip from '../common/Chip';
@@ -71,7 +72,7 @@ export default function PlayerFocus({ unit, state, play, actions, used = null, l
         fold.slot,
       )}
       <div ref={fold?.head} className={styles.head} data-fold-from="">
-        <Token art={unit.art} size={66} side="ally" onClick={unit.art?.src ? () => showImageViewer([{ src: unit.art.src, alt: unit.name }]) : null} label={`View ${unit.name}`} />
+        <Token art={unit.art} size={FIGHT_FACE} side="ally" onClick={unit.art?.src ? () => showImageViewer([{ src: unit.art.src, alt: unit.name }]) : null} label={`View ${unit.name}`} />
         <div className={styles.who}>
           <h2 className={styles.name}>{unit.name}</h2>
           <span className={styles.line}><Tag>Player</Tag>{(seat || hosting) && <SeatLine seat={seat} bare />}</span>

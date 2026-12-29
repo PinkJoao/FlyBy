@@ -17,10 +17,12 @@
 //   - O CSS é o da ficha (Builder.module.css): .identity, .name, .nameRule, .sub (a tela que
 //     parece a ficha usa o CSS da ficha, uma cópia se afasta nos cortes).
 //   - `data-travel`: a imagem e o nome são o destino da viagem do card à ficha (hooks/usePageTravel.js).
-//   - O nome só de leitura é o mesmo input com `readOnly`, para o tamanho, a fonte e o alinhamento serem iguais.
+//   - O nome é um textarea de uma linha que cresce: comprido, ele quebra em vez de sair cortado. O Enter termina, e nunca entra uma quebra no nome.
+//   - O nome só de leitura é o mesmo campo com `readOnly`, para o tamanho, a fonte e o alinhamento serem iguais.
 // -----------------------------------------------------------------------------
 
 import LivePortrait from '../common/LivePortrait';
+import { AutoTextarea } from '../common/TextLine';
 import NameDice from '../common/NameDice';
 import styles from '../../pages/Builder.module.css';
 
@@ -34,12 +36,18 @@ export default function IdentityBlock({
   name, onName, placeholder = '', nameLabel, dice = null, sub = null, tour, hue = 270, seed = '', life = null, children = null,
 }) {
   const field = (
-    <input
+    <AutoTextarea
       className={styles.name}
       data-travel="name"
+      rows={1}
       value={name}
       readOnly={!onName}
-      onChange={onName ? (e) => onName(e.target.value) : undefined}
+      onChange={onName ? (e) => onName(e.target.value.replace(/\s*\n\s*/g, ' ')) : undefined}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        e.currentTarget.blur();
+      }}
       placeholder={placeholder}
       aria-label={nameLabel ?? placeholder}
     />

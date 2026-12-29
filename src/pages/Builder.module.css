@@ -81,6 +81,10 @@ button.guideBtnAlert {
   font: inherit;
   font-size: 28px;
   font-weight: 700;
+  display: block;
+  line-height: 1.2;
+  resize: none;
+  overflow: hidden;
   padding: 2px 0;
   width: 100%;
   border: none;

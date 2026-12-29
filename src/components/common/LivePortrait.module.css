@@ -34,7 +34,7 @@
   background: hsl(var(--hue) 30% 16%);
   color: hsl(var(--hue) 70% 90%);
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform var(--dur-enter) var(--ease), border-color var(--dur-enter) ease, scale var(--dur-tap) ease;
+  transition: transform var(--dur-enter) var(--ease), border-radius var(--dur-enter) var(--ease), border-color var(--dur-enter) ease, scale var(--dur-tap) ease;
 }
 
 .face[data-tilting] {

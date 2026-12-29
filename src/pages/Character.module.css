@@ -12,9 +12,11 @@
  *     (--fight-side), e a ordem e a ficha de 761 a 1139px. São as medidas da página de combate do mestre (Combat.module.css): mude nas duas. Quem diz que há
  *     combate é a coluna preenchida ([data-order-panel]). A sobra de 50 px de cada lado da ficha é o lugar dos botões de ação, e igual nos dois lados deixa o
  *     Build | Play no centro.
- *   - No celular, em combate, quem é fica ao lado do retrato, de 84 px: o nome e, logo abaixo, os dois descansos, sempre à vista;
- *    nas duas faixas em que a coluna do meio é estreita, no computador, o mesmo arranjo: ao lado do nome, os descansos o cortavam.
- *   - No celular, em combate, o fim da ficha tem o espaço da coluna de ações (236 px): sem ele a última linha ficava atrás dela. Fora dele o retrato volta ao tamanho de sempre.
+ *   - EM COMBATE, em qualquer largura, quem é cabe numa linha só: o retrato num círculo de tamanho fixo, o nome inteiro (que quebra) com a classe, e os dois
+ *     descansos um sobre o outro. Antes a caixa seguia a proporção da imagem, e uma larga empurrava o nome e os descansos para fora da tela.
+ *     A coluna dos descansos tem largura fixa: com `auto`, a animação da caixa deles apertava o nome no começo da troca.
+ *     A imagem inteira continua a um toque, e volta ao tamanho de sempre fora do combate.
+ *   - No celular, em combate, o fim da ficha tem o espaço da coluna de ações (236 px): sem ele a última linha ficava atrás dela.
  *   - A página é o .page da ficha (Builder.module.css), 760px centrados; tudo aqui
  *     é o que vem em volta dela.
  *   - A COLUNA DO HISTÓRICO (360px) aparece a partir de 1140px, o WIDE_QUERY do
@@ -50,24 +52,52 @@
   display: contents;
 }
 
-@media (min-width: 761px) and (max-width: 939px), (min-width: 1140px) and (max-width: 1319px) {
-  .withSide:has([data-order-panel]) [data-who] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 4px 16px;
-  }
+/* ATENÇÃO: --fight-face é o FIGHT_FACE de components/combat/fightFace.js. */
+.withSide:has([data-order-panel], [data-order-hud]) [data-who] {
+  --fight-face: 72px;
+  display: grid;
+  grid-template-columns: var(--fight-face) minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 0 14px;
+  margin-bottom: 14px;
+  text-align: start;
+}
 
-  .withSide:has([data-order-panel]) [data-who] > * {
-    align-self: center;
-    justify-self: start;
-    width: 100%;
-    margin: 0;
-  }
+.withSide:has([data-order-panel], [data-order-hud]) [data-who] > * {
+  align-self: center;
+  margin: 0;
+}
 
-  .withSide:has([data-order-panel]) [data-who] > :first-child {
-    grid-row: 1 / 3;
-    width: auto;
-  }
+.withSide:has([data-order-panel], [data-order-hud]) [data-who] > :last-child {
+  justify-content: flex-end;
+}
+
+.withSide:has([data-order-panel], [data-order-hud]) [data-who] [data-stage] {
+  --size: var(--fight-face) !important;
+}
+
+.withSide:has([data-order-panel], [data-order-hud]) [data-who] [data-stage] > [data-tilt-face] {
+  width: var(--fight-face);
+  height: var(--fight-face);
+  border: 2px solid var(--econ-action);
+  border-radius: 50%;
+}
+
+.withSide:has([data-order-panel], [data-order-hud]) [data-who] [data-stage] img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: 50% 15%;
+}
+
+.withSide:has([data-order-panel], [data-order-hud]) [data-who] [data-travel='name'] {
+  line-height: 1.2;
+  text-align: start;
+}
+
+.withSide:has([data-order-panel], [data-order-hud]) [data-who] :global(.ornate-rule) {
+  display: none;
 }
 
 @media (max-width: 760px) {
@@ -76,44 +106,16 @@
   }
 
   .withSide:has([data-order-hud]) [data-who] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 4px 12px;
+    column-gap: 10px;
     margin-bottom: 12px;
-    text-align: left;
   }
 
-  .withSide:has([data-order-hud]) [data-who] > * {
-    align-self: center;
-    justify-self: start;
-    width: 100%;
-    margin: 0;
-  }
-
-  .withSide:has([data-order-hud]) [data-who] > :first-child {
-    grid-row: 1 / 3;
-    width: auto;
-  }
-
-  .withSide:has([data-order-hud]) [data-who] [data-stage] {
-    --size: 84px !important;
-  }
-
-  .withSide:has([data-order-hud]) [data-who] img {
-    max-height: 84px;
-  }
-
-  .withSide:has([data-order-hud]) [data-who] input {
+  .withSide:has([data-order-hud]) [data-who] [data-travel='name'] {
     font-size: var(--fs-lead);
-    text-align: left;
   }
 
   .withSide:has([data-order-hud]) [data-who] p {
     font-size: var(--fs-meta);
-  }
-
-  .withSide:has([data-order-hud]) [data-who] :global(.ornate-rule) {
-    display: none;
   }
 }
 

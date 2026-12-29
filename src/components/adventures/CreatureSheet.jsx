@@ -105,6 +105,7 @@ import TabBar from '../common/TabBar';
 import useTabSwipe from '../../hooks/useTabSwipe';
 import Tag from '../common/Tag';
 import { turnChoices } from '../../engine/creatureTurn';
+import { FIGHT_FACE } from '../combat/fightFace';
 import SpendPod from '../combat/SpendPod';
 import { spendSlots } from '../combat/orderRows';
 import { askTurn } from './sceneDialogs';
@@ -563,7 +564,7 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
         art={group.art}
         hue={hue}
         seed={`${raw.name}|${raw.source}`}
-        size={turnLayout ? 66 : 88}
+        size={turnLayout ? FIGHT_FACE : 88}
         life={<PortraitLife key={member} round hp={v} ward={warded} medals={medals} flare={flare} stamp="Slain" />}
         side={turnLayout ? sideOf(state, group) : null}
         artLabel={turnLayout || group.art?.src ? `View ${who}` : 'Add a picture'}

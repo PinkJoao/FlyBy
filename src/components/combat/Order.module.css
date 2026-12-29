@@ -6,8 +6,8 @@
  *   .init, .body, .top, .name, .bar, .foot, .state, .hpText, .hpTap: as partes de uma linha.
  *   .waiting, .waitTitle, .waitRow: quem ainda não entrou.
  *   .hud, .open, .float: o lugar do HUD na página (a altura não muda ao abrir) e a caixa que flutua. .stale: com a ligação caída.
- *   .line, .title, .news, .badge, .chevron, .fix, .sheet, .chips, .actions: a linha do HUD, a lista aberta, os avisos e os botões do pé.
- *   .faces, .face, .faceToken, .faceSide, .facePips, .faceBar, .num, .picked: a fileira de rostos.
+ *   .heard: a frase para o leitor de tela. .line, .opened, .more, .badge, .chevron, .fix, .sheet, .chips, .actions: a linha do HUD, o que ela diz aberta, a seta, a lista, os avisos e os botões do pé.
+ *   .faces, .face, .faceToken, .faceSide, .facePips, .faceBar, .num, .picked: a fileira de rostos. .said, .lead: quem age e a notícia, no rosto dele ou antes de todos.
  *   .panel, .head, .where, .panelChips, .scroll: a coluna. .turnLine, .boxTitle, .boxNews, .boxFix: de quem é a vez, logo abaixo do título dela.
  *
  * DECISÕES E ARMADILHAS
@@ -58,6 +58,7 @@
 
 .hit:focus-visible,
 .hpTap:focus-visible,
+.more:focus-visible,
 .face:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -200,33 +201,60 @@
   background: color-mix(in srgb, var(--bg) 93%, transparent);
 }
 
-.line {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 12px;
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.title {
-  flex: 0 1 auto;
+.line {
+  display: flex;
+  align-items: stretch;
+}
+
+.opened {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
-  max-width: 62%;
+  min-height: 48px;
+  padding: 4px 0 4px 12px;
+  box-sizing: border-box;
+  line-height: 1.25;
+}
+
+.said b,
+.opened b {
   font-size: var(--fs-body);
   font-weight: 700;
-  line-height: 1.25;
   color: var(--text-h);
 }
 
-.news {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.said small,
+.opened small {
   font-size: var(--fs-meta);
   color: var(--text-dim);
+}
+
+.more {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 42px;
+  padding: 0 8px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
 }
 
 .badge {
@@ -262,7 +290,7 @@
 }
 
 .fix {
-  padding: 0 12px 8px;
+  padding: 4px 12px 8px;
 }
 
 .fix:empty,
@@ -284,7 +312,7 @@
 .chips {
   display: flex;
   gap: var(--space-2);
-  padding: 0 8px 8px;
+  padding: 5px 8px 8px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -300,9 +328,11 @@
 }
 
 .faces {
+  flex: 1;
   display: flex;
   gap: 2px;
-  padding: 0 6px 6px;
+  min-width: 0;
+  padding: 3px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -315,22 +345,55 @@
 
 .face {
   appearance: none;
-  flex: 1 0 56px;
-  max-width: 96px;
-  display: grid;
-  grid-template-columns: auto auto;
-  place-content: center;
+  flex: none;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 46px;
-  padding: 4px 4px 5px;
+  gap: 5px;
+  height: 42px;
+  padding: 0 7px 5px 5px;
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: 10px;
   background: none;
   color: var(--text-h);
   font: inherit;
+  text-align: start;
   transition: background-color var(--dur-enter) var(--ease), border-color var(--dur-enter) var(--ease), opacity var(--dur-enter) var(--ease);
+}
+
+.said {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.face .said small {
+  color: var(--text);
+}
+
+.said:has(small) {
+  min-width: 118px;
+}
+
+.said small {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  max-width: 80%;
+  padding: 0 8px;
+}
+
+.lead .said {
+  white-space: normal;
 }
 
 button.face {
@@ -380,9 +443,12 @@ button.face {
 }
 
 .faceBar {
-  --hp-bar-h: 4px;
-  grid-column: 1 / -1;
-  width: 100%;
+  --hp-bar-h: 3px;
+  position: absolute;
+  right: 6px;
+  bottom: 3px;
+  left: 6px;
+  width: auto;
 }
 
 .panel {

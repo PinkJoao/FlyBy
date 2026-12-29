@@ -45,8 +45,8 @@ import Button from './Button';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useImageViewerStore from '../../store/imageViewerStore';
-import useSessionStore, { showPicture } from '../../store/sessionStore';
-import { notify } from './notify';
+import useSessionStore from '../../store/sessionStore';
+import { showPlayers } from './showPlayers';
 import styles from './ImageViewer.module.css';
 import { useBackLayer } from '../../hooks/useBack';
 import { useSwipeNav } from '../../hooks/useSwipeNav';
@@ -144,7 +144,7 @@ function ViewerBody({ images, index, actions, hide, closing, setIndex }) {
 
   const shown = [
     ...actions.filter((a) => !a.when || a.when(cur)),
-    ...(players ? [{ label: 'Show to the players', keepOpen: true, onClick: ({ src }) => notify(showPicture(src) ? 'The players can see it' : 'This picture cannot be sent') }] : []),
+    ...(players ? [{ label: 'Show to the players', keepOpen: true, onClick: ({ src }) => showPlayers(src) }] : []),
   ];
 
   return (

@@ -10,7 +10,8 @@
 //
 // DECISÕES E ARMADILHAS
 //   - A região `role="status"` existe antes do aviso: um leitor de tela só lê o que MUDA numa região que já conhece.
-//   - O aviso não recebe toque: pode ficar sobre um botão do pé da tela, e o toque passa para ele.
+//   - O aviso não recebe toque: pode ficar sobre um botão do pé da tela, e o toque passa para ele. Só o que leva a algum lugar (`onTap`, a mensagem
+//     da mesa) é um botão.
 //   - Fica acima das janelas (quem copiou de dentro de uma vê o aviso) e abaixo do "A new version is ready".
 // -----------------------------------------------------------------------------
 
@@ -35,11 +36,17 @@ function Notice({ notice, onGone }) {
       clearTimeout(gone);
     };
   }, [notice.id, onGone]);
+  const { onTap } = notice;
+  const As = onTap ? 'button' : 'span';
+  const tap = () => {
+    onGone(notice.id);
+    onTap();
+  };
   return (
-    <span className={`${styles.notice} motion-rise ${leaving ? styles.leaving : ''}`} data-notice>
-      <Icon name="check" className={styles.icon} />
-      {notice.text}
-    </span>
+    <As type={onTap ? 'button' : undefined} onClick={onTap ? tap : undefined} className={`${styles.notice} ${onTap ? styles.tap : ''} motion-rise ${leaving ? styles.leaving : ''}`} data-notice>
+      <Icon name={notice.icon ?? 'check'} className={styles.icon} />
+      <span className={styles.text}>{notice.text}</span>
+    </As>
   );
 }
 

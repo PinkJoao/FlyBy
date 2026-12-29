@@ -487,7 +487,7 @@ const playCombat = {
     {
       anchor: TUT.PLAY_COMBAT,
       title: 'Combat',
-      body: 'Your action, bonus action and reaction. Tap one to see what it can pay for; it goes dark when you use it.',
+      body: 'Your action, bonus action and reaction. Tap one to see what it can pay for. It goes dark when you use it, and still opens, in case something gave you another.',
       placement: 'auto',
     },
     {
@@ -511,7 +511,7 @@ const playSummons = {
     {
       anchor: TUT.PLAY_SUMMONS,
       title: 'When it ends',
-      body: 'A summon tied to your concentration leaves when the concentration ends, and one with a duration leaves when its time runs out in combat. Dismiss removes it yourself. Undo brings any of them back. In combat, "Then:" under the turn buttons lists who acts after you.',
+      body: 'A summon tied to your concentration leaves when the concentration ends, and one with a duration leaves when its time runs out in combat. Dismiss removes it yourself. Undo brings any of them back. In combat, the order lists it under you.',
       placement: 'auto',
     },
   ],
@@ -619,25 +619,25 @@ const sceneCombat = {
     {
       anchor: TUT.SCENE_STRIP,
       title: 'Initiative',
-      body: 'The order of the fight, with the hit points of each monster. Each member of a group takes its own turn on the group initiative; the one acting is marked Turn. Tap anyone to look at them. The three small dots (blue action, green bonus action, yellow reaction) glow while someone still has them this round and go dark once used. Groups that are not in the fight yet wait at the end, with Join combat.',
+      body: 'The order of the fight, with the hit points of each monster. Each member of a group takes its own turn on the group initiative; the one acting is highlighted. Tap anyone to look at them. The three small dots (blue action, green bonus action, yellow reaction) glow while someone still has them this round and go dark once used. Groups that are not in the fight yet wait at the end, with Join combat.',
       placement: 'bottom',
     },
     {
       anchor: TUT.SCENE_TURN_CARDS,
       title: 'Who you are looking at',
-      body: 'The round buttons are the turn of a monster: action, bonus action, reaction and, for some, legendary actions. Each opens what it can do, from Multiattack to Dash. A player has four buttons, each one logs what they did, with the targets, their AC and hit points, the save and the damage. Looking at someone else does not change the turn: Back to brings you to whose turn it is. On a phone, swipe sideways to go to the next or the previous one.',
+      body: 'The round buttons are the turn of a monster: action, bonus action, reaction and, for some, legendary actions. Each opens what it can do, from Multiattack to Dash. A player has the same buttons, plus one for anything else: each one logs what they did, with the targets, their AC and hit points, the save and the damage. Looking at someone else does not change the turn: Back to brings you to whose turn it is. On a phone, swipe sideways to go to the next or the previous one.',
       placement: 'top',
     },
     {
       anchor: TUT.SCENE_TURN_POD,
       title: 'Next turn',
-      body: 'Next turn (the last button) passes the turn to the next one, member by member in a group: recharges roll, legendary actions, reactions and movement come back. The round sits beside it, and the arrow before the round goes back one turn. End combat (the flag) gives a summary of who fell, the XP and the hit points of the NPCs.',
+      body: 'Next turn passes the turn to the next one, member by member in a group: recharges roll, legendary actions, reactions and movement come back. The round sits beside it, and the arrow before the round goes back one turn. End combat (the flag) gives a summary of who fell, the XP and the hit points of the NPCs.',
       placement: 'auto',
     },
     {
       anchor: TUT.COMBAT_HISTORY,
       title: 'History',
-      body: 'Every roll and every turn of the fight, with undo and redo. All shows the whole fight; the name beside it shows only what the creature you are looking at did and what was done to it.',
+      body: 'Every roll and every turn of the fight, with undo and redo. All shows the whole fight; the last name shows only what the creature you are looking at did and what was done to it.',
       placement: 'auto',
       optional: true,
     },
@@ -685,8 +685,8 @@ const sessionPlayer = {
     },
     {
       anchor: TUT.PLAY_HISTORY,
-      title: 'What everyone rolls',
-      body: 'During a session the history has a second side, Table, with the latest rolls of the whole table.',
+      title: 'The table chat',
+      body: 'At a table the history becomes the chat: what everyone rolls and does, the pictures they show, and a field to write to the table. Talk shows only the messages and pictures.',
       placement: 'auto',
       optional: true,
     },
@@ -699,7 +699,7 @@ const sessionOrder = {
     {
       anchor: TUT.SESSION_ORDER,
       title: 'The order of the fight',
-      body: 'The bar follows you as you scroll: who acts now, the last thing that happened and who comes next. Tap it for the whole fight. When you attack, choose the target: whether it hit comes back to you.',
+      body: 'Who acts now, the last thing that happened, and everyone in order with what you can know about them. On a phone, tap the top line to open the list. When you attack, choose the target: whether it hit comes back to you.',
       placement: 'bottom',
     },
   ],

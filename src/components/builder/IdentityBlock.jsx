@@ -45,7 +45,7 @@ export default function IdentityBlock({
     />
   );
   return (
-    <div className={styles.identity} data-tour={tour}>
+    <div className={styles.identity} data-tour={tour} data-who="">
       {onImage && (
         <div className={styles.portraitWrap}>
           <LivePortrait src={image} icon={icon} alt={imageAlt} title={imageTitle} hue={hue} seed={seed} onClick={onImage} travel>{life}</LivePortrait>

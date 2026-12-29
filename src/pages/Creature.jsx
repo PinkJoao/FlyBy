@@ -53,7 +53,7 @@ import { showImageSource } from '../components/common/imageSourceDialog';
 import { portraitFromText } from '../components/common/portraitChoice';
 import CreatureSheet from '../components/adventures/CreatureSheet';
 import SceneLog from '../components/adventures/SceneLog';
-import PreviewLayer from '../components/common/PreviewLayer';
+import { undoOf } from '../components/adventures/undoOf';
 import { showStatBlock } from '../components/adventures/sceneDialogs';
 import { CombatBar, CombatReturn } from '../components/play/CombatControls';
 import { creatureArt, pickCreature } from '../selector/entities/creature';
@@ -301,6 +301,7 @@ export default function Creature() {
 
   const state = doc.state;
   const combat = inScene && state?.combat.on;
+  const campaignId = inCampaign ? id : adventure?.campaignId;
   const shownMember = group ? memberNow ?? group.members[memberAt] : null;
   const items = [
     ...(block ? [{ label: 'Full stat block', onClick: () => showStatBlock(block) }] : []),
@@ -329,7 +330,7 @@ export default function Creature() {
         foldRef={setFoldSlot}
         back={<BackButton to={back} label={inScene ? 'scene' : inCampaign ? 'campaign' : 'adventure'} />}
         center={<ModeSwitch mode={play ? 'play' : 'sheet'} onChange={switchMode} />}
-        end={<><TableButton campaignId={inCampaign ? id : adventure?.campaignId} /><AppMenu subject={group?.name ?? ''} items={items} /></>}
+        end={<><TableButton campaignId={campaignId} /><AppMenu subject={group?.name ?? ''} items={items} /></>}
       />
 
       {waiting && <PageLoading wait={wait} shape="sheet" top={false} portrait={false} stats={play} cards={play ? 1 : 0} tiles={play ? 4 : 0} side={play && wide} label="Loading the creature…" />}
@@ -341,7 +342,7 @@ export default function Creature() {
         <div className={scenePlay.columns}>
           <div className={scenePlay.main}>{sheet}</div>
           <aside className={scenePlay.side}>
-            <SceneLog play={doc} actions={actions} boxed />
+            <SceneLog play={doc} actions={actions} scene={sid} campaignId={campaignId} />
           </aside>
         </div>
       ) : sheet)}
@@ -349,14 +350,11 @@ export default function Creature() {
         <CombatBar
           quiet
           onHistory={() => setHistoryOpen(true)}
-          undo={{ onUndo: doc.undo, onRedo: doc.redo, canUndo: doc.canUndo, canRedo: doc.canRedo, last: doc.doc?.events[doc.doc.cursor - 1]?.label, next: doc.doc?.events[doc.doc.cursor]?.label }}
+          chat={{ side: 'host', owner: campaignId }}
+          undo={undoOf(doc)}
         />
       )}
-      {!wide && historyOpen && (
-        <PreviewLayer quiet drawer side fill maxWidth={380} title="History" onClose={() => setHistoryOpen(false)}>
-          <SceneLog play={doc} actions={actions} title={null} boxed />
-        </PreviewLayer>
-      )}
+      {!wide && historyOpen && <SceneLog play={doc} actions={actions} scene={sid} campaignId={campaignId} onClose={() => setHistoryOpen(false)} />}
       {combat && <CombatReturn round={state.combat.round} label="Back to the combat" onClick={() => navigate(`${root}/play/scene/${sid}/combat`)} />}
 
       <input

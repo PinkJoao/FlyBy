@@ -52,6 +52,18 @@ describe('sessionTable', () => {
     expect(of['Old man']).toMatchObject({ side: 'ally', hp: null, word: 'Unhurt' });
   });
 
+  it('a iniciativa de todos vai; os gastos, só dos aliados, e a ficha ligada vale mais que a anotação', () => {
+    const f = fight();
+    const spent = () => ({ action: true });
+    const seats = { c1: { vitals: { ...SEATS.c1.vitals, used: { bonus: true } } } };
+    const of = Object.fromEntries(sent(tableOf({ ...f.now(), seats, spent }), 'c1').rows.map((r) => [r.name, r]));
+    expect(Object.values(of).every((r) => Number.isInteger(r.init))).toBe(true);
+    expect(of.Aria.used).toEqual({ action: false, bonus: true, reaction: false });
+    expect(of.Bram.used).toEqual({ action: true, bonus: false, reaction: false });
+    expect(of['Ogre 1'].used).toBeUndefined();
+    expect(readMessage({ t: 'table', fight: 'f', round: 1, rows: [{ key: 'a', icon: 'evil" onload', init: 'x', used: 3 }], mates: [] }).rows[0]).not.toHaveProperty('icon');
+  });
+
   it('quem rolou depois do começo entra no lugar dele, e a vez refaz só enquanto ninguém agiu', () => {
     let doc = createSceneDoc('s1');
     const rec = (e) => { doc = recordEvent(doc, e).doc; };

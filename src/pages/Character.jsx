@@ -277,6 +277,8 @@ export default function Character() {
   const [guideRequest, setGuideRequest] = useState(0);
   const [sideSlot, setSideSlot] = useState(null);
   const [foldSlot, setFoldSlot] = useState(null);
+  const [hudSlot, setHudSlot] = useState(null);
+  const [orderSlot, setOrderSlot] = useState(null);
   const [identityEl, setIdentityEl] = useState(null);
   const pageRef = useRef(null);
   const sideRef = useRef(null);
@@ -326,7 +328,7 @@ export default function Character() {
         <TopRow
           watch={identityEl}
           foldRef={setFoldSlot}
-          back={<BackButton to="/" label="characters" />}
+          back={<span className={styles.back}><BackButton to="/" label="characters" /></span>}
           center={<ModeSwitch mode={mode} onChange={switchMode} dataTour={TUT.MODE_SWITCH} />}
           end={(
             <>
@@ -335,7 +337,8 @@ export default function Character() {
             </>
           )}
         />
-        <GuestStrip characterId={character.id} />
+        <div ref={setHudSlot} className={styles.hudSlot} />
+        <GuestStrip characterId={character.id} play={play} />
         <CampaignStrip character={character} />
         <div ref={setIdentityEl} data-fold-from="">
           <CharacterIdentity character={character} save={save} slotRef={setLevelSlot} lifeRef={setLifeSlot} />
@@ -350,6 +353,8 @@ export default function Character() {
               levelSlot={levelSlot}
               lifeSlot={lifeSlot}
               foldSlot={foldSlot}
+              hudSlot={hudSlot}
+              orderSlot={orderSlot}
               onBuild={() => {
                 setSheetTab('Biography');
                 switchMode('sheet');
@@ -373,6 +378,7 @@ export default function Character() {
         </div>
       </div>
       {play && <div ref={sideMount} className={styles.side} />}
+      {play && <div ref={setOrderSlot} className={styles.order} />}
     </div>
   );
 }

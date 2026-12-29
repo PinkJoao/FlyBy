@@ -18,12 +18,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { getScene, listNpcs } from '../../data/adventureRepo';
-import { concentrationEvent, initiativeOrder, memberOf } from '../../engine/sceneState';
+import { concentrationEvent, initiativeOrder, memberOf, turnEconomy } from '../../engine/sceneState';
 import { tableOf } from '../../engine/sessionTable';
 import { smallFace } from '../../session/face';
 import useSceneCast from '../../hooks/useSceneCast';
 import useAllies from '../../hooks/useAllies';
 import useScenePlay from '../../hooks/useScenePlay';
+import { usedOf } from '../adventures/economyOf';
 import useAdventureStore from '../../store/adventureStore';
 import { serveInbox } from '../../store/sceneDesk';
 import useSessionStore, { showFaces, showTable, useSeats } from '../../store/sessionStore';
@@ -49,7 +50,8 @@ export default function SessionTable({ campaignId, scene: open }) {
   const { state, doc } = play;
   const ready = !!state && !!adventure && !!read && !cast.loading;
   const order = ready ? initiativeOrder(state, cast.groups, cast.bonus) : [];
-  const text = ready ? JSON.stringify(tableOf({ doc, state, order, maxOf: cast.maxOf, seats })) : null;
+  const economy = ready ? turnEconomy(doc, cast.groups) : null;
+  const text = ready ? JSON.stringify(tableOf({ doc, state, order, maxOf: cast.maxOf, seats, spent: (key) => usedOf(economy, state, key) })) : null;
 
   useEffect(() => {
     if (text) showTable(JSON.parse(text));

@@ -9,7 +9,7 @@
 //   PROTOCOL: a versão das mensagens.
 //   helloOf(character): a apresentação: versão, id, nome, nível e classes.
 //   vitalsOf({ hp, ac, conditions, concentration, saves }): os sinais: PV, máximo, temporário, CA, condições, concentração e os seis bônus de salvaguarda;
-//     `body`, o corpo para o ambiente (surroundings.bodyOf).
+//     `body`, o corpo para o ambiente (surroundings.bodyOf); `used`, os gastos da vez, só em combate (readUsed(raw) os confere).
 //   readMessage(raw): a mensagem conferida ({ t, ... }), ou null. Do jogador: 'hello', 'vitals', 'initiative' { total, asked } e
 //     'endTurn' { fight, round }. Do mestre: 'welcome', 'table' (engine/sessionTable) e 'picture', um pedaço de imagem (session/picture). 'rolled' { id, total }: o mestre rolou a salvaguarda por ele. Dos dois: 'roll' (engine/sessionFeed),
 //     'face' { key, src }, um retrato pequeno (session/face; do jogador, sem `key`: o dele), 'watch' { id, by, who, ms, end, choosing, what }, um aviso aberto na tela de alguém (session/beats), e 'bye' (do mestre, com `out`: este personagem saiu da campanha).
@@ -33,6 +33,7 @@ import { readStruck } from './strikes';
 import { readAllies } from './allies';
 import { readAsk } from './sessionAsk';
 import { readRoll } from './sessionFeed';
+import { readSay } from './chat';
 import { isFace } from '../session/face';
 import { readGuards } from './situation';
 import { readBody, readPlaces } from './surroundings';
@@ -73,7 +74,7 @@ export function readHello(raw) {
 }
 
 /** Os sinais do personagem em jogo. */
-export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, passives = null, aura = null, guards = [], allies = [], body = null }) {
+export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, passives = null, aura = null, guards = [], allies = [], body = null, used = null }) {
   return {
     t: 'vitals',
     hp: hp.current,
@@ -88,8 +89,12 @@ export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves 
     ...(guards.length ? { guards } : {}),
     ...(allies.length ? { allies } : {}),
     ...(body ? { body } : {}),
+    ...(used ? { used } : {}),
   };
 }
+
+/** Os gastos da vez, conferidos, ou null. */
+const readUsed = (raw) => (raw && typeof raw === 'object' ? { action: raw.action === true, bonus: raw.bonus === true, reaction: raw.reaction === true } : null);
 
 /** A aura de um paladino, conferida, ou null. */
 function readAura(raw) {
@@ -104,9 +109,11 @@ export function readVitals(raw) {
   if (max == null || hp == null) return null;
   const aura = readAura(raw.aura);
   const body = readBody(raw.body);
+  const used = readUsed(raw.used);
   return {
     ...(aura ? { aura } : {}),
     ...(body ? { body } : {}),
+    ...(used ? { used } : {}),
     hp,
     max,
     temp: int(raw.temp, 0, 9999) ?? 0,
@@ -129,6 +136,8 @@ function readRow(raw) {
   if (!key) return null;
   const max = int(raw.hp?.max, 1, 9999);
   const current = int(raw.hp?.current, 0, max ?? 0);
+  const init = int(raw.init, -99, 999);
+  const used = readUsed(raw.used);
   return {
     key,
     name: text(raw.name, 60) || 'Someone',
@@ -138,6 +147,9 @@ function readRow(raw) {
     face: text(raw.face, 160) || null,
     conditions: names(raw.conditions),
     ...(readGuards(raw.guards).length ? { guards: readGuards(raw.guards) } : {}),
+    ...(init != null ? { init } : {}),
+    ...(/^creature[A-Z][a-z]+$/.test(raw.icon) ? { icon: raw.icon } : {}),
+    ...(used ? { used } : {}),
   };
 }
 
@@ -168,7 +180,15 @@ export function readMessage(raw) {
       return vitals && { t: 'vitals', vitals };
     }
     case 'welcome':
-      return { t: 'welcome', adventure: text(raw.adventure), campaign: text(raw.campaign, 64) || null, pass: KEY.test(raw.pass) ? raw.pass : null, secret: KEY.test(raw.secret) ? raw.secret : null };
+      return { t: 'welcome', adventure: text(raw.adventure), campaign: text(raw.campaign, 64) || null, pass: KEY.test(raw.pass) ? raw.pass : null, secret: KEY.test(raw.secret) ? raw.secret : null, chat: raw.chat === true };
+    case 'say': {
+      const line = readSay(raw.line);
+      return line && { t: 'say', line };
+    }
+    case 'scenery':
+      return { t: 'scenery', pics: (Array.isArray(raw.pics) ? raw.pics : []).slice(0, 60).map((p) => ({ id: text(p?.id, 64), now: p?.now === true, pinned: p?.pinned === true })).filter((p) => p.id) };
+    case 'have':
+      return { t: 'have', ids: (Array.isArray(raw.ids) ? raw.ids : []).slice(0, 200).map((id) => text(id, 64)) };
     case 'initiative': {
       const total = int(raw.total, -99, 999);
       return total == null ? null : { t: 'initiative', total, ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), ...whenOf(raw) };
@@ -213,7 +233,9 @@ export function readMessage(raw) {
     case 'picture': {
       const of = int(raw.of, 1, 80);
       const n = int(raw.n, 0, 79);
-      return of && n != null && typeof raw.data === 'string' && raw.data.length <= 40_000 ? { t: 'picture', id: text(raw.id, 64), n, of, data: raw.data } : null;
+      return of && n != null && typeof raw.data === 'string' && raw.data.length <= 40_000 ? {
+        t: 'picture', id: text(raw.id, 64), n, of, data: raw.data, who: text(raw.who, 60), name: text(raw.name, 80), quiet: raw.quiet === true, ago: int(raw.ago, 0, 10 ** 12),
+      } : null;
     }
     case 'face':
       return raw.src == null || isFace(raw.src) ? { t: 'face', key: text(raw.key, 160) || null, src: raw.src ?? null } : null;

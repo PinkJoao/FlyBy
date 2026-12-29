@@ -6,13 +6,15 @@
 //   últimas da mesa, para quem espera a vez acompanhar.
 //
 // FUNÇÕES
-//   rollOf(event): { id, label, what, total, mark } ou null, se o evento não rolou nada que se mostre.
+//   rollOf(event): { id, label, what, total, mark, death } ou null, se o evento não rolou nada que se mostre; `death`, um teste contra a morte.
+//     `hush`, numa linha que vai ao mestre: só ele a vê.
 //   strikeNews({ name, attack, targets, outcome }), askNews(ask): o golpe de um monstro, e o que o mestre mandou a uma ficha, em palavras; null se não se conta.
 //   tableNews(prev, next): as linhas do que mudou de uma mesa para a outra: a vez, quem entrou, quem caiu ou sangra, as condições. A da vez tem `turn`.
-//   newsFor(feed, table): as da faixa de quem espera, com "You" no lugar do nome dele e sem as rolagens dele.
+//   newsFor(feed, table, since): as da ordem, com "You" no lugar do nome de quem lê, sem as rolagens dele nem a conversa, chegadas depois de `since`.
+//   joinFeeds(now, old): as linhas de agora por cima das guardadas.
 //   headline(all): a notícia que o HUD mostra fechado, só desta luta (`start` marca o começo dela): quem caiu nesta vez na frente do resto, várias quedas numa frase.
 //   readRoll(raw): uma linha recebida, conferida, ou null: uma rolagem (`total`) ou uma notícia (`text`).
-//   addRoll(feed, roll): as últimas da mesa, da mais nova para a mais velha; `gone` tira a linha.
+//   addRoll(feed, roll): as últimas da mesa, da mais nova para a mais velha; `gone` tira a linha, e a que muda fica na hora dela.
 //   Por dentro: text(v, max): um texto curto, sem quebras de linha.
 //
 // DECISÕES E ARMADILHAS
@@ -22,13 +24,14 @@
 //   - Rolar de novo ou refazer manda a mesma linha com o mesmo id: ela troca, não repete.
 // -----------------------------------------------------------------------------
 
+import { isTalk, toYou } from './chat';
 import { namesOf } from './targetNames';
 import { ABILITY_NAME } from './playChecks';
 import { askText, damageText } from './sessionAsk';
 
 const WHAT = { check: '', attack: 'to hit', damageRoll: 'damage', healRoll: 'healing', use: '', deathSave: '', concentrationCheck: '' };
 const MARKS = ['critical', 'natural 1'];
-const MAX = 60;
+const MAX = 300;
 
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
@@ -39,7 +42,7 @@ export function rollOf(event) {
   if (!Number.isFinite(total)) return null;
   const critical = event.kind === 'damageRoll' ? event.payload?.critical : attack ? attack.critical : event.rolls?.isCritical;
   const fumble = attack ? attack.natural === 1 : event.rolls?.isFumble;
-  return { id: event.id, label: event.label, what: attack ? 'to hit' : WHAT[event.kind], total, mark: critical ? 'critical' : fumble ? 'natural 1' : null };
+  return { id: event.id, label: event.label, what: attack ? 'to hit' : WHAT[event.kind], total, mark: critical ? 'critical' : fumble ? 'natural 1' : null, ...(event.kind === 'deathSave' ? { death: true } : {}) };
 }
 
 /** O golpe de um monstro, em palavras, ou null. */
@@ -97,13 +100,13 @@ export function tableNews(prev, next) {
 }
 
 /** As linhas de quem espera a vez. */
-export function newsFor(feed, table) {
+export function newsFor(feed, table, since = 0) {
   const me = table?.rows.find((r) => r.key === table.you)?.name ?? null;
   const you = (r) => {
-    if (r.who === me) return { ...r, who: 'You', ...(r.text ? { text: r.text.replace(/^is /, 'are ') } : {}) };
+    if (r.who === me) return { ...r, who: 'You', ...(r.text ? { text: toYou(r.text) } : {}) };
     return r.text?.includes(me) ? { ...r, text: r.text.replace(me, 'you') } : r;
   };
-  return feed.filter((r) => r.who !== 'You').map((r) => (me ? you(r) : r));
+  return feed.filter((r) => !isTalk(r) && !r.mine && (r.at ?? since) >= since).map((r) => (me ? you(r) : r));
 }
 
 /** A notícia que o HUD mostra fechado: quem caiu há pouco vale mais que a última linha, e várias quedas viram uma. */
@@ -127,11 +130,16 @@ export function readRoll(raw) {
   if (said) return { id, who: text(raw.who, 60), text: said };
   const label = text(raw.label, 80);
   if (!label || !Number.isFinite(raw.total)) return null;
-  return { id, label, what: text(raw.what, 12), total: Math.trunc(Math.max(-999, Math.min(9999, raw.total))), mark: MARKS.includes(raw.mark) ? raw.mark : null, who: text(raw.who, 60) };
+  return { id, label, what: text(raw.what, 12), total: Math.trunc(Math.max(-999, Math.min(9999, raw.total))), mark: MARKS.includes(raw.mark) ? raw.mark : null, who: text(raw.who, 60), ...(raw.death === true ? { death: true } : {}), ...(raw.hush === true ? { hush: true } : {}) };
 }
 
 export function addRoll(feed, roll) {
   const at = feed.findIndex((r) => r.id === roll.id);
   if (roll.gone) return at === -1 ? feed : feed.filter((r) => r.id !== roll.id);
-  return at === -1 ? [roll, ...feed].slice(0, MAX) : feed.map((r) => (r.id === roll.id ? roll : r));
+  return at === -1 ? [roll, ...feed].slice(0, MAX) : feed.map((r) => (r.id === roll.id ? { ...roll, ...(r.at ? { at: r.at } : {}) } : r));
+}
+
+export function joinFeeds(now, old) {
+  const have = new Set(now.map((r) => r.id));
+  return [...now, ...old.filter((r) => !have.has(r.id))].slice(0, MAX);
 }

@@ -27,14 +27,15 @@
 //   - O tour `scene-play` (com o log e o elenco carregados) começa aqui; o `scene-combat`, na página de combate.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import TabBar from '../common/TabBar';
-import PreviewLayer from '../common/PreviewLayer';
 import { CombatBar, ScenePod } from '../play/CombatControls';
 import controls from '../play/CombatControls.module.css';
 import SceneCast from './SceneCast';
 import SceneLine from './SceneLine';
 import SceneLog from './SceneLog';
+import { undoOf } from './undoOf';
+import { DmScenery } from '../chat/Scenery';
 import { SceneFinds, SceneStory } from './SceneTabs';
 import { SCENE_TABS, sceneTabItems } from './sceneParts';
 import trapHazardEntity from '../../selector/entities/trapHazard';
@@ -63,6 +64,7 @@ import { useSeats } from '../../store/sessionStore';
 import { WIDE_QUERY } from '../../breakpoints';
 import { TUT } from '../../tutorial/anchors';
 import { maybeStartTutorial } from '../../store/tutorialStore';
+import { useChatDoor } from '../../store/chatStore';
 import styles from './ScenePlay.module.css';
 import page from '../../pages/Adventure.module.css';
 import PageLoading from '../common/PageLoading';
@@ -71,15 +73,19 @@ import useWaiting from '../../hooks/useWaiting';
 
 /**
  * A cena em Play.
- * @param {{ scene: object, play: object, cast: object, actions: object, tab: string, onTab: (tab: string) => void, nextScene: object|null,
+ * @param {{ scene: object, adventure: object, onScene: Function, play: object, cast: object, actions: object, tab: string, onTab: (tab: string) => void, nextScene: object|null,
  *   onNextScene: () => void, onOpen: (group: object) => void, onFocus: (focus: string) => void, onCombat: () => void,
  *   onAddHazard: (hazard: object) => void, onImage: (index: number) => void }} props
  */
-export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, nextScene, onNextScene, onOpen, onFocus, onCombat, onAddHazard, onImage }) {
+export default function ScenePlayView({ scene, adventure, onScene, play, cast, actions, tab, onTab, nextScene, onNextScene, onOpen, onFocus, onCombat, onAddHazard, onImage }) {
   const wide = useMediaQuery(WIDE_QUERY);
   const { db } = useData();
   const [picker, setPicker] = useState(null);
+  const { campaignId } = adventure;
+  const setting = { scene, adventure, onScene };
   const [history, setHistory] = useState(false);
+  const openLog = useCallback(() => setHistory(true), []);
+  useChatDoor(wide ? null : campaignId, openLog);
   const { state } = play;
   useHoldUpdate(!!state?.combat.on);
   const wait = useWaiting(!state);
@@ -220,17 +226,15 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
 
       {!wide && (
         <CombatBar
-          onHistory={() => setHistory(true)}
-          undo={{ onUndo: play.undo, onRedo: play.redo, canUndo: play.canUndo, canRedo: play.canRedo, last: play.doc?.events[play.doc.cursor - 1]?.label, next: play.doc?.events[play.doc.cursor]?.label }}
+          onHistory={openLog}
+          chat={{ side: 'host', owner: campaignId }}
+          undo={undoOf(play)}
           aside={pod}
+          scenery={<DmScenery {...setting} float />}
           historyTour={TUT.SCENE_LOG}
         />
       )}
-      {!wide && history && (
-        <PreviewLayer quiet drawer side fill maxWidth={380} title="History" onClose={() => setHistory(false)}>
-          <SceneLog play={play} actions={actions} title={null} boxed />
-        </PreviewLayer>
-      )}
+      {!wide && history && <SceneLog play={play} actions={actions} scene={scene.id} campaignId={campaignId} tools={<DmScenery {...setting} />} onClose={() => setHistory(false)} />}
 
       {picker === 'condition' && (
         <SelectorPanel
@@ -282,7 +286,7 @@ export default function ScenePlayView({ scene, play, cast, actions, tab, onTab, 
       {main}
       <aside className={styles.side} data-tour={TUT.SCENE_LOG}>
         <div className={controls.sceneDock}>{pod}</div>
-        <SceneLog play={play} actions={actions} boxed />
+        <SceneLog play={play} actions={actions} scene={scene.id} campaignId={campaignId} tools={<DmScenery {...setting} />} />
       </aside>
     </div>
   );

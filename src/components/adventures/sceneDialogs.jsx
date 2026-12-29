@@ -90,8 +90,8 @@ export function askHazardCheck({ hazard, what, players, vitalsOf }) {
 }
 
 /** A salvaguarda de um jogador, ligado ou não; resolve { ability, dc, onSave, amount, type } ou null. */
-export function askSave({ name, linked = true }) {
-  return openPanel(`Ask ${name} for a save`, <SavePanel linked={linked} />);
+export function askSave({ name, linked = true, ability }) {
+  return openPanel(`Ask ${name} for a save`, <SavePanel linked={linked} ability={ability} />);
 }
 
 /** O "Apply to" de um dano. */
@@ -136,7 +136,7 @@ export function showStatBlock(raw) {
 
 /** O que um gasto do turno do monstro pode fazer; resolve com a linha, 'mark' ou null. */
 export function askTurn({ title, ...props }) {
-  return openPanel(title, <TurnPickPanel {...props} />);
+  return openPanel(title, <TurnPickPanel {...props} />, 680);
 }
 
 /** Em quem uma ação pega; resolve com as chaves, ou null. */

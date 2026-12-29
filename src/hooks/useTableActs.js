@@ -23,6 +23,7 @@
 // DECISÕES E ARMADILHAS
 //   - No combate, a chave de um jogador é a do lugar na ordem; fora dele, a do grupo (`mates`), que é também o nome do retrato (`face`).
 //   - O alvo do ataque já vem marcado no dano que o segue; numa rolagem de ataque, vários alvos lembrados não valem como um.
+//   - O último alvo se lê do store na hora: o cartão da ordem (WhoCard) o escolhe e abre a janela no mesmo gesto, antes de a tela se refazer.
 //   - A mensagem mora no próprio evento: desfazer e refazer sabem o que tirar e o que mandar, mesmo depois de recarregar.
 //   - A cura num jogador ligado não passa pelo cartão do mestre: entra na ficha dele, com aviso e Undo. A de um aliado do mestre passa.
 //   - Fora de uma sessão nada muda e nada é mandado.
@@ -74,7 +75,7 @@ export default function useTableActs(characterId) {
       const side = (r) => (r.side === 'ally') === heal;
       const there = rows.filter((r) => r.key !== you && (heal || r.word !== 'Down'));
       const targets = [...there.filter(side), ...there.filter((r) => !side(r))].map((r) => chip(r, guest.faces));
-      const last = (guest.aim?.[heal ? 'heal' : 'harm'] ?? []).filter((k) => targets.some((t) => t.key === k));
+      const last = (useSessionStore.getState().guest?.aim?.[heal ? 'heal' : 'harm'] ?? []).filter((k) => targets.some((t) => t.key === k));
       const standing = heal ? [] : targets.filter((t) => t.side === 'foe');
       const picked = kind === 'one' && last.length > 1 ? [] : last;
       return targets.length ? { targets, heal, single: kind === 'one', picked: !picked.length && standing.length === 1 ? [standing[0].key] : picked } : null;

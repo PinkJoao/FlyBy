@@ -154,7 +154,7 @@ export function askAction(props) {
 
 /** O que um gasto do turno paga; o título é o gasto. */
 export function askSlot({ slotLabel, ...props }) {
-  return openPanel(slotLabel, <SlotPanel slotLabel={slotLabel} {...props} />, 440);
+  return openPanel(slotLabel, <SlotPanel slotLabel={slotLabel} {...props} />, 680);
 }
 
 /** A quem dar algo; o título é o que se dá. Resolve com { at, n }, ou null. */

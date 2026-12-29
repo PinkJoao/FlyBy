@@ -100,7 +100,7 @@ export default function SessionPanel() {
       {guest && (
         <Row name={player?.meta.name || 'Your character'} on={guest.status === 'on'} line={statusLine(guest)} more={guest.status === 'on' ? <PathNote /> : null}>
           {pathname !== `/play/${guest.characterId}` && <Button size="sm" variant="primary" onClick={() => go(`/play/${guest.characterId}`)}>Open the sheet</Button>}
-          <Button size="sm" onClick={() => askLeave(guest)}>Leave</Button>
+          <Button size="sm" onClick={() => askLeave(guest)}>Leave the table</Button>
         </Row>
       )}
       {!host && !guest && (

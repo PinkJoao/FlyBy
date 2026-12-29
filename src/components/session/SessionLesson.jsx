@@ -13,7 +13,7 @@
 //   Try({ children, onClick }): o botão que se toca na cena. Box({ center, children }): o cartão da cena, centrado quando é um aviso da mesa.
 //
 // DECISÕES E ARMADILHAS
-//   - Os cartões são os da sessão (CardFace, SeatLine, OrderStrip, statusLine), com gente inventada: o que muda neles muda aqui.
+//   - Os cartões são os da sessão (CardFace, SeatLine, OrderList, statusLine), com gente inventada: o que muda neles muda aqui.
 //   - Nada é gravado nem mandado, e nenhuma cena precisa ser tocada para seguir: Next está sempre livre.
 //   - É uma janela, e não um balão sobre a tela: antes da primeira sessão não há tela nenhuma dela para apontar. Os balões da
 //     primeira sessão são os tours `session-*`.
@@ -27,7 +27,7 @@ import SegmentedControl from '../common/SegmentedControl';
 import Token from '../common/Token';
 import { useDialogClose } from '../common/dialogContext';
 import { CardFace } from './CardStage';
-import OrderStrip from './OrderStrip';
+import OrderList from '../combat/OrderList';
 import SeatLine from './SeatLine';
 import { statusLine } from './guestStatus';
 import { openNetworkCheck } from './networkDialog';
@@ -98,12 +98,12 @@ function SentScene() {
 
 function TurnScene() {
   const [turn, setTurn] = useState(1);
-  const order = [{ ...FRIEND, init: 19 }, { ...YOU, init: 14, you: true }, { ...FOE, init: 9 }];
+  const order = [{ ...FRIEND, init: 19, word: 'Unhurt' }, { ...YOU, init: 14, you: true, word: 'Hurt' }, { ...FOE, init: 9, word: 'Bloodied' }];
   return (
     <>
       <Box>
         <p className={styles.said}>{turn === 1 ? 'Your turn' : "Goblin's turn"}</p>
-        <OrderStrip label="Example order" items={order.map((x, i) => ({ key: x.name, name: x.you ? 'You' : x.name, you: x.you, init: x.init, art: x.art, side: x.side, now: i === turn }))} />
+        <OrderList label="Example order" rows={order.map((x, i) => ({ key: x.name, name: x.you ? 'You' : x.name, init: x.init, art: x.art, side: x.side, state: x.word, now: i === turn, v: null, word: null }))} />
       </Box>
       {turn === 1 && <Try onClick={() => setTurn(2)}>End turn</Try>}
     </>

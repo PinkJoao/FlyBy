@@ -17,10 +17,10 @@
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef } from 'react';
-import useSessionStore, { showPicture } from '../../store/sessionStore';
+import useSessionStore from '../../store/sessionStore';
 import Button from '../common/Button';
 import { ICONS } from '../common/iconsData';
-import { notify } from '../common/notify';
+import { showPlayers } from '../common/showPlayers';
 import styles from './SizeWindow.module.css';
 
 const W = 720;
@@ -103,7 +103,7 @@ export default function SizeWindow({ space, name, art, hue }) {
     <div className={styles.box}>
       <canvas ref={ref} width={W} height={H} className={styles.scene} role="img" aria-label={`${name}, ${space.size}, beside a person on the grid`} />
       <p className={styles.note}>{space.size}: it controls a space of {space.feet} by {space.feet} feet.</p>
-      {players && <Button block onClick={() => notify(showPicture(ref.current.toDataURL('image/webp', 0.85)) ? 'The players can see it' : 'This picture cannot be sent')}>Show to the players</Button>}
+      {players && <Button block onClick={() => showPlayers(ref.current.toDataURL('image/webp', 0.85))}>Show to the players</Button>}
     </div>
   );
 }

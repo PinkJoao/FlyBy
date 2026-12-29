@@ -17,8 +17,8 @@
 import useNoticeStore from '../../store/noticeStore';
 
 /** Mostra um aviso no pé da tela. */
-export function notify(text) {
-  useNoticeStore.getState().show(text);
+export function notify(text, more) {
+  useNoticeStore.getState().show(text, more);
 }
 
 /**

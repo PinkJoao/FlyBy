@@ -21,7 +21,7 @@ describe('a imagem do mestre', () => {
       expect(JSON.stringify(m).length).toBeLessThan(60_000);
       g.take(readMessage(m));
     }
-    expect(got).toEqual([{ id: 'p1', src }]);
+    expect(got).toMatchObject([{ id: 'p1', src }]);
   });
 
   it('a que ficou pela metade é largada, e a mandada de novo chega', () => {

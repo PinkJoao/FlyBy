@@ -44,7 +44,7 @@
 //     no quê, o card tem o save (pergunta a CD) e o fim. Um efeito posto depois com o MESMO nome da magia em que algum
 //     membro da cena se concentra fica ligado a ela (linkConcentration; com vários, pergunta de quem) e acaba com ela.
 //   - O arranjo de turno (`layout="turn"`, o centro da página de combate) é a MESMA ficha, nunca uma
-//     cópia: o nome do MEMBRO, os botões do turno (TurnHud) à direita com o `menu`, ou flutuando no celular, sem o
+//     cópia: o nome do MEMBRO, o `menu` à direita, os botões de ação flutuando à esquerda (SpendPod), sem o
 //     seletor de membro (cada membro tem a vez dele e a página escolhe pela lista ou pela faixa), e as abas sem `stick dock` (a
 //     barra presa é a da página). A ordem é a mesma nos dois arranjos.
 //   - O Move do tile é o do jogador: em combate o valor é o que sobra na vez, e Move e Dash abrem o MovePanel
@@ -92,7 +92,6 @@ import ActButton from '../common/ActButton';
 import { StatCard, StatGrid, StatTop } from '../common/StatCard';
 import PortraitLife from '../common/PortraitLife';
 import FoldedSheet from '../common/FoldedSheet';
-import { pageTop } from '../common/pageTop';
 import { flareOf } from '../common/flareOf';
 import { creatureHue } from './creatureHue';
 import { Claws, CreatureHead, FactLine, LineRow, LineSection, SkillRow, RechargeDie } from './CreatureParts';
@@ -105,13 +104,12 @@ import Pips from '../common/Pips';
 import TabBar from '../common/TabBar';
 import useTabSwipe from '../../hooks/useTabSwipe';
 import Tag from '../common/Tag';
-import useMediaQuery from '../../hooks/useMediaQuery';
-import { PHONE_QUERY } from '../../breakpoints';
 import { turnChoices } from '../../engine/creatureTurn';
-import { TurnHud } from '../play/CombatControls';
+import SpendPod from '../combat/SpendPod';
+import { spendSlots } from '../combat/orderRows';
 import { askTurn } from './sceneDialogs';
 import { askNumber } from '../common/numberDialog';
-import { askHeal, askHp, askHurt, askModifier, askMove, askUntil } from '../play/playDialogs';
+import { askModifier, askMove, askUntil } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
 import effectSourceEntity from '../../selector/entities/effectSource';
@@ -131,7 +129,7 @@ import { untilText } from '../../engine/until';
 import { grappleDc } from '../../engine/unarmed';
 import { HIDE_DC, hiddenModifier } from '../../engine/hiding';
 import {
-  castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, creatureStandEvent, exhaustionEvent, healEvent, hurtEvent, legendaryEvent, legendaryOps, markEvent, memberEffective,
+  castSpellEvent, concentratingOn, concentrationEvent, creatureMoveEvent, creatureStandEvent, exhaustionEvent, legendaryEvent, legendaryOps, markEvent, memberEffective,
   memberLabel, memberMoveLeft, memberPlayState, memberView, rechargeEvent, spendEvent,
   sideOf,
 } from '../../engine/sceneState';
@@ -257,7 +255,6 @@ function TraitRow({ trait, source, used, onUse }) {
  */
 export default function CreatureSheet({ group: own, play, actions, identity = {}, initialMember = 0, layout = 'page', used = null, menu = null, onMember = null, fold = null }) {
   const turnLayout = layout === 'turn';
-  const phone = useMediaQuery(PHONE_QUERY);
   const { db } = useData();
   const [memberIdx, setMemberIdx] = useState(Math.max(0, initialMember));
   const member = own.members[Math.min(memberIdx, own.members.length - 1)];
@@ -294,23 +291,7 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
   const roll = (kind, label, bonus, extra = {}, quick = false) => actions.rollTest({ title: `${who}: ${label}`, label: `${who}: ${label}`, bonus, kind, view: v, quick, ...extra, payload: { member, ...(extra.payload ?? {}) } });
   const eff = memberEffective(stats, v);
   const combatNow = state.combat.on ? state.combat : null;
-  const recordHurt = (r) => play.record(hurtEvent({ state, targets: [target()], amount: r.amount, type: r.type, save: r.save, affectMax: r.affectMax, fell: r.fell ?? 0, mercy: !!r.mercy }));
-  const recordHeal = (r) => play.record(healEvent({ state, member, name: who, max: group.max, kind: r.kind, amount: r.amount, replace: r.replace }));
-  /** Os PV: um número num toque, ou o painel completo de Hurt e de Heal. */
-  const changeHp = async ({ top = false } = {}) => {
-    const r = await askHp({ vitals: v, defenses: eff.defenses, dice: false, status: medals.map((m) => m.label), ac: eff.ac ?? acBase, top });
-    if (r?.open === 'top') return pageTop();
-    if (r?.kind === 'hurt') return recordHurt(r);
-    if (r?.kind === 'heal') return recordHeal(r);
-    if (r?.open === 'hurt') {
-      const res = await askHurt({ title: `Hurt ${who}`, vitals: v, defenses: eff.defenses, mercy: true });
-      if (res) recordHurt(res);
-    } else if (r?.open === 'heal') {
-      const res = await askHeal({ title: `Heal ${who}`, vitals: v, maxNote: 'Raises the maximum for this scene.' });
-      if (res) recordHeal(res);
-    }
-    return null;
-  };
+  const changeHp = (options) => actions.openHp(group, member, options);
   const mark = (what, name, on, modifier = null, until = null) => play.record(markEvent({ state, member, name: who, what, mark: name, on, modifier, until }));
   /** Põe uma condição, com o prazo dela num combate. */
   const addCondition = async (name) => {
@@ -477,6 +458,7 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
     const a = stats[section][index];
     const attackKey = `${member}|${section}:${index}`;
     const name = clean(a.name);
+    if (row.roll === 'damage') return actions.onDamage(attackKey);
     if (a.attack?.bonus != null) {
       const key = a.recharge ? `recharge:${section}:${index}` : a.perDay ? `day:${section}:${index}` : null;
       return roll('attack', row.opportunity ? `Opportunity attack: ${name}` : row.cost && row.name !== name ? `${row.name}: ${name}` : name, a.attack.bonus, {
@@ -490,11 +472,11 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
     return play.record(row.cost ? legendaryEvent({ member, name: who, mode: 'spend', action: row.name, cost: row.cost, once: row.once }) : spendEvent({ member, name: who, action: { ...a, name }, section, index, reaction: slot === 'reaction' }));
   };
   const hud = choices && unit ? (
-    <TurnHud
-      float={phone}
+    <SpendPod
+      round={state.combat.round}
       onPick={pickTurn}
       slots={[
-        ...['action', 'bonus', 'reaction'].map((slot) => ({ slot, used: !!used?.[slot], none: !choices[slot].length })),
+        ...spendSlots(used, { action: !choices.action.length, bonus: !choices.bonus.length, reaction: !choices.reaction.length }),
         ...(stats.legendaryActions > 0 ? [{ slot: 'legendary', used: legendaryLeft === 0, none: !choices.legendary.length, left: legendaryLeft }] : []),
       ]}
     />
@@ -589,9 +571,9 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
         name={turnLayout ? who : group.name}
         source={stats.source}
         sub={<>{openSize ? <button type="button" className={parts.sizeTap} onClick={openSize} title="Its size beside a person">{kind}</button> : kind}{line.map((x) => ` · ${x}`)}</>}
-        aside={(!phone && hud) || joinButton || menu ? <>{!phone && hud}{joinButton}{menu}</> : null}
+        aside={joinButton || menu ? <>{joinButton}{menu}</> : null}
       />
-      {phone && hud}
+      {hud}
       {!turnLayout && many && memberChips}
 
       <StatTop>

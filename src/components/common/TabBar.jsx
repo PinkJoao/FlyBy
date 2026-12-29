@@ -49,7 +49,7 @@
 //     abas (o toque dado nesse instante ia para o histórico).
 //   - Logo depois de soltar do pé, a barra passa pela faixa dos botões flutuantes. Eles descem ao pé num movimento só, sempre à vista, e
 //     ela passa por trás. Subir junto com ela e sumir enquanto ela cruza pareciam defeito.
-//   - O marcador tem a largura de --hud-room: quando o HUD da luta nasce no topo (TurnHud), o ponto em que a barra gruda desce, e só a
+//   - O marcador tem a largura de --hud-room: quando o HUD da luta nasce no topo (OrderHud), o ponto em que a barra gruda desce, e só a
 //     mudança de tamanho do marcador avisa quem mede (useStuck, useStickBelow).
 //   - O fundo só existe com a barra PRESA, no alto ou no pé (`data-anchored`): no lugar dela, uma faixa sólida riscava o pergaminho.
 //   - Só a barra com `dock` mexe em --dock-h. Antes toda TabBar apagava a medida ao nascer: uma sub-barra (as

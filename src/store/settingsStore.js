@@ -34,7 +34,8 @@
 //   ligado por padrão.
 //   keepAwake: a tela acesa enquanto uma sessão conectada está aberta; ligada por padrão.
 //   askFirst: o que o mestre manda espera o jogador aceitar; desligado por padrão.
-//   shareRolls, dmRolls: a mesa vê o que a ficha rola (ligado) e o que o mestre rola (desligado).
+//   shareRolls, dmRolls: a mesa vê o que a ficha rola (ligado) e o que o mestre rola (desligado). secretDeath: no mestre, os testes contra a
+//     morte não vão aos outros jogadores (desligado).
 //   relay: o intermediário da mesa ({ url, username, credential, hide }, session/net) ou null, o padrão; não sai do aparelho.
 //   lastExport: quando a pessoa baixou o último arquivo do FlyBy, '' se nunca.
 //   countMe: este aparelho entra na conta de uso (src/usage.js); ligado por padrão, e não sai do aparelho.
@@ -74,7 +75,7 @@ import { normalizeLimits } from '../engine/playState';
 
 const KEY = 'builder5e:settings';
 
-const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, motion: 'full', haptics: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, relay: null, selectorView: {}, selectorFolds: {}, glossaryRecent: [], rosterSort: { characters: null, campaigns: null }, homeMode: 'characters', dmMode: 'build', featuresView: 'ready', classTexts: false, lastExport: '', countMe: true };
+const DEFAULTS = { guidance: 'ask', samsungHintDismissed: false, theme: 'system', experimental: false, diceAnimation: 'all', diceChosen: false, diceSound: true, motion: 'full', haptics: true, physicalDice: 'off', rollAtOnce: false, trackAmmo: true, keepAwake: true, askFirst: false, shareRolls: true, dmRolls: false, secretDeath: false, relay: null, selectorView: {}, selectorFolds: {}, glossaryRecent: [], rosterSort: { characters: null, campaigns: null }, homeMode: 'characters', dmMode: 'build', featuresView: 'ready', classTexts: false, lastExport: '', countMe: true };
 
 const STAYS = ['countMe', 'relay', 'samsungHintDismissed', 'lastExport'];
 const TRAVEL = [...Object.keys(DEFAULTS).filter((k) => !STAYS.includes(k)), 'pdf', 'playHistory'];
@@ -101,7 +102,7 @@ function load() {
 
 function persist(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, motion: state.motion === 'calm' ? 'calm' : 'full', haptics: state.haptics !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, relay: state.relay ?? null, selectorView: state.selectorView ?? {}, selectorFolds: state.selectorFolds ?? {}, glossaryRecent: state.glossaryRecent ?? [], rosterSort: state.rosterSort, homeMode: state.homeMode, dmMode: state.dmMode, featuresView: state.featuresView, classTexts: state.classTexts, lastExport: state.lastExport, countMe: state.countMe !== false }));
+    localStorage.setItem(KEY, JSON.stringify({ guidance: state.guidance, samsungHintDismissed: state.samsungHintDismissed, theme: state.theme, pdf: state.pdf, playHistory: state.playHistory, experimental: !!state.experimental, diceAnimation: state.diceAnimation, diceChosen: !!state.diceChosen, diceSound: state.diceSound !== false, motion: state.motion === 'calm' ? 'calm' : 'full', haptics: state.haptics !== false, physicalDice: state.physicalDice, rollAtOnce: !!state.rollAtOnce, trackAmmo: state.trackAmmo !== false, keepAwake: state.keepAwake !== false, askFirst: !!state.askFirst, shareRolls: state.shareRolls !== false, dmRolls: !!state.dmRolls, secretDeath: !!state.secretDeath, relay: state.relay ?? null, selectorView: state.selectorView ?? {}, selectorFolds: state.selectorFolds ?? {}, glossaryRecent: state.glossaryRecent ?? [], rosterSort: state.rosterSort, homeMode: state.homeMode, dmMode: state.dmMode, featuresView: state.featuresView, classTexts: state.classTexts, lastExport: state.lastExport, countMe: state.countMe !== false }));
   } catch {
     // localStorage indisponível (modo privado): as preferências ficam só em memória.
   }
@@ -216,6 +217,12 @@ const useSettingsStore = create((set, get) => ({
   /** Liga ou desliga mostrar aos jogadores o que o mestre rola. */
   setDmRolls: (on) => {
     set({ dmRolls: !!on });
+    persist(get());
+  },
+
+  /** Liga ou desliga os testes contra a morte só entre o mestre e quem rola. */
+  setSecretDeath: (on) => {
+    set({ secretDeath: !!on });
     persist(get());
   },
 

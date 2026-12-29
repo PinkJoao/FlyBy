@@ -4,25 +4,15 @@
  * CLASSES
  *   .columns, .main, .side: uma coluna; a partir de 1140 px, a página e o log ao lado (sticky), com os comandos no alto dele. .foot: a folga
  *     da barra do pé, nas outras larguras. .table: a mesa na coluna da campanha.
- *   .stripEcon: o marcador de gasto num item da faixa de iniciativa (a faixa é o OrderStrip da sessão).
  *   .saveRow, .damageLine, .damageTop, .typeMenu, .preview, .previewLine: o turno do jogador (PlayerActionPanel): a CD com o sucesso, cada linha de dano (o tipo numa lista suspensa) e a prévia.
  *   .econGrid, .econBtn: os quatro botões do turno (EconomyButtons), cada um com a cor do gasto (o --econ
- *     do econ.module.css; a ação livre fica no cinza). .econLg, .econText, .econName, .econHint: os grandes da página de
- *     combate (`size="lg"`): altos, o ícone maior, o nome e o que entra no gasto, em 2 x 2 (quatro colunas
- *     davam 3 + 1 no centro do desktop). .econUsed: já gasto na rodada.
+ *     do econ.module.css; a ação livre fica no cinza).
  *   .panel: o conteúdo das abas.
  *   .ac: a CA de um grupo. .hpLine, .hp, .hpDown: o PV de cada membro (os cartões são os do SceneCast).
- *   .log: o log (SceneLog). .logFilter, .logName: o alternador "All | <ator>" na linha do topo, no lugar do título, o nome
- *     do ator com reticências quando não cabe. .logBox, .logHead, .logScroll: o log numa caixa de altura
- *     dada (`boxed`): o topo parado e só a lista rolando, com o esmaecido do .sideScroll do play mode. .muted: as
- *     linhas de apoio.
+ *   .muted: as linhas de apoio.
  *
  * DECISÕES E ARMADILHAS
  *   - O log ao lado só a partir do WIDE (1140 px, src/breakpoints.js), como o histórico da ficha.
- *   - A vez leva o fundo do accent; o caído fica riscado e apagado, sem sumir.
- *   - A faixa rola de lado sem barra (as faixas laterais escondem a barra).
- *   - A vez e o foco da faixa mudam por transição, e as barras de PV (aqui e na InitiativeList) encolhem e crescem no
- *     lugar, com a cor trocando junto.
  * -------------------------------------------------------------------------- */
 
 .columns {
@@ -46,7 +36,7 @@
 .side {
   position: sticky;
   top: 64px;
-  max-height: calc(100vh - 64px - var(--space-4));
+  height: calc(100vh - 64px - var(--space-4));
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -64,10 +54,6 @@
 .table h2 {
   margin: 0 0 var(--space-3);
   font-size: var(--fs-lead);
-}
-
-.stripEcon {
-  margin-left: 2px;
 }
 
 .saveRow {
@@ -129,46 +115,6 @@
   color: var(--econ, var(--text-muted));
 }
 
-
-.econUsed :global(svg) {
-  opacity: 0.35;
-}
-
-.econUsed {
-  border-left-color: var(--border);
-}
-
-.econLg .econBtn {
-  height: auto;
-  min-height: 72px;
-  padding: 10px 12px;
-  gap: 10px;
-  white-space: normal;
-}
-
-.econLg .econBtn :global(svg) {
-  font-size: 22px;
-}
-
-.econText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.econName {
-  font-size: var(--fs-field);
-  font-weight: 700;
-}
-
-.econHint {
-  font-size: var(--fs-small);
-  font-weight: 400;
-  color: var(--text-muted);
-  line-height: 1.25;
-}
-
 .panel {
   display: flex;
   flex-direction: column;
@@ -198,38 +144,6 @@
 .hpDown {
   color: var(--danger-text);
   text-decoration: line-through;
-}
-
-.log {
-  display: flex;
-  flex-direction: column;
-}
-
-.logFilter {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.logName {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.logBox {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100%;
-}
-
-.logHead {
-  padding-bottom: 2px;
-}
-
-.logScroll {
-  padding-top: 6px;
 }
 
 .muted {

@@ -20,9 +20,9 @@ const useNoticeStore = create((set) => ({
   notice: null,
 
   /** Troca o aviso atual. */
-  show: (text) => {
+  show: (text, more = {}) => {
     seq += 1;
-    set({ notice: { id: seq, text } });
+    set({ notice: { id: seq, text, ...more } });
   },
 
   /** Tira o aviso `id`; um mais novo fica. */

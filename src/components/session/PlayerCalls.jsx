@@ -4,12 +4,11 @@
 // O QUE FAZ
 //   Os cartões do jogador, em fila (CardStage), sobre qualquer página: a iniciativa que o mestre pede; o ataque dele que acertou, com
 //   "Roll damage", ou errou; o ataque de um monstro nele, com "Use a reaction"; o dano, a cura e as condições já feitos na ficha, com a barra de PV e Undo; a salvaguarda e o teste a
-//   rolar; e a imagem que o mestre mostra. Os botões abrem a ficha em jogo, e ela faz.
+//   rolar. A imagem que alguém mostra cai no chat, com um aviso (store/chatStore). Os botões abrem a ficha em jogo, e ela faz.
 //
 // FUNÇÕES
 //   PlayerCalls(): os cartões, ou nada.
 //   hitCard(hit, look, roll): o resultado de um ataque; o erro com Graze oferece o dano dele. struckCard(struck, look, react, still): o ataque de um monstro nele; `still`, sem Reação. askCard(item, opts): o de um pedido; `open` leva à ficha em jogo, para rolar. doneCard(item, base, act): o do que já foi feito. backCard(items, act): o resumo do que esperava por ele.
-//   lookOf(guest, me): o retrato de alguém da mesa pela chave da linha ou pelo nome.
 //   capital(text): com a primeira letra maiúscula.
 //
 // DECISÕES E ARMADILHAS
@@ -35,11 +34,11 @@ import { canReact } from '../../engine/sessionTable';
 import { grazeText } from '../../engine/mastery';
 import { namesOf } from '../../engine/targetNames';
 import useCharacterStore from '../../store/characterStore';
-import { showImageViewer } from '../../store/imageViewerStore';
 import { REACT_MS, readTime } from '../../session/beats';
-import useSessionStore, { dropHits, dropStrucks, sawPicture, sayAnswer, setAsk, setTodo, startReacting, tellWatch } from '../../store/sessionStore';
+import useSessionStore, { dropHits, dropStrucks, sayAnswer, setAsk, setTodo, startReacting, tellWatch } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import CardStage from './CardStage';
+import { guestLook } from './tableLook';
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -51,18 +50,6 @@ const SAYS = {
   revive: 'You are back.',
   form: 'Your stats are the ones of the new form. It ends with the spell, or when its Temporary Hit Points run out.',
 };
-
-/** O retrato de alguém da mesa. */
-function lookOf(guest, me) {
-  const rows = guest.table?.rows ?? [];
-  return (id) => {
-    const row = rows.find((r) => r.key === id) ?? rows.find((r) => r.name === id);
-    const mate = row ? null : (guest.table?.mates ?? []).find((m) => m.key === id || m.name === id);
-    if (mate) return { name: mate.name, side: 'ally', art: { src: guest.faces?.[mate.key] ?? null, icon: 'portrait' } };
-    if (!row) return null;
-    return row.key === guest.table.you ? me : { name: row.name, side: row.side === 'other' ? null : row.side, art: { src: guest.faces?.[row.face] ?? null, icon: row.side === 'foe' ? 'creatureMonstrosity' : 'portrait' } };
-  };
-}
 
 /** O resultado de um ataque. */
 function hitCard(hit, look, roll, smite) {
@@ -186,9 +173,9 @@ export default function PlayerCalls() {
   const sheet = `/play/${guest.characterId}`;
   const open = () => pathname !== sheet && navigate(sheet);
   const me = { name: 'You', side: 'ally', art: { src: portrait, icon: 'portrait' } };
-  const see = lookOf(guest, me);
+  const see = guestLook(guest, me);
   const look = (id) => (id == null ? me : see(id));
-  const { hits = [], strucks = [], picture } = guest;
+  const { hits = [], strucks = [] } = guest;
   const asks = (guest.asks ?? []).filter((a) => a.ask && !a.back);
   const asked = (a) => askCard(a, { me, look: (name) => (name ? see(name) : null), open, askFirst });
   const away = askFirst ? [] : asks.filter((a) => a.away && a.done && (a.ask.what !== 'save' || a.total != null));
@@ -208,14 +195,6 @@ export default function PlayerCalls() {
     ...struck.filter((c) => !c.watch),
     away.length > 0 && backCard(away, me, open),
     ...asks.filter((a) => a.done && !away.includes(a)).map(asked),
-    picture?.seen === false && {
-      id: `picture|${picture.id}`,
-      title: 'The DM shows you a picture',
-      pass: sawPicture,
-      ms: REACT_MS,
-      lines: ['You can open it again from the session bar.'],
-      buttons: [{ label: 'Not now', onClick: sawPicture }, { label: 'View', primary: true, onClick: () => { sawPicture(); showImageViewer([{ src: picture.src, alt: 'From the DM' }]); } }],
-    },
   ].filter(Boolean);
   return <CardStage cards={cards} watches={guest.watches} tells={guest.reacting ? [{ ...guest.reacting, choosing: true }] : undefined} />;
 }

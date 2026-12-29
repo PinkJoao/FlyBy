@@ -32,6 +32,8 @@
 //     antiga para a mais nova.
 //   - Adventure.story é o texto da história, Adventure.images as imagens dela e Adventure.notes as DM notes (a aba Notes). O `world` de
 //     antes das campanhas vira a história quando a aventura não se separa (schema/campaign.js).
+//   - Scene.scenery é a imagem da cena que os jogadores veem, e Adventure.pinned as que eles abrem quando querem (chat/Scenery): cada uma é uma
+//     cópia da de `images`, para tirar a imagem da galeria não a tirar da mesa.
 //   - Adventure.party é o grupo da CAMPANHA, posto na leitura (adventureRepo) e nunca gravado na aventura. Do jogador só o nome, o nível e a miniatura do retrato que a ficha dele manda (`img`); a iniciativa vive no combate da cena.
 //   - Adventure.monsters: `{ name, source, patch? }` dos monstros que o mestre separou antes de pôr nas cenas;
 //     o `patch` (engine/creaturePatch, M5) vale para esse monstro em toda cena da aventura, como o `img` (a imagem que o
@@ -96,6 +98,7 @@ export function createAdventure({ name = '', campaignId = '' } = {}) {
     notes: '',
     cover: null,
     images: [],
+    pinned: [],
     party: [],
     monsters: [],
     order: null,
@@ -122,6 +125,7 @@ export function migrateAdventure(raw) {
     notes: str(src.notes),
     cover: str(src.cover) || null,
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
+    pinned: arr(src.pinned).filter((u) => typeof u === 'string' && u),
     party: arr(src.party).map(playerOf).filter(Boolean),
     monsters: arr(src.monsters).filter((m) => m && str(m.name)).map((m) => ({ name: m.name, source: str(m.source), ...(patchOf(m.patch) ? { patch: m.patch } : {}), ...(str(m.notes) ? { notes: m.notes } : {}), ...(str(m.img) ? { img: m.img } : {}), ...(m.hideArt === true ? { hideArt: true } : {}) })),
     order: Number.isFinite(src.order) ? src.order : null,
@@ -370,6 +374,7 @@ export function createScene(adventureId, { name = '', order = 0 } = {}) {
     setting: '',
     notes: '',
     images: [],
+    scenery: null,
     participants: [],
     items: [],
     secrets: [],
@@ -392,6 +397,7 @@ export function migrateScene(raw) {
     setting: str(src.setting),
     notes: str(src.notes),
     images: arr(src.images).filter((u) => typeof u === 'string' && u),
+    scenery: str(src.scenery) || null,
     participants: arr(src.participants).map(participantOf).filter(Boolean),
     items: arr(src.items).map(sceneItemOf).filter(Boolean),
     secrets: arr(src.secrets).map(secretOf).filter(Boolean),

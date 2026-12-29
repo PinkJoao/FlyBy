@@ -6,7 +6,9 @@
 //   vez do personagem; sem sessão, a cada rodada nova.
 //
 // FUNÇÕES
-//   TurnSweep({ round, session }): a faixa; `round` é a rodada do combate (null sem ele) e `session`, o que o useTableSync devolve.
+//   PassSweep({ passed, round }): na tela do mestre, a vez de quem vem depois, só quando um jogador passa a dele; `passed` ({ id, next }) vem do sceneDesk.
+//   Por dentro: Band({ text, round }): a faixa em si.
+//   TurnSweep({ round, session }): a do jogador; `round` é a rodada do combate (null sem ele) e `session`, o que o useTableSync devolve.
 //
 // DECISÕES E ARMADILHAS
 //   - Não aparece ao abrir a página no meio de um combate, nem ao rolar a iniciativa (o cartão do resultado está na tela), nem ao desfazer uma rodada.
@@ -18,6 +20,17 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DUR } from '../../motion';
 import styles from './TurnSweep.module.css';
+
+/** A faixa. */
+function Band({ text, round }) {
+  return createPortal(
+    <div className={styles.sweep} aria-hidden="true" data-turn-sweep="">
+      <span className={styles.text}>{text}</span>
+      {round != null && <span className={styles.round}>Round {round}</span>}
+    </div>,
+    document.body,
+  );
+}
 
 export default function TurnSweep({ round, session }) {
   const now = { round, table: !!session, mine: !!session?.mine };
@@ -35,11 +48,17 @@ export default function TurnSweep({ round, session }) {
     return () => clearTimeout(t);
   }, [key]);
   if (!shown || shown.done) return null;
-  return createPortal(
-    <div key={shown.key} className={styles.sweep} aria-hidden="true" data-turn-sweep="">
-      <span className={styles.text}>Your turn</span>
-      {shown.round != null && <span className={styles.round}>Round {shown.round}</span>}
-    </div>,
-    document.body,
-  );
+  return <Band key={shown.key} text="Your turn" round={shown.round} />;
+}
+
+/** Na tela do mestre, a vez que um jogador passou. */
+export function PassSweep({ passed, round }) {
+  const [seen, setSeen] = useState(passed?.id ?? null);
+  const id = passed?.id ?? null;
+  useEffect(() => {
+    if (id == null || id === seen) return undefined;
+    const t = setTimeout(() => setSeen(id), DUR.sweep);
+    return () => clearTimeout(t);
+  }, [id, seen]);
+  return id == null || id === seen ? null : <Band key={id} text={`${passed.next}'s turn`} round={round} />;
 }

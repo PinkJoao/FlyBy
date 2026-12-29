@@ -46,7 +46,7 @@ export default function useStrikes({ play, state, cast, targets }) {
   const tell = (act, member, outcome) => {
     const on = act.targets.map(targetOf).filter(Boolean);
     const news = strikeNews({ name: nameOf(member), attack: act.name, targets: on.map((t) => t.name), outcome });
-    if (news) spreadNews({ id: `${act.id}|strike`, ...news });
+    if (news) spreadNews({ id: `${act.id}|strike`, ...news, own: true });
     for (const t of on) {
       if (t.linked && outcome) sayStruck(t.characterId, { id: act.id, key: member, name: nameOf(member), attack: act.name, total: act.total, ac: t.ac == null ? null : t.ac + coverBonus(act.cover), outcome });
     }

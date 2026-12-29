@@ -1,0 +1,151 @@
+/* =============================================================================
+ * SpendRows.module.css: a janela de um gasto do turno
+ * =============================================================================
+ * CLASSES
+ *   .window, .warn: a coluna de grupos e o aviso de gasto usado. .group, .heading: um grupo e o título dele.
+ *   .list: as linhas, uma coluna no celular e duas com espaço. .cards: as ações básicas, duas por linha no celular e três ou mais com espaço.
+ *   .row: uma linha; .tap, quando ela toda é o botão. .card: o cartão de uma ação básica. .mark: o quadrado do desenho.
+ *   .main, .name, .detail, .value: o nome, a linha de baixo e o que resta. .acts: os botões que rolam.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - A janela tem a largura do que há dentro (o diálogo a ajusta): por isso o corte das duas colunas é o da tela, e não o da janela.
+ *   - Os botões descem para a linha de baixo quando o nome não cabe ao lado deles: nome nenhum é cortado.
+ * -------------------------------------------------------------------------- */
+
+.window {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.warn {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--warning-text);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.list,
+.cards {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards {
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+}
+
+.list > li,
+.cards > li {
+  display: flex;
+  min-width: 0;
+}
+
+@media (min-width: 761px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .list > li:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.row,
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--bg-soft);
+  color: var(--text);
+  text-align: left;
+}
+
+.card {
+  flex-wrap: nowrap;
+}
+
+.tap {
+  composes: press from '../common/Press.module.css';
+  appearance: none;
+  flex-wrap: nowrap;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tap:hover {
+  border-color: var(--accent-border);
+}
+
+.tap:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-control);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 96px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.value {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}

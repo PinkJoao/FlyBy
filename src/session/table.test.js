@@ -44,20 +44,22 @@ async function settle(ms = 0) {
 }
 
 async function table(w, { secret = newSecret(), passes = {}, trays = {}, base = 'x' } = {}) {
-  const t = { secret, passes, trays, seated: [], said: [], faces: [], came: [] };
+  const t = { secret, passes, trays, seated: [], said: [], faces: [], came: [], pics: [] };
   t.host = createHost({
     secret, base, passes, trays, adventure: () => 'The Drowned Mine', campaign: 'camp', onSeat: (h) => t.seated.push(h.name), onCome: (h, byPass) => t.came.push([h.name, byPass]), onPasses: (p) => { t.passes = p; }, deps: w.make,
     onTrays: (x) => { t.trays = JSON.parse(JSON.stringify(x)); },
     onSay: (id, m) => t.said.push([id, m]),
     onFace: (h, src) => t.faces.push([h.name, src]),
+    onPicture: (from, pic) => t.pics.push({ ...pic, from, at: Date.now() }),
+    pics: () => t.pics,
   });
   await t.host.open();
   return t;
 }
 
 function player(w, { secret, pass = null, knock = false, tray = null, base = 'x' }) {
-  const p = { welcome: null, table: null, tray, faces: [] };
-  p.guest = createGuest({ secret, base, pass, knock, tray, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, onTable: (x) => { p.table = x; }, onFace: (key, src) => p.faces.push([key, src]), onTray: (x) => { p.tray = JSON.parse(JSON.stringify(x)); }, deps: w.make });
+  const p = { welcome: null, table: null, tray, faces: [], pics: [], heard: [], scenery: null };
+  p.guest = createGuest({ secret, base, pass, knock, tray, hello: HELLO, onWelcome: (x) => { p.welcome = x; }, onTable: (x) => { p.table = x; }, onFace: (key, src) => p.faces.push([key, src]), onSay: (m) => p.heard.push(m), onPicture: (pic) => p.pics.push(pic), onScenery: (x) => { p.scenery = x; }, pics: () => p.pics, onTray: (x) => { p.tray = JSON.parse(JSON.stringify(x)); }, deps: w.make });
   p.status = () => p.guest.view().status;
   return p;
 }
@@ -444,6 +446,59 @@ describe('a sessão', () => {
     w.heal();
     expect(p.faces).toEqual([['m:Ogre|XMM', img('BBBB')], ['n:1', null]]);
     expect(t.faces).toHaveLength(1);
+  });
+
+  it('a mensagem chega aos dois lados uma vez, também a dita com a ligação caída', async () => {
+    const w = world();
+    const { t, p } = await seated(w);
+    expect(p.welcome.chat).toBe(true);
+    const say = (id, say) => ({ t: 'say', line: { id, who: 'x', say } });
+    p.guest.say(say('1', 'hello'));
+    t.host.say('c1', say('2', 'hi'));
+    w.cut();
+    p.guest.say(say('3', 'still here?'));
+    t.host.say('c1', say('4', 'yes'));
+    w.heal();
+    await settle(9000);
+    expect(t.said.map(([, m]) => m.line.say)).toEqual(['hello', 'still here?']);
+    expect(p.heard.map((m) => m.line.say)).toEqual(['hi', 'yes']);
+  });
+
+  it('a imagem mostrada com alguém fora da mesa chega quando ele volta, dos dois lados, e nenhuma vai duas vezes', async () => {
+    const src = `data:image/webp;base64,${'A'.repeat(40_000)}`;
+    const w = world();
+    const { t, p } = await seated(w);
+    const show = (id) => {
+      t.pics.push({ id, src, who: 'The DM', at: Date.now() });
+      t.host.show({ id, src, who: 'The DM' });
+    };
+    show('d1');
+    expect(p.pics.map((x) => x.id)).toEqual(['d1']);
+    w.cut();
+    show('d2');
+    show('d3');
+    const mine = { id: 'p1', src, mine: true, at: Date.now() };
+    p.pics.push(mine);
+    p.guest.show(mine);
+    w.heal();
+    await settle(9000);
+    expect(p.pics.map((x) => x.id).sort()).toEqual(['d1', 'd2', 'd3', 'p1']);
+    expect(t.pics.filter((x) => x.from).map((x) => [x.id, x.from])).toEqual([['p1', 'c1']]);
+    expect(t.pics.find((x) => x.id === 'p1').src).toBe(src);
+  });
+
+  it('o cenário vai a quem está e a quem volta, e cada imagem uma vez', async () => {
+    const src = 'data:image/webp;base64,AAAA';
+    const w = world();
+    const { t, p } = await seated(w);
+    t.host.dress([{ id: 's1', src, now: true, pinned: false }]);
+    expect(p.pics.map((x) => [x.id, x.quiet])).toEqual([['s1', true]]);
+    expect(p.scenery).toEqual([{ id: 's1', now: true, pinned: false }]);
+    w.cut();
+    t.host.dress([{ id: 's2', src, now: true, pinned: false }, { id: 's1', src, now: false, pinned: true }]);
+    w.heal();
+    expect(p.pics.map((x) => x.id)).toEqual(['s1', 's2']);
+    expect(p.scenery.map((x) => x.id)).toEqual(['s2', 's1']);
   });
 
   it('o que o jogador faz com a ligação caída chega uma vez, mesmo recarregando os dois lados', async () => {

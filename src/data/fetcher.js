@@ -8,6 +8,8 @@
 //   baixa pelo raw SÓ o que mudou, o que poupa a banda do GitHub do 5etools.
 //
 // FUNÇÕES
+//   retriable(status): vale tentar de novo (429 ou erro do servidor)?
+//   fetchSteady(url, signal): um GET que insiste numa falha passageira.
 //   fetchWithMirrors(path, signal, bases): um caminho, tentando cada base; 404
 //     em todas devolve MISSING.
 //   fetchApiJson(url, signal): GET na API do GitHub; lança fora de 2xx.
@@ -30,6 +32,7 @@
 //     fora e volta em `missing`, em vez de derrubar o Promise.all inteiro; o
 //     engine degrada sem a chave. Erro de REDE continua lançando (o cache vale).
 //     Fonte sem arquivo nenhum lança: é endereço errado, não fonte parcial.
+//   - São uns 80 arquivos de uma vez: sem insistir (RETRY_WAITS), uma falha passageira num só derrubava a importação inteira. Sem rede no aparelho não insiste: o cache abre na hora.
 //   - `existingMissing` conta como completo, senão o fast-path nunca valeria
 //     numa fonte parcial e ela pediria os mesmos 404 a cada abertura.
 // -----------------------------------------------------------------------------
@@ -45,19 +48,38 @@ import {
 /** O arquivo que a fonte não tem (404 em todas as bases). */
 export const MISSING = Symbol('missing');
 
+const RETRY_WAITS = [400, 1200, 2400];
+
+/** Vale tentar de novo: limite de pedidos ou erro do servidor. */
+const retriable = (status) => status === 429 || status >= 500;
+
+/** Um GET que insiste numa falha passageira, da rede, do servidor ou de um JSON cortado; `{ status, ok, json }`. */
+async function fetchSteady(url, signal) {
+  for (let i = 0; ; i += 1) {
+    try {
+      const res = await fetch(url, { signal });
+      if (res.ok) return { status: res.status, ok: true, json: await res.json() };
+      if (i >= RETRY_WAITS.length || !retriable(res.status)) return res;
+    } catch (err) {
+      if (signal?.aborted || i >= RETRY_WAITS.length || globalThis.navigator?.onLine === false) throw err;
+    }
+    await new Promise((done) => setTimeout(done, RETRY_WAITS[i]));
+  }
+}
+
 /** Busca um caminho tentando cada base em ordem; 404 em todas devolve MISSING. */
 export async function fetchWithMirrors(path, signal, bases) {
   let lastError;
   let notFound = 0;
   for (const base of bases) {
     try {
-      const res = await fetch(base + path, { signal });
+      const res = await fetchSteady(base + path, signal);
       if (res.status === 404) {
         notFound += 1;
         continue;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status} em ${base + path}`);
-      return await res.json();
+      return res.json;
     } catch (err) {
       lastError = err;
     }

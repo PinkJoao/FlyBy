@@ -48,17 +48,17 @@ Switch a character from **Build** to **Play** and the sheet becomes the one you 
 
 <p align="center"><img src="docs/images/play.png" alt="The play mode on a phone: in combat with Shield of Faith and concentration active, the attack roll dialog with Advantage, and the history with the attack and its damage" width="100%"></p>
 
-<p align="center"><img src="docs/images/desktop-play.png" alt="The play mode on a computer: hit points, abilities, conditions and effects on the left, the history of rolls and the combat controls in their own column on the right" width="100%"></p>
+<p align="center"><img src="docs/images/desktop-play.png" alt="The play mode on a computer: hit points, abilities, conditions and effects on the left, the history of rolls in its own column on the right" width="100%"></p>
 
 ### Campaigns, for the Dungeon Master
 
 Open **Campaigns** on the home screen and prepare your game: a party, a world, and adventures made of scenes, each with its text to read aloud, monsters, NPCs, secrets, traps and treasure. Then switch the scene to **Play** and run it: roll initiative, follow the turns, and play every monster from a full stat block that rolls its attacks, asks for saves and keeps its hit points. Set the light, the weather and the dangers of the place, and FlyBy counts them in the rolls and reminds you when a save is due. Change any creature, or make your own.
 
-<p align="center"><img src="docs/images/dm.png" alt="A combat on a computer: the initiative order on the left, a Young Red Dragon's stat block with its hit points and attacks in the middle, and the history on the right" width="100%"></p>
+<p align="center"><img src="docs/images/dm.png" alt="A combat on a computer: the initiative order on the left, a Young Red Dragon's stat block with its hit points and attacks in the middle, and the chat of the table on the right" width="100%"></p>
 
 ### Play together
 
-Start a session and your players join from their own phones with a QR code or a link. Their hit points and armor class show up on your screen, the damage and saves you ask for land on their sheets, and what they roll comes back to you. What a character does to an ally, like a heal, Bless or Help, lands on that ally's sheet, and conditions come and go with the turns. The devices connect directly to each other, at the same table or far apart, and everyone can still play without it.
+Start a session and your players join from their own phones with a QR code or a link. Their hit points and armor class show up on your screen, the damage and saves you ask for land on their sheets, and what they roll comes back to you. Everyone follows the same initiative order and shares one chat, where messages, pictures and rolls land side by side, and the picture of the scene stays one tap away. What a character does to an ally, like a heal, Bless or Help, lands on that ally's sheet, and conditions come and go with the turns. The devices connect directly to each other, at the same table or far apart, and everyone can still play without it.
 
 <p align="center"><img src="docs/images/table.png" alt="The same fight on two phones: the Dungeon Master sees Aria's hit points and armor class, with buttons to send damage, healing or a condition to that sheet; Aria's phone says it is that player's turn" width="66%"></p>
 

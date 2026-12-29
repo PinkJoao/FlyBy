@@ -15,11 +15,14 @@ describe('as rolagens da mesa', () => {
     expect(rollOf({ id: 'c', kind: 'use', label: 'Breath', payload: { attack: { total: 14, natural: 9 } }, rolls: { total: 14 } })).toMatchObject({ what: 'to hit', total: 14 });
     expect(rollOf({ id: 'd', kind: 'use', label: 'Rage', payload: {} })).toBeNull();
     expect(rollOf({ id: 'e', kind: 'damage', label: 'Hurt', payload: { taken: 5 }, rolls: { total: 5 } })).toBeNull();
+    expect(rollOf({ id: 'f', kind: 'deathSave', label: 'Death Saving Throw', rolls: { total: 8 } })).toMatchObject({ death: true, total: 8 });
     expect(rollOf(undefined)).toBeNull();
   });
 
   it('confere o que chega', () => {
     expect(readRoll({ id: 'a', label: ' Long\nsword ', what: 'to hit', total: 99999, mark: 'x', who: 'Aria' })).toEqual({ id: 'a', label: 'Long sword', what: 'to hit', total: 9999, mark: null, who: 'Aria' });
+    expect(readRoll({ id: 'a', label: 'x', total: 8, death: true, hush: true })).toMatchObject({ death: true, hush: true });
+    expect(readRoll({ id: 'a', label: 'x', total: 8, death: 1 })).not.toHaveProperty('death');
     expect(readRoll({ id: 'a', gone: true })).toEqual({ id: 'a', gone: true });
     expect([readRoll({ id: 'a', label: 'x' }), readRoll({ label: 'x', total: 1 }), readRoll(null)]).toEqual([null, null, null]);
   });
@@ -30,8 +33,8 @@ describe('as rolagens da mesa', () => {
     feed = addRoll(feed, { id: 'a', total: 9 });
     expect(feed[1].total).toBe(9);
     expect(addRoll(feed, { id: 'b', gone: true }).map((r) => r.id)).toEqual(['a']);
-    for (let i = 0; i < 80; i += 1) feed = addRoll(feed, { id: `n${i}`, total: i });
-    expect(feed).toHaveLength(60);
+    for (let i = 0; i < 320; i += 1) feed = addRoll(feed, { id: `n${i}`, total: i });
+    expect(feed).toHaveLength(300);
   });
 });
 
@@ -68,7 +71,7 @@ describe('as notícias da luta', () => {
   });
 
   it('a faixa fala com o jogador, sem repetir o que ele rolou', () => {
-    const feed = [{ id: 'a', who: 'You', total: 3 }, { id: 'b', who: 'Aria', text: 'took 3 damage' }, { id: 'c', who: 'Bram', total: 5 }];
+    const feed = [{ id: 'a', who: 'You', mine: true, total: 3 }, { id: 'b', who: 'Aria', text: 'took 3 damage' }, { id: 'c', who: 'Bram', total: 5 }];
     expect(newsFor(feed, table('p', 1, [row('p', 'Aria')])).map((r) => r.who)).toEqual(['You', 'Bram']);
     expect(newsFor([{ id: 'd', who: 'Ogre 1', text: 'hits Aria with Greatclub' }, { id: 'e', who: 'Aria', text: 'is down' }], table('p', 1, [row('p', 'Aria')])).map((r) => `${r.who} ${r.text}`)).toEqual(['Ogre 1 hits you with Greatclub', 'You are down']);
     expect(readRoll({ id: 'b', who: 'Bram', text: ' is down ' })).toEqual({ id: 'b', who: 'Bram', text: 'is down' });

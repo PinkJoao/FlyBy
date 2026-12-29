@@ -6,7 +6,7 @@
 //   reação desta rodada e APAGADAS quando já gastou (turnEconomy do motor, lido do histórico), a regra dos botões de
 //   gasto do play mode do jogador. Não limitam nada: só lembram.
 //   São pontos que brilham, na lista de iniciativa e na faixa do celular (um desenho só). Na ficha em foco quem diz isso são os
-//   botões do turno (TurnHud).
+//   botões de ação (SpendPod).
 //
 // FUNÇÕES
 //   EconomyPips({ used, className }): as marcas. `used` ({ action, bonus, reaction }, ou nada: nenhuma gasta; o

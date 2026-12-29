@@ -2,45 +2,27 @@
  * CombatControls.module.css: os comandos do combate por cima da tela
  * =============================================================================
  * CLASSES
- *   .returnPod: o pod "Back to combat" fora da cena (deitado, CombatReturn).
- *   .backPod, .backLabel: o pod que é ele mesmo o botão (CombatReturn): sem moldura dentro
- *     da moldura, o texto no accent e cortado com reticências.
- *   .summons, .summonsFloat: a linha "Then: ..." dos summons.
- *   .pod: o painel flutuante (borda redonda, fundo translúcido, desfoque, sombra),
- *     o MESMO no celular (em coluna) e no desktop (em linha).
- *   .legendary, .spent, .hud, .count: o quarto botão do monstro, o gasto usado que ainda abre, os botões na cabeça da ficha e o número que resta.
- *   .float, .left, .right: o que fica fixo na tela do celular: os gastos numa coluna à esquerda, e à direita o .returnPod.
- *   .quiet: a barra do pé fora de combate, mais apagada até o toque.
- *   .btn, .sm, .action, .bonus, .reaction, .cmd, .end: os botões redondos de ícone;
- *     cada gasto com a cor dele, o usado apagado.
+ *   .pod: a caixa que flutua (borda redonda, fundo levemente transparente com desfoque, sombra), a mesma em toda parte.
+ *   .float, .left, .right: o que fica fixo na tela: os botões de ação numa coluna à esquerda (SpendPod), e à direita o .returnPod.
+ *   .btn, .action, .bonus, .reaction, .legendary, .free, .cmd, .end: os botões redondos de ícone; cada gasto com a cor dele.
+ *   .spent, .count: o gasto usado, que ainda abre, e o número que resta.
  *   .word: um botão com palavra (a cena do mestre). .sceneDock: os comandos da cena no alto da coluna do histórico.
- *   .round, .roundCompact, .roundLabel, .roundValue: a rodada.
- *   .dock: a base da coluna do histórico no desktop, com os mesmos dois painéis
- *     (os gastos e os comandos) deitados.
- *   .bar, .barRow, .barBack, .next: a barra do pé do jogo no celular (CombatBar): os dois pods
- *     nas pontas, o Next turn redondo no accent (só o ícone, com a rodada ao lado), e acima, centrado, o "Back to <quem age>".
- *   .podSm: o pod do TurnDock fora do celular, mais baixo, com os botões .sm e a rodada estreita.
- *   .dockBack: o "Back to" do TurnDock fora do celular, acima do pod e na largura da coluna.
- *   .prev: voltar uma vez, o ícone do Next turn espelhado.
- *   .backTwo, .backStrong: o "Back to" e o "combat" em duas linhas do CombatReturn.
- *   .turnDock: o pod dos comandos FLUTUANDO no pé da coluna da lista na página de combate fora do celular (por cima da lista, sem faixa própria; a lista deixa o espaço dele no fim para o último ficar à vista).
- *
+ *   .round, .roundLabel, .roundValue: a rodada.
+ *   .bar, .barRow, .barBack, .next, .prev, .quiet: a barra do pé do celular (CombatBar): os dois pods nas pontas, o Next turn no accent, voltar uma vez (o mesmo
+ *     ícone espelhado), e acima, centrado, o "Back to <quem age>"; .quiet, a barra fora de combate, mais apagada até o toque.
+ *   .backPod, .backLabel, .backFloat: o pod que é ele mesmo o botão; .backFloat o põe no pé da ficha, fora do celular.
+ *   .returnPod, .backTwo, .backStrong: o "Back to combat" fora da cena, em duas linhas (CombatReturn).
  *   .ready: o botão de passar a vez, aceso com a ação gasta. .lighting: os gastos que acendem um a um na rodada nova.
  *   light-up, ready-ring (keyframes): os dois movimentos.
+ *
  * DECISÕES E ARMADILHAS
- *   - A pílula é opaca, também recuada (.quiet esmaece os botões, nunca o fundo): com ela translúcida o texto da ficha passava por trás
- *     dos ícones.
+ *   - O fundo deixa ver um pouco do que passa por trás, sempre com desfoque: só translúcido, o texto da ficha se lia entre os ícones.
+ *     Os botões têm fundo próprio, opaco. .quiet esmaece os botões, nunca o fundo.
  *   - O que fica preso ao pé da tela soma --dock-h, a altura da barra de abas do rodapé
  *     (a TabBar com `dock`), e desce essa altura (--dock-down) quando ela não está presa lá, num movimento
  *     só. Nada some enquanto a barra passa: ela vai por trás.
- *   - As colunas do celular ficam acima da faixa do aviso de rolagem (o toast, no
- *     centro de baixo) e respeitam a área segura; o fundo é translúcido com desfoque,
- *     para não esconder de todo o que passa por baixo.
- *   - No desktop os dois painéis ficam sticky no fim da lista do histórico, que rola
- *     sozinha (o .sideScroll do Play.module.css, abaixo do título): sempre
- *     visíveis. Os mesmos dois painéis e o mesmo tamanho de botão do celular:
- *    é um elemento só, em outra exibição. A faixa entre eles não pega
- *     toques (pointer-events), para o histórico por trás continuar clicável.
+ *   - No celular a coluna fica acima da barra do pé e respeita a área segura. A partir de 761px ela mora na sobra à esquerda da ficha, ao lado da coluna da
+ *     ordem (--fight-side), embaixo: a ficha deixa ali 62 px (Character.module.css, Combat.module.css).
  *   - Cores só por token: --econ-action (azul), --econ-bonus (verde),
  *     --econ-reaction (amarelo), as mesmas das etiquetas de custo.
  * ----------------------------------------------------------------------------- */
@@ -52,7 +34,8 @@
   padding: 6px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--float-bg);
+  backdrop-filter: blur(12px);
   box-shadow: var(--shadow);
 }
 
@@ -67,6 +50,14 @@
 
 .left {
   left: max(6px, env(safe-area-inset-left));
+}
+
+@media (min-width: 761px) {
+  .left {
+    left: calc(var(--fight-side) + 4px);
+    bottom: 12px;
+    translate: none;
+  }
 }
 
 .right {
@@ -108,12 +99,6 @@
   background: transparent;
 }
 
-.sm {
-  width: 34px;
-  height: 34px;
-  font-size: 16px;
-}
-
 .action {
   --slot: var(--econ-action);
 }
@@ -149,85 +134,29 @@
 
 .round {
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--accent-border);
-  background: var(--accent-bg);
-  color: var(--accent);
-}
-
-.roundCompact {
   flex-direction: column;
   align-items: center;
-  gap: 0;
-  padding: 3px 0;
-  width: 42px;
-  border: none;
-  background: none;
+  width: 34px;
+  color: var(--accent);
 }
 
 .roundLabel {
   font-size: var(--fs-label);
   font-weight: 700;
-  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .roundValue {
-  font-size: var(--fs-field);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.roundCompact .roundLabel {
-  font-size: var(--fs-label);
-  letter-spacing: 0;
-}
-
-.roundCompact .roundValue {
   font-size: 18px;
+  font-weight: 800;
   line-height: 1;
-}
-
-.dock {
-  position: sticky;
-  /* ATENÇÃO: 0, não 24: o sticky já desconta o padding-bottom de 24 px do .sideScroll. */
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 10px 0 4px;
-  pointer-events: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .sceneDock {
   display: flex;
   justify-content: flex-end;
   padding-bottom: var(--space-3);
-}
-
-.dock .pod {
-  pointer-events: auto;
-}
-
-.summons {
-  flex-basis: 100%;
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.summonsFloat {
-  left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 66px + var(--dock-h, 0px));
-  transform: translateX(-50%);
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--bg-soft);
 }
 
 .returnPod {
@@ -301,6 +230,19 @@
   gap: var(--space-2);
 }
 
+.barTop {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-left: 58px;
+}
+
+.barTop .pod:not(.barBack) {
+  padding: 4px;
+}
+
 .bar .pod {
   pointer-events: auto;
 }
@@ -310,49 +252,40 @@
   padding: 4px;
 }
 
-.barRow .btn {
-  width: 40px;
-  height: 40px;
-}
-
-.barRow .roundCompact {
-  width: 34px;
-}
-
 .barBack {
   min-height: 40px;
   padding: 4px 16px 4px 10px;
+}
+
+.backFloat {
+  position: fixed;
+  z-index: 25;
+  bottom: 14px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+@media (min-width: 761px) and (max-width: 1139px) {
+  .backFloat {
+    left: calc(50% + var(--fight-side) / 2);
+  }
 }
 
 .prev svg {
   transform: scaleX(-1);
 }
 
-.turnDock {
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  right: 0;
-  bottom: var(--space-3);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  pointer-events: none;
-}
-
 .legendary {
   --slot: var(--accent);
+}
+
+.free {
+  --slot: var(--text);
 }
 
 .spent {
   opacity: 0.4;
   background: transparent;
-}
-
-.hud {
-  display: inline-flex;
-  gap: 6px;
 }
 
 .count {
@@ -370,28 +303,6 @@
   font-weight: 700;
   line-height: 17px;
   text-align: center;
-}
-
-.podSm {
-  padding: 4px;
-  gap: 6px;
-}
-
-.podSm .roundCompact {
-  width: 34px;
-  padding: 0;
-}
-
-.podSm .roundCompact .roundValue {
-  font-size: 15px;
-}
-
-.dockBack {
-  max-width: calc(100% - 24px);
-}
-
-.turnDock .pod {
-  pointer-events: auto;
 }
 
 .next {

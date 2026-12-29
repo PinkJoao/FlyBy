@@ -329,7 +329,7 @@
   }
 
   .zones {
-    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-columns: var(--fight-side) minmax(0, 1fr);
   }
 
   .zoneSide {
@@ -339,7 +339,7 @@
 
 @media (min-width: 1140px) {
   .zones {
-    grid-template-columns: 280px minmax(0, 1fr) 340px;
+    grid-template-columns: var(--fight-side) minmax(0, 1fr) var(--fight-side);
   }
 
   .zoneLog {

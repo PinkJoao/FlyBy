@@ -49,6 +49,7 @@ import ScenePlayView from '../components/adventures/ScenePlayView';
 import { getScene, listNpcs, listScenes, saveScene } from '../data/adventureRepo';
 import useMediaQuery from '../hooks/useMediaQuery';
 import useHostScene from '../hooks/useHostScene';
+import { useShowScenery } from '../hooks/useScenery';
 import useSceneActions from '../hooks/useSceneActions';
 import useAllies from '../hooks/useAllies';
 import useSceneCast from '../hooks/useSceneCast';
@@ -142,6 +143,7 @@ function ScenePage() {
   const { play: doc, cast } = useAllies(useScenePlay(sid), useSceneCast(scene ?? null, adventure, npcs));
   const actions = useSceneActions({ play: doc, cast });
   useHostScene(sid, play ? doc.state : null, adventure?.campaignId);
+  useShowScenery(scene, adventure, play);
   const wide = useMediaQuery(WIDE_QUERY);
 
   if (wait.on) return <div className={`${styles.page} ${play && wide ? styles.pageWide : ''}`}><PageLoading wait={wait} shape="sheet" tiles={play ? 2 : 0} cards={play ? 3 : 0} side={play && wide} label="Loading the scene…" /></div>;
@@ -235,6 +237,8 @@ function ScenePage() {
       {play ? (
         <ScenePlayView
           scene={scene}
+          adventure={adventure}
+          onScene={saveNow}
           play={doc}
           cast={cast}
           actions={actions}

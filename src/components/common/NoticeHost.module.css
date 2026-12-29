@@ -5,7 +5,7 @@
  *   A posição e a caixa do aviso (NoticeHost.jsx), no desenho do aviso de rolagem do jogo (Play.module.css .toast).
  *
  * CLASSES
- *   .host: a faixa do pé, sem receber toque; .notice: o aviso; .icon: a marca; .leaving: a saída.
+ *   .host: a faixa do pé, sem receber toque; .notice: o aviso; .text: as palavras; .tap: o que leva a algum lugar; .icon: a marca; .leaving: a saída.
  *
  * DECISÕES E ARMADILHAS
  *   - Soma --dock-h (a barra de abas presa ao pé) e a área de gestos do celular, como o aviso de rolagem.
@@ -38,6 +38,23 @@
   font-size: var(--fs-body);
   line-height: 1.35;
   transition: opacity var(--dur-exit) ease-in;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tap {
+  min-height: 44px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.tap:hover {
+  background: var(--bg-soft);
 }
 
 .icon {

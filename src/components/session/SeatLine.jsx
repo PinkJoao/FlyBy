@@ -5,7 +5,7 @@
 //   A linha com o ponto da ligação, a barra de PV, os PV e a CA que o celular do jogador mandou; sem ligação, há quanto tempo e o que espera por ele.
 //
 // FUNÇÕES
-//   SeatLine({ seat }): a linha; `seat` undefined é um jogador sem ligação nesta sessão.
+//   SeatLine({ seat, bare }): a linha; `seat` undefined é um jogador sem ligação nesta sessão. `bare` deixa só a ligação, onde os PV já estão num cartão.
 //   sinceText(seen, now): "Away", "Away 3 min".
 //
 // DECISÕES E ARMADILHAS
@@ -28,7 +28,7 @@ function sinceText(seen, now) {
   return min < 1 ? 'Away' : `Away ${min} min`;
 }
 
-export default function SeatLine({ seat }) {
+export default function SeatLine({ seat, bare = false }) {
   const lost = seat?.state === 'lost';
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function SeatLine({ seat }) {
   }, [lost]);
 
   if (!seat) return <span className={styles.meta}>Not connected</span>;
-  const v = seat.vitals ? vitalsView(seat.vitals) : null;
+  const v = seat.vitals && !bare ? vitalsView(seat.vitals) : null;
   return (
     <span className={lost ? `${styles.seat} ${styles.away}` : styles.seat}>
       <span className={`${styles.dot} ${seat.state === 'connected' ? styles.on : styles.off}`} aria-hidden="true" />

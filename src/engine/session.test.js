@@ -26,6 +26,7 @@ describe('session', () => {
   it('os sinais vão e voltam, só com as condições ativas', () => {
     const msg = trip(vitalsOf({ hp: { current: 31, max: 44, temp: 5 }, ac: 18, conditions: { poisoned: 1, prone: 0, exhaustion: 2 }, concentration: { name: 'Bless' } }));
     expect(msg).toEqual({ t: 'vitals', vitals: { hp: 31, max: 44, temp: 5, ac: 18, conditions: ['Poisoned', 'Exhaustion 2'], concentration: 'Bless', guards: [] } });
+    expect(trip(vitalsOf({ hp: { current: 1, max: 2, temp: 0 }, ac: 10, used: { action: true, bonus: false, reaction: false } })).vitals.used).toEqual({ action: true, bonus: false, reaction: false });
     expect(vitalsView(msg.vitals)).toEqual({ current: 31, max: 44, temp: 5, down: false });
     expect(vitalsView({ hp: 0, max: 44, temp: 0 }).down).toBe(true);
   });
@@ -39,7 +40,7 @@ describe('session', () => {
 
   it('o que não se entende é ignorado', () => {
     for (const raw of [null, 3, 'x', {}, { t: 'dance' }, { t: 'vitals' }, { t: 'hello' }, { t: 'hello', hello: { id: 'a' } }]) expect(readMessage(raw)).toBeNull();
-    expect(readMessage({ t: 'welcome', adventure: 'Mine', pass: 'curto' })).toEqual({ t: 'welcome', adventure: 'Mine', campaign: null, pass: null, secret: null });
+    expect(readMessage({ t: 'welcome', adventure: 'Mine', pass: 'curto' })).toEqual({ t: 'welcome', adventure: 'Mine', campaign: null, pass: null, secret: null, chat: false });
   });
 
   it('o aviso aberto na tela de alguém, com prazo ou sem, e como acabou', () => {

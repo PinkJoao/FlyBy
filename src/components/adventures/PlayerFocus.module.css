@@ -1,0 +1,78 @@
+/* =============================================================================
+ * PlayerFocus.module.css: a ficha de um jogador no combate do mestre
+ * =============================================================================
+ * CLASSES
+ *   .player: a coluna. .head, .who, .name, .line, .aside: o token, o nome com a linha da ligação, e o que vai à direita.
+ *   .marks: a concentração e as condições. .group, .heading: as salvaguardas. .last: a última coisa que ele fez.
+ * -------------------------------------------------------------------------- */
+
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 66px;
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-title);
+  line-height: 1.15;
+  color: var(--text-h);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.aside {
+  flex: none;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.last {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--text);
+}
+
+.last strong {
+  color: var(--text-h);
+}

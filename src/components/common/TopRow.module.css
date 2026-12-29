@@ -5,6 +5,7 @@
  *   .row, .in: a linha presa no alto, de borda a borda, e a grade de dentro. O fundo é o ::before; `data-lifted` diz que ela saiu do lugar.
  *   .start, .center, .end: voltar com a identidade dobrada, o Build | Play, e o guia ou a mesa com o menu.
  *   .fold: o lugar da identidade dobrada; `data-folded` diz que ela está à vista.
+ *   .over: na ficha do meio do combate, na largura dela e por cima do nome, com o toque passando por onde não há botão; a identidade só se dobra ao sair pelo alto.
  *   .mark: o marcador do lugar da linha (useStuck).
  *
  * DECISÕES E ARMADILHAS
@@ -36,6 +37,10 @@
   view-timeline-inset: 56px 0px;
 }
 
+.over ~ * :global([data-fold-from]) {
+  view-timeline-inset: 0px;
+}
+
 .row {
   container: toprow / inline-size;
   position: sticky;
@@ -43,6 +48,20 @@
   z-index: 30;
   height: 56px;
   margin: -8px calc(-1 * var(--bar-bleed, 24px) - var(--row-out, 0px)) 8px calc(-1 * var(--bar-bleed, 24px));
+}
+
+.row.over {
+  box-sizing: border-box;
+  flex: none;
+  width: min(760px, calc(100% - 100px));
+  margin: 0 auto -56px;
+  --bar-bleed: 12px;
+  pointer-events: none;
+}
+
+.over .end,
+.over .fold {
+  pointer-events: auto;
 }
 
 :global(.motion-page) > .row {

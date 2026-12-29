@@ -5,7 +5,7 @@
 //   A janela no centro, com X, que resolve com o que o painel fechar.
 //
 // FUNÇÕES
-//   openPanel(title, content): abre um painel num diálogo; resolve com o que ele fechar, ou null.
+//   openPanel(title, content, maxWidth): abre um painel num diálogo; resolve com o que ele fechar, ou null.
 //   askNumber(title, { rows, note, acts }): um número da ficha (NumberPanel).
 //
 // DECISÕES E ARMADILHAS
@@ -16,7 +16,7 @@ import useDialogStore from '../../store/dialogStore';
 import NumberPanel from './NumberPanel';
 
 /** Abre um painel num diálogo; resolve com o que o painel fechar, ou null. */
-export function openPanel(title, content) {
+export function openPanel(title, content, maxWidth = 440) {
   return useDialogStore.getState().open({
     variant: 'menu',
     title,
@@ -24,7 +24,7 @@ export function openPanel(title, content) {
     dismissable: true,
     showClose: true,
     dismissValue: null,
-    maxWidth: 440,
+    maxWidth,
   });
 }
 

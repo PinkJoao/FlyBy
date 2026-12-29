@@ -46,6 +46,7 @@ import Join from './pages/Join';
 import Usage from './pages/Usage';
 import ReadyHeroes from './pages/ReadyHeroes';
 import SessionHost from './components/session/SessionHost';
+import ChatLayer from './components/chat/ChatLayer';
 import styles from './App.module.css';
 
 /** As rotas, com o endereço que a tela mostra agora. */
@@ -100,6 +101,7 @@ export default function App() {
       <GlossaryOverlay />
       <DialogHost />
       <SessionHost />
+      <ChatLayer />
       <NoticeHost />
       <ImageViewer />
       <TutorialOverlay />

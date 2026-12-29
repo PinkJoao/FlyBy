@@ -37,15 +37,15 @@ function conditionNames({ conditions, concentration, inspiration, levels = true,
 }
 
 /** Uma das metades do alto. */
-function Half({ icon, title, names, open, onClick }) {
+function Half({ icon, title, names, open, low, onClick }) {
   return (
-    <button type="button" className={[styles.half, open && styles.open, names.length > 0 && styles.some].filter(Boolean).join(' ')} aria-expanded={open} onClick={onClick}>
+    <button type="button" className={[styles.half, low && styles.low, open && styles.open, names.length > 0 && styles.some].filter(Boolean).join(' ')} aria-expanded={open} onClick={onClick}>
       <span className={styles.icon}><Icon name={icon} /></span>
       <span className={styles.text}>
         <span className={styles.title}>{title}{names.length > 0 && <b className={styles.count}>{names.length}</b>}</span>
-        <span className={styles.names}>{names.length ? names.join(', ') : 'None'}</span>
+        {!low && <span className={styles.names}>{names.length ? names.join(', ') : 'None'}</span>}
       </span>
-      <span className={styles.chevron}><Icon name="chevron" /></span>
+      <span className={styles.chevron}><Icon name={low && !open ? 'plus' : 'chevron'} /></span>
     </button>
   );
 }
@@ -55,11 +55,12 @@ export default function StatusCard({ conditions, effects, who = null, places = [
   const [open, setOpen] = useState(null);
   const toggle = (key) => setOpen((v) => (v === key ? null : key));
   const names = conditionNames(conditions);
+  const low = !names.length && !(effects.modifiers ?? []).length;
   return (
     <div className={styles.card} data-flip="conditions" data-flip-scale="" data-flip-after="">
       <div className={styles.halves} role="group" aria-label={who ? `Conditions and effects of ${who}` : 'Conditions and effects'}>
-        <Half icon="condition" title="Conditions" names={names} open={open === 'conditions'} onClick={() => toggle('conditions')} />
-        <Half icon="effect" title="Effects" names={(effects.modifiers ?? []).map((m) => m.label)} open={open === 'effects'} onClick={() => toggle('effects')} />
+        <Half icon="condition" title="Conditions" names={names} low={low} open={open === 'conditions'} onClick={() => toggle('conditions')} />
+        <Half icon="effect" title="Effects" names={(effects.modifiers ?? []).map((m) => m.label)} low={low} open={open === 'effects'} onClick={() => toggle('effects')} />
       </div>
       {(conditions.conditions?.exhaustion ?? 0) >= 6 && <p className={styles.warn}>Exhaustion 6: the character dies.</p>}
       {places.length > 0 && (

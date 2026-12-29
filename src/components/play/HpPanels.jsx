@@ -12,7 +12,7 @@
 //   - HitDicePanel: quantos dados de vida rolar para curar; negativo devolve os
 //     gastos. Fecha com { count }.
 //   - HpPanel: a janela que abre ao tocar nos PV (o tile e o topo do celular): tomar ou curar 1, 5, 10 ou 20 num toque, e a porta para os
-//     três de cima. `status` são a concentração e as condições, numa linha, com a CA (`ac`); `top` põe a volta ao alto da página (aberta pela linha do topo).
+//     três de cima. `status` são a concentração e as condições, numa linha, com a CA (`ac`); `top` põe a volta ao alto da página (aberta pela linha do topo). Sem `vitals` (um jogador no papel), só os botões.
 //     Fecha com { kind: 'hurt'|'heal', amount } ou { open: 'hurt'|'heal'|'hitDice'|'top' }.
 //   Cada um mostra antes o que vai acontecer. O número vem com menos, mais e
 //   saltos (AmountStepper): Heal e Hurt de 1 em 1 e saltos de 5 e 10, os dados de
@@ -102,20 +102,20 @@ function Quick({ title, sign, tone, disabled, onPick }) {
 
 /**
  * Os PV num lugar só: os números de um toque e os painéis completos.
- * @param {{ vitals: { current: number, max: number, temp: number }, defenses?: object, dice?: string|null|false }} props
+ * @param {{ vitals: { current: number, max: number, temp: number }|null, defenses?: object, dice?: string|null|false }} props
  */
 export function HpPanel({ vitals, defenses = null, dice = null, status = [], ac = null, top = false }) {
   const close = useDialogClose();
   return (
     <div className={panel.form}>
       <div className={styles.big}>
-        <span><strong>{vitals.current}</strong> / {vitals.max}{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</span>
-        <HpBar v={vitals} />
+        {vitals ? <span><strong>{vitals.current}</strong> / {vitals.max}{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</span> : <span>On their paper sheet</span>}
+        {vitals && <HpBar v={vitals} />}
       </div>
       {(ac != null || status.length > 0) && <span className={panel.note}>{[ac != null && `Armor Class ${ac}.`, status.length > 0 && sentence(status)].filter(Boolean).join(' ')}</span>}
-      <Quick title="Take damage" sign="-" tone="hurt" disabled={!vitals.current && !vitals.temp} onPick={(amount) => close({ kind: 'hurt', amount })} />
+      <Quick title="Take damage" sign="-" tone="hurt" disabled={!!vitals && !vitals.current && !vitals.temp} onPick={(amount) => close({ kind: 'hurt', amount })} />
       {defenses && defenseLine(defenses) && <span className={panel.note}>{defenseLine(defenses)}. Hurt asks the type.</span>}
-      <Quick title="Regain hit points" sign="+" tone="heal" disabled={vitals.current >= vitals.max} onPick={(amount) => close({ kind: 'heal', amount })} />
+      <Quick title="Regain hit points" sign="+" tone="heal" disabled={!!vitals && vitals.current >= vitals.max} onPick={(amount) => close({ kind: 'heal', amount })} />
       <div className={styles.more}>
         <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={() => close({ open: 'hurt' })} title="Any number, with a damage type, a save or a lower maximum" />
         <ActButton icon="heal" tone="heal" label="Heal" onClick={() => close({ open: 'heal' })} title="Any number, temporary hit points or a higher maximum" />

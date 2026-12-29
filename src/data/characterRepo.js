@@ -8,7 +8,7 @@
 // FUNÇÕES
 //   listCharacters(): todos, mais recentes primeiro, migrados.
 //   getCharacter(id), saveCharacter(character), removeCharacter(id): o CRUD;
-//     salvar carimba updatedAt; remover apaga junto o documento de jogo (play).
+//     salvar carimba updatedAt; remover apaga junto o documento de jogo (play) e a conversa das mesas dele (chatRepo).
 //   duplicateCharacter(id): cópia com id novo, "(cópia)" no nome e datas novas.
 //   importCharacter(raw, db5e, out, opts): importa um JSON com id novo, ou SUBSTITUI o
 //     personagem `opts.replaceId` (mesmo id e data de criação; o documento de jogo fica).
@@ -23,6 +23,7 @@
 // -----------------------------------------------------------------------------
 
 import db from './db';
+import { removeChat } from './chatRepo';
 import { migrate, makeId, createCharacter } from '../schema/character';
 import { isFoundryActor, foundryToCharacter } from '../engine/foundryImport';
 
@@ -68,6 +69,7 @@ export async function removeCharacter(id) {
     await db.characters.delete(id);
     await db.play.delete(id);
   });
+  await Promise.all([removeChat(id), removeChat(`${id}|scenery`)]);
 }
 
 /**

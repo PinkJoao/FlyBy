@@ -2,18 +2,7 @@
  * Play.module.css: a tela do play mode
  * =============================================================================
  * CLASSES
- *   .sideContent, .sideScroll: o histórico dentro da coluna que a pages/Character
- *     põe ao lado; só a lista (e a barra do combate) rola, em .sideScroll. A lista vai
- *     até a base da tela, e o topo dela esmaece ao rolar (pela
- *     classe global .fade-scroll-top do index.css, posta pelo Play.jsx e pelo SceneLog).
- *   .historyDrawer: o histórico na gaveta: o topo parado e a lista rolando.
- *   .historyHead, .historyActions: o título do histórico com desfazer, refazer e limpar (o Button de
- *     ícone, buttonClass).
- *   .historySticky: o topo do histórico (e o filtro "All | <ator>" do mestre) preso ao rolar, em todo histórico que rola
- *     com a página ou numa caixa: logo abaixo da barra de abas presa (--stick-below, da TabBar) ou no alto da
- *     caixa que rola, com o fundo da barra de abas presa (translúcido, com desfoque). A coluna do desktop do jogador já tem
- *     o topo fora da rolagem (.sideHead) e não o usa. Numa caixa que rola com padding em cima, o sticky para abaixo dele e
- *     os cards apareciam na fresta: a caixa diz o padding em --scroll-pad (a zona do histórico do combate, a janela).
+ *   .sideContent: o chat na coluna que a pages/Character põe ao lado: a altura toda, e só a lista rola (chat/ChatPanel).
  *   .restGroup, .restBtn: Short rest e Long rest no lugar do controle de nível.
  *   .statusCard: o lugar de Conditions e Effects.
  *   .status: a faixa de estado (a morte e o combate; só aparece com um deles).
@@ -21,12 +10,6 @@
  *     o título não encolhe: sem espaço, o Revert (com a Tag do gasto) desce.
  *   .deathCard, .deadCard, .deathTitle, .pips, .pip, .pipOk, .pipBad,
  *     .deathHint: os testes contra a morte.
- *   .historyTitle, .sideHead: o título do histórico com a rodada do combate, e o
- *     topo da coluna do desktop, FORA da rolagem: o histórico rola só
- *     abaixo dele. Preso por cima da lista, ele precisava de fundo (com --bg virava
- *     uma caixa sobre o degradê do app) ou de desfoque (o texto passando por trás
- *     ficava borrado). Os comandos do combate moram no CombatControls.
- *   .heading: os títulos.
  *   .rollBtn, .rollLabel: o botão de rolar com rótulo (o teste contra a morte).
  *   .toast, .toastLabel, .toastTotal: o aviso da última rolagem (o crítico e o 1
  *     natural são a Tag comum).
@@ -40,7 +23,7 @@
  *     e o aviso. A coluna principal tem a largura da ficha em qualquer tela.
  *   - A página, o topo e a coluna do histórico (posição, largura, quando aparece)
  *     são da pages/Character (Character.module.css); abaixo de 1140px o
- *     histórico é uma gaveta (.historyDrawer).
+ *     histórico é uma gaveta (ChatDrawer).
  *   - O nome QUEBRA em vez de ser cortado: com overflow hidden e nowrap, a altura
  *     da linha cortava acentos e descendentes (mais ainda na Cinzel do tema papel).
  *   - O perfil é o da ficha (Builder.module.css .identity), empilhado e centrado
@@ -150,59 +133,9 @@
 .sideContent {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: calc(100vh - var(--side-top, 24px));
-}
-
-.historyDrawer {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  height: 100%;
-  min-height: 0;
-}
-
-.sideScroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 24px;
-}
-
-
-.historySticky {
-  position: sticky;
-  /* ATENÇÃO: o sticky para dentro do padding de quem rola: --scroll-pad (o padding de cima da caixa) o leva à borda. */
-  top: calc(var(--stick-below, 0px) - var(--scroll-pad, 0px));
-  z-index: 4;
-  padding-top: 6px;
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
-  backdrop-filter: blur(10px);
-}
-
-.historyHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: 10px;
-}
-
-.historyActions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.heading {
-  margin: 6px 0 0;
-  font-size: var(--fs-small);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  height: calc(100vh - var(--side-top, 24px));
+  padding-bottom: 14px;
+  box-sizing: border-box;
 }
 
 .rollBtn {
@@ -274,16 +207,6 @@
   font-weight: 700;
   color: var(--text-h);
   font-variant-numeric: tabular-nums;
-}
-
-.historyTitle {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sideHead {
-  flex: none;
 }
 
 .formCard {

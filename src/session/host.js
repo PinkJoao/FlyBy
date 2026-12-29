@@ -6,7 +6,7 @@
 //   guarda os sinais que ele manda. Quem já foi aceito e volta com a prova do passe entra sozinho.
 //
 // FUNÇÕES
-//   createHost({ secret, base, passes, trays, campaign, came, sat, adventure, onChange, onSeat, onCome, onBack, onPasses, onTrays, onSay, onWatch, relay, deps }): a sessão. `relay()` é o intermediário da mesa, ou null. `sat` é quem
+//   createHost({ secret, base, passes, trays, campaign, came, sat, adventure, onChange, onSeat, onCome, onBack, onPasses, onTrays, onSay, onWatch, onPicture, pics, relay, deps }): a sessão. `relay()` é o intermediário da mesa, ou null. `sat` é quem
 //     estava na mesa antes de a página recarregar ({ id: { hello, vitals, seen } }): segue nela, como quem caiu. `onSeat(hello, before)`: quem sentou, ou
 //     mudou de nome ou de nível. `onBack(id)`: caiu com esta página aberta e voltou. `onSay(id, msg)`
 //     recebe, uma vez cada, o que os jogadores mandam pela caixa numerada (session/tray). `onFace(hello, src)`: o retrato de um deles. `onWatch(id, msg)`: um aviso na tela dele.
@@ -16,7 +16,10 @@
 //     facts(): por onde passa cada ligação e quanto ela demora: { [personagem]: { kind, rtt } }.
 //     table(fn): a mesa de cada jogador (`fn(characterId)` devolve a mensagem), mandada a quem mudou e a quem volta.
 //     faces({ chave: src }): os retratos de quem está na mesa; cada um vai uma vez a cada jogador, e de novo a quem volta (null apaga).
-//     show({ id, src }): uma imagem a todos (session/picture), e a quem voltar depois; false se ela não pode ir.
+//     dress([{ id, src, now, pinned }]): a imagem da cena e as fixadas, a todos os que dizem `have`: as versões antigas mostrariam a do cenário como nova.
+//     show({ id, src, who, name }, from): uma imagem a todos (session/picture), menos a `from`, que a mandou; false se ela não pode ir. A última do mestre vai
+//       também a quem voltar. `onPicture(id, pic)`: a de um jogador. `pics()`: as que o mestre tem ({ id, src, who, name, from, at }): a cada
+//       ligação os dois lados dizem quais têm (`have`), e o outro manda as que faltam.
 //     say(id, msg): uma mensagem numerada a um jogador; espera na caixa se ele está fora. pending(id): quantas ele não confirmou.
 //     nudge(id, msg): só agora: se ele está fora, perde-se.
 //     expel(id): tira um personagem da campanha, ligado ou não. rekey(secret): troca a chave com a mesa ligada.
@@ -29,7 +32,7 @@
 //   lookAt({ base, secret, pass, createMailbox }): a sala de um convite, já seguindo a troca de chave, e a marca dela.
 //   Por dentro: linkFor(seat), moved(seat, link), heard(seat, link, raw), sit(hello, link), admit(ask), onAsk(id, text), free(seat),
 //     trayOf(id), a caixa de um jogador; tell(seat), a mesa dele, se mudou; greet(seat, link), o que se diz a cada ligação que abre;
-//     listen(), a escuta da sala; stir(), alguém deve chegar logo; paint(seat), a imagem de agora; face(seat), os retratos que ele ainda não tem.
+//     listen(), a escuta da sala; stir(), alguém deve chegar logo; paint(seat), a última imagem do mestre; painting(seat, pic), uma que faltava; owe(seat), todas as que ele disse não ter, na hora ou quando a ligação deste lado voltar (`owed`); dress(seat), o cenário; face(seat), os retratos que ele ainda não tem.
 //
 // DECISÕES E ARMADILHAS
 //   - Um pedido "de novo" (`again`) vem de quem ainda tenta a ligação antiga: ele espera enquanto ela estiver boa deste lado,
@@ -57,7 +60,7 @@ import { readHello, readMessage } from '../engine/session';
 import { losesFlight } from '../engine/surroundings';
 import { createLink } from './link';
 import { createMailbox } from './mailbox';
-import { cutPicture } from './picture';
+import { createGather, cutPicture } from './picture';
 import { newSecret, openRoom, proofOf } from './room';
 import { createTray, waitingIn } from './tray';
 
@@ -113,7 +116,7 @@ export async function lookAt({ base, secret, pass = null, createMailbox: make = 
  *   onChange?: () => void, onSeat?: (hello: object, before: object|null) => void, onPasses?: (passes: object) => void, onTrays?: (trays: object) => void,
  *   onSay?: (characterId: string, msg: object) => void, onFace?: (hello: object, src: string|null) => void, onWatch?: (characterId: string, msg: object) => void, relay?: () => object|null, deps?: object }} opts
  */
-export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, campaign = null, came = [], sat = {}, onCome = () => {}, onBack = () => {}, onChange = () => {}, onSeat = () => {}, onPasses = () => {}, onTrays = () => {}, onSay = () => {}, onFace = () => {}, onWatch = () => {}, relay = () => null, deps = {} }) {
+export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, adventure, campaign = null, came = [], sat = {}, onCome = () => {}, onBack = () => {}, onChange = () => {}, onSeat = () => {}, onPicture = () => {}, pics = () => [], onPasses = () => {}, onTrays = () => {}, onSay = () => {}, onFace = () => {}, onWatch = () => {}, relay = () => null, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   const asks = new Map();
   const seats = new Map(Object.entries(sat).map(([id, { hello, vitals = null, seen = null }]) =>
@@ -131,6 +134,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
   let done = false;
   let tableOf = null;
   let pieces = [];
+  let scenery = null;
   let faces = {};
   let cleared = false;
   let farewell = null;
@@ -177,14 +181,29 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
 
   const paint = (seat) => pieces.every((m) => seat.link?.send(m));
 
+  const dress = (seat) => {
+    if (!seat.knows || !scenery) return;
+    for (const { id, src } of scenery) if (!seat.has.has(id) && cutPicture({ id, src, quiet: true }).every((m) => seat.link?.send(m))) seat.has.add(id);
+    seat.link?.send({ t: 'scenery', pics: scenery.map(({ id, now, pinned }) => ({ id, now, pinned })) });
+  };
+
+  const owe = (seat) => {
+    seat.owed = false;
+    pics().filter((p) => !seat.has.has(p.id) && p.from !== seat.hello?.id).every((p) => painting(seat, p));
+    dress(seat);
+  };
+
+  const painting = (seat, pic) => cutPicture({ ...pic, ago: Date.now() - pic.at }).every((m) => seat.link?.send(m));
+
   const greet = (seat, link) => {
-    link.send({ t: 'welcome', adventure: adventure(), campaign, pass: kept[seat.hello.id], secret: base ? secret : null });
+    link.send({ t: 'welcome', adventure: adventure(), campaign, pass: kept[seat.hello.id], secret: base ? secret : null, chat: true });
+    link.send({ t: 'have', ids: pics().map((p) => p.id) });
     seat.told = null;
     seat.faced = {};
     tell(seat);
     face(seat);
     trayOf(seat.hello.id).resend();
-    paint(seat);
+    if (!seat.knows) paint(seat);
     if (seat.fell) onBack(seat.hello.id);
     seat.fell = false;
     if (arrived.has(seat.hello.id)) return;
@@ -213,6 +232,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
     }
     seat.state = next;
     if (next === 'connected' && seat.hello) greet(seat, link);
+    if (next === 'connected' && seat.owed) owe(seat);
     if (next !== 'connected' && seat.waiting) admit(seat.waiting, true).catch(() => {});
     onChange();
   };
@@ -255,6 +275,16 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       onChange();
     }
     if (msg?.t === 'watch' && seat.hello) onWatch(seat.hello.id, msg);
+    if (msg?.t === 'picture' && seat.hello) {
+      seat.gather ??= createGather((pic) => onPicture(seat.hello.id, pic));
+      seat.gather.take(msg);
+    }
+    if (msg?.t === 'have') {
+      seat.knows = true;
+      seat.has = new Set(msg.ids);
+      if (seat.state === 'connected') owe(seat);
+      else seat.owed = true;
+    }
     if (msg?.t === 'face' && seat.hello && seat.face !== msg.src) {
       seat.face = msg.src;
       onFace(seat.hello, msg.src);
@@ -387,7 +417,7 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       secret = next;
       asks.clear();
       await listen();
-      for (const seat of seats.values()) if (seat.state === 'connected') seat.link?.send({ t: 'welcome', adventure: adventure(), campaign, pass: kept[seat.hello.id], secret });
+      for (const seat of seats.values()) if (seat.state === 'connected') seat.link?.send({ t: 'welcome', adventure: adventure(), campaign, pass: kept[seat.hello.id], secret, chat: true });
       onChange();
     },
     expel(id) {
@@ -450,10 +480,15 @@ export function createHost({ secret, base, passes = {}, trays: savedTrays = {}, 
       faces = { ...faces, ...next };
       for (const seat of seats.values()) if (seat.state === 'connected') face(seat);
     },
-    show(picture) {
-      pieces = cutPicture(picture);
-      for (const seat of seats.values()) if (seat.state === 'connected') paint(seat);
-      return pieces.length > 0;
+    dress(list) {
+      scenery = list;
+      for (const seat of seats.values()) if (seat.state === 'connected') dress(seat);
+    },
+    show(picture, from = null) {
+      const cut = cutPicture(picture);
+      if (!from && cut.length) pieces = cut;
+      for (const [id, seat] of seats) if (id !== from && seat.state === 'connected') cut.every((m) => seat.link?.send(m));
+      return cut.length > 0;
     },
     say: (id, msg) => trayOf(id).push(msg),
     nudge: (id, msg) => seats.get(id)?.link?.send(msg) ?? false,

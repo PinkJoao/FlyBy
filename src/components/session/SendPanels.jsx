@@ -8,7 +8,7 @@
 // FUNÇÕES
 //   SendButtons({ onPick }): os botões; `onPick(what)` recebe 'damage', 'heal', 'condition', 'effect', 'save' ou 'check'.
 //   SaveFields({ value, onChange, halves }): o atributo, a CD e, com `halves`, o que o sucesso faz ao dano. `value` é { ability, dc, onSave }.
-//   SavePanel(): pede uma salvaguarda, com dano ou sem; fecha com { ability, dc, onSave, amount, type }.
+//   SavePanel({ ability }): pede uma salvaguarda, com dano ou sem; fecha com { ability, dc, onSave, amount, type }.
 //
 // DECISÕES E ARMADILHAS
 //   - O dano vai cheio: a ficha do jogador sabe das resistências, da Evasion e dos temporários dele.
@@ -58,9 +58,9 @@ export function SaveFields({ value, onChange, halves = true }) {
 }
 
 /** O pedido de uma salvaguarda. */
-export function SavePanel({ linked = true }) {
+export function SavePanel({ linked = true, ability = 'dex' }) {
   const close = useDialogClose();
-  const [save, setSave] = useState({ ability: 'dex', dc: '13', onSave: 'half' });
+  const [save, setSave] = useState({ ability, dc: '13', onSave: 'half' });
   const [amount, setAmount] = useState('');
   const [type, setType] = useState('');
   const dc = Math.trunc(Number(save.dc) || 0);

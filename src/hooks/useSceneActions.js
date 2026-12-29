@@ -90,7 +90,7 @@ import { abilityName } from '../engine/abilityNames';
 import { useState } from 'react';
 import { askApply, askFall, askPassTime, askPlayer, askPlayerAction, askSave, askStartCombat, askTableCheck, askTargets, showCombatSummary, showPassed } from '../components/adventures/sceneDialogs';
 import {
-  concentrationSaveEvent, damageRollEvent, endCombatEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent, previousTurnEvent,
+  concentrationSaveEvent, damageRollEvent, endCombatEvent, healEvent, hurtEvent, initiativeOrder, joinCombatEvent, leaveCombatEvent, memberRollEffects, memberView, nextTurnEvent, previousTurnEvent,
   multiattackEvents, playerInitiativeEvent, playerNoteEvent, rejoinEvent, saveBonusOf, splitEvent, startCombatEvent, testEvent,
   turnMemberOf, turnSlotIndex, turnSlots,
   memberOf, placesOf, TELL,
@@ -109,7 +109,7 @@ import { withPicked } from '../components/adventures/composerDraft';
 import { attackSteps } from '../engine/multiattack';
 import { conditionId, makeModifier, sourceModifier, spellEffectChoice } from '../engine/playEffects';
 import { roundsOf, withRounds } from '../engine/playCombat';
-import { askHeal, askHurt, askModifier, askUntil } from '../components/play/playDialogs';
+import { askHeal, askHp, askHurt, askModifier, askUntil } from '../components/play/playDialogs';
 import { vitalsView } from '../engine/session';
 import { hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct';
 import { askNoteEvent, askText, newAsk } from '../engine/sessionAsk';
@@ -117,6 +117,7 @@ import { isObject } from '../engine/objects';
 import { paperEvent } from '../engine/paper';
 import { ask, confirm } from '../components/common/dialog';
 import { notify } from '../components/common/notify';
+import { pageTop } from '../components/common/pageTop';
 import { WIDE_QUERY } from '../breakpoints';
 import { ABILITY_NAME } from '../engine/playChecks';
 import { dimmed, rollEdges } from '../engine/surroundings';
@@ -285,7 +286,7 @@ export default function useSceneActions({ play, cast }) {
   };
 
   /** O que acontece a um jogador, pela ficha dele ou só na cena: 'damage', 'heal', 'condition', 'effect', 'save' ou 'check'. */
-  const sendTo = async (group, what) => {
+  const sendTo = async (group, what, { ability } = {}) => {
     const linked = !!seats[group.characterId];
     const seat = seats[group.characterId]?.vitals;
     const vitals = seat ? vitalsView(seat) : null;
@@ -298,7 +299,7 @@ export default function useSceneActions({ play, cast }) {
       const r = await askHeal({ title: `Heal ${group.name}`, vitals });
       ask = r && newAsk(r.kind, { amount: r.amount });
     } else if (what === 'save') {
-      const r = await askSave({ name: group.name, linked });
+      const r = await askSave({ name: group.name, linked, ability });
       ask = r && newAsk('save', r);
     } else if (what === 'condition') {
       const name = await pickCondition(`A condition for ${group.name}`);
@@ -310,10 +311,38 @@ export default function useSceneActions({ play, cast }) {
       const modifier = source ? await effectModifier(source) : null;
       ask = modifier && newAsk('effect', { modifier, ...(source.categoryLabel === 'Spell' ? { spell: source.name } : {}) });
     }
-    if (!ask) return null;
+    return ask ? sendAsk(group, ask) : null;
+  };
+  /** Manda um pedido à ficha dele, ou o anota na cena de quem está no papel. */
+  const sendAsk = async (group, ask) => {
+    const linked = !!seats[group.characterId];
     if (linked) return play.record(askNoteEvent({ player: group, asks: [ask] }));
     const saved = ask.what === 'save' ? await toldSave(group, ask) : null;
     return saved === undefined ? null : play.record(paperEvent({ state, player: group, ask, saved }));
+  };
+  /** Os PV de quem quer que seja, pela mesma janela: um número num toque, ou o Hurt e o Heal inteiros. */
+  const openHp = async (group, member = null, { top = false } = {}) => {
+    const player = group.kind === 'player';
+    const vitals = player ? seats[group.characterId]?.vitals ?? null : null;
+    const view = player ? null : memberView(state, member, group.max);
+    const stats = player ? null : cast.blockOf(member, state)?.stats;
+    const eff = stats ? memberEffective(stats, view) : null;
+    const hp = player ? (vitals ? vitalsView(vitals) : null) : view;
+    const conc = player ? vitals?.concentration : view.concentration?.name;
+    const status = [...(conc ? [`concentration on ${conc}`] : []), ...(view?.exhaustion ? ['Exhaustion'] : []), ...((player ? vitals : view)?.conditions ?? [])];
+    const r = await askHp({ vitals: hp, defenses: eff?.defenses, dice: false, status, ac: player ? vitals?.ac ?? null : eff?.ac ?? stats?.ac?.value ?? null, top });
+    if (!r) return null;
+    if (r.open === 'top') return pageTop();
+    if (player) return r.open ? sendTo(group, r.open === 'hurt' ? 'damage' : 'heal') : sendAsk(group, newAsk(r.kind === 'hurt' ? 'damage' : 'heal', { amount: r.amount }));
+    const who = nameOf(member);
+    const target = { member, name: who, max: group.max, defenses: group.defenses };
+    const res = !r.open ? r : r.open === 'hurt'
+      ? await askHurt({ title: `Hurt ${who}`, vitals: view, defenses: eff?.defenses, mercy: true })
+      : await askHeal({ title: `Heal ${who}`, vitals: view, maxNote: 'Raises the maximum for this scene.' });
+    if (!res) return null;
+    return play.record((r.kind ?? r.open) === 'hurt'
+      ? hurtEvent({ state, targets: [target], amount: res.amount, type: res.type, save: res.save, affectMax: res.affectMax, fell: res.fell ?? 0, mercy: !!res.mercy })
+      : healEvent({ state, member, name: who, max: group.max, kind: res.kind, amount: res.amount, replace: res.replace }));
   };
   /** O que a mesa disse da salvaguarda de quem não está ligado; undefined se o mestre desistir. */
   const toldSave = async (group, a) => {
@@ -888,6 +917,6 @@ export default function useSceneActions({ play, cast }) {
     onClose: desk.hush,
   } : volleyCard || null;
 
-  const api = { strikes, clock, blockOf: groupOf, catchInZone, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, askCheckOf, pickSource, prepOf, rollRepeatSave, reminders, answerTrial, passTime, openPlace, places, logPlayerAction, sendTo, endMark, endCondition, triggerHazard };
+  const api = { strikes, clock, blockOf: groupOf, catchInZone, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, askCheckOf, pickSource, prepOf, rollRepeatSave, reminders, answerTrial, passTime, openPlace, places, logPlayerAction, sendTo, openHp, endMark, endCondition, triggerHazard };
   return api;
 }

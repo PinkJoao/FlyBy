@@ -7,7 +7,7 @@
 //
 // FUNÇÕES
 //   settleCampaigns(): dá uma campanha a cada aventura que não tem, com uma cópia guardada das linhas antigas.
-//   listCampaigns(), getCampaign(id), saveCampaign(campaign), removeCampaign(id): as campanhas; apagar leva as aventuras e os NPCs. dropCampaign(id): por dentro.
+//   listCampaigns(), getCampaign(id), saveCampaign(campaign), removeCampaign(id): as campanhas; apagar leva as aventuras, os NPCs e a conversa da mesa. dropCampaign(id): por dentro.
 //   listAdventures(): todas, a mexida por último primeiro, migradas, com o grupo da campanha.
 //   getAdventure(id), saveAdventure(adventure): ler e gravar; gravar carimba updatedAt e deixa o grupo de fora.
 //   removeAdventure(id): apaga a aventura com os NPCs, as cenas e o estado de jogo delas. dropAdventure(id): por dentro, numa transação aberta. stored(adventure): a linha, sem o grupo.
@@ -40,6 +40,7 @@
 // -----------------------------------------------------------------------------
 
 import db from './db';
+import { removeChat } from './chatRepo';
 import { inOrder, migrateAdventure, migrateNpc, migrateScene } from '../schema/adventure';
 import { createCampaign, migrateCampaign, splitAdventure } from '../schema/campaign';
 import { adventureFile, campaignFile, copyAdventureFile, copyCampaignFile, creaturesOf, movedAdventure, npcsInScenes } from '../schema/dmFiles';
@@ -108,6 +109,7 @@ async function dropCampaign(id) {
 /** Apaga a campanha, as aventuras e os NPCs dela. */
 export async function removeCampaign(id) {
   await db.transaction('rw', ALL, () => dropCampaign(id));
+  await removeChat(id);
 }
 
 /** Todas as aventuras, a mexida por último primeiro, com o grupo da campanha. */

@@ -2,8 +2,8 @@
 // PlayHistory: o histórico de ações do play mode, como o chat do Foundry
 // =============================================================================
 // O QUE FAZ
-//   Desenha o log de eventos do documento de jogo (engine/playState) do mais novo
-//   para o mais velho, separado por dia. O cartão de uma ROLAGEM mostra o total,
+//   Desenha a lista do chat (engine/chat), do mais velho para o mais novo, separada por dia e por
+//   vez: os eventos do documento de jogo (engine/playState) e as linhas da mesa (chat/ChatLine). O cartão de uma ROLAGEM mostra o total,
 //   cada dado (o descartado riscado, o mudado por piso com o valor sorteado), o
 //   modo e o crítico. O de um evento de VIDA (dano, cura, temporário, morte,
 //   concentração, descanso) mostra o número que importa e o resumo que o evento
@@ -12,13 +12,13 @@
 //   até o refazer ou uma ação nova os descartar.
 //
 // FUNÇÕES
-//   dayLabel(iso), timeLabel(iso): a data e a hora do evento.
+//   timeLabel(iso): a hora do evento.
 //   detailOf(event): o número, as marcas e as linhas de um evento.
 //   DieShape(props): um dado na silhueta colorida da forma dele, com o valor;
 //     DIE_SHAPES guarda o contorno, a face e a faceta de cada tipo.
 //   DiceList(props): os dados de um grupo.
 //   RollCard(props): o cartão de um evento; openFromCard(e, open) abre a prévia só quando o clique não veio de um controle.
-//   PlayHistory(props): a lista, com os separadores de dia.
+//   PlayHistory({ items, empty, filterKey, look, onPicture, ...card }): a lista; `card`, o que os botões dos cartões fazem.
 //
 // DECISÕES E ARMADILHAS
 //   - O card de uma feature usada ou de uma magia lançada tem o título como botão que abre a
@@ -50,10 +50,7 @@
 //     desfeito os botões somem.
 //   - O card da MAGIA lançada tem o botão do que uma feature dá depois de lançar (Blessed
 //     Healer, Abjuration Adept), por `live.castTriggersOf` e `live.onCastTrigger`.
-//   - `days={false}` tira o separador de dia (o último card sob os tiles da ficha da criatura).
-//   - `show(event)` esconde os cards que não passam (o filtro "All | <ator>" do combate do mestre); o desfeito
-//     segue pelo índice no documento inteiro, então desfazer e refazer não mudam com o filtro.
-//   - O card novo entra no topo e os outros descem; o que uma ação nova descarta sai (useListMotion). Trocar o
+//   - O card novo entra no pé; o que uma ação nova descarta sai (useListMotion). Trocar o
 //     filtro (`filterKey`) troca a lista de uma vez.
 //   - `live.actionsOf(event)` dá botões a mais por card ({ label, onClick, primary }): o "Apply to" do dano
 //     de um monstro na cena do mestre. Os cards da cena usam as linhas do `payload.lines` no dano
@@ -84,6 +81,7 @@ import styles from './PlayHistory.module.css';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
 import Icon from '../common/Icon';
+import ChatLine, { TurnTitle } from '../chat/ChatLine';
 import RevertFormButton from './RevertFormButton';
 
 /** O tom da Tag de cada etiqueta do cartão (o acerto em verde, a falha em vermelho). */
@@ -134,8 +132,6 @@ const CRIT_KINDS = new Set(['attack', 'damageRoll', 'use']);
 
 const TRAIT_WORD = { immune: 'immune', resist: 'resisted', vulnerable: 'vulnerable', 'resist+vulnerable': 'resisted, vulnerable' };
 
-/** A data do evento, por extenso curto ("Fri, Oct 24"). */
-const dayLabel = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** A hora do evento ("20:41"). */
 const timeLabel = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -380,7 +376,7 @@ function openFromCard(e, open) {
   open();
 }
 
-function RollCard({ event, undone, onDamage, onConcentration, concentrating, onSpell, onFeatureEffect, onReroll, onRead, canRead, live }) {
+function RollCard({ event, undone, notes = [], onDamage, onConcentration, concentrating, onSpell, onFeatureEffect, onReroll, onRead, canRead, live }) {
   const readable = !!onRead && (canRead ? canRead(event) : event.kind === 'cast' || !!event.payload?.feature || !!event.payload?.actionKey);
   const rolls = event.rolls ?? {};
   const critical = event.kind === 'damageRoll' ? event.payload?.critical : rolls.isCritical;
@@ -445,9 +441,9 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
           ))}
         </span>
       </div>
-      {detail.lines.length > 0 && (
+      {(detail.lines.length > 0 || notes.length > 0) && (
         <ul className={styles.lines}>
-          {detail.lines.map((l) => <li key={l}>{l}</li>)}
+          {[...detail.lines, ...notes].map((l) => <li key={l}>{l}</li>)}
         </ul>
       )}
       {(rolls.parts ?? []).length > 0 && (
@@ -525,42 +521,21 @@ function RollCard({ event, undone, onDamage, onConcentration, concentrating, onS
 }
 
 /**
- * O histórico: do mais novo para o mais velho, separado por dia.
- * @param {{ doc: object|null, onDamage?: Function, onConcentration?: Function, concentrating?: boolean, onSpell?: Function, onFeatureEffect?: Function, onReroll?: Function, live?: object, show?: (event: object) => boolean }} props
+ * A lista, do mais velho para o mais novo.
+ * @param {{ items: object[], empty: string, look: Function, onPicture: Function, onDamage?: Function, onConcentration?: Function, concentrating?: boolean, onSpell?: Function, onFeatureEffect?: Function, onReroll?: Function, live?: object }} props
  */
-export default function PlayHistory({ doc, onDamage, onConcentration, concentrating = false, onSpell, onFeatureEffect, onReroll, onRead, canRead, live, days = true, show = null, filterKey = null }) {
+export default function PlayHistory({ items, empty, filterKey = null, look, onPicture, ...card }) {
   const listRef = useRef(null);
   useListMotion(listRef, filterKey);
-  const events = doc?.events ?? [];
-  if (!events.length) {
-    return <p className={styles.empty}>Nothing rolled yet. Your rolls and actions show up here, and you can undo them.</p>;
-  }
-  const items = [];
-  let lastDay = null;
-  for (let i = events.length - 1; i >= 0; i--) {
-    const e = events[i];
-    if (show && !show(e)) continue;
-    const day = dayLabel(e.at);
-    if (days && day !== lastDay) {
-      items.push(<li key={`day-${day}`} data-motion-key={`day-${day}`} className={styles.day}>{day}</li>);
-      lastDay = day;
-    }
-    items.push(
-      <RollCard
-        key={e.id}
-        event={e}
-        undone={i >= doc.cursor}
-        onDamage={onDamage}
-        onConcentration={onConcentration}
-        concentrating={concentrating}
-        onSpell={onSpell}
-        onFeatureEffect={onFeatureEffect}
-        onReroll={onReroll}
-        onRead={onRead}
-        canRead={canRead}
-        live={live}
-      />,
-    );
-  }
-  return <ul ref={listRef} className={styles.list}>{items}</ul>;
+  if (!items.length) return <p className={styles.empty}>{empty}</p>;
+  return (
+    <ul ref={listRef} className={styles.list}>
+      {items.map((x) => {
+        if (x.type === 'day') return <li key={x.key} data-motion-key={x.key} className={styles.day}>{x.title}</li>;
+        if (x.type === 'turn') return <TurnTitle key={x.key} title={x.title} undone={x.undone} />;
+        if (x.type === 'line') return <ChatLine key={x.key} line={x.line} notes={x.notes} look={look} onPicture={onPicture} />;
+        return <RollCard key={x.key} event={x.event} undone={x.undone} notes={x.notes} {...card} />;
+      })}
+    </ul>
+  );
 }

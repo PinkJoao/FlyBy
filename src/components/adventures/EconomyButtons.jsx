@@ -6,13 +6,7 @@
 //   colunas. O toque chama `onPick(gasto)`: quem usa abre a janela por etapas (PlayerActionPanel) com esse gasto.
 //
 // FUNÇÕES
-//   EconomyButtons(props): a grade. `onPick(economy)`; `size="lg"` são os botões grandes da página de combate, com o que
-//     entra em cada gasto numa linha abaixo (HINT); o nome acessível segue só o nome do gasto (aria-label), a
-//     linha vai ao title. `used` apaga o que já foi gasto na rodada ("Used this round"), com os ícones do play mode.
-//
-// DECISÕES E ARMADILHAS
-//   - Uma peça só no cartão do jogador da página de combate e no painel do jogador: os dois lugares abriam o turno de
-//     jeitos diferentes até o painel deixar o compositor antigo.
+//   EconomyButtons({ onPick }): a grade, no painel do jogador. Na página de combate os mesmos gastos são os botões que flutuam (SpendPod).
 // -----------------------------------------------------------------------------
 
 import Button from '../common/Button';
@@ -23,30 +17,17 @@ import styles from './ScenePlay.module.css';
 
 const ECONOMY = ['action', 'bonus', 'free', 'reaction'];
 const ICON = { action: 'econAction', bonus: 'econBonus', free: 'plus', reaction: 'econReaction' };
-const HINT = {
-  action: 'Attack, cast a spell, Dash, Help...',
-  bonus: 'A bonus action spell or feature',
-  free: 'Talk, drop or use an object',
-  reaction: 'Opportunity attack, Shield...',
-};
-
 /**
  * Os quatro botões do turno.
- * @param {{ onPick: (economy: string) => void, size?: 'lg', used?: object|null }} props
+ * @param {{ onPick: (economy: string) => void }} props
  */
-export default function EconomyButtons({ onPick, size, used = null }) {
-  const lg = size === 'lg';
+export default function EconomyButtons({ onPick }) {
   return (
-    <div className={lg ? `${styles.econGrid} ${styles.econLg}` : styles.econGrid}>
+    <div className={styles.econGrid}>
       {ECONOMY.map((e) => (
-        <Button key={e} className={`${styles.econBtn} ${econ[e] ?? ''} ${used?.[e] ? styles.econUsed : ''}`} onClick={() => onPick(e)} aria-label={lg ? ECONOMY_NAME[e] : undefined} aria-description={used?.[e] ? 'Used this round' : undefined} title={lg ? HINT[e] : undefined}>
+        <Button key={e} className={`${styles.econBtn} ${econ[e] ?? ''}`} onClick={() => onPick(e)}>
           <Icon name={ICON[e]} />
-          {lg ? (
-            <span className={styles.econText}>
-              <span className={styles.econName}>{ECONOMY_NAME[e]}</span>
-              <span className={styles.econHint}>{used?.[e] ? 'Used this round' : HINT[e]}</span>
-            </span>
-          ) : ECONOMY_NAME[e]}
+          {ECONOMY_NAME[e]}
         </Button>
       ))}
     </div>

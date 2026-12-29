@@ -87,12 +87,12 @@ export function RechargeDie({ roll }) {
 }
 
 /** As perícias que rolam. */
-export function SkillRow({ skills, onSkill, onEdit = null }) {
+export function SkillRow({ skills, onSkill, onEdit = null, label = 'Skills', titleOf = (s) => `${s.label} check` }) {
   if (!skills.length && !onEdit) return null;
   return (
-    <div className={styles.skills} role="group" aria-label="Skills">
+    <div className={styles.skills} role="group" aria-label={label}>
       {skills.map((s) => (
-        <RollButton key={s.code} className={styles.skill} title={onEdit ? 'Change the skills' : `${s.label} check`} onRoll={(quick) => (onEdit ? onEdit() : onSkill(s.code, quick))}>
+        <RollButton key={s.code} className={styles.skill} title={onEdit ? 'Change the skills' : titleOf(s)} onRoll={(quick) => (onEdit ? onEdit() : onSkill(s.code, quick))}>
           {s.label} <Lit value={s.bonus}>{formatBonus(s.bonus)}</Lit>
         </RollButton>
       ))}

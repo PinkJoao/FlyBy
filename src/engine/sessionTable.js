@@ -7,7 +7,9 @@
 //
 // FUNÇÕES
 //   fightOf(doc): o id do combate em curso (o do evento que o começou), ou null.
-//   tableOf({ doc, state, order, maxOf, seats }): a mesa inteira, sem dono: { fight, round, turn, rows, init }.
+//   tableOf({ doc, state, order, maxOf, seats, spent }): a mesa inteira, sem dono: { fight, round, turn, rows, init }.
+//     Cada linha leva a iniciativa, a silhueta do tipo de quem não é jogador (`icon`) e, dos aliados, os gastos da vez: `spent(chave)` lê o que o mestre anotou, e a
+//     ficha de um jogador ligado vale mais.
 //     Em cada linha, `guards` são os efeitos que pesam nos ataques contra ele (engine/situation; `guarded` os põe só quando há), e `face` é o nome do retrato (session/face), que vai uma vez só, à parte.
 //   tableFor(table, characterId, asked, mates, surprised): a mensagem para um jogador, com o lugar dele (`you`) e, se a iniciativa dele é pedida, o id do pedido,
 //     que é outro quando ele foi pego de surpresa: quem já rolou rola de novo, com Disadvantage.
@@ -56,7 +58,7 @@ export function woundWord({ current, max }) {
 const guarded = (guards) => (guards?.length ? { guards } : {});
 
 /** A mesa inteira de um combate, ou sem combate. */
-export function tableOf({ doc, state, order, maxOf, seats = {} }) {
+export function tableOf({ doc, state, order, maxOf, seats = {}, spent = () => null }) {
   const fight = state?.combat.on ? fightOf(doc) : null;
   const near = readPlaces(placesOf(state));
   const around = near.length ? { places: near } : {};
@@ -64,13 +66,16 @@ export function tableOf({ doc, state, order, maxOf, seats = {} }) {
   const rows = orderPlaces(order).map(({ unit, member }) => {
     const key = member ?? unit.id;
     const name = slotName({ unit, member });
+    const init = state.initiative[unit.id];
+    const at = init == null ? {} : { init };
     if (unit.kind === 'player') {
       const vitals = seats[unit.characterId]?.vitals;
       const hp = vitals ? vitalsView(vitals) : null;
-      return { key, name, face: unit.id, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? memberView(state, key, 0).conditions, ...guarded(vitals?.guards) };
+      return { key, name, face: unit.id, side: 'ally', who: unit.characterId ?? null, hp: hp && { current: hp.current, max: hp.max, temp: hp.temp }, word: hp && woundWord(hp), conditions: vitals?.conditions ?? memberView(state, key, 0).conditions, ...guarded(vitals?.guards), ...at, used: vitals?.used ?? spent(key) ?? {} };
     }
     const v = memberView(state, member, maxOf(unit));
-    return { key, name, face: unit.groupId ?? unit.id, side: sideOf(state, unit) ?? 'other', hp: null, word: woundWord(v), conditions: v.conditions, ...guarded(guardsOf(v.modifiers)), ...(unit.ownerId ? { owner: unit.ownerId, hp: { current: v.current, max: v.max, temp: v.temp } } : {}), ...(v.down && actsAtZero(unit.stats) ? { rises: true } : {}) };
+    const side = sideOf(state, unit) ?? 'other';
+    return { key, name, face: unit.groupId ?? unit.id, side, hp: null, word: woundWord(v), conditions: v.conditions, ...guarded(guardsOf(v.modifiers)), ...at, ...(unit.art?.icon && !unit.hideArt ? { icon: unit.art.icon } : {}), ...(side === 'ally' ? { used: spent(key) ?? {} } : {}), ...(unit.ownerId ? { owner: unit.ownerId, hp: { current: v.current, max: v.max, temp: v.temp } } : {}), ...(v.down && actsAtZero(unit.stats) ? { rises: true } : {}) };
   });
   const unit = order.find((u) => u.id === state.combat.turn) ?? null;
   const init = Object.fromEntries(order.filter((u) => u.characterId).map((u) => [u.characterId, state.initiative[u.id]]));

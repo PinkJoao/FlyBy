@@ -21,6 +21,7 @@ import { alliesOf } from '../../engine/allies';
 import { summonGroupView } from '../../engine/playSummons';
 import { auraOf, effectiveAc, effectiveDefenses, effectiveSenses, effectiveSpeeds } from '../../engine/playEffects';
 import { vitals } from '../../engine/playHealth';
+import { spentOf } from '../../engine/playCombat';
 import { guardsOf } from '../../engine/situation';
 import { bodyOf } from '../../engine/surroundings';
 import { testBreakdown } from '../../engine/playChecks';
@@ -73,6 +74,7 @@ function Sheet({ character }) {
     guards: guardsOf(state?.modifiers),
     allies,
     body,
+    used: state?.combat ? spentOf(state.combat.used) : null,
   });
   useTableSync({ characterId: character.id, state, catalog, record });
   useEffect(() => {

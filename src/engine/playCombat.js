@@ -27,6 +27,7 @@
 //     pés no mesmo evento, e gasta o `cost` dado: a ação, a Bonus Action do
 //     Cunning Action, ou nada quando uma feature já gastou).
 //   standFeet(speed, features): os pés que levantar custa. standUpEvent(args): levanta, tira o Prone e gasta os pés.
+//   spentOf(used): os três gastos do turno, usados ou não, como os pontos da ordem os leem.
 //   actionFree(used), spendUsed(used, cost), extraActionOp(state, entries): a ação a mais do Action Surge (`used.spare`), que a segunda ação gasta.
 //   readyEvent(args), readiedReactionEvent(args): o Ready (gasta o custo e guarda o
 //     gatilho em `used.readied`) e o gatilho acontecendo (gasta a reação).
@@ -182,6 +183,9 @@ const FIRST_DAMAGE = /first time you take damage after you roll initiative, you 
 
 /** A ação está livre: ainda não foi usada, ou uma feature deu outra. */
 export const actionFree = (used) => !used?.action || (used.spare ?? 0) > 0;
+
+/** Os três gastos do turno, usados ou não. */
+export const spentOf = (used) => ({ action: !actionFree(used), bonus: !!used?.bonus, reaction: !!used?.reaction });
 
 /** O gasto do turno com mais um custo; a segunda ação sai das que uma feature deu. */
 export function spendUsed(used, cost) {

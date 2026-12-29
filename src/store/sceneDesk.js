@@ -29,7 +29,7 @@ import { answerNoteEvent } from '../engine/sessionAsk';
 import { recordEvent, redoEvent, undoEvent } from '../engine/playState';
 import { sceneDocs } from './liveDocs';
 import useSessionStore, {
-  hearAct, hearCheck, hearSave, hearUnact, keepAct, rollFor, sendAsks, setCall, shareRoll, takeAct, takeBackAsks, takeInbox, unrollFor,
+  hearAct, hearCheck, hearSave, hearUnact, keepAct, rollFor, sendAsks, setCall, shareRoll, takeAct, takeBackAsks, takeInbox, turnPassed, unrollFor,
 } from './sessionStore';
 
 /** Um evento que passou a valer: o que ele manda aos jogadores, o cartão que ele resolve, e a rolagem que a mesa vê. */
@@ -95,7 +95,9 @@ export function serveInbox({ sceneId, play, cast, table }) {
   }
   const theirs = state.combat.turn === unit.id || cast.groups?.find((g) => g.id === state.combat.turn)?.ownerId === from;
   if (msg.t === 'endTurn' && table.fight === msg.fight && table.round === msg.round && theirs && (!msg.turn || msg.turn === table.turn)) {
-    record(nextTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, statsOf: cast.statsOf, maxOf: cast.maxOf }));
+    const event = nextTurnEvent({ state, groups: cast.groups, bonus: cast.bonus, statsOf: cast.statsOf, maxOf: cast.maxOf });
+    record(event);
+    turnPassed(event.label.replace(/'s turn$/, ''));
   }
   return true;
 }

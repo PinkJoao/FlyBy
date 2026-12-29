@@ -23,7 +23,7 @@
 //   probe(base, fetchImpl, signal): 'ok', 'not-found' ou 'network'.
 //   apiField(owner, repo, route, field, fetchImpl, signal): um campo da API do
 //     repo, ou a marca de 404.
-//   candidateRefs(parsed, fetchImpl, signal): os refs a tentar, ou null.
+//   candidateRefs(parsed, fetchImpl, signal): os refs a tentar, ou o motivo de não haver.
 //   resolveSourceAddress(parsed, options): `{ ok, base, reason }`, com a base
 //     testada; a base vem mesmo na falha quando há uma a oferecer.
 //   describeProblem(result): a frase da interface para uma falha.
@@ -44,7 +44,8 @@
 //     depois. `releases/latest` também resolve para a tag do momento.
 //   - Sem resposta da API (rate limit de 60 req/h, rede), o branch padrão é
 //     tentado como `main` e depois `master`; sem release, `latest` cai no branch
-//     padrão. 404 na API do repo é repositório inexistente ou privado.
+//     padrão. 404 na API do repo é repositório inexistente ou privado; 451, tirado do ar.
+//   - Um site que bloqueia a leitura (CORS) e a falta de rede são o mesmo erro para o navegador: a frase fala dos dois.
 //   - A prova baixa arquivos PEQUENOS (PROBES) e confere a forma do JSON, não só o
 //     status: um site que devolve HTML para qualquer caminho passaria por 200.
 //   - fetchImpl padrão é um wrapper: `fetch` solto da `window` lança "Illegal
@@ -160,7 +161,8 @@ async function probe(base, fetchImpl, signal) {
 async function apiField(owner, repo, route, field, fetchImpl, signal) {
   try {
     const { status, json } = await getJson(`${GITHUB_API}/repos/${owner}/${repo}${route}`, fetchImpl, signal);
-    if (status === 404) return { missing: true };
+    if (status === 404) return { missing: 'no-repo' };
+    if (status === 451) return { missing: 'gone' };
     return typeof json?.[field] === 'string' ? { value: json[field] } : {};
   } catch (e) {
     if (signal?.aborted) throw e;
@@ -168,20 +170,20 @@ async function apiField(owner, repo, route, field, fetchImpl, signal) {
   }
 }
 
-/** Os refs a tentar, em ordem, ou null se o repo não existe. */
+/** Os refs a tentar, em ordem, ou `{ reason }` se o repo não existe. */
 async function candidateRefs({ owner, repo, ref }, fetchImpl, signal) {
   if (ref === 'latest') {
     const release = await apiField(owner, repo, '/releases/latest', 'tag_name', fetchImpl, signal);
     if (release.value) return [release.value];
   }
   const repoInfo = await apiField(owner, repo, '', 'default_branch', fetchImpl, signal);
-  if (repoInfo.missing) return null;
+  if (repoInfo.missing) return { reason: repoInfo.missing };
   return repoInfo.value ? [repoInfo.value] : FALLBACK_BRANCHES;
 }
 
 /**
  * Resolve o endereço interpretado até uma base testada.
- * @returns {Promise<{ ok: boolean, base: string|null, reason?: 'invalid'|'no-repo'|'not-found'|'network' }>}
+ * @returns {Promise<{ ok: boolean, base: string|null, reason?: 'invalid'|'no-repo'|'gone'|'not-found'|'network' }>}
  */
 export async function resolveSourceAddress(parsed, { fetchImpl = (...args) => fetch(...args), signal } = {}) {
   if (!parsed) return { ok: false, base: null, reason: 'invalid' };
@@ -190,7 +192,7 @@ export async function resolveSourceAddress(parsed, { fetchImpl = (...args) => fe
     return result === 'ok' ? { ok: true, base: parsed.base } : { ok: false, base: parsed.base, reason: result };
   }
   const refs = await candidateRefs(parsed, fetchImpl, signal);
-  if (!refs) return { ok: false, base: null, reason: 'no-repo' };
+  if (refs.reason) return { ok: false, base: null, reason: refs.reason };
   let reason = 'not-found';
   for (const ref of refs) {
     const base = rawBase(parsed.owner, parsed.repo, ref);
@@ -206,10 +208,12 @@ export function describeProblem(result) {
   switch (result?.reason) {
     case 'no-repo':
       return 'GitHub has no public repository at that link. Check the owner and repository name.';
+    case 'gone':
+      return 'GitHub took this repository down, so its data can no longer be read. Use the address of another copy.';
     case 'not-found':
       return `No game data in the 5etools format was found at ${where}.`;
     case 'network':
-      return `Could not reach ${where}. Check your connection and try again.`;
+      return `Could not read ${where}. Check your connection. Some websites also block other apps from reading their files: the link of a GitHub repository works.`;
     default:
       return 'That is not a link FlyBy can read. Paste a setup link, a GitHub repository or release link, or the https:// address of a data folder.';
   }

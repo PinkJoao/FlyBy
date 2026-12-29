@@ -132,6 +132,12 @@ describe('resolveSourceAddress', () => {
     expect(calls).toContain(`${RAW}/main/data/senses.json`);
   });
 
+  it('repo tirado do ar (451) é gone, sem tentar os branches', async () => {
+    const { impl, calls } = fakeFetch({ [API]: 451 });
+    expect(await resolveSourceAddress(parseSourceAddress('github.com/owner/repo'), { fetchImpl: impl })).toEqual({ ok: false, base: null, reason: 'gone' });
+    expect(calls).toHaveLength(1);
+  });
+
   it('repo inexistente ou privado é no-repo, sem base a oferecer', async () => {
     const { impl } = fakeFetch({});
     expect(await resolveSourceAddress({ owner: 'owner', repo: 'repo', ref: 'default' }, { fetchImpl: impl })).toEqual({
@@ -158,7 +164,8 @@ describe('describeProblem', () => {
   it('cada falha tem a sua frase, com o lugar quando há base', () => {
     expect(describeProblem({ reason: 'not-found', base: `${RAW}/main/data/` })).toContain('raw.githubusercontent.com/owner/repo/main/data/');
     expect(describeProblem({ reason: 'no-repo', base: null })).toContain('no public repository');
-    expect(describeProblem({ reason: 'network', base: 'https://host.example/' })).toContain('Could not reach');
+    expect(describeProblem({ reason: 'network', base: 'https://host.example/' })).toContain('Could not read');
+    expect(describeProblem({ reason: 'gone', base: null })).toContain('took this repository down');
     expect(describeProblem({ reason: 'invalid', base: null })).toContain('setup link');
   });
 });

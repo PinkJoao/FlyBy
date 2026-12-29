@@ -11,6 +11,7 @@
 //     por URL. `commit` e `shas` controlam a resposta da API, `apiFails` a
 //     derruba, `notFound` dá 404 nesses arquivos, e `rawHits` registra o que foi
 //     baixado do raw.
+//   flaky(queue), run(): o raw de um arquivo falha pela fila; o sync com o relógio adiantado.
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -158,6 +159,40 @@ describe('syncCompendium - fonte do usuário', () => {
       if (String(url).includes('raw.example')) throw new TypeError('Failed to fetch');
       return original(url);
     });
+    vi.stubGlobal('navigator', { onLine: false });
     await expect(syncCompendium({ base: BASE })).rejects.toThrow(/Failed to fetch/);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('uma falha passageira', () => {
+  /** O raw de `races` responde pela fila; o resto, sempre bem. */
+  function flaky(queue) {
+    installFetch({ apiFails: true });
+    const good = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options) => {
+      const next = String(url).endsWith('races.json') ? queue.shift() : null;
+      if (next === 'down') throw new TypeError('Failed to fetch');
+      return next ? { ok: false, status: next, json: async () => ({}) } : good(url, options);
+    });
+  }
+  const run = async () => {
+    vi.useFakeTimers();
+    const result = syncCompendium({ base: BASE }).then((r) => r, (e) => e);
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    return result;
+  };
+
+  it('num arquivo só não derruba a importação', async () => {
+    flaky(['down', 429, 503]);
+    const r = await run();
+    expect(r.db.races).toEqual({ __file: 'races' });
+    expect(r.missing).toEqual([]);
+  });
+
+  it('que não passa vira erro', async () => {
+    flaky(['down', 'down', 'down', 'down']);
+    expect(await run()).toBeInstanceOf(TypeError);
   });
 });

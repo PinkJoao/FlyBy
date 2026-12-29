@@ -7,6 +7,7 @@
 //
 // FUNÇÕES
 //   turnChoices({ stats, view, plan, spells, inCombat }): { action, bonus, reaction, legendary }, cada um [{ key, kind, name, detail, out, ... }].
+//     `note` é o `detail` sem o ataque e o dano, que a janela mostra em botões; `action`, a ação do bloco.
 //     `kind`: 'multi', 'block' (section, index, follow, cost), 'spell' (group, row, index) ou 'basic' (name); `out`: já gasto.
 //   detailOf(action, left): a linha de baixo ("+6 to hit, 2d8 + 4 bludgeoning, DC 17 DEX save").
 //   followOf(entry, actions): o índice do ataque que uma ação lendária manda fazer ("makes one Rend attack"), ou null.
@@ -84,6 +85,8 @@ function blockRow(stats, view, section, index, spells = []) {
     index,
     name: plainName(a.name),
     detail: [detailOf(a, left), told].filter(Boolean).join('. ') || null,
+    note: [detailOf({ save: a.save, damage: [] }), left].filter(Boolean).join('. ') || null,
+    action: a,
     out: done || recharging || (!!a.perDay && used >= a.perDay) || cost > legendaryLeft(stats, view),
     ...(cost ? { cost } : {}),
     ...(once ? { once } : {}),
@@ -118,7 +121,7 @@ export function turnChoices({ stats, view, plan = null, spells = [] }) {
     ];
   }
   const melee = (stats.actions ?? []).findIndex((a) => a.attack?.kind?.includes('melee'));
-  if (melee >= 0) out.reaction.push({ ...blockRow(stats, view, 'actions', melee), key: 'opportunity', name: 'Opportunity attack', detail: `${plainName(stats.actions[melee].name)}: ${detailOf(stats.actions[melee])}`, opportunity: true });
+  if (melee >= 0) out.reaction.push({ ...blockRow(stats, view, 'actions', melee), key: 'opportunity', name: 'Opportunity attack', detail: `${plainName(stats.actions[melee].name)}: ${detailOf(stats.actions[melee])}`, note: plainName(stats.actions[melee].name), opportunity: true });
   out.action.push(...BASIC_ACTIONS.map((name) => ({ key: `basic:${name}`, kind: 'basic', name, detail: null, out: false })));
   return out;
 }

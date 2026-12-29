@@ -2,68 +2,54 @@
 // GuestStrip: a sessão no topo da ficha do jogador
 // =============================================================================
 // O QUE FAZ
-//   Uma faixa fina com o nome da campanha e o Leave, enquanto este personagem está numa sessão. No combate do mestre ela vira o HUD do topo
-//   (TurnHud). Quando a ligação cai, diz que dá para seguir jogando.
+//   Uma faixa fina com o nome da campanha, enquanto este personagem está numa sessão. No combate do mestre, com a ficha em
+//   Build, ela vira a ordem do alto (TableOrder); em Play quem desenha a ordem é a ficha (Play.jsx). Quando a ligação cai, diz que dá para seguir jogando.
 //
 // FUNÇÕES
-//   GuestStrip({ characterId }): a faixa; nada se este personagem não está numa sessão.
-//   turnText(table): "Your turn", ou de quem é, com o aviso de que o jogador é o próximo.
+//   GuestStrip({ characterId, play }): a faixa; nada se este personagem não está numa sessão, nem em Play com o combate em curso.
 //
 // DECISÕES E ARMADILHAS
 //   - As frases de cada estado moram em guestStatus, com a janela Session do menu.
+//   - Sair da mesa mora no menu, em Session ("Leave the table"): perto da vez, parecia sair do combate.
 //   - Nada trava com a ligação caída: a ficha é do aparelho, e o mestre recebe o estado de agora quando ela volta.
 //   - Os botões descem de linha antes de espremer o texto: com a imagem do mestre, a rodada virava uma coluna de letras.
 // -----------------------------------------------------------------------------
 
-import { useNavigate } from 'react-router-dom';
-import { actingRow, nextRow, yourMove, yourTurn } from '../../engine/sessionTable';
+import { yourMove } from '../../engine/sessionTable';
 import useTour from '../../hooks/useTour';
 import { TUT } from '../../tutorial/anchors';
-import { showImageViewer } from '../../store/imageViewerStore';
-import useSessionStore, { askAgain, endTurn, isOver } from '../../store/sessionStore';
+import useSessionStore, { endTurn, isOver } from '../../store/sessionStore';
 import Button from '../common/Button';
-import TurnHud from './TurnHud';
+import { PlayerScenery } from '../chat/Scenery';
+import OrderHud from '../combat/OrderHud';
+import TableOrder, { FixButtons } from './TableOrder';
 import { earlyLine, statusLine } from './guestStatus';
 import { askLeave } from './sessionActions';
 import styles from './Session.module.css';
 
-/** De quem é a vez. */
-function turnText(table) {
-  const acting = actingRow(table);
-  if (yourTurn(table)) return 'Your turn';
-  const soon = !yourMove(table) && table.you && nextRow(table)?.key === table.you ? ', you are next' : '';
-  return acting ? `${acting.name}'s turn${soon}` : `Round ${table.round}`;
-}
-
-export default function GuestStrip({ characterId }) {
+export default function GuestStrip({ characterId, play = false }) {
   const guest = useSessionStore((s) => s.guest);
-  const navigate = useNavigate();
   const here = guest?.characterId === characterId && guest.status === 'on';
   useTour('session-player', here && !guest.table?.fight);
   useTour('session-order', here && !!guest.table?.fight);
   if (guest?.characterId !== characterId || (!guest.adventure && guest.status !== 'on')) return null;
-  const { status, fresh, table, ending } = guest;
+  const { status, table, ending } = guest;
   const fight = table?.fight ? table : null;
   const over = isOver(status);
   const early = earlyLine(guest);
   const mine = !!fight && yourMove(fight);
-  const picture = guest.picture?.seen && <Button size="sm" onClick={() => showImageViewer([{ src: guest.picture.src, alt: 'From the DM' }])}>Picture</Button>;
-  const leave = <Button size="sm" onClick={() => askLeave(guest)}>{over ? 'Close' : early ? 'Cancel' : 'Leave'}</Button>;
-  const fix = (
-    <>
-      {(status === 'failed' || status === 'offline') && <Button size="sm" variant="primary" onClick={askAgain}>Try again</Button>}
-      {fresh && <Button size="sm" variant="primary" onClick={() => navigate('/join')}>Read a code</Button>}
-    </>
-  );
+  const picture = !play && <PlayerScenery characterId={characterId} />;
+  const leave = (over || early) && <Button size="sm" onClick={() => askLeave(guest)}>{over ? 'Close' : 'Cancel'}</Button>;
   const dot = <span className={`${styles.dot} ${status === 'on' ? styles.on : styles.off}`} aria-hidden="true" />;
 
   if (fight) {
+    if (play) return null;
     return (
-      <TurnHud guest={guest} dot={dot} line={status === 'on' ? turnText(fight) : statusLine(guest)} fix={fix}>
+      <TableOrder guest={guest} as={OrderHud}>
         {mine && <Button size="sm" variant="primary" busy={ending} busyLabel="Ending" onClick={endTurn}>End turn</Button>}
         {picture}
         {leave}
-      </TurnHud>
+      </TableOrder>
     );
   }
   return (
@@ -73,7 +59,7 @@ export default function GuestStrip({ characterId }) {
         <span>{status === 'on' && table?.ready != null ? `Initiative ${table.ready}. Waiting for the DM to start the combat.` : statusLine(guest)}</span>
       </span>
       <span className={styles.stripActions}>
-        {fix}
+        <FixButtons guest={guest} />
         {picture}
         {leave}
       </span>

@@ -47,7 +47,8 @@
  *     (4, 8, 12, 16, 24, 32), --radius-control/field/card/layer, --control-h (40 px, um
  *     controle de linha numa página: busca, botão de ícone) --control-h-sm (34 px, nas
  *     barras densas do seletor), --control-h-xs (30 px, dentro de uma linha de lista) e
- *     --control-h-lg (46 px, o rodapé do guia), --fs-*
+ *     --control-h-lg (46 px, o rodapé do guia), --float-bg (o fundo do que flutua no combate, com desfoque), --fight-side (as colunas dos lados
+ *     do combate, iguais no jogador e no mestre), --fs-*
  *     (rótulo 11 a título de página 26) e o movimento, um tempo por USO: --dur-tap (toque, hover, cor),
  *     --dur-enter (algo surge ou muda de estado), --dur-exit (algo some), --dur-slide (algo muda de lugar ou de tamanho),
  *     --dur-big (uma mudança grande), --dur-sweep (a faixa "Your turn") e --ease. O src/motion.js repete os mesmos números em DUR e EASE. Fica no :root e não muda por tema. Todo
@@ -133,6 +134,8 @@
   --radius-card: 14px;
   --radius-layer: 16px;
   --control-h: 40px;
+  --float-bg: color-mix(in srgb, var(--bg) 78%, transparent);
+  --fight-side: clamp(282px, calc((100vw - 880px) / 2), 460px);
   --control-h-sm: 34px;
   --control-h-xs: 30px;
   --control-h-lg: 46px;

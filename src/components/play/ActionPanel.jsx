@@ -54,6 +54,7 @@ import Collapse from '../common/Collapse';
 import EntryContent from '../common/EntryContent';
 import HelpFields from './HelpFields';
 import MovePanel from './MovePanel';
+import { SpendRow } from '../combat/SpendRows';
 import styles from './ActionPanel.module.css';
 import econ from './econ.module.css';
 
@@ -105,20 +106,11 @@ const attackDetail = (a) => [...new Set([...(a.damage?.types ?? []).slice(0, 1),
 export function WeaponRow({ attack, detail = null, catalog, state, disabled = false, onRoll }) {
   const holds = attack.kind === 'unarmed' && !attack.form ? HOLDS : [];
   const about = [detail, attackDetail(attack)].filter(Boolean).join(' · ');
-  return (
-    <li className={styles.weapon}>
-      <span className={styles.pickMain}>
-        <span className={styles.pickName}>{attack.name}</span>
-        {about && <span className={styles.pickDetail}>{about}</span>}
-      </span>
-      <span className={styles.weaponRolls}>
-        {attackRolls(attack, state, catalog).map((r, i) => (
-          <Button key={r.roll} size="sm" variant={i ? 'default' : 'primary'} disabled={disabled} onClick={() => onRoll(r.roll)} title={r.title}>{r.label}</Button>
-        ))}
-        {holds.map((h) => <Button key={h.id} size="sm" disabled={disabled} onClick={() => onRoll(h.id)}>{h.label}</Button>)}
-      </span>
-    </li>
-  );
+  const acts = [
+    ...attackRolls(attack, state, catalog).map((r, i) => ({ key: r.roll, label: r.label, title: r.title, primary: !i, onClick: () => onRoll(r.roll) })),
+    ...holds.map((h) => ({ key: h.id, label: h.label, onClick: () => onRoll(h.id) })),
+  ];
+  return <SpendRow icon={attack.kind === 'unarmed' ? 'featFist' : 'actAttack'} name={attack.name} detail={about || null} disabled={disabled} acts={acts} />;
 }
 
 /**

@@ -2,7 +2,7 @@
  * StatusCard.module.css: Conditions e Effects num cartão só
  * =============================================================================
  * CLASSES
- *   .card: a caixa. .halves, .half: as duas metades do alto; .open: a da lista aberta; .some: há algo ativo.
+ *   .card: a caixa. .halves, .half: as duas metades do alto; .open: a da lista aberta; .some: há algo ativo; .low: sem nada em nenhuma das duas, a linha fica baixa e sem "None".
  *   .around, .aroundLabel: o lugar em volta do jogador, dito pelo mestre.
  *   .icon, .text, .title, .count, .names, .chevron: o que cada metade diz. .warn: a exaustão 6.
  *
@@ -35,6 +35,15 @@
   text-align: left;
   color: inherit;
   cursor: pointer;
+}
+
+.low {
+  min-height: 44px;
+  padding-block: 5px;
+}
+
+.low .icon {
+  background: none;
 }
 
 .half + .half {

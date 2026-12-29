@@ -6,10 +6,13 @@
 //   sozinha, pede de novo com a prova de que já foi aceito, sem ninguém tocar em nada.
 //
 // FUNÇÕES
-//   createGuest({ secret, base, pass, knock, tray, hello, onChange, onWelcome, onTable, onSay, onTray, onPicture, onWatch, relay, deps }): a sessão deste aparelho.
+//   createGuest({ secret, base, pass, knock, tray, hello, onChange, onWelcome, onTable, onSay, onTray, onPicture, onScenery, pics, onWatch, relay, deps }): a sessão deste aparelho.
 //     `knock`: chega agora, mesmo com o passe; sem ele, o passe é de quem já está na mesa e só recarregou.
 //     `onTable(table)` é a mesa a cada mudança; `onSay(msg)`, uma vez cada, o que o mestre manda pela caixa numerada (session/tray).
-//     `onPicture({ id, src })`, a imagem que o mestre mostra; a mesma chega de novo a cada volta.
+//     `onPicture({ id, src, who, name, quiet, ago })`, uma imagem que alguém mostra; a última do mestre chega de novo a cada volta. `pics()`, as que este
+//       aparelho tem ({ id, src, mine }): a cada ligação os dois lados dizem quais têm, e o outro manda as que faltam.
+//     `onScenery(pics)`: o cenário de agora ({ id, now, pinned }), depois das imagens dele.
+//     show({ id, src, name }): uma imagem para a mesa; sem ligação, ela vai na volta.
 //     ask(): pede para entrar (ou de novo). enterByCode(code): a entrada pelos dois códigos; devolve o código da resposta.
 //     publish(vitals): os sinais de agora. say(msg): uma mensagem numerada ao mestre, que espera na caixa se a ligação caiu. nudge(msg): só agora,
 //       ou nunca. `onWatch(msg)`: um aviso que espera alguém, na tela do outro.
@@ -23,7 +26,7 @@
 //       'expired' (a chave mudou), 'removed' (o mestre o tirou da campanha) ou 'ended';
 //       `fresh` é só um código novo do mestre resolver, ou o serviço de entrada não responder.
 //   isOpen({ base, secret, pass }): se o mestre está com a sessão aberta, sem pedir nada.
-//   Por dentro: set(status), newLink(), moved(link), heard(link, raw), flush(), drop(), out(status): fora da sessão, por recusa ou pelo fim, request(again), answer(link, id, text), look(), beat().
+//   Por dentro: set(status), newLink(), moved(link), heard(link, raw), flush(), drop(), out(status): fora da sessão, por recusa ou pelo fim, request(again), answer(link, id, text), look(), beat(), owe(to): as minhas que o mestre disse não ter, na hora ou quando este lado voltar (`owed`), show(pic, to): os pedaços de uma imagem.
 //
 // DECISÕES E ARMADILHAS
 //   - Sem o serviço (a entrada pelos dois códigos) não há a quem pedir: quem recarregou fica como quem caiu, até ler outro código, e o que esperava segue na caixa.
@@ -41,7 +44,7 @@ import { readMessage } from '../engine/session';
 import { lookAt } from './host';
 import { createLink } from './link';
 import { createMailbox } from './mailbox';
-import { createGather } from './picture';
+import { createGather, cutPicture } from './picture';
 import { newSecret, proofOf } from './room';
 import { createTray } from './tray';
 
@@ -61,7 +64,7 @@ export const isOpen = async (at) => !(await lookAt(at)).mark;
  *   onSay?: (msg: object) => void, onTray?: (box: object) => void, onPicture?: (picture: { id: string, src: string }) => void,
  *   onFace?: (key: string, src: string|null) => void, onWatch?: (msg: object) => void, relay?: () => object|null, deps?: object }} opts
  */
-export function createGuest({ secret, base, pass = null, knock = false, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, onFace = () => {}, onWatch = () => {}, relay = () => null, deps = {} }) {
+export function createGuest({ secret, base, pass = null, knock = false, tray: savedTray = null, hello, onChange = () => {}, onWelcome = () => {}, onTable = () => {}, onSay = () => {}, onTray = () => {}, onPicture = () => {}, onScenery = () => {}, pics = () => [], onFace = () => {}, onWatch = () => {}, relay = () => null, deps = {} }) {
   const make = { createLink, createMailbox, ...deps };
   let room = null;
   let box = null;
@@ -130,6 +133,15 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
     set(next);
   };
 
+  let owed = null;
+  const owe = (to) => {
+    const has = owed;
+    owed = null;
+    for (const p of pics()) if (p.mine && !has.includes(p.id)) show(p, to);
+  };
+
+  const show = ({ id, src, name = '', at = null }, to = link) => cutPicture({ id, src, name, ...(at ? { ago: Date.now() - at } : {}) }).every((m) => to?.send(m));
+
   const heard = (from, raw) => {
     if (from === link && tray.take(raw)) return;
     const msg = readMessage(raw);
@@ -140,10 +152,15 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
         room = null;
         box = null;
       }
-      onWelcome({ adventure: msg.adventure, campaign: msg.campaign, pass, secret });
+      onWelcome({ adventure: msg.adventure, campaign: msg.campaign, pass, secret, chat: msg.chat });
     }
     if (msg?.t === 'table' && (from === link || from === trying?.link)) onTable(msg);
     if (msg?.t === 'picture') gather.take(msg);
+    if (msg?.t === 'scenery') onScenery(msg.pics);
+    if (msg?.t === 'have') {
+      owed = msg.ids;
+      if (from.view().state === 'connected') owe(from);
+    }
     if (msg?.t === 'watch' && from === link) onWatch(msg);
     if (msg?.t === 'face' && msg.key) onFace(msg.key, msg.src);
     if (msg?.t === 'bye' && from === link) out(msg.out ? 'removed' : 'ended');
@@ -167,11 +184,13 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
         joined = true;
         l.send({ t: 'hello', hello });
         if (portrait) l.send({ t: 'face', src: portrait });
+        l.send({ t: 'have', ids: pics().map((p) => p.id) });
         unsent = !!vitals;
         tray.resend();
         set('on');
       }
       flush();
+      if (owed) owe(l);
       return;
     }
     if (l === link) set('lost');
@@ -295,6 +314,7 @@ export function createGuest({ secret, base, pass = null, knock = false, tray: sa
       link?.check?.();
     },
     say: (msg) => tray.push(msg),
+    show: (pic) => show(pic),
     nudge: (msg) => link?.send(msg) ?? false,
     gateway: () => (trying?.link ?? link)?.gateway(),
     facts: () => (({ kind = null, rtt = null } = {}) => ({ kind, rtt }))(link?.view()),

@@ -8,8 +8,8 @@
 //
 // FUNÇÕES
 //   TopRow(props): `back`, `center` (o Build | Play, opcional) e `end` são os controles; `watch` é o elemento da identidade, que leva
-//     `data-fold-from`; o que se dobra entra por `fold`, ou por portal no lugar que `foldRef` recebe.
-//   useFolded(el): se a identidade já passou por baixo da linha.
+//     `data-fold-from`; o que se dobra entra por `fold`, ou por portal no lugar que `foldRef` recebe. Com `over`, parada, ela fica por cima do que vem embaixo.
+//   useFolded(el, over): se a identidade já passou por baixo da linha; com `over` ela mora sob a linha, e só dobra ao sair pelo alto.
 //
 // DECISÕES E ARMADILHAS
 //   - É a linha da página, não uma cópia que desce: nenhum botão anda, e o tutorial tem um alvo só. Substitui o CompactBar.
@@ -26,34 +26,34 @@ import styles from './TopRow.module.css';
 
 const HEIGHT = 56;
 
-/** Se a identidade já passou por baixo da linha. */
-function useFolded(el) {
+/** Se a identidade já passou por baixo da linha, ou, com `over`, se já saiu pelo alto. */
+function useFolded(el, over) {
   const [folded, setFolded] = useState(false);
   useEffect(() => {
     if (!el || typeof IntersectionObserver === 'undefined') return undefined;
     const io = new IntersectionObserver(
       (es) => setFolded(es.at(-1).intersectionRatio < 0.4 && es.at(-1).boundingClientRect.top < HEIGHT),
-      { root: scrollParent(el), rootMargin: `-${HEIGHT}px 0px 0px 0px`, threshold: [0, 0.4] },
+      { root: scrollParent(el), rootMargin: `-${over ? 0 : HEIGHT}px 0px 0px 0px`, threshold: [0, 0.4] },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [el]);
+  }, [el, over]);
   return folded;
 }
 
 /**
  * A linha do topo.
- * @param {{ back: any, center?: any, end: any, watch?: Element|null, fold?: any, foldRef?: Function }} props
+ * @param {{ back: any, center?: any, end: any, watch?: Element|null, fold?: any, foldRef?: Function, over?: boolean }} props
  */
-export default function TopRow({ back, center = null, end, watch = null, fold = null, foldRef }) {
+export default function TopRow({ back, center = null, end, watch = null, fold = null, foldRef, over = false }) {
   const mark = useRef(null);
   const row = useRef(null);
   const lifted = useStuck(mark, row);
-  const folded = useFolded(watch);
+  const folded = useFolded(watch, over);
   return (
     <>
       <div ref={mark} className={styles.mark} aria-hidden="true" />
-      <header ref={row} className={styles.row} data-top-row="" data-lifted={lifted ? 'true' : undefined} data-folded={folded ? 'true' : undefined}>
+      <header ref={row} className={over ? `${styles.row} ${styles.over}` : styles.row} data-top-row="" data-lifted={lifted ? 'true' : undefined} data-folded={folded ? 'true' : undefined}>
         <div className={styles.in}>
           <div className={styles.start}>
             {back}

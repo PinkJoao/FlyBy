@@ -150,7 +150,6 @@
 //     ou dos usos da feature que deu o custo alternativo, num evento só).
 //   chosenOptions(character, db): as opções de classe escolhidas, resolvidas (as formas especiais
 //     de familiar do Pact of the Chain saem do texto delas).
-//   HistoryHead(props): o título do histórico com desfazer, refazer e limpar.
 //   toastOf(event), toastNumber(event): o aviso de um evento e o número dele.
 //
 // DECISÕES E ARMADILHAS
@@ -194,7 +193,7 @@
 //     botão da barra do pé (CombatBar, no lugar da aba), que os
 //     cartões da mesa podem cobrir. Depois de cada rolagem, um aviso
 //     curto embaixo mostra o total (some sozinho; tocar abre o histórico).
-//   - Desfazer e refazer moram no HISTÓRICO (HistoryHead): no topo da
+//   - Desfazer e refazer moram no HISTÓRICO (chat/ChatPanel): no topo da
 //     coluna e da gaveta, ao lado do que eles mexem. O topo da página fica com
 //     o voltar e o menu, como na ficha.
 //   - O PERFIL é o da página (CharacterIdentity), o mesmo da ficha e
@@ -273,7 +272,7 @@ import FoldedSheet from '../components/common/FoldedSheet';
 import { acRows } from '../components/common/acRows';
 import { pageTop } from '../components/common/pageTop';
 import TabBar from '../components/common/TabBar';
-import { WIDE_QUERY } from '../breakpoints';
+import { PHONE_QUERY, WIDE_QUERY } from '../breakpoints';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../data/dataContext';
@@ -333,7 +332,7 @@ import { damageText } from '../components/play/attackText';
 import useTableAsks from '../hooks/useTableAsks';
 import usePlaced, { useHoldUpdate } from '../hooks/usePlaced';
 import useTableTurn from '../hooks/useTableTurn';
-import { castsFamiliar, summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, turnText, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
+import { castsFamiliar, summonCreaturesFor, summonOps, summonGroupView, summonRiders, summonVitalsEvent, dismissEvent, summonAttack, summonDamageTypes, summonConditionalEffects, summonTurnOf, featureSummons, familiarForms, familiarSpecialForms, isLightSummon, lightRulesOf, lightOps } from '../engine/playSummons';
 import { resolveClassObj, resolveSubclassObj, resolveOptionalFeature } from '../engine/resolve';
 import { optionEntries } from '../engine/optionTargets';
 import { resolveSpellObj } from '../engine/spells';
@@ -341,10 +340,17 @@ import { playWho } from '../engine/spellReading';
 import { itemWho } from '../engine/itemReading';
 import { stateOf } from '../components/builder/inventoryDisplay';
 import RollButton from '../components/play/RollButton';
-import { CombatBar, CombatDock, CombatFloat, RoundBadge } from '../components/play/CombatControls';
-import PreviewLayer from '../components/common/PreviewLayer';
-import PlayHistory from '../components/play/PlayHistory';
-import SharedHistory from '../components/session/SharedHistory';
+import { CombatBar } from '../components/play/CombatControls';
+import OrderHud from '../components/combat/OrderHud';
+import OrderPanel, { PanelHead } from '../components/combat/OrderPanel';
+import SpendPod from '../components/combat/SpendPod';
+import { lastLine, soloRows, spendSlots } from '../components/combat/orderRows';
+import TableOrder from '../components/session/TableOrder';
+import BackButton from '../components/common/BackButton';
+import ChatPanel, { ChatButton, ChatDrawer } from '../components/chat/ChatPanel';
+import { PlayerScenery } from '../components/chat/Scenery';
+import { guestLook } from '../components/session/tableLook';
+import { useChatDoor } from '../store/chatStore';
 import RevertFormButton from '../components/play/RevertFormButton';
 import Icon from '../components/common/Icon';
 import { alert, ask, confirm, problem } from '../components/common/dialog';
@@ -372,7 +378,7 @@ import useNoticeStore from '../store/noticeStore';
 import { noteSeen } from '../store/rosterStore';
 import { classSummary, totalLevel } from '../schema/character';
 import useCharacterStore from '../store/characterStore';
-import useSessionStore, { endReacting, sayInitiative, setTodo } from '../store/sessionStore';
+import useSessionStore, { endReacting, sayInitiative, setTodo, setAim } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 import D20Overlay from '../dice3d/D20Overlay';
 import DiceTrayOverlay from '../dice3d/DiceTrayOverlay';
@@ -388,7 +394,6 @@ import { StatTop } from '../components/common/StatCard';
 import styles from './Play.module.css';
 import Tag from '../components/common/Tag';
 import useDialogStore from '../store/dialogStore';
-import Button from '../components/common/Button';
 
 const TABS = ['Actions', 'Features', 'Spells', 'Inventory', 'Story'];
 const PLAY_TAB_TOUR = { Actions: 'play-tab-actions', Features: 'play-tab-features', Spells: 'play-tab-spells', Inventory: 'play-tab-inventory', Story: 'play-tab-story' };
@@ -439,12 +444,12 @@ function shownTestExtra(state, catalog) {
 const shieldNote = (attack, catalog) => (attack?.hands === 'two' && catalog?.shield && !catalog.shield.handsFree ? `Two-Handed weapon: your ${catalog.shield.name} must be off to wield it` : '');
 
 /** Fora de uma sessão, nenhum lugar. */
+const MINE = { name: 'You', event: () => true, line: (l) => !!l.mine };
 const NO_PLACES = [];
 
 /** O evento com operações a mais na frente (o gasto da feature que deu o custo). */
 const withOps = (event, ops = []) => (ops.length ? { ...event, ops: [...ops, ...event.ops] } : event);
 
-/** O título do histórico com desfazer e refazer (na coluna e na aba). */
 /** As opções de classe escolhidas pelo personagem (invocações, manobras), resolvidas no compêndio. */
 function chosenOptions(character, db) {
   return (character?.classes ?? []).flatMap((c) => optionEntries(c.choices).map((o) => o.entry))
@@ -452,50 +457,17 @@ function chosenOptions(character, db) {
     .filter(Boolean);
 }
 
-function HistoryHead({ onUndo, onRedo, onClear, canUndo, canRedo, canClear, lastLabel, nextLabel, round = null, title = 'History' }) {
-  return (
-    <div className={styles.historyHead}>
-      <span className={styles.historyTitle}>
-        {title && <h2 className={styles.heading}>{title}</h2>}
-        {round != null && <RoundBadge round={round} />}
-      </span>
-      <span className={styles.historyActions}>
-        <Button
-          icon
-          onClick={onUndo}
-          disabled={!canUndo}
-          title={lastLabel ? `Undo: ${lastLabel}` : 'Nothing to undo'}
-          aria-label="Undo"
-        >
-          <Icon name="undo" />
-        </Button>
-        <Button
-          icon
-          onClick={onRedo}
-          disabled={!canRedo}
-          title={nextLabel ? `Redo: ${nextLabel}` : 'Nothing to redo'}
-          aria-label="Redo"
-        >
-          <Icon name="redo" />
-        </Button>
-        <Button icon onClick={onClear} disabled={!canClear} title="Clear the history" aria-label="Clear the history">
-          <Icon name="trash" />
-        </Button>
-      </span>
-    </div>
-  );
-}
-
 /** A tela do play mode, com o personagem garantido. */
 // ATENÇÃO: as condições do XPHB que incluem Incapacitated (a regra do Wild Shape acaba com ela).
 const INCAPACITATING = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 
-export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, lifeSlot, foldSlot, onBuild }) {
+export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, lifeSlot, foldSlot, hudSlot, orderSlot, onBuild }) {
   const { db } = useData();
   const { play, derived, catalog, baseCatalog, bestiary, formBlock } = usePlaySheet({ character, db, derived: sheet });
   const acts = useTableActs(character.id);
   const campaign = useSessionStore((s) => (s.guest?.characterId === character.id && s.guest.status === 'on' ? s.guest.adventure : null));
   const wide = useMediaQuery(WIDE_QUERY);
+  const phone = useMediaQuery(PHONE_QUERY);
   const summonsActive = (play.state?.summons?.length ?? 0) > 0;
   const beastDb = useMemo(() => ({ ...db, bestiary: { monster: bestiary.list } }), [db, bestiary.list]);
   const [formPick, setFormPick] = useState(null);
@@ -598,6 +570,10 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const called = useSessionStore((s) => s.guest?.characterId === character.id && (!!s.guest.table?.call || s.guest.table?.ready != null || (s.guest.status === 'on' && !!s.guest.table && s.guest.table.fight == null)));
   const todo = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.todo : null));
   const session = useTableTurn(character.id);
+  const chatOf = { side: 'guest', owner: character.id };
+  const openLog = () => setHistoryOpen(true);
+  useChatDoor(wide ? null : character.id, openLog);
+  const guest = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest : null));
   const table = useSessionStore((s) => (s.guest?.characterId === character.id && s.guest.table?.fight ? s.guest.table : null));
   const clock = table ? clockOf(table) : soloClock(state.combat);
   const places = useSessionStore((s) => (s.guest?.characterId === character.id ? s.guest.table?.places : null)) ?? NO_PLACES;
@@ -1431,6 +1407,12 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
 
   /** O descanso longo: mostra o que vai voltar e grava. */
+  /** No meio de uma luta, os dois descansos num botão só. */
+  const pickRest = async () => {
+    const r = await ask({ title: 'Rest', message: 'In the middle of a fight, make sure the DM agrees.', actions: [{ label: 'Short rest', value: 'short' }, { label: 'Long rest', value: 'long' }] });
+    if (r === 'short') shortRest();
+    if (r === 'long') longRest();
+  };
   const longRest = async () => {
     const event = longRestEvent({ state, catalog });
     const lines = event.payload.lines;
@@ -1510,7 +1492,6 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     summonGroupView(g, bestiary.list.find((m) => m.name === g.ref?.name && m.source === g.ref?.source) ?? null, catalog.features ?? []));
 
   /** A linha dos summons no controle de turno: quem age e como. */
-  const summonLine = (state.summons ?? []).map((g) => ({ label: g.label, note: turnText(g.turn) || 'acts as the text says' }));
 
   /** Dano ou cura num membro de um summon, pelo valor digitado. */
   const summonHp = async (group, member, kind) => {
@@ -1960,11 +1941,16 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
   const slotInfo = Object.fromEntries(ECONOMY.map((slot) => [slot, slotChoices(slot, basicActions, catalog, state)]));
   const turnDone = !!state.combat?.used?.action && !slotInfo.action.available;
-  const slotAvailable = Object.fromEntries(ECONOMY.map((slot) => [slot, slotInfo[slot].available]));
+  const slotUsed = Object.fromEntries(ECONOMY.map((slot) => [slot, !slotInfo[slot].available]));
 
   /** Um botão de combate (ação, bônus, reação): o que aquele gasto paga, e faz. */
+  /** O ataque a quem ele tocou na ordem: a janela do gasto, com o alvo já escolhido. */
+  const attackRow = (row, now) => {
+    setAim({ harm: [row.key] });
+    pickSlot(now ? 'action' : 'reaction');
+  };
   const pickSlot = async (slot) => {
-    const r = await askSlot({ slotLabel: SLOT_LABEL[slot], list: turnList(slot, slotInfo[slot], actionCtx, catalog, state), catalog, state });
+    const r = await askSlot({ slotLabel: SLOT_LABEL[slot], list: turnList(slot, slotInfo[slot], actionCtx, catalog, state), used: slotUsed[slot], catalog, state });
     if (!r) return;
     if (r.kind === 'basic') await takeAction(r.item);
     else if (r.kind === 'attack') await doAction(r.item, { kind: 'attack', cost: r.item.costs.find((c) => c.available) ?? r.item.costs[0], attack: r.attack, roll: r.roll });
@@ -1998,14 +1984,16 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   });
 
   /** Limpa o histórico depois de confirmar (o estado atual fica; o desfazer acaba). */
-  const clearHistory = async () => {
+  const clearHistory = async (clearNews) => {
     const ok = await confirm({
       title: 'Clear the history?',
-      message: 'Hit points, resources and everything else stay as they are now, but the actions so far can no longer be undone.',
+      message: 'Hit points, resources and everything else stay as they are now, but the actions so far can no longer be undone. Messages and pictures of the table stay.',
       confirmLabel: 'Clear',
       danger: true,
     });
-    if (ok) play.clear();
+    if (!ok) return;
+    play.clear();
+    clearNews();
   };
 
   const lastApplied = play.doc && play.doc.cursor > 0 ? play.doc.events[play.doc.cursor - 1] : null;
@@ -2028,14 +2016,37 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     state.form.endsAtZeroTemp ? 'Ends when its temporary HP run out' : null,
     state.form.kind === 'wildShape' && INCAPACITATING.some((id) => state.conditions?.[id]) ? 'Incapacitated: Wild Shape ends' : null,
   ].filter(Boolean).join(' · ');
-  const historyHead = (more) => (
-    <HistoryHead onUndo={undo} onRedo={redo} onClear={clearHistory} canUndo={play.canUndo} canRedo={play.canRedo} canClear={!!play.doc?.events.length} lastLabel={lastApplied?.label} nextLabel={nextUndone?.label} {...more} />
+  const fight = (!!table || !!state.combat) && !!(phone ? hudSlot : orderSlot);
+  const turnBox = { round: state.combat?.round ?? table?.round ?? 1, ready: turnDone, onNextTurn: nextTurn, onEndCombat: endCombat };
+  const scenery = <PlayerScenery characterId={character.id} />;
+  const orderHead = (
+    <PanelHead back={<BackButton to="/" label="characters" />} sub={table ? guest.adventure : null}>
+      {!wide && scenery}
+      {!wide && <ChatButton {...chatOf} onClick={openLog} tour={TUT.PLAY_HISTORY} />}
+    </PanelHead>
   );
-  const historyList = (
-    <SharedHistory mine="You">
-      <PlayHistory doc={play.doc} onDamage={damageFromHistory} onConcentration={(dc) => rollConcentration(dc)} concentrating={!!state.concentration} onSpell={spellRoll} onFeatureEffect={featureEffectFromHistory} onReroll={rerollFromHistory} onRead={readFromHistory} canRead={canReadHistory} live={historyLive} />
-    </SharedHistory>
-  );
+  const orderTaps = { used: state.combat ? slotUsed : null, onCondition: conditionInfo, onAttack: attackRow };
+  /** A ordem do combate, da mesa ou de quem joga sem ela, no lugar da tela. */
+  const orderView = !fight ? null : table ? (
+    phone ? <TableOrder guest={guest} as={OrderHud} {...orderTaps} />
+      : <TableOrder guest={guest} as={OrderPanel} {...orderTaps} head={orderHead} turn={turnBox} session={session ?? { mine: false }} turnTour={TUT.PLAY_TURN_POD} />
+  ) : (() => {
+    const own = { rows: soloRows({ state, hp, art: { src: character.meta.portrait, icon: portraitIcon(character) } }), title: 'Your turn', news: lastLine(play.doc) };
+    return phone ? <OrderHud {...own} /> : <OrderPanel {...own} head={orderHead} turn={turnBox} turnTour={TUT.PLAY_TURN_POD} />;
+  })();
+  const undoBox = { onUndo: undo, onRedo: redo, canUndo: play.canUndo, canRedo: play.canRedo, last: lastApplied?.label, next: nextUndone?.label };
+  const chat = {
+    ...chatOf,
+    doc: play.doc,
+    undo: undoBox,
+    onClear: clearHistory,
+    focus: MINE,
+    tools: scenery,
+    me: { name: character.meta.name, key: guest?.table?.you, id: character.id },
+    look: guestLook(guest, { name: 'You', side: 'ally', art: { src: character.meta.portrait, icon: portraitIcon(character) } }),
+    empty: 'Nothing rolled yet. Your rolls and actions show up here, and you can undo them.',
+    cards: { onDamage: damageFromHistory, onConcentration: (dc) => rollConcentration(dc), concentrating: !!state.concentration, onSpell: spellRoll, onFeatureEffect: featureEffectFromHistory, onReroll: rerollFromHistory, onRead: readFromHistory, canRead: canReadHistory, live: historyLive },
+  };
 
   return (
     <>
@@ -2076,8 +2087,12 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       )}
       {levelSlot && createPortal(
         <div className={styles.restGroup} data-flip="slot-mode" data-flip-morph="">
-          <button type="button" className={styles.restBtn} onClick={shortRest}>Short rest</button>
-          <button type="button" className={styles.restBtn} onClick={longRest}>Long rest</button>
+          {fight ? <button type="button" className={styles.restBtn} onClick={pickRest}>Rest</button> : (
+            <>
+              <button type="button" className={styles.restBtn} onClick={shortRest}>Short rest</button>
+              <button type="button" className={styles.restBtn} onClick={longRest}>Long rest</button>
+            </>
+          )}
         </div>,
         levelSlot,
       )}
@@ -2232,23 +2247,19 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
       {wide && sideSlot && createPortal(
         <div className={styles.sideContent} data-tour={TUT.PLAY_HISTORY}>
-          <div className={styles.sideHead}>
-            {historyHead({ round: state.combat ? state.combat.round : null })}
-          </div>
-          <div className={`${styles.sideScroll} fade-scroll-top`}>
-            {historyList}
-            {state.combat && <CombatDock available={slotAvailable} round={state.combat.round} ready={turnDone} onPick={pickSlot} onNextTurn={nextTurn} onEndCombat={endCombat} session={session} dataTour={TUT.PLAY_COMBAT} turnTour={TUT.PLAY_TURN_POD} summons={summonLine} />}
-          </div>
+          <ChatPanel {...chat} />
         </div>,
         sideSlot,
       )}
 
       <TurnSweep round={state.combat?.round ?? null} session={session} />
 
-      {!wide && (
+      {(!wide && (phone || !fight)) && (
         <CombatBar
-          onHistory={() => setHistoryOpen(true)}
-          undo={{ onUndo: undo, onRedo: redo, canUndo: play.canUndo, canRedo: play.canRedo, last: lastApplied?.label, next: nextUndone?.label }}
+          onHistory={openLog}
+          chat={chatOf}
+          scenery={<PlayerScenery characterId={character.id} float />}
+          undo={undoBox}
           turn={state.combat ? { round: state.combat.round, ready: turnDone, onNextTurn: nextTurn, onEndCombat: endCombat } : null}
           session={session}
           quiet={!state.combat}
@@ -2256,17 +2267,9 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
           turnTour={TUT.PLAY_TURN_POD}
         />
       )}
-      {!wide && historyOpen && (
-        <PreviewLayer quiet drawer side fill maxWidth={380} title="History" onClose={() => setHistoryOpen(false)}>
-          <div className={styles.historyDrawer}>
-            <div className={styles.sideHead}>{historyHead({ title: null })}</div>
-            <div className={`${styles.sideScroll} fade-scroll-top`}>{historyList}</div>
-          </div>
-        </PreviewLayer>
-      )}
-      {!wide && state.combat && (
-        <CombatFloat available={slotAvailable} round={state.combat.round} onPick={pickSlot} dataTour={TUT.PLAY_COMBAT} summons={summonLine} />
-      )}
+      {!wide && historyOpen && <ChatDrawer {...chat} onClose={() => setHistoryOpen(false)} />}
+      {fight && createPortal(orderView, phone ? hudSlot : orderSlot)}
+      {state.combat && <SpendPod slots={spendSlots(slotUsed)} round={state.combat.round} onPick={pickSlot} tour={TUT.PLAY_COMBAT} />}
 
       {picker === 'condition' && (
         <SelectorPanel

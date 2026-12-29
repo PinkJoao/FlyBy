@@ -85,7 +85,7 @@ export default defineConfig({
       manifest: {
         name: 'FlyBy',
         short_name: 'FlyBy',
-        description: 'Character builder for the 5th edition fantasy roleplaying game (2024 rules).',
+        description: 'Create and play characters, and run the game, for the 5th edition fantasy roleplaying game (2024 rules).',
         start_url: '/',
         scope: '/',
         display: 'standalone',

@@ -14,12 +14,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/mobile.png" alt="FlyBy on a phone: the character list in the Dark theme, a paladin's sheet in the Parchment theme and a druid's spellbook in the Light theme" width="100%">
+  <img src="docs/images/mobile.png" alt="FlyBy on a phone: the character list in the Dark theme, a paladin's sheet in the Parchment theme and the Dungeon Master's combat, with a dragon's stat block, in the Light theme" width="100%">
 </p>
 
 ## What is FlyBy?
 
-FlyBy is a character app for **Dungeons &amp; Dragons, 5th edition, 2024 rules**. It builds your character with you, keeps the sheet up to date, plays it at the table, and takes it to paper or to [Foundry VTT](https://foundryvtt.com/). If you are the Dungeon Master, it also keeps your campaigns and runs the combat. It runs in your browser, on a phone or a computer, with no account and no server: your characters stay on your device.
+FlyBy is an app for playing **Dungeons &amp; Dragons, 5th edition, 2024 rules**, for players and Dungeon Masters. It builds your character with you, keeps the sheet up to date, rolls and tracks everything at the table, and takes the sheet to paper or to [Foundry VTT](https://foundryvtt.com/). For the Dungeon Master, it keeps your campaigns, plays the monsters, runs the combat and connects the whole table. It runs in your browser, on a phone or a computer, with no account and no server: your characters stay on your device.
 
 ## Features
 
@@ -52,7 +52,7 @@ Switch a character from **Build** to **Play** and the sheet becomes the one you 
 
 ### Campaigns, for the Dungeon Master
 
-Open **Campaigns** on the home screen and prepare your game: a party, a world, and adventures made of scenes, each with its text to read aloud, monsters, NPCs, secrets, traps and treasure. Then switch the scene to **Play** and run it: roll initiative, follow the turns, and play every monster from a full stat block that rolls its attacks, asks for saves and keeps its hit points. Change any creature, or make your own.
+Open **Campaigns** on the home screen and prepare your game: a party, a world, and adventures made of scenes, each with its text to read aloud, monsters, NPCs, secrets, traps and treasure. Then switch the scene to **Play** and run it: roll initiative, follow the turns, and play every monster from a full stat block that rolls its attacks, asks for saves and keeps its hit points. Set the light, the weather and the dangers of the place, and FlyBy counts them in the rolls and reminds you when a save is due. Change any creature, or make your own.
 
 <p align="center"><img src="docs/images/dm.png" alt="A combat on a computer: the initiative order on the left, a Young Red Dragon's stat block with its hit points and attacks in the middle, and the history on the right" width="100%"></p>
 

@@ -50,17 +50,17 @@ export default function CoinsWindow({ currency, onChange, onClose }) {
   const tidy = DENOMINATIONS.every((d) => few[d] === purse[d]);
 
   const payNote = n === 0
-    ? `You have ${purse[denom].toLocaleString()} ${denom}.`
+    ? `You have ${purse[denom].toLocaleString('en-US')} ${denom}.`
     : !spent
       ? 'Not enough to spend that much.'
       : purse[denom] >= n
-        ? `Spending leaves ${(purse[denom] - n).toLocaleString()} ${denom}.`
+        ? `Spending leaves ${(purse[denom] - n).toLocaleString('en-US')} ${denom}.`
         : `Not enough ${denom}: spending changes your other coins.`;
   const convertNote = from === to
     ? 'Pick two different coins.'
     : swap.got
-      ? `${swap.used.toLocaleString()} ${from} becomes ${swap.got.toLocaleString()} ${to}.`
-      : `You have ${purse[from].toLocaleString()} ${from}${swap.step > 1 ? `; it takes ${swap.step.toLocaleString()} for 1 ${to}` : ''}.`;
+      ? `${swap.used.toLocaleString('en-US')} ${from} becomes ${swap.got.toLocaleString('en-US')} ${to}.`
+      : `You have ${purse[from].toLocaleString('en-US')} ${from}${swap.step > 1 ? `; it takes ${swap.step.toLocaleString('en-US')} for 1 ${to}` : ''}.`;
 
   const footer = {
     pay: (
@@ -83,7 +83,7 @@ export default function CoinsWindow({ currency, onChange, onClose }) {
         <div className={styles.total}>
           <Coin denom="gp" size="lg" />
           <span>
-            <span className={styles.totalValue}>{toGp(purse).toLocaleString(undefined, { maximumFractionDigits: 2 })} gp</span>
+            <span className={styles.totalValue}>{toGp(purse).toLocaleString('en-US', { maximumFractionDigits: 2 })} gp</span>
             <span className={styles.totalNote}>{toCopper(purse) === purse.gp * 100 ? 'All in gold' : 'All your coins together'}</span>
           </span>
         </div>

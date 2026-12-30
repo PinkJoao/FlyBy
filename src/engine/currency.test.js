@@ -73,7 +73,7 @@ describe('a janela das moedas', () => {
   });
 
   it('o texto curto do total', () => {
-    expect(gpText({ gp: 12, sp: 5 })).toBe((12.5).toLocaleString());
-    expect(gpText({ gp: 1234, sp: 9 })).toBe((1234).toLocaleString());
+    expect(gpText({ gp: 12, sp: 5 })).toBe('12.5');
+    expect(gpText({ gp: 1234, sp: 9 })).toBe('1,234');
   });
 });

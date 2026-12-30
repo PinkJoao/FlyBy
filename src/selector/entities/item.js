@@ -347,7 +347,7 @@ function weaponDamage(raw) {
 
 /** Um valor em cobre na maior denominação sensata. */
 export function formatCopper(v) {
-  if (v >= 100) return `${(v / 100).toLocaleString()}gp`;
+  if (v >= 100) return `${(v / 100).toLocaleString('en-US')}gp`;
   if (v >= 10) return `${v / 10}sp`;
   return `${v}cp`;
 }

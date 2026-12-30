@@ -13,7 +13,7 @@
 //   useReading(key): o painel deste chat está à vista. useUnread(key): quantas ele tem por ler. useChatDoor(key, open): como esta página o abre.
 //
 // DECISÕES E ARMADILHAS
-//   - Com o painel à vista não há aviso: a mensagem já apareceu nele.
+//   - Com o painel à vista não há aviso: a mensagem já apareceu nele. Abrir o chat tira o aviso que estava na tela, que cobria a própria mensagem.
 //   - O aviso de uma imagem abre a imagem, que é o que se quer ver; ela conta como lida quando se abre o chat.
 // -----------------------------------------------------------------------------
 
@@ -22,6 +22,7 @@ import { create } from 'zustand';
 import { notify } from '../components/common/notify';
 import { newsLine } from '../engine/chat';
 import { showImageViewer } from './imageViewerStore';
+import useNoticeStore from './noticeStore';
 
 const useChatStore = create(() => ({ unread: {}, reading: {}, layer: null, filters: {}, kept: {} }));
 export default useChatStore;
@@ -44,6 +45,7 @@ export function talkCame({ key, host, line }) {
   const n = (unread[key] ?? 0) + 1;
   useChatStore.setState({ unread: { ...unread, [key]: n } });
   notify(newsLine(line, n), {
+    about: `chat:${key}`,
     icon: line.pic ? 'portrait' : 'chat',
     onTap: () => (line.pic ? showImageViewer([{ src: line.pic, alt: line.name || `From ${line.who}` }]) : openChat(key, host)),
   });
@@ -54,6 +56,7 @@ export function useReading(key) {
     if (!key) return undefined;
     const count = (by) => useChatStore.setState((s) => ({ reading: { ...s.reading, [key]: (s.reading[key] ?? 0) + by }, unread: { ...s.unread, [key]: 0 } }));
     count(1);
+    useNoticeStore.getState().drop(`chat:${key}`);
     return () => count(-1);
   }, [key]);
 }

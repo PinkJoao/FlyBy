@@ -46,7 +46,7 @@ export function newsLine(line, unread) {
   return `${line.who}: ${text.length > 80 ? `${text.slice(0, 78)}...` : text}${more}`;
 }
 
-const dayOf = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const dayOf = (ms) => new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** O título de um evento que passa a vez, e se sobra algo a contar além dela. */
 function turnOf(event) {

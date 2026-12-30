@@ -9,5 +9,5 @@
 export function shortDay(iso) {
   const d = new Date(iso);
   const year = d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...year });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...year });
 }

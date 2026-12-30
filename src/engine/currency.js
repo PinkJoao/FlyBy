@@ -82,5 +82,5 @@ export function spendCoins(currency, denom, amount) {
 /** O total em ouro, curto: sem centavos a partir de 1.000. */
 export function gpText(currency) {
   const gp = toGp(currency);
-  return gp >= 1000 ? Math.floor(gp).toLocaleString() : gp.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return gp >= 1000 ? Math.floor(gp).toLocaleString('en-US') : gp.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }

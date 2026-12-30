@@ -6,7 +6,7 @@
 //   index.html já pôs o `data-theme`; aqui entra a cor da barra do sistema) e
 //   passa a acompanhar o modo do aparelho para a escolha 'system' (src/theme.js).
 //   Liga a roda do mouse nas faixas que rolam de lado (src/wheelScroll.js) e o atalho
-//   "/" que foca a busca da tela (src/searchShortcut.js) e a conta de uso (src/usage.js).
+//   "/" que foca a busca da tela (src/searchShortcut.js), as janelas acima do teclado do celular (src/keyboard.js) e a conta de uso (src/usage.js).
 //   Registra o service worker e o aviso de versão nova (src/appUpdate.js, o
 //   UpdateOverlay montado ao lado do App).
 //
@@ -34,6 +34,7 @@ import { applyMotion } from './motion'
 import { applyTheme, watchSystemTheme } from './theme'
 import { installWheelToHorizontal } from './wheelScroll'
 import { installSearchShortcut } from './searchShortcut'
+import { installKeyboard } from './keyboard'
 import { installAppUpdates } from './appUpdate'
 import { startUsage } from './usage'
 
@@ -42,6 +43,7 @@ applyMotion(useSettingsStore.getState().motion)
 watchSystemTheme(() => useSettingsStore.getState().theme)
 installWheelToHorizontal()
 installSearchShortcut()
+installKeyboard()
 installAppUpdates(registerSW)
 startUsage()
 

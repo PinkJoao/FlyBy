@@ -49,7 +49,7 @@ const idOf = (raw) => `${raw.name}|${raw.source}`;
 
 /** Um valor em cobre como texto em gp. */
 function gpText(copper) {
-  return `${(copper / 100).toLocaleString()} gp`;
+  return `${(copper / 100).toLocaleString('en-US')} gp`;
 }
 
 /** Qual das variantes: as que se sabe usar primeiro. */
@@ -148,7 +148,7 @@ export default function EquipmentShop({ character, db, onPurchase, containerUid 
     if (cost > balance) {
       const ok = await confirm({
         title: 'Not enough gold',
-        message: `${verb} costs ${gpText(cost)}. Your character only has ${toGp(character.currency).toLocaleString()} gp. ${verb} anyway?`,
+        message: `${verb} costs ${gpText(cost)}. Your character only has ${toGp(character.currency).toLocaleString('en-US')} gp. ${verb} anyway?`,
         confirmLabel: 'Buy anyway',
       });
       if (!ok) return false;

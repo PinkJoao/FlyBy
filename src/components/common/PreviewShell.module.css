@@ -25,6 +25,7 @@
  *   .back, .depth, .dot, .dotOn: o voltar e os pontos da janela sobre outra.
  *
  * DECISÕES E ARMADILHAS
+ *   - Com o teclado do celular aberto, a camada ocupa só a parte à vista (keyboard.js): sem isso o topo da janela, com o X, saía da tela.
  *   - O corpo diz o padding de cima em --scroll-pad: o que gruda no alto dele (o topo do histórico, .historySticky do
  *     Play.module.css) sobe até a borda, sem a fresta do padding.
  *   - As durações e a curva vêm dos tokens de movimento (--dur-enter, --dur-exit,
@@ -304,6 +305,16 @@
   .layerSheet.layerClosing .cardSheet {
     animation: sheet-out var(--dur-exit) ease-in forwards;
   }
+}
+
+:global(:root[data-keyboard]) .layer {
+  top: var(--seen-top);
+  bottom: auto;
+  height: var(--seen-height);
+  box-sizing: border-box;
+}
+:global(:root[data-keyboard]) .card {
+  max-height: 100%;
 }
 
 @keyframes layer-in {

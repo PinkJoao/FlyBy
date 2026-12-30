@@ -10,7 +10,7 @@
 //   splitParts(parts, how): os arquivos a baixar: 'one' (tudo junto), 'group' (um por grupo) ou 'each' (um por coisa): [{ name, parts }].
 //   fileName(name, day): o nome no aparelho.
 //   itemsOf(raw): o que um arquivo traz: [{ key, group, form, id, name, data }]. `form` diz como gravar: 'copy' (deste arquivo),
-//     'actor' (o personagem do Foundry), 'campaign' ou 'adventure' (os arquivos do mestre).
+//     'actor' (o personagem do Foundry), 'campaign' ou 'adventure' (os arquivos do mestre). O que saiu do endereço antigo (moved.js) entra como 'copy'.
 //   mergeItems(lists): os itens de vários arquivos, cada coisa uma vez só.
 //   sameContent(a, b): os dois guardam o mesmo? stampOf(item): quando foi mexido, para dizer qual é o mais novo.
 //   characterLine(character): "Fighter 5".
@@ -28,6 +28,7 @@ import { classSummary, migrate } from './character';
 import { migrateAdventure, migrateNpc, migrateScene } from './adventure';
 import { migrateCampaign } from './campaign';
 import { ADVENTURE_FILE, CAMPAIGN_FILE } from './dmFiles';
+import { MOVE_FILE, movedParts } from './moved';
 import { migrateOwn } from './ownCreature';
 import { builderIdOf, isFoundryActor } from '../engine/foundryImport';
 
@@ -78,6 +79,7 @@ export function fileName(name, day = new Date().toISOString().slice(0, 10)) {
 /** O que um arquivo traz, ou uma lista vazia. */
 export function itemsOf(raw) {
   if (!isObject(raw)) return [];
+  if (raw.kind === MOVE_FILE) return itemsOf(backupFile(movedParts(raw)));
   if (raw.kind === BACKUP_FILE) {
     const parts = partsOf(raw);
     const ids = { characters: (x) => x.character.id, campaigns: (x) => x.campaign.id, creatures: (x) => x.id, settings: (x) => x.id };

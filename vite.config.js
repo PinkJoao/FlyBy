@@ -16,6 +16,7 @@
 //     `minifyInternalExports` desligado (os nomes curtos das exportações mudavam em arquivos que não mudaram).
 //   - A prioridade maior leva também as dependências: a ordem de PARTS vai das bibliotecas às telas, senão um pedaço de baixo
 //     importaria um de cima.
+//   - Duas páginas: a do app e a `move.html`, que recebe quem vem do endereço antigo (src/move).
 //   - O Vitest exclui 'DnD Source Material/**': o snapshot do 5etools
 //     traz os testes jest DELES, e coletá-los quebra a suíte. Exclui também
 //     as pastas ocultas: uma worktree dentro delas é uma cópia inteira do projeto, e a suíte rodava em dobro.
@@ -116,7 +117,7 @@ export default defineConfig({
   ],
   build: {
     chunkImportMap: true,
-    rolldownOptions: { output: { codeSplitting: { groups: PARTS }, minifyInternalExports: false } },
+    rolldownOptions: { input: { index: 'index.html', move: 'move.html' }, output: { codeSplitting: { groups: PARTS }, minifyInternalExports: false } },
   },
   test: {
     pool: 'threads',

@@ -30,6 +30,7 @@ import SourceScreen from './components/common/SourceScreen';
 import DialogHost from './components/common/DialogHost';
 import NoticeHost from './components/common/NoticeHost';
 import GlossaryOverlay from './components/common/GlossaryOverlay';
+import MovedWelcome from './components/common/MovedWelcome';
 import ImageViewer from './components/common/ImageViewer';
 import TutorialOverlay from './components/common/TutorialOverlay';
 import Home from './pages/Home';
@@ -103,6 +104,7 @@ export default function App() {
       <SessionHost />
       <ChatLayer />
       <NoticeHost />
+      <MovedWelcome />
       <ImageViewer />
       <TutorialOverlay />
     </DataProvider>

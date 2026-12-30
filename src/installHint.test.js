@@ -30,9 +30,9 @@ describe('isSamsungInternet', () => {
 
 describe('chromeIntentUrl', () => {
   it('keeps the path and the query of the current page', () => {
-    const url = new URL('https://flyby-hub.web.app/build/abc?fonte=x');
+    const url = new URL('https://flyby5.web.app/build/abc?fonte=x');
     expect(chromeIntentUrl(url)).toBe(
-      'intent://flyby-hub.web.app/build/abc?fonte=x#Intent;scheme=https;package=com.android.chrome;end',
+      'intent://flyby5.web.app/build/abc?fonte=x#Intent;scheme=https;package=com.android.chrome;end',
     );
   });
 });

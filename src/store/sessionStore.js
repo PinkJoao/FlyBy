@@ -30,6 +30,7 @@
 //     hearAct(from, act, when), hearUnact(from, id): o que um jogador fez, com o combate e a rodada dele, ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
 //     hearSave(id): a salvaguarda foi rolada. rollFor(save, total): o mestre a rolou por quem está fora. unrollFor(save): e desfez: ela é pedida de novo.
 //     askChecks(ids, { skill, mode }), hearCheck(from, msg), endChecks(ids): os testes que uma janela do mestre pede às fichas.
+//     guardAct(item, guard): a defesa que um monstro usou contra ele. tellCasting(calls, cast), endCasting(calls): a magia de um monstro, a quem pode pará-la.
 //     ruleAct(item, ruled): o ataque acertou e espera o dano. sayStruck(to, struck): o ataque de um monstro nele. sayResult(to, said, hit, more): o resultado, para o jogador e para a mesa; `hit`, o de um ataque; `more`, o que só ele lê. spreadNews(line): uma notícia da mesa.
 //   A conversa, dos dois lados (`side`: 'host' ou 'guest'): sayChat(side, text): manda uma mensagem. sendPicture(side, { src, name }): mostra uma imagem; false se
 //     ela não pode ir. clearNews(side): tira da lista as rolagens e as notícias. turnPassed(next): um jogador passou a vez (`host.passed`).
@@ -37,12 +38,14 @@
 //     Por dentro: setScenery(pics); hear(side, line): uma linha na lista daqui, com a hora daqui; hearTalk(side, line): a de outro, com o aviso (store/chatStore); tellTalk(line,
 //     from): repassa às fichas; chatKey(side, now), openFeed(side): de quem é a lista, e as linhas guardadas (data/chatRepo); picsOf(side): as últimas imagens.
 //   Jogador: joinSession(character, secret), joinByCode(character, code), askAgain(), leaveSession(), publishVitals(characterId, vitals).
-//     sayInitiative(characterId, total), endTurn(), sayAnswer(text, more): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
+//     sayInitiative(characterId, total, changed), endTurn(), sayAnswer(text, more): o que a ficha manda. markSeen(seen): o que ela já acompanhou.
 //     sayGift(event), sayUngift(event), watchGifts(state): o que a ficha deu a outros jogadores (engine/gifts), o que desfez, e o fim do que dependia
 //       dela (`guest.gifts`, guardado). Por dentro: setGifts(change).
 //     sayAct(act, when), sayUnact(id): o que a ficha rolou, no combate e na rodada de então, ou desfez. dropHits(gone), dropStrucks(gone): tiram resultados de ataque já tratados. setAim(aim): os últimos alvos, por jeito ('harm' ou 'heal').
 //     startReacting({ id, by }), endReacting(what): o jogador escolhe uma reação a um golpe (`guest.reacting`), e usou ou desistiu.
 //     setTodo(todo): o que um cartão pediu à ficha em jogo ('initiative', { concentration: dc }, 'reaction' ou { damage: evento }), ou null.
+//     sayCasting(cast): a magia que ele começou a lançar. setReacts(reacts): as reações que a ficha pode usar agora (`guest.reacts`, engine/reactionsNow).
+//     Dos dois: `castings`, as magias que dá para interromper aqui; dropCasting(side, id) tira uma, e setCastings(side, change), por dentro, muda a lista.
 //     setAsk(id, patch): um pedido do mestre à ficha (engine/sessionAsk): `go`, `back` e `done` dizem em que pé está; sem `patch`, some.
 //     sawPicture(): o jogador já viu a imagem.
 //   Do mestre também: showFaces(faces): os retratos da mesa. showPicture(src): uma imagem na tela de todos (session/picture).
@@ -537,6 +540,10 @@ async function openHost({ campaignId, trays = {}, came = [], sat = {}, scene = n
         hearTalk('host', line);
         return;
       }
+      if (msg.t === 'casting') {
+        if (msg.fight && msg.fight === table.fight) setCastings('host', (list) => [...list, { ...msg.cast, from }]);
+        return;
+      }
       if (msg.t === 'gift' || msg.t === 'ungift') relayGift(from, msg);
       else hearSaid(from, msg);
     },
@@ -625,6 +632,9 @@ export const keepAct = (item) => setActs((acts) => [...acts.filter((a) => a.act.
 
 /** O mestre disse se o ataque acertou: o cartão espera o dano. */
 export const ruleAct = (item, ruled) => setActs((acts) => acts.map((a) => (a.act.id === item.act.id ? { ...a, act: { ...a.act, ruled } } : a)));
+
+/** A defesa que um monstro usou contra este ataque: { chave: quanto soma à CA }. */
+export const guardAct = (item, guard) => setActs((acts) => acts.map((a) => (a.act.id === item.act.id ? { ...a, act: { ...a.act, guard } } : a)));
 
 /** O resultado, para o jogador. */
 /** Uma notícia da mesa ({ id, who, text }), para o mestre e todos os jogadores; as escritas pela mesa saem no próprio aparelho (tableNews). */
@@ -828,11 +838,11 @@ export function publishVitals(characterId, vitals) {
 }
 
 /** A iniciativa que o personagem rolou, se é ele que está na sessão. */
-export function sayInitiative(characterId, total) {
+export function sayInitiative(characterId, total, changed = false) {
   if (!guest || useSessionStore.getState().guest?.characterId !== characterId) return;
   const { table: now } = useSessionStore.getState().guest;
   setGuest({ answered: true });
-  afterDice(() => guest?.say({ t: 'initiative', total, fight: now?.fight ?? null, ...(now?.asked ? { asked: now.asked } : {}) }));
+  afterDice(() => guest?.say({ t: 'initiative', total, ...(changed ? { changed } : {}), fight: now?.fight ?? null, ...(now?.asked ? { asked: now.asked } : {}) }));
 }
 
 /** O jogador terminou a vez dele. */
@@ -856,6 +866,7 @@ export function endReacting(what = null) {
   if (what) {
     tellWatch({ ...now, end: 'reacted', what });
     dropStrucks((s) => s.id === now.id);
+    dropCasting('guest', now.id);
   }
   setGuest({ reacting: null });
 }
@@ -936,6 +947,24 @@ export function dropStrucks(gone) {
   if (useSessionStore.getState().guest?.strucks.some(gone)) setStrucks((strucks) => strucks.filter((s) => !gone(s)));
 }
 
+/** As magias que alguém está lançando e que dá para interromper aqui: na mesa do mestre, as dos jogadores; na ficha, as dos monstros. */
+function setCastings(side, change) {
+  (side === 'host' ? setHost : setGuest)({ castings: change(useSessionStore.getState()[side]?.castings ?? []) });
+}
+export const dropCasting = (side, id) => setCastings(side, (list) => list.filter((c) => c.id !== id));
+
+/** O jogador começou a lançar uma magia: o mestre pode ter quem a interrompa. */
+export const sayCasting = (cast) => afterDice(() => guest?.say({ t: 'casting', cast, fight: useSessionStore.getState().guest?.table?.fight ?? null }));
+
+/** Um monstro começou a lançar uma: a estes jogadores, que podem interromper. */
+export const tellCasting = (ids, cast) => ids.forEach(({ to, id }) => host?.say(to, withFight({ t: 'casting', cast: { ...cast, id } })));
+
+/** O mestre seguiu em frente: o cartão deles sai. */
+export const endCasting = (ids) => ids.forEach(({ to, id }) => host?.say(to, withFight({ t: 'casting', cast: { id }, over: true })));
+
+/** As reações que a ficha pode usar agora (engine/reactionsNow). */
+export const setReacts = (reacts) => setGuest({ reacts });
+
 /** O que é de um combate que acabou sai da ficha, com a mesa de agora já conhecida. */
 function clearOld() {
   const now = useSessionStore.getState().guest;
@@ -961,6 +990,7 @@ export const sayAnswer = (text, more = {}) => afterDice(() => guest?.say({ t: 'a
 function hearAsk(msg) {
   const { fight = null } = msg;
   if (msg.t === 'struck') setStrucks((strucks) => [...strucks.filter((s) => s.id !== msg.struck.id), { ...msg.struck, fight }]);
+  if (msg.t === 'casting' && msg.fight === (useSessionStore.getState().guest.table?.fight ?? null)) setCastings('guest', (list) => [...list.filter((c) => c.id !== msg.cast.id), ...(msg.over ? [] : [msg.cast])]);
   if (msg.t === 'ask') dropStrucks((s) => s.name === msg.ask.from);
   const { back, gap } = useSessionStore.getState().guest;
   const waited = back && gap >= AWAY_MS && Date.now() - back < BACK_MS ? { away: back } : {};

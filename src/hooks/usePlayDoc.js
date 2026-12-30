@@ -9,7 +9,7 @@
 //
 // FUNÇÕES
 //   usePlayDoc(characterId): { doc, state, record(event), undo(), redo(), clear(),
-//     canUndo, canRedo }. clear() limpa o histórico guardando o estado atual. undo e redo devolvem { event, conflicts }, ou null
+//     edit(id, make), canUndo, canRedo }. edit troca um evento no lugar e devolve { event, was } (engine/rollEdit). clear() limpa o histórico guardando o estado atual. undo e redo devolvem { event, conflicts }, ou null
 //     quando não há o que fazer.
 //
 // DECISÕES E ARMADILHAS
@@ -24,6 +24,7 @@
 // -----------------------------------------------------------------------------
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { editInDoc } from '../engine/rollEdit';
 import useCharacterStore from '../store/characterStore';
 import { playDocs } from '../store/liveDocs';
 import {
@@ -67,6 +68,7 @@ export default function usePlayDoc(characterId) {
     record,
     undo: () => move(undoEvent, 'backward'),
     redo: () => move(redoEvent, 'forward'),
+    edit: (id, make) => playDocs.change(characterId, (cur) => editInDoc(cur, id, currentPlayState, make)),
     clear: () => {
       playDocs.change(characterId, (cur) => ({ doc: clearPlayHistory(cur) }));
     },

@@ -7,7 +7,7 @@
 //   direto à ficha dele (engine/gifts), com combate ou sem.
 //
 // FUNÇÕES
-//   useTableActs(characterId): { aimOf(kind), giveTo(gift, aim), give(event, gift, keys), aimed(event, aim, keys), mark(event, cost), tell(event), untell(event), you, mates, foes }.
+//   useTableActs(characterId): { aimOf(kind), giveTo(gift, aim), give(event, gift, keys), aimed(event, aim, keys), mark(event, cost), remark(event), tell(event), retell(event, was), untell(event), you, mates, foes }.
 //     aimOf(kind): o que o diálogo mostra ({ targets, picked, single, heal }), ou null fora de um combate da sessão. `kind`: 'one' (uma
 //       rolagem de ataque), 'many' (salvaguarda ou área) ou 'heal' (que fora do combate mostra os outros jogadores).
 //     giveTo(gift, aim): quem pode receber isso (`gift`: { limit, single, self, aura, linked }; com `linked`, só quem tem a ficha ligada): o próprio, os outros jogadores e, em combate, os aliados do mestre;
@@ -16,6 +16,7 @@
 //       (`payload.unwilling`), a salvaguarda vai junto.
 //     aimed(event, aim, keys): o evento com os alvos escolhidos (`payload.at`), que ficam lembrados para a rolagem seguinte.
 //     mark(event, cost): o evento com a mensagem dele (`payload.act`), e o combate e a rodada de agora (`payload.actAt`). tell e untell a mandam e a tiram.
+//     remark(event), retell(event, was): o mesmo para uma rolagem mudada à mão (engine/rollEdit): a mensagem nova leva `edit`, que a faz valer no lugar da anterior.
 //     `you`: a chave do próprio personagem entre os alvos. `mates`: os outros jogadores ligados. `foes`: os inimigos de pé no combate da mesa.
 //   withPayload(event, more): o evento com mais campos no payload.
 //   chip(row, faces): um alvo como a janela o mostra.
@@ -30,9 +31,10 @@
 // -----------------------------------------------------------------------------
 
 import { giftId, limitText } from '../engine/gifts';
+import { castingOf } from '../engine/counter';
 import { actOf } from '../engine/sessionAct';
 import useCharacterStore from '../store/characterStore';
-import useSessionStore, { sayAct, sayGift, sayUnact, sayUngift, setAim, shareRoll } from '../store/sessionStore';
+import useSessionStore, { dropHits, sayAct, sayCasting, sayGift, sayUnact, sayUngift, setAim, shareRoll } from '../store/sessionStore';
 
 const withPayload = (event, more) => ({ ...event, payload: { ...event.payload, ...more } });
 const NONE = [];
@@ -114,8 +116,31 @@ export default function useTableActs(characterId) {
       if (!live || (event.payload?.gaveTo && !at.length)) act = null;
       return act || gift || event.payload?.act ? withPayload(event, { act, actAt: act && { fight: table.fight, round: table.round }, ...(gift ? { gift } : {}) }) : event;
     },
+    remark: (event) => {
+      const p = event.payload ?? {};
+      if (!p.act && !p.gift) return event;
+      const edit = Date.now();
+      const healed = p.heals ?? event.rolls.total;
+      const at = p.at?.map((t) => t.key) ?? p.act?.targets ?? [];
+      const act = p.act && (!p.actAt || p.actAt.fight === table?.fight) ? actOf(event, { targets: at, economy: p.act.economy }) : null;
+      const heal = p.gift?.asks.length === 1 && p.gift.asks[0].what === 'heal' ? { ...p.gift, label: `${healed} HP`, asks: [{ id: giftId(event.id, edit), what: 'heal', amount: healed }] } : p.gift;
+      return withPayload(event, { ...(p.act ? { act: act && { ...act, edit }, actAt: act && p.actAt } : {}), ...(p.gift ? { gift: heal } : {}) });
+    },
+    retell: (event, was) => {
+      shareRoll(event, { characterId });
+      if (event.payload?.act) {
+        dropHits((h) => h.id === event.id);
+        sayAct(event.payload.act, event.payload.actAt ?? {});
+      }
+      if (event.payload?.gift && event.payload.gift.asks[0]?.id !== was.payload.gift.asks[0]?.id) {
+        sayUngift(was);
+        sayGift(event);
+      }
+    },
     tell: (event) => {
       shareRoll(event, { characterId });
+      const casting = live ? castingOf(event) : null;
+      if (casting) sayCasting(casting);
       if (event?.payload?.act) sayAct(event.payload.act, event.payload.actAt ?? {});
       if (event?.payload?.gift) sayGift(event);
     },

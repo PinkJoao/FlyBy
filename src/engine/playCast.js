@@ -11,6 +11,7 @@
 //   leftOf(catalog, state, key): o que sobra de um recurso, com o máximo.
 //   resourceKeyOf(catalog, name): o pool que o `resourceName` do 5etools nomeia ("Focus Point", "Ki" pelo
 //     CONSUMES_BY_NAME; "Rage" pelo nome do item).
+//   recallOutcome(trigger, total): o que o Spell Recall devolve com este total, também para o mudado à mão (engine/rollEdit).
 //   castWays(catalog, state, spell): as formas de lançar, com o que sobra de cada (a magia guardada num item: só
 //     "Stored", no círculo guardado; a do Enspelled: a carga, também na cantrip; a concedida
 //     `resource`, o Darkness do Warrior of Shadow e o Daylight do Path of the Elements, gasta N do pool:
@@ -220,13 +221,19 @@ export function slotRegainEvent({ catalog, state, trigger, now = new Date() }) {
 /** O Free Casting da Boon of Spell Recall: 1d4, e igual ao círculo, o espaço volta. */
 export function spellRecallEvent({ trigger, rng = cryptoRng, now = new Date() }) {
   const rolls = rollParts([{ label: 'Free Casting', formula: '1d4' }], { rng });
-  const back = rolls.total === trigger.level && trigger.slotKey;
+  const { ops, lines } = recallOutcome(trigger, rolls.total);
   return makeEvent('use', {
     label: 'Boon of Spell Recall',
-    ops: back ? [{ op: 'restore', key: trigger.slotKey, amount: 1 }] : [],
-    payload: { logged: true, rolled: true, costs: [], short: [], lines: [back ? `Rolled ${rolls.total}: the level ${trigger.level} slot is not expended` : `Rolled ${rolls.total}: the slot stays spent (needs ${trigger.level})`] },
+    ops,
+    payload: { logged: true, rolled: true, recall: { level: trigger.level, slotKey: trigger.slotKey ?? null }, costs: [], short: [], lines },
     rolls,
   }, now);
+}
+
+/** O que o dado do Free Casting faz: { ops, lines }. */
+export function recallOutcome({ level, slotKey }, total) {
+  const back = total === level && !!slotKey;
+  return { ops: back ? [{ op: 'restore', key: slotKey, amount: 1 }] : [], lines: [back ? `Rolled ${total}: the level ${level} slot is not expended` : `Rolled ${total}: the slot stays spent (needs ${level})`] };
 }
 
 /** As magias de vários projéteis, pelo texto ("three glowing darts", "one more dart for each spell slot level above 1"). */

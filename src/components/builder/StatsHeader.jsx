@@ -129,7 +129,7 @@ function SpeedCard({ character, db, derived }) {
 
 /** A tendência. */
 function AlignmentCard({ current, onSelect }) {
-  return <StatCard flip="tile-align" text value={ALIGNMENT_LABEL[current] || 'Unaligned'} label="Alignment" mark="stepAlignment" body={<AlignmentGrid current={current} onSelect={onSelect} />} />;
+  return <StatCard flip="tile-last" text value={ALIGNMENT_LABEL[current] || 'Unaligned'} label="Alignment" mark="stepAlignment" body={<AlignmentGrid current={current} onSelect={onSelect} />} />;
 }
 
 /** Um atributo: o contador do valor base, e a soma. */

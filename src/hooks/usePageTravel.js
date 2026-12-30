@@ -19,6 +19,7 @@
 //   pageReady(): espera a tela nova marcar que está pronta (`data-page-ready`), até READY_MS.
 //   settled(): a troca de tela que acabou de começar chegou ao fim (para abrir uma janela só depois dela).
 //   play(id, arrive): a View Transition; devolve false quando não há (sem a API, "reduzir movimento", gesto do sistema).
+//   tagPiece(el, piece, tagged): dá o nome da viagem a uma peça, e a guarda para clearTags(tagged) tirá-lo. sceneName(): o nome da cena à vista.
 //   cardOf(id): o card do personagem na Home, ou null.
 //   piecesOf(id): as peças à vista, { portrait, name }: as do card na Home, as do topo na ficha.
 //   inSight(el): se o meio do elemento está na tela e dentro do que rola em volta dele.
@@ -44,7 +45,9 @@
 //   - Voltar antes de a ida acabar: a viagem nova limpa a anterior antes de começar (`endTrip`), senão o fim atrasado dela
 //     apagaria os nomes que a nova acabou de pôr, nas mesmas peças.
 //   - Entre as telas da cena a página inteira entra na foto: sem isso a tela apagava e acendia, vazia, enquanto a nova lia os dados. O toque perdido são os
-//     0,24 s da troca. As animações de entrada da própria tela caem para 1 ms enquanto isso (motion.css): duas entradas juntas tremiam.
+//     0,24 s da troca. As animações de entrada da própria tela terminam na hora (`finish`): duas entradas juntas tremiam. Encurtá-las no CSS mexia também nas da
+//     tela antiga, que saía vazia na foto.
+//   - Da cena ao combate o nome da cena encolhe até a linha do alto, a cena recua e a ficha sobe; na volta, o contrário (motion.css, `data-scene-part`).
 //   - A tela antiga espera a nova até READY_MS: com 600 ms, um aparelho lento ainda mostrava a página vazia no meio.
 //   - Dentro da troca o navegador não desenha: nada de requestAnimationFrame para esperar a tela nova, só o MutationObserver.
 //   - A animação está em motion.css (travel-portrait, travel-name).
@@ -135,21 +138,52 @@ function pageReady() {
   });
 }
 
+/** Dá a uma peça o nome da viagem; o nome escrito fica do tamanho do texto. */
+function tagPiece(el, piece, tagged) {
+  tagged.push([el, el.style.width]);
+  el.style.viewTransitionName = `travel-${piece}`;
+  if (piece !== 'name') return;
+  if (wraps(el)) document.documentElement.dataset.travelLines = '';
+  el.style.width = `${textWidth(el)}px`;
+}
+
+/** Tira os nomes da viagem. */
+function clearTags(tagged) {
+  delete document.documentElement.dataset.travelLines;
+  for (const [el, width] of tagged) {
+    el.style.viewTransitionName = '';
+    el.style.width = width;
+  }
+}
+
+/** O nome da cena à vista: o grande, na cena, ou o da linha do alto, no combate. */
+function sceneName() {
+  const el = document.querySelector('[data-scene-name]');
+  return el && inSight(el) ? el : null;
+}
+
 /** A View Transition entre as telas de uma cena; false quando não há. */
 function crossScenes(arrive, native) {
   if (native || !document.startViewTransition || reducedMotion()) return false;
   endTrip?.();
   const root = document.documentElement;
   root.dataset.travelScene = '';
+  const tagged = [];
+  const old = sceneName();
+  if (old) tagPiece(old, 'name', tagged);
   const clear = () => {
     if (endTrip !== clear) return;
     endTrip = null;
     delete root.dataset.travelScene;
+    clearTags(tagged);
   };
   endTrip = clear;
   const vt = document.startViewTransition(async () => {
     arrive();
     await pageReady();
+    for (const a of document.getAnimations()) if (a.effect?.target?.matches?.('.motion-page, .motion-rise, .motion-pop, .motion-next, .motion-prev')) a.finish();
+    const now = sceneName();
+    if (old && now) tagPiece(now, 'name', tagged);
   });
   vt.ready.catch(() => {});
   trip = vt.finished.then(clear, clear);
@@ -162,33 +196,22 @@ function play(id, arrive, native) {
   endTrip?.();
   const root = document.documentElement;
   const tagged = [];
-  const tag = (el, piece) => {
-    tagged.push([el, el.style.width]);
-    el.style.viewTransitionName = `travel-${piece}`;
-    if (piece !== 'name') return;
-    if (wraps(el)) root.dataset.travelLines = '';
-    el.style.width = `${textWidth(el)}px`;
-  };
   const old = piecesOf(id);
   if (!old.portrait && !old.name) return false;
   root.dataset.travelPage = '';
-  for (const piece of PIECES) if (old[piece]) tag(old[piece], piece);
+  for (const piece of PIECES) if (old[piece]) tagPiece(old[piece], piece, tagged);
   const clear = () => {
     if (endTrip !== clear) return;
     endTrip = null;
     delete root.dataset.travelPage;
-    delete root.dataset.travelLines;
-    for (const [el, width] of tagged) {
-      el.style.viewTransitionName = '';
-      el.style.width = width;
-    }
+    clearTags(tagged);
   };
   endTrip = clear;
   const vt = document.startViewTransition(async () => {
     arrive();
     await imagesReady([document.querySelector('[data-travel="portrait"]')]);
     const now = piecesOf(id);
-    for (const piece of PIECES) if (old[piece] && now[piece]) tag(now[piece], piece);
+    for (const piece of PIECES) if (old[piece] && now[piece]) tagPiece(now[piece], piece, tagged);
   });
   vt.ready.catch(() => {});
   vt.finished.then(clear, clear);

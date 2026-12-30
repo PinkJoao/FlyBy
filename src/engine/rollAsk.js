@@ -11,6 +11,7 @@
 //     a escolher, a cura em si mesmo, uma de várias rolagens seguidas (`each`) ou um efeito opcional (que pode gastar um recurso).
 //   defaultOptions(dialog, effects): as opções da janela ao abrir.
 //   newTape(), replayTape(tape): a fita dos dados de uma rolagem, e a mesma fita para rolar de novo.
+//   isTest(event): se é um teste de d20 (ataque, salvaguarda, teste, iniciativa, morte, concentração), o que abre o cartão com tempo.
 //   diceOf(event): os dados e a conta de uma rolagem numa linha ("1d20 (17) + 6").
 //
 // DECISÕES E ARMADILHAS
@@ -46,6 +47,9 @@ export function defaultOptions(dialog = {}, effects = []) {
 export const newTape = () => ({ dice: {}, replay: false, fresh: false });
 
 export const replayTape = (tape) => ({ dice: tape.dice, replay: true, fresh: false });
+
+/** Se é um teste de d20. */
+export const isTest = (event) => event?.rolls?.natural != null || !!event?.payload?.attack || !!event?.rows;
 
 /** Os dados e a conta de uma rolagem, numa linha. */
 export function diceOf(event) {

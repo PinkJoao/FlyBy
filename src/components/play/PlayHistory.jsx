@@ -59,6 +59,8 @@
 //     (o que o mestre anotou de um jogador). A atitude, a Influence e os segredos da cena, as armadilhas e o relógio mostram as linhas também.
 //   - O card do DANO e da CURA tem "Reroll dice" quando há o que rolar de novo
 //     (`live.canRerollDice`, `live.onRerollDice`).
+//   - Toda rolagem tem "Change" (`live.actionsOf`): o resultado mudado à mão fica no mesmo card, com a etiqueta "Changed", o que tinha
+//     caído e o contorno tracejado no dado trocado.
 //   - O card do TESTE e do ATAQUE tem "Reroll": rola de novo pela regra de uma
 //     feature (engine/playRerolls), num evento NOVO; o card novo diz "Rerolled by X".
 //   - O card que CRIOU um summon tem "Dismiss" e o que pôs a forma ATUAL tem "Revert"
@@ -74,6 +76,7 @@
 // -----------------------------------------------------------------------------
 
 import { abilityName } from '../../engine/abilityNames';
+import { changeText } from '../../engine/rollEdit';
 import { useRef } from 'react';
 import useListMotion from '../../hooks/useListMotion';
 import { ABILITY_FULL } from '../builder/labels';
@@ -85,7 +88,7 @@ import ChatLine, { TurnTitle } from '../chat/ChatLine';
 import RevertFormButton from './RevertFormButton';
 
 /** O tom da Tag de cada etiqueta do cartão (o acerto em verde, a falha em vermelho). */
-const HISTORY_TONE = { crit: 'success', fumble: 'danger', action: 'action', bonus: 'bonus', reaction: 'reaction' };
+const HISTORY_TONE = { changed: 'warning', crit: 'success', fumble: 'danger', action: 'action', bonus: 'bonus', reaction: 'reaction' };
 
 const TURN_COST = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction' };
 
@@ -285,6 +288,10 @@ function detailOf(event) {
   if (p.regained) lines.push(p.regained);
   if (p.reroll) lines.push(`${p.reroll.keep ? 'Raised' : 'Rerolled'} by ${p.reroll.source}`);
   for (const l of p.revealed ?? []) lines.push(l);
+  if (p.edited) {
+    tags.unshift({ text: 'Changed', tone: 'changed' });
+    lines.unshift(changeText(event));
+  }
   for (const s of Array.isArray(p.spent) ? p.spent : []) lines.push(`${s.name}: ${s.amount} spent`);
   return { total, tags, lines };
 }
@@ -358,8 +365,8 @@ function DiceList({ group }) {
           key={i}
           faces={group.faces}
           value={r.value}
-          className={[styles.die, !r.kept && styles.dropped, r.raw != null && styles.adjusted, group.faces === 20 && r.kept && (r.raw ?? r.value) === 20 && styles.nat20, group.faces === 20 && r.kept && (r.raw ?? r.value) === 1 && styles.nat1].filter(Boolean).join(' ')}
-          title={r.raw != null ? `Rolled ${r.raw}, counts as ${r.value}` : `d${group.faces}`}
+          className={[styles.die, !r.kept && styles.dropped, (r.raw ?? r.was) != null && styles.adjusted, group.faces === 20 && r.kept && (r.raw ?? r.value) === 20 && styles.nat20, group.faces === 20 && r.kept && (r.raw ?? r.value) === 1 && styles.nat1].filter(Boolean).join(' ')}
+          title={r.was != null ? `Rolled ${r.was}, changed to ${r.value}` : r.raw != null ? `Rolled ${r.raw}, counts as ${r.value}` : `d${group.faces}`}
         />
       ))}
     </span>

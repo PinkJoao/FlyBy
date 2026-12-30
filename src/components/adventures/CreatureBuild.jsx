@@ -298,7 +298,7 @@ export default function CreatureBuild({ raw, patch, onChange, identity = {}, sub
               </>
             )}
           />
-          <StatCard flip="tile-cr" value={crOf(shown)} label="Challenge" note={`Proficiency +${numbers.pb}`} mark="sparkles" wave={crOf(shown)} touched={touched('cr')} title="Change the challenge rating, the type and the size" onTap={changeKind} />
+          <StatCard flip="tile-last" value={crOf(shown)} label="Challenge" note={`Proficiency +${numbers.pb}`} mark="sparkles" wave={crOf(shown)} touched={touched('cr')} title="Change the challenge rating, the type and the size" onTap={changeKind} />
         </StatGrid>
         <StatGrid kind="abilities">
           {SCORES.map((a) => (

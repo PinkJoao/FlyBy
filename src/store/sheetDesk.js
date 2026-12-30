@@ -9,6 +9,7 @@
 //   serveAsk({ characterId, catalog, record, askFirst }): trata um pedido; false se nenhum está pronto. `record` grava um evento na ficha.
 //   fulfil({ ask, characterId, catalog, record, total }): grava os eventos de um pedido e diz o que mudou; na salvaguarda, `total` é o que foi rolado.
 //     Com os PV mudados, o pedido leva `hp` ({ from, to, max }), para o cartão mostrar a barra descendo.
+//   refulfil(opts): o mesmo pedido, feito de novo: a salvaguarda mudada à mão (engine/rollEdit), ou o dano depois da reação que o corta.
 //   isRolled(ask): se quem decide é uma rolagem do jogador.
 //   Por dentro: hasEvasion(catalog, state): se a Evasion vale agora. returnItems(characterId, events): o que o pedido tirado tinha posto no inventário sai.
 //
@@ -23,13 +24,14 @@ import { notify } from '../components/common/notify';
 import { conditionList } from '../engine/playEffects';
 import { vitals } from '../engine/playHealth';
 import { applyCharacterOps, characterOps, currentPlayState } from '../engine/playState';
-import { askAnswer, askDone, askEvents, askText, dropAsk, hasAsk, needsOk } from '../engine/sessionAsk';
+import { counteredEvent } from '../engine/counter';
+import { askAnswer, askDone, askEvents, askText, dropAsk, hasAsk, needsOk, passed } from '../engine/sessionAsk';
 import { clockOf } from '../engine/sessionTable';
 import { letdown } from '../engine/timely';
 import { SOLO, soloClock } from '../engine/until';
 import useCharacterStore from './characterStore';
 import { playDocs } from './liveDocs';
-import useSessionStore, { sayAnswer, setAsk } from './sessionStore';
+import useSessionStore, { sayAnswer, sayUnact, sayUngift, setAsk } from './sessionStore';
 
 /** Se o jogador rola para decidir. */
 export const isRolled = (ask) => ['save', 'check'].includes(ask.what);
@@ -56,6 +58,14 @@ export function fulfil({ ask, characterId, catalog, record, total = null }) {
     if (ask.what !== 'end') sayAnswer(`${askText(ask)}: no effect on them now`);
     return;
   }
+  const stopped = ask.counter && !passed(ask, total) ? counteredEvent({ doc, state, ask }) : null;
+  if (stopped) {
+    events.push(stopped.event);
+    for (const e of stopped.gone) {
+      if (e.payload?.act) sayUnact(e.payload.act.id);
+      if (e.payload?.gift) sayUngift(e);
+    }
+  }
   setAsk(ask.id, { done: { text: askDone(ask, events, total), dc: events.find((e) => e.payload.concentrationDc)?.payload.concentrationDc ?? null } });
   const table = useSessionStore.getState().guest?.table;
   const clock = table?.fight ? clockOf(table) : soloClock(state.combat);
@@ -72,6 +82,15 @@ function returnItems(characterId, events) {
   const ops = events.flatMap(characterOps);
   const character = ops.length && useCharacterStore.getState().getById(characterId);
   if (character) useCharacterStore.getState().save(applyCharacterOps(character, ops, 'backward').character);
+}
+
+/** Um pedido já feito vale de novo, com outro total ou com a defesa que chegou depois: o que ele tinha feito sai, e o novo entra. */
+export function refulfil({ ask, characterId, catalog, record, total }) {
+  if (ask.what !== 'check') {
+    const undone = playDocs.change(characterId, (cur) => dropAsk(cur, ask.id));
+    returnItems(characterId, undone?.dropped ?? []);
+  }
+  fulfil({ ask, characterId, catalog, record, total });
 }
 
 /** Trata o próximo pedido que a ficha faz sozinha. */

@@ -145,7 +145,7 @@ export function creatureSpells(stats, db = null) {
     const add = (tags, use) => tags.forEach((tag, i) => {
       const s = spellOf(tag);
       const raw = db ? resolveSpellObj(db, s.name, s.source) : null;
-      const row = { ...s, tag, raw, level: raw?.level ?? null, concentration: !!raw?.duration?.some((d) => d.concentration), use: use(i) };
+      const row = { ...s, tag, raw, condition: raw?.time?.find((t) => t.unit === 'reaction')?.condition ?? null, level: raw?.level ?? null, concentration: !!raw?.duration?.some((d) => d.concentration), use: use(i) };
       row.action = raw ? spellAction(raw, row, group, stats) : null;
       group.rows.push(row);
     });

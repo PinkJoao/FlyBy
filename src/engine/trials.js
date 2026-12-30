@@ -11,6 +11,7 @@
 //   passTimeEvent({ state, seconds, people, exposed, dry, hungry, starved }): o tempo passando, com o que cada um sofreu e o que vai às fichas.
 //     `people`: [{ key, name, linked, characterId, con, save, exhaustion, conditions, resist, swims, heavy, modifiers }].
 //   putOutEvent(opts), burnEvent(opts), chokeEvent(opts), iceEvent(opts), landEvent(opts), fallEvent(opts): um membro, num toque.
+//   iceOutcome({ state, member, name, saved }): quem fica de pé ou cai no gelo, também para o total mudado à mão (engine/rollEdit).
 //   fallDice(feet): os dados de uma queda. iceHoldsEvent(), iceBreaksEvent({ state }): o gelo fino.
 //   burnRoll(rng): o 1d4 do fogo. fallRoll(feet, rng): o dano de uma queda.
 //   Por dentro: untilNow(at, clock, unit), rollAll(person, tests, rng), endureOne(person, ctx), tell(text).
@@ -181,13 +182,19 @@ export function chokeEvent({ state, member, name, trial = null, now = new Date()
 export function iceEvent({ state, member, name, bonus, trial, rng, now = new Date() }) {
   const v = memberView(state, member, 0);
   const r = memberSave({ name, ability: 'dex', dc: 10, bonus, view: v, rng });
-  const falls = !r.saved && !v.conditions.includes('Prone');
+  const { ops, lines } = iceOutcome({ state, member, name, saved: r.saved });
   return makeEvent('repeatSave', {
     label: `${name}: Slippery Ice`,
     rolls: r.rolls,
-    ops: falls ? [{ op: 'condition', member, name: 'Prone', on: true }] : [],
-    payload: { member, trial, saved: r.saved, lines: [r.line, ...(falls ? [`${name}: Prone`] : [])] },
+    ops,
+    payload: { member, trial, saved: r.saved, lines: [r.line, ...lines] },
   }, now);
+}
+
+/** O que o gelo faz com quem falhou: { ops, lines }. */
+export function iceOutcome({ state, member, name, saved }) {
+  const falls = !saved && !memberView(state, member, 0).conditions.includes('Prone');
+  return { ops: falls ? [{ op: 'condition', member, name: 'Prone', on: true }] : [], lines: falls ? [`${name}: Prone`] : [] };
 }
 
 /** Pousou (ou não estava no ar). */

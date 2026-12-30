@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { actionDraft, logOf } from '../components/adventures/composerDraft';
-import { actOf, actText, damageLines, draftOf, dropAct, healActEvent, hitOfAct, mergeAct, readAct, readHit, resultText, sentOf, unact } from './sessionAct';
+import { actOf, actText, damageLines, draftOf, dropAct, handLines, healActEvent, hitOfAct, mergeAct, readAct, readHit, resultText, sentOf, unact } from './sessionAct';
 import { createSceneDoc, currentSceneState } from './sceneState';
 import { recordEvent } from './playState';
 
@@ -140,6 +140,18 @@ describe('o que o jogador fez', () => {
     expect(r.doc.events.map((e) => e.id)).toEqual(['other']);
     expect(r.doc.cursor).toBe(1);
     expect(dropAct(after, 'bram', 'h')).toBeNull();
+  });
+
+  it('uma rolagem mudada à mão troca a de antes, com o total que saiu, e a velha que chega depois não vale', () => {
+    const first = item(sent(attack, { targets: ['ogre#1'] }));
+    const changed = item({ ...sent({ ...attack, payload: { ...attack.payload, edited: { from: 18, was: {} } }, rolls: { total: 25 } }), edit: 5 });
+    expect(handLines(first.act)).toEqual([]);
+    const [one] = mergeAct([first], changed);
+    expect(one.act).toMatchObject({ total: 25, was: 18, targets: ['ogre#1'] });
+    expect(handLines(one.act)).toEqual(['Changed by hand, rolled 18']);
+    expect(mergeAct([one], first)).toEqual([one]);
+    const [hurt] = mergeAct([one], item(sent(damage)));
+    expect(handLines(hurt.act)).toEqual(['To hit changed by hand, rolled 18']);
   });
 
   it('a forma do Polymorph vem com a magia e vira efeito do monstro', () => {

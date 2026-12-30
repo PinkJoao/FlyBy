@@ -402,6 +402,7 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
   const castFromTurn = async ({ group: g, row, index }) => {
     const attackKey = `${member}|spell-${g.index}:${index}`;
     const event = () => castSpellEvent({ state, member, name: who, group: g, row, index });
+    if (await actions.castStopped({ member, row, event })) return null;
     if (row.action?.save && !row.action.damage?.length && !row.action.attack) return actions.callSaves(attackKey, event);
     play.record(event());
     if (row.action?.attack) return roll('attack', row.name, row.action.attack.bonus, { payload: { attackKey, name: row.name, economy: g.cost } });

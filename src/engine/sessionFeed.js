@@ -42,7 +42,7 @@ export function rollOf(event) {
   if (!Number.isFinite(total)) return null;
   const critical = event.kind === 'damageRoll' ? event.payload?.critical : attack ? attack.critical : event.rolls?.isCritical;
   const fumble = attack ? attack.natural === 1 : event.rolls?.isFumble;
-  return { id: event.id, label: event.label, what: attack ? 'to hit' : WHAT[event.kind], total, mark: critical ? 'critical' : fumble ? 'natural 1' : null, ...(event.kind === 'deathSave' ? { death: true } : {}) };
+  return { id: event.id, label: event.label, what: attack ? 'to hit' : WHAT[event.kind], total, mark: critical ? 'critical' : fumble ? 'natural 1' : null, ...(event.payload?.edited ? { was: event.payload.edited.from } : {}), ...(event.kind === 'deathSave' ? { death: true } : {}) };
 }
 
 /** O golpe de um monstro, em palavras, ou null. */
@@ -130,7 +130,7 @@ export function readRoll(raw) {
   if (said) return { id, who: text(raw.who, 60), text: said };
   const label = text(raw.label, 80);
   if (!label || !Number.isFinite(raw.total)) return null;
-  return { id, label, what: text(raw.what, 12), total: Math.trunc(Math.max(-999, Math.min(9999, raw.total))), mark: MARKS.includes(raw.mark) ? raw.mark : null, who: text(raw.who, 60), ...(raw.death === true ? { death: true } : {}), ...(raw.hush === true ? { hush: true } : {}) };
+  return { id, label, what: text(raw.what, 12), total: Math.trunc(Math.max(-999, Math.min(9999, raw.total))), mark: MARKS.includes(raw.mark) ? raw.mark : null, who: text(raw.who, 60), ...(Number.isFinite(raw.was) ? { was: Math.trunc(Math.max(-999, Math.min(9999, raw.was))) } : {}), ...(raw.death === true ? { death: true } : {}), ...(raw.hush === true ? { hush: true } : {}) };
 }
 
 export function addRoll(feed, roll) {

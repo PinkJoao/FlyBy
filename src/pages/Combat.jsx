@@ -38,6 +38,8 @@
 //   - O filtro do histórico começa em All (C4) e fica como o mestre deixou ao trocar de ator (store/chatStore); o terceiro segue o ator em foco.
 //   - O efeito que rola a coluna (SwipeCenter) não devolve nada: `scrollTo` devolve uma promessa no Chromium novo, e o React a chamaria como limpeza, derrubando a
 //     página ao trocar de ator.
+//   - A cena e os NPCs chegam juntos: com os NPCs um instante depois, a ordem nascia sem eles, a ficha da vez trocava no meio da animação e o navegador a cortava
+//     em 30 ms no celular.
 //   - O tour `scene-combat` começa aqui. O passo do histórico (COMBAT_HISTORY) é a zona da direita a partir de 1140 px, o botão History do alto da ordem
 //     abaixo disso e o da CombatBar no celular: a mesma chave, o tour acende o que está à vista.
 //   - A direção do deslize mora no estado (`shown`, a chave do ator na tela e o lado de onde ele entrou), trocada durante
@@ -145,8 +147,11 @@ export default function Combat() {
 
   useEffect(() => {
     let live = true;
-    getScene(sid).then((s) => live && setScene(s));
-    listNpcs(id).then((list) => live && setNpcs(list));
+    Promise.all([getScene(sid), listNpcs(id)]).then(([s, list]) => {
+      if (!live) return;
+      setNpcs(list);
+      setScene(s);
+    });
     return () => {
       live = false;
     };
@@ -296,7 +301,7 @@ export default function Combat() {
       {phone && (
         <>
           <TopRow
-            back={<><BackButton to={scenePath} label="scene" /><span className={styles.title}><b>Combat</b><small>{sceneName}</small></span></>}
+            back={<><BackButton to={scenePath} label="scene" /><span className={styles.title}><b>Combat</b><small data-scene-name="">{sceneName}</small></span></>}
             end={appMenu}
             watch={headEl}
             foldRef={setFoldSlot}
@@ -314,7 +319,7 @@ export default function Combat() {
         )}
         <SwipeCenter className={phone ? styles.center : `${styles.center} fade-scroll-bottom`} aria-label="Combatant" data-tour={TUT.SCENE_TURN_CARDS} at={shown.key} onPrev={() => step(-1)} onNext={() => step(1)} can={places.length > 1}>
           {!phone && <TopRow over back={null} end={appMenu} watch={headEl} foldRef={setFoldSlot} />}
-          <div key={shown.key ?? 'none'} className={`${styles.slide} ${slideClass(shown.dir)}`}>
+          <div key={shown.key ?? 'none'} className={`${styles.slide} ${slideClass(shown.dir)}`} data-scene-part="sheet">
             {center}
           </div>
         </SwipeCenter>

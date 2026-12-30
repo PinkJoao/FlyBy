@@ -9,6 +9,7 @@
 // FUNÇÕES
 //   PlayerActs(props): `actions` (useSceneActions) e `sceneId`. As ações em fila, a mais antiga primeiro.
 //   actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run }): o cartão, com o rascunho do turno (draftOf) e as salvaguardas já roladas.
+//   castingCard(casting, unit, stoppers, foes): a magia que um jogador começou a lançar e um monstro pode parar (useFoeReactions).
 //   strikeCard({ item, unit, actions, marks }): o ataque de um monstro; o que errou some sozinho, com "It hits instead".
 //   marksOf(id, act, member, name): por dentro, a salvaguarda que segue o golpe (a garra do ghoul, o Topple), num chip ligado, ou as
 //     condições que o texto cita, em chips desligados. baseOf(name): o nome sem o número.
@@ -20,6 +21,9 @@
 //   - Nada muda sem o toque do mestre (N7). "Change" abre a janela por etapas do turno já preenchida: cobertura, outro alvo, outro número.
 //   - Hit num ataque só avisa o jogador e o cartão se cala até o dano chegar; Miss já grava o turno.
 //   - As salvaguardas roladas moram aqui, não no cartão: guardar com "Later" e voltar não as rola de novo.
+//   - A reação de um monstro só aparece quando ele a tem livre e ela serve: a magia que ele pode parar vem num cartão com tempo, antes do cartão dela; o
+//     Parry, num chip do ataque, e só se muda o resultado.
+//   - Enquanto o jogador rola contra um Counterspell, o que essa magia faz espera.
 //   - O pedido para entrar na sessão vem antes, no alto da tela.
 //   - O cartão do golpe mostra o prazo de reação do alvo (`about`), e o jogador que agiu sabe que o mestre está com o cartão (`waits`).
 //   - Só na cena da sessão: ao espiar outra, o cartão espera.
@@ -28,16 +32,17 @@
 //   - Quem está fora não segura a mesa: o mestre rola a salvaguarda dele com o bônus que a ficha mandou.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useData } from '../../data/dataContext';
-import { actText, ageOf, draftOf, hitOfAct, resultText } from '../../engine/sessionAct';
+import { actText, ageOf, draftOf, hitOfAct, resultText, handLines } from '../../engine/sessionAct';
 import sourceEntity from '../../selector/entities/source';
-import useSessionStore, { keepAct, ruleAct, sayResult, takeAct } from '../../store/sessionStore';
+import useSessionStore, { dropCasting, keepAct, ruleAct, sayResult, takeAct } from '../../store/sessionStore';
 import { actionDraft, hitOf, logOf, withSource } from '../adventures/composerDraft';
 import { conditionsIn, riderOf, startsFire, strikeOutcome } from '../../engine/strikes';
 import { masteryRider, riderText } from '../../engine/mastery';
 import { namesOf } from '../../engine/targetNames';
 import { endsOnDamage, readTime } from '../../engine/until';
+import { REACT_MS } from '../../session/beats';
 import { coverBonus, coverText } from '../../engine/situation';
 import { ABILITY_NAME } from '../../engine/playChecks';
 import CardStage from './CardStage';
@@ -46,6 +51,8 @@ const coverOf = (act) => (act.cover ? ` ${coverBonus(act.cover) ? `+${coverBonus
 /** O nome do bloco, sem o número do membro ("Ghoul 2"). */
 const baseOf = (name) => name.replace(/ \d+$/, '');
 const MANY = 8;
+const STOPPERS = 3;
+const NONE = [];
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A magia de uma ação, na lista de fontes do turno. */
@@ -97,7 +104,7 @@ function lateCard({ card, item, act, chosen, change }) {
   const dismiss = { label: 'Dismiss', onClick: drop };
   const late = { ...card, note: 'Late: that fight is over', extra: null };
   if (act.kind === 'attack') {
-    return { ...late, word: `${act.total} to hit`, lines: ['The damage was never rolled'], buttons: [{ ...dismiss, primary: true }, { label: 'Log it', onClick: change }] };
+    return { ...late, word: `${act.total} to hit`, lines: ['The damage was never rolled', ...handLines(act)], buttons: [{ ...dismiss, primary: true }, { label: 'Log it', onClick: change }] };
   }
   if (!chosen.length) return { ...late, lines: ['Its targets are not in this scene'], buttons: [{ ...dismiss, primary: true }, { label: 'Choose targets', onClick: change }] };
   return { ...late, buttons: [dismiss, ...card.buttons.filter((b) => b.label !== 'Change')] };
@@ -116,13 +123,31 @@ function awayCard({ to, ask }, unit, actions) {
   };
 }
 
+/** A magia que um jogador começou a lançar, quando um monstro pode pará-la. */
+function castingCard(casting, unit, stoppers, foes) {
+  const drop = () => dropCasting('host', casting.id);
+  const one = stoppers.length === 1;
+  const names = [...new Set(stoppers.map((s) => s.reaction.name))].join(' or ');
+  return {
+    title: `${unit.name} casts ${casting.name}`,
+    faces: [{ name: unit.name, art: unit.art, side: 'ally' }, ...stoppers.map((s) => ({ name: s.name, art: s.art, side: 'foe' }))],
+    lines: [`${namesOf(stoppers.map((s) => s.name))} can stop it with ${names}, within 60 feet and in sight`],
+    pass: drop,
+    ms: REACT_MS,
+    buttons: [
+      ...stoppers.slice(0, STOPPERS).map((s) => ({ label: one ? `Use ${s.reaction.name}` : s.name, onClick: () => foes.stop(casting, s) })),
+      { label: 'Let it happen', primary: true, onClick: drop },
+    ],
+  };
+}
+
 /** O cartão de uma ação. */
 function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, marks, age }) {
   const { from } = item;
   const act = age ? { ...item.act, economy: null } : item.act;
   const mine = !!item.member;
   if (mine && act.kind === 'attack') return strikeCard({ item, unit, actions, marks });
-  const targets = actions.playerTargets(unit);
+  const targets = actions.playerTargets(unit).map((t) => (act.guard?.[t.key] && t.ac != null ? { ...t, ac: t.ac + act.guard[t.key] } : t));
   const spell = spellOf(db, act);
   const base = actionDraft(act.economy);
   const draft = { ...draftOf(spell ? withSource(base, spell, actions.prepOf(spell, act.level, unit, act.choice)) : base, act, targets), outcomes, ...(mine ? { effects: marks.effects } : {}) };
@@ -146,7 +171,14 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
     extra: { label: 'Dismiss it', onClick: () => (mine ? actions.strikes.drop(item) : takeAct(item)) },
   };
 
-  const lately = (c) => (age === 'late' ? lateCard({ card: c, item, act, chosen, change }) : c);
+  /** As reações dos monstros a isto, um chip cada; a que soma à CA, só se muda o resultado. */
+  const reactions = (moment, facts) => (age ? [] : creatures.flatMap((t) => actions.foes.reactionsOf(t.member, moment, facts)
+    .filter((r) => !r.guard || act.total < t.ac + (draft.cover?.[t.key] ?? 0) + r.guard)
+    .map((r) => ({ label: `${creatures.length > 1 ? `${t.name}: ` : ''}${r.name}${r.guard ? `, +${r.guard} AC` : ''}`, on: false, onClick: () => actions.foes.use(t.member, r, item) }))));
+  const lately = (c) => {
+    const said = { ...c, lines: [...(c.lines ?? []), ...handLines(act)] };
+    return age === 'late' ? lateCard({ card: said, item, act, chosen, change }) : said;
+  };
 
   if (act.kind === 'attack') {
     if (age === 'late') return lately(card);
@@ -166,8 +198,10 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
         sayResult(from, `${act.name}: missed`, hitOfAct(act, 'miss', chosen));
       }
     };
-    return {
+    const react = hits && !crit ? reactions('hit', { reach: act.reach }) : [];
+    return lately({
       ...card,
+      ...(react.length ? { chips: react, chipsLabel: 'Reactions' } : {}),
       word: act.critical ? 'Critical hit' : `${act.total} to hit`,
       tone: act.critical ? 'good' : null,
       lines: [act.critical && `${act.total} to hit`, !chosen.length && 'No target chosen. Who is it?', ...chosen.map((t) => (known.includes(t) ? `${t.name}, AC ${t.ac ?? '-'}${coverOf(act)}: ${hitOf(draft, t) === 'miss' ? 'misses' : 'hits'}` : `${t.name}: AC not known`)), act.near && !act.critical && hits && 'A hit from within 5 feet is critical', act.mode && act.mode !== 'normal' && `Rolled with ${capital(act.mode)}`],
@@ -175,7 +209,7 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
         { label: 'Miss', primary: known.length > 0 && !hits, onClick: rule(false), busy },
         { label: 'Hit', primary: hits || !known.length, onClick: rule(true), busy },
       ],
-    };
+    });
   }
 
   const effect = actText({ ...act, hit: null, save: null });
@@ -186,8 +220,10 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   const rolling = draft.mode === 'save' && creatures.length > 0 && !outcomes;
   const save = effect && act.save && actText({ lines: [], save: act.save });
   if (!chosen.length) return lately({ ...card, word, lines: [save, draft.source?.zone ? 'Who is in the area now?' : 'No target chosen. Who is it?'], buttons: [...(draft.source?.zone ? [{ label: 'Nobody yet', busy, onClick: () => run(() => actions.applyPlayer(unit, log, item)) }] : []), { label: aims.length ? 'More' : 'Choose targets', primary: !aims.length, onClick: change }] });
+  const hurt = act.kind === 'damage' ? reactions('damage', { types: act.lines.map((l) => l.type) }) : [];
   return lately({
     ...card,
+    ...(hurt.length ? { chips: [...card.chips, ...hurt] } : {}),
     word,
     lines: rolling ? [save] : [...actions.previewPlayer(unit, log).filter((l) => !/^(Also|On): /.test(l)), ...log.riders.map((r) => `Then a ${riderText(r)}`), ...chosen.filter((t) => t.linked).map((t) => `${t.name}: ${log.save ? 'rolls on their own device' : 'goes to their sheet'}`)],
     buttons: [
@@ -205,10 +241,16 @@ export default function PlayerActs({ actions, sceneId }) {
   const [saves, setSaves] = useState({});
   const [marked, setMarked] = useState({});
   const [busy, setBusy] = useState(false);
+  const casts = (host && host.scene?.id === sceneId && host.castings) || NONE;
+  const stoppers = db && casts.length ? actions.foes.stoppers().map((s) => ({ ...s, art: actions.strikes.unitOf(s.member).art })) : NONE;
+  useEffect(() => {
+    if (db && !stoppers.length) casts.forEach((c) => dropCasting('host', c.id));
+  }, [db, casts, stoppers]);
   if (!db) return null;
   const watches = host?.watches;
   const here = !!host?.stage && host.scene?.id === sceneId;
-  const acts = here ? host.acts : [];
+  const saving = (from) => here && host.saves.some((s) => s.to === from && s.ask.counter);
+  const acts = here ? host.acts.filter((a) => !saving(a.from)) : [];
   const away = here ? host.saves.filter((s) => host.seats[s.to]?.state === 'lost') : [];
   const run = async (fn) => {
     setBusy(true);
@@ -250,5 +292,9 @@ export default function PlayerActs({ actions, sceneId }) {
     const unit = actions.playerOf(s.to);
     return unit ? [{ id: `away|${s.ask.id}`, title: `${unit.name} is away`, build: () => awayCard(s, unit, actions) }] : [];
   });
-  return <CardStage cards={[...cards, ...waiting]} watches={watches} hidden={!!actions.effectPick || !!host?.asks.length} />;
+  const casting = stoppers.length ? casts.flatMap((c) => {
+    const unit = actions.playerOf(c.from);
+    return unit ? [{ id: `casting|${c.id}`, title: `${unit.name} casts ${c.name}`, build: () => castingCard(c, unit, stoppers, actions.foes) }] : [];
+  }) : [];
+  return <CardStage cards={[...casting, ...cards, ...waiting]} watches={watches} hidden={!!actions.effectPick || !!host?.asks.length} />;
 }

@@ -8,6 +8,7 @@
 // FUNÇÕES
 //   openPanel(title, content): abre um painel num diálogo.
 //   askStartCombat(props), askPlayer(props), askApply(props): os três painéis.
+//   askCastWait({ title, calls }): a magia de um monstro, à espera de quem pode pará-la (session/CastWait).
 //   askTurn({ title, rows, slotLabel, used, markable }): a lista de um gasto do turno do monstro (TurnPickPanel).
 //   askTargets({ title, note, aim }): em quem uma ação de monstro pega (AimPanel).
 //   showStatBlock(raw): o bloco inteiro, como no livro, na janela de prévia.
@@ -25,6 +26,7 @@
 //   - Arquivo à parte por causa do react-refresh (um arquivo de componentes não exporta funções).
 // -----------------------------------------------------------------------------
 
+import CastWait from '../session/CastWait';
 import { SavePanel } from '../session/SendPanels';
 import useDialogStore from '../../store/dialogStore';
 import { openPanel } from '../common/numberDialog';
@@ -44,6 +46,11 @@ import { ECONOMY_NAME } from './composerDraft';
 /** A iniciativa dos jogadores antes do combate. */
 export function askStartCombat(props) {
   return openPanel('Roll initiative', <StartCombatPanel {...props} />);
+}
+
+/** A magia de um monstro, à espera de quem pode pará-la; resolve 'go', { item, skip } ou null. */
+export function askCastWait({ title, ...props }) {
+  return openPanel(title, <CastWait {...props} />);
 }
 
 /** O painel curto de um jogador. */

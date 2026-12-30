@@ -177,7 +177,7 @@ export default function ScenePlayView({ scene, adventure, onScene, play, cast, a
   );
 
   const main = (
-    <div className={`${styles.main} ${styles.foot}`} data-page-ready="">
+    <div className={`${styles.main} ${styles.foot}`} data-page-ready="" data-scene-part="story">
       <SceneLine
         focus={scene.focus ?? ''}
         onFocus={onFocus}

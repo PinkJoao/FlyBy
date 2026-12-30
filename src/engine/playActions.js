@@ -165,7 +165,7 @@ export function rollAttackEvent({ catalog, attack, options = {}, rng, now = new 
   });
   return makeEvent('attack', {
     label: attack.name,
-    payload: { attackKey: attack.key, mode: result.mode, critical: result.isCritical, effects: options.applied?.labels ?? [], ...(options.applied?.near ? { near: true } : {}), ...(options.cover && options.cover !== 'none' ? { cover: options.cover } : {}), ...(attack.kind === 'spell' && attack.level != null ? { level: attack.level, name: attack.name } : {}), ...masteryPayload(attack, catalog, true) },
+    payload: { attackKey: attack.key, mode: result.mode, critical: result.isCritical, effects: options.applied?.labels ?? [], ...(options.applied?.near ? { near: true } : {}), ...(options.cover && options.cover !== 'none' ? { cover: options.cover } : {}), ...(attack.range ? { reach: attack.range === 'melee' ? 'melee' : 'ranged' } : {}), ...(attack.kind === 'spell' && attack.level != null ? { level: attack.level, name: attack.name } : {}), ...masteryPayload(attack, catalog, true) },
     rolls: result,
   }, now);
 }

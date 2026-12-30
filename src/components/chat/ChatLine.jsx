@@ -62,9 +62,11 @@ export default function ChatLine({ line, notes = [], look, onPicture }) {
       <Who line={line} look={look} />
       <span className={styles.rollText}><b>{name}</b> {line.label}</span>
       <span className={styles.rollTotal}>{line.total}{line.what && <small> {line.what}</small>}</span>
-      {(line.mark || notes.length > 0) && (
+      {(line.mark || line.was != null || notes.length > 0) && (
         <span className={styles.rollNotes}>
           {line.mark && <Tag tone={line.mark === 'critical' ? 'success' : 'danger'}>{line.mark === 'critical' ? 'Critical' : 'Natural 1'}</Tag>}
+          {line.was != null && <Tag tone="warning">Changed</Tag>}
+          {line.was != null && line.was !== line.total && <span>Rolled {line.was}</span>}
           {notes.map((n) => <span key={n}>{n}</span>)}
         </span>
       )}

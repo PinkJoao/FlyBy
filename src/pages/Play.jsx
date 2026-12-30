@@ -88,6 +88,7 @@
 //     damageOf(event, critical), resultSteps(event): o dano que segue um ataque, e o próximo passo no cartão do resultado.
 //     featureEffectFromHistory(event): o dano ou a cura de uma feature que rolou só o
 //       ataque, sem gastar de novo.
+//     changeRoll(event): o "Change" de qualquer rolagem: o resultado mudado à mão, no mesmo card (engine/rollEdit), e a mesa avisada.
 //     rerollFromHistory(event): o "Reroll" do card do teste e do ataque: pergunta a regra
 //       (engine/playRerolls) e grava a nova rolagem com o gasto dela.
 //     rerollDiceFromHistory(event): o "Reroll dice" do card do dano e da cura: a regra, os
@@ -304,6 +305,12 @@ import {
 } from '../engine/playEffects';
 import { grazeEvent, grazeText, masteryOf, vexOps } from '../engine/mastery';
 import { hideOps, reveal } from '../engine/hiding';
+import { canEditRoll, editedRoll, shownTotal } from '../engine/rollEdit';
+import { fits } from '../engine/reactions';
+import { plainText } from '../engine/playFeatures';
+import { featureIcon } from '../selector/featureIcon';
+import { playDocs } from '../store/liveDocs';
+import { refulfil } from '../store/sheetDesk';
 import { clockOf } from '../engine/sessionTable';
 import { soloClock, untilText } from '../engine/until';
 import { testParts, rollTestEvent, rollAttackEvent, damageParts, rollDamageEvent, canCrit, lastAttackCritical, withDiceMax } from '../engine/playActions';
@@ -315,7 +322,7 @@ import {
 import { jumpReach, moveText, moveWays } from '../engine/playMove';
 import { HOLDS, attackByKey, holdDc, holdEvent } from '../engine/unarmed';
 import { isTool, toolSkillEffects } from '../engine/toolSkills';
-import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice, askWho, askUntil, askHold } from '../components/play/playDialogs';
+import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice, askRollChange, askWho, askUntil, askHold } from '../components/play/playDialogs';
 import RestLearnPanel from '../components/play/RestLearnPanel';
 import ActionsTab from '../components/play/ActionsTab';
 import { actionContext, attackStepOp, basicActionList, costAvailable, offhandAttack, slotChoices, spellCosts } from '../engine/playBasicActions';
@@ -379,7 +386,7 @@ import useNoticeStore from '../store/noticeStore';
 import { noteSeen } from '../store/rosterStore';
 import { classSummary, totalLevel } from '../schema/character';
 import useCharacterStore from '../store/characterStore';
-import useSessionStore, { endReacting, sayInitiative, setTodo, setAim } from '../store/sessionStore';
+import useSessionStore, { endReacting, sayInitiative, setAsk, setTodo, setAim } from '../store/sessionStore';
 import useSettingsStore from '../store/settingsStore';
 import D20Overlay from '../dice3d/D20Overlay';
 import DiceTrayOverlay from '../dice3d/DiceTrayOverlay';
@@ -514,7 +521,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
   const undo = () => acts.untell(moveCursor(play.undo, 'undo'));
   const redo = () => acts.tell(moveCursor(play.redo, 'redo'));
-  const desk = useRollDesk({ undo, redo });
+  const desk = useRollDesk({ undo, redo, tell: (event) => setToast(toastOf(event)) });
   const { rollShow, closeRoll } = desk;
   const trackAmmo = useSettingsStore((s) => s.trackAmmo);
   const [picker, setPicker] = useState(null);
@@ -613,10 +620,12 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   const record = (plain, cost = null, opts = {}) => {
     const event = letdown({ state, event: reveal(state, plain), clock, you: acts.you });
     const op = cost ? economyOp(state, cost) : null;
-    const final = acts.mark(op ? { ...event, ops: [...event.ops, op] } : event, cost);
+    const { reacting } = useSessionStore.getState().guest ?? {};
+    const answers = event.kind === 'cast' && reacting?.cast ? { ...event, payload: { ...event.payload, counter: reacting.id } } : event;
+    const final = acts.mark(op ? { ...answers, ops: [...answers.ops, op] } : answers, cost);
+    setToast(final.rolls ? null : toastOf(final));
     if (final.rolls) desk.show(final, opts);
     else desk.hush();
-    setToast(final.rolls ? null : toastOf(final));
     const conflicts = play.record(final);
     acts.tell(final);
     endReacting(final.label);
@@ -982,6 +991,23 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
 
   /** O "Roll damage" do cartão de uma feature que rolou só o ataque: sem gastar de novo. */
+  /** Muda à mão o resultado de uma rolagem do histórico, e tudo o que dependia dele; a mesa recebe o número novo. */
+  const changeRoll = async (event) => {
+    const { asked, called: wasCalled, act } = event.payload ?? {};
+    const note = asked?.what === 'save' ? 'What this save did to your sheet is worked out again.' : act || asked || wasCalled ? 'The DM gets the new number.' : '';
+    const change = await askRollChange({ event, note });
+    const done = change && play.edit(event.id, (was, before) => {
+      const next = editedRoll({ event: was, change, before, ctx: { catalog } });
+      return next === was ? was : acts.remark(next);
+    });
+    if (!done) return;
+    acts.retell(done.event, done.was);
+    const { total } = done.event.rolls;
+    if (wasCalled) sayInitiative(character.id, total, true);
+    if (asked) refulfil({ ask: asked, characterId: character.id, catalog, record: play.record, total });
+    desk.show(done.event, { still: true });
+  };
+
   /** Rola de novo um teste ou ataque do histórico, pela regra que o jogador escolher. */
   const rerollFromHistory = async (event) => {
     const options = rerollOptions(event, catalog, state);
@@ -1460,7 +1486,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       (options) => {
         const event = rollTestEvent({ catalog, test, name, options });
         total = event.rolls.total;
-        return event;
+        return { ...event, payload: { ...event.payload, asked: ask } };
       },
       { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, defaultMode: ask.mode, note: `${why}. The result goes to the DM`, told: true },
       false,
@@ -1613,7 +1639,10 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   /** O estado vivo que os cards do histórico leem: os summons em campo e o evento da forma atual. */
   const adjust = desk.adjustOf(play.doc);
   const historyLive = {
-    actionsOf: (event) => (adjust && desk.lastId === event.id ? [{ label: 'Adjust', onClick: adjust }] : []),
+    actionsOf: (event) => [
+      ...(adjust && desk.lastId === event.id ? [{ label: 'Adjust', onClick: adjust }] : []),
+      ...(canEditRoll(event) ? [{ label: 'Change', onClick: () => changeRoll(event) }] : []),
+    ],
     summons: new Set((state.summons ?? []).map((g) => g.id)),
     form: state.form,
     formEventId: state.form ? formEventId(play.doc) : null,
@@ -1820,7 +1849,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     await roll(
       (options) => {
         const event = startCombatEvent({ catalog, options });
-        return called ? { ...event, label: 'Initiative', ops: [], payload: { effects: event.payload.effects } } : event;
+        return called ? { ...event, label: 'Initiative', ops: [], payload: { effects: event.payload.effects, called: true } } : event;
       },
       { title: 'Initiative', kind: 'd20', parts: testParts(catalog, { type: 'initiative' }), rollData: catalog.rollData, note: called ? 'The total goes to the DM' : 'Starts combat at round 1', after: (e) => sayInitiative(character.id, e.rolls.total) },
       quick,
@@ -1894,7 +1923,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     if (r.kind === 'charge') return spendCharge(r.resource, cost);
     if (r.kind === 'item') return consumeItem(r.entry);
     if (r.kind === 'gear') return isTool(r.entry.raw.name) ? rollTool(r.entry.raw.name, cost) : record(makeEvent('use', { label: `Utilize: ${r.entry.raw.name}`, ops: extra, payload: { logged: true } }), cost);
-    if (r.kind === 'skill') return rollTest({ type: 'skill', id: r.skill }, r.name, false, cost, extra, item.name === 'Hide' ? (event) => withOps(event, hideOps(state, event.rolls.total)) : null);
+    if (r.kind === 'skill') return rollTest({ type: 'skill', id: r.skill }, r.name, false, cost, extra, item.name === 'Hide' ? (event) => withOps({ ...event, payload: { ...event.payload, hide: true } }, hideOps(state, event.rolls.total)) : null);
     if (r.kind === 'dash') return moveFeet(true, cost, extra, r.move);
     if (r.kind === 'ready') return record(withOps(readyEvent({ state, trigger: r.trigger, cost }), extra));
     if (r.kind === 'readiedReaction') return record(readiedReactionEvent({ state }));
@@ -1947,10 +1976,23 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     setAim({ harm: [row.key] });
     pickSlot(now ? 'action' : 'reaction');
   };
-  const pickSlot = async (slot) => {
-    const r = await askSlot({ slotLabel: SLOT_LABEL[slot], list: turnList(slot, slotInfo[slot], actionCtx, catalog, state), used: slotUsed[slot], catalog, state });
+  /** Usa uma reação de engine/reactionsNow; a que não tem botão na ficha mostra o texto e marca o gasto. */
+  const doReaction = async ({ kind, name, key }) => {
+    if (kind === 'spell') {
+      const origin = catalog.spells.find((o) => key.startsWith(`${o.key}|`) && o.spells.some((s) => key === `${o.key}|${s.key}`));
+      return castSpell(origin, origin.spells.find((s) => key === `${origin.key}|${s.key}`), 'reaction');
+    }
+    const action = catalog.actions.find((a) => a.activities?.some((x) => key === `${a.key}|${x.id}`));
+    if (action) return applyFeature(action, action.activities.find((x) => key === `${action.key}|${x.id}`));
+    const text = plainText(catalog.featureList.find((f) => f.name === name)?.entries ?? []);
+    if (await confirm({ title: name, message: text, confirmLabel: 'Use it' })) record({ ...economyEvent({ state, cost: 'reaction', used: true }), label: name });
+    return null;
+  };
+  const pickSlot = async (slot, now = []) => {
+    const r = await askSlot({ slotLabel: SLOT_LABEL[slot], list: { ...turnList(slot, slotInfo[slot], actionCtx, catalog, state), now }, used: slotUsed[slot], catalog, state });
     if (!r) return;
-    if (r.kind === 'basic') await takeAction(r.item);
+    if (r.kind === 'now') await doReaction(r.now);
+    else if (r.kind === 'basic') await takeAction(r.item);
     else if (r.kind === 'attack') await doAction(r.item, { kind: 'attack', cost: r.item.costs.find((c) => c.available) ?? r.item.costs[0], attack: r.attack, roll: r.roll });
     else if (r.kind === 'spell') await castSpell(r.origin, r.spell, slot);
     else if (r.kind === 'feature') await applyFeature(r.action, r.activity);
@@ -1958,10 +2000,25 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     else if (r.kind === 'mark') record(economyEvent({ state, cost: slot, used: true }));
   };
 
-  /** A reação a um golpe: usada, o `record` conta qual; fechada sem usar, o cartão volta. */
-  const react = async () => {
-    await pickSlot('reaction');
+  /**
+   * A reação a um golpe, a um dano ou a uma magia: a única que serve sai direto; com mais de uma, elas abrem a lista. Usada, o `record` conta
+   * qual; fechada sem usar, o cartão volta. O dano que já entrou na ficha vale de novo, com a defesa.
+   */
+  const react = async ({ react: moment, facts, on, ask: hurt }) => {
+    const fit = (useSessionStore.getState().guest?.reacts ?? []).filter((r) => fits(r, moment, facts));
+    const at = on?.key ?? facts?.key;
+    if (at) setAim({ harm: [at] });
+    if (fit.length === 1) await doReaction(fit[0]);
+    else await pickSlot('reaction', fit.map((r) => ({ ...r, icon: r.kind === 'spell' ? 'stepSpells' : featureIcon(r.name, '') })));
+    const used = !useSessionStore.getState().guest?.reacting;
     endReacting();
+    if (!hurt || !used) return;
+    if (!fit.some((r) => r.wards)) {
+      setAsk(hurt.id);
+      return;
+    }
+    const roll = hurt.what === 'save' ? playDocs.read(character.id).events.findLast((e) => e.payload?.asked?.id === hurt.id) : null;
+    refulfil({ ask: hurt, characterId: character.id, catalog, record: play.record, total: roll && shownTotal(roll) });
   };
   useEffect(() => () => endReacting(), []);
 
@@ -1970,7 +2027,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     setTodo(null);
     if (todo === 'smite') queueMicrotask(() => castOnHit(attackByKey(catalog, play.doc.events.slice(0, play.doc.cursor).findLast((e) => e.kind === 'attack')?.payload?.attackKey)));
     else if (todo === 'initiative') startCombat(false);
-    else if (todo === 'reaction') queueMicrotask(react);
+    else if (todo.react) queueMicrotask(() => react(todo));
     else if (todo.concentration) rollConcentration(todo.concentration);
     else if (todo.graze) {
       const e = play.doc.events.find((x) => x.id === todo.graze);
@@ -2245,7 +2302,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         chat={chatOf}
         scenery={<PlayerScenery characterId={character.id} />}
         undo={undoBox}
-        turn={fight && state.combat ? { round: state.combat.round, ready: turnDone, onNextTurn: nextTurn, onEndCombat: endCombat } : null}
+        turn={fight && state.combat ? { round: session?.round ?? state.combat.round, ready: turnDone, onNextTurn: nextTurn, onEndCombat: endCombat } : null}
         session={session}
         quiet={!fight}
         historyTour={TUT.PLAY_HISTORY}
@@ -2312,10 +2369,11 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
       {desk.result && (
         <RollResult
-          key={desk.result.id}
+          key={`${desk.result.id}|${desk.result.payload?.edited ? desk.result.rolls.total : ''}`}
           event={desk.result}
           steps={resultSteps(desk.result)}
           onAdjust={adjust}
+          onChange={canEditRoll(desk.result) ? () => changeRoll(desk.result) : null}
           onUndo={lastApplied?.id === desk.result.id ? undo : null}
           onClose={desk.hush}
         />

@@ -28,6 +28,7 @@
 //     dcSaveOf(save, text): a salvaguarda de um dano (`payload.dcSave`), que o "Apply to" pede aos jogadores ligados.
 //   recordStrike(at, event, more): grava a rolagem com os alvos, que vira um cartão (useStrikes, no `strikes` do objeto). callSaves(attackKey, make): uma ação que
 //     só pede salvaguarda; `make` dá o evento no lugar do gasto comum (a magia).
+//   foes: as reações dos monstros (useFoeReactions). castStopped({ member, row, event }): espera quem pode parar a magia de um monstro, e grava a que falhou.
 //   splitKey(attackKey): o membro, a seção e o índice de uma chave "membro|seção:i". signed(n): "+3".
 //   againstOf(aim, action, { places, senses, spell }): o que a situação do alvo, a distância e o lugar fazem num ataque de monstro (engine/situation e
 //     engine/surroundings). bare(name): o nome de uma condição sem o nível.
@@ -99,19 +100,21 @@ import {
 } from '../engine/sceneState';
 import { conditionalDamage, parseAction } from '../engine/creature';
 import { cleanName } from '../engine/creaturePatch';
+import { canEditRoll, editedRoll, shownTotal } from '../engine/rollEdit';
 import { targetEffectsOf } from '../engine/targetEffects';
 import sourceEntity, { sourceOf } from '../selector/entities/source';
 import { useData } from '../data/dataContext';
 import { rollFormula } from '../engine/dice';
 import { zoneOp } from '../engine/zones';
-import { emptyDraft, withSource } from '../components/adventures/composerDraft';
+import { actionDraft, emptyDraft, logOf, withSource } from '../components/adventures/composerDraft';
 import { withPicked } from '../components/adventures/composerDraft';
 import { attackSteps } from '../engine/multiattack';
 import { conditionId, makeModifier, sourceModifier, spellEffectChoice } from '../engine/playEffects';
 import { roundsOf, withRounds } from '../engine/playCombat';
-import { askHeal, askHp, askHurt, askModifier, askUntil } from '../components/play/playDialogs';
+import { askHeal, askHp, askHurt, askModifier, askRollChange, askUntil } from '../components/play/playDialogs';
 import { vitalsView } from '../engine/session';
-import { hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct';
+import { draftOf, hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct';
+import { stoppedCast } from '../engine/counter';
 import { askNoteEvent, askText, newAsk } from '../engine/sessionAsk';
 import { isObject } from '../engine/objects';
 import { paperEvent } from '../engine/paper';
@@ -124,10 +127,11 @@ import { dimmed, rollEdges } from '../engine/surroundings';
 import { burnEvent, burnRoll, chokeEvent, fallEvent, fallRoll, iceBreaksEvent, iceEvent, iceHoldsEvent, landEvent, passTimeEvent } from '../engine/trials';
 import { showPlace } from '../components/common/placeDialog';
 import useRollDesk from './useRollDesk';
+import useFoeReactions from './useFoeReactions';
 import useStrikes from './useStrikes';
 import { guardsOf, landed, rangeEdges, targetEdges } from '../engine/situation';
 import { sureDamage, traitEdges } from '../engine/strikes';
-import useSessionStore, { callInitiative, sayResult, setCall, useSeats } from '../store/sessionStore';
+import useSessionStore, { callInitiative, sayResult, setCall, takeAct, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 import { settled } from './usePageTravel';
 
@@ -171,7 +175,12 @@ export default function useSceneActions({ play, cast }) {
   const state = play.state;
   const seats = useSeats();
   const { db } = useData();
-  const desk = useRollDesk({ undo: play.undo, redo: play.redo });
+  const desk = useRollDesk({
+    undo: play.undo,
+    redo: play.redo,
+    steps: (event) => (event.kind === 'damageRoll' && (!!event.payload.aims?.length || nextSteps(event).length > 0)),
+    tell: (event) => event.rolls && notify(`${event.label}: ${shownTotal(event) ?? 'rolled'}`),
+  });
   const [volley, setVolley] = useState(null);
   const [effectPick, setEffectPick] = useState(null);
   const order = state ? initiativeOrder(state, cast.groups, cast.bonus) : [];
@@ -191,6 +200,7 @@ export default function useSceneActions({ play, cast }) {
   }) : [];
 
   const strikes = useStrikes({ play, state, cast, targets });
+  const foes = useFoeReactions({ play, state, cast, order, seats, db });
 
   const startCombat = async () => {
     const players = cast.groups.filter((g) => g.kind === 'player');
@@ -598,9 +608,24 @@ export default function useSceneActions({ play, cast }) {
     });
   };
 
+  /** Muda à mão o resultado de uma rolagem, e tudo o que dependia dele na cena; a mesa recebe o número novo. */
+  const changeRoll = async (event) => {
+    const applied = play.doc.events.slice(0, play.doc.cursor).some((e) => e.payload?.strike === event.id || e.payload?.lines?.includes(`From ${event.label}`));
+    const change = await askRollChange({ event, note: applied ? 'What was already applied from this roll stays as it is; undo it in the history to apply it again.' : '' });
+    const done = change && play.edit(event.id, (was, before, last) => {
+      const next = editedRoll({ event: was, change, before, ctx: { groups: cast.groups, bonus: cast.bonus, maxOf: cast.maxOf, last } });
+      return next === was ? was : strikes.remark(next);
+    });
+    if (!done) return;
+    strikes.changed(done);
+    setVolley((v) => v && { ...v, events: v.events.map((e) => (e.id === done.id ? done : e)) });
+    desk.show(done, { still: true });
+  };
+
   const adjust = desk.adjustOf(play.doc);
   const actionsOf = (event) => [
     ...(adjust && desk.lastId === event.id ? [{ label: 'Adjust', onClick: adjust }] : []),
+    ...(canEditRoll(event) ? [{ label: 'Change', onClick: () => changeRoll(event) }] : []),
     ...(event.kind === 'damageRoll' && event.rolls?.total > 0 && targets.length ? [{ label: 'Apply to', primary: true, onClick: () => applyTo(event) }] : []),
     ...(event.kind === 'cast' && event.payload?.spellDamage && event.payload.attackKey ? [{ label: 'Roll damage', primary: true, onClick: (e) => onDamage(event.payload.attackKey, { quick: !!e?.shiftKey }) }] : []),
     ...(event.kind === 'damage' || event.kind === 'note' ? pendingChecks(event).map((c) => ({
@@ -778,6 +803,25 @@ export default function useSceneActions({ play, cast }) {
     play.record({ ...event, payload: { ...event.payload, ...(sent.length ? { sent, lines: [...lines, 'Sent to their sheet'] } : {}), ...(item ? { item, heard: true } : {}) } });
     if (item) sayResult(item.from, [resultText(item.act.name, log), follow?.said].filter(Boolean).join('. '), item.act.kind === 'attack' ? hitOfAct(item.act, 'miss', log.targets) : null);
   };
+  /** A magia de um monstro antes de sair: espera quem pode pará-la; true se ela não sai (e o turno já conta o gasto). */
+  const castStopped = async ({ member, row, event }) => {
+    const done = await foes.askStop({ member, name: nameOf(member), spell: row.name, level: row.version ?? row.level ?? 0 });
+    if (done === 'go') return false;
+    const { item, skip } = done;
+    const { act } = item;
+    if (skip || !act.save) {
+      takeAct(item);
+      sayResult(item.from, `${act.name}: no effect`);
+      return false;
+    }
+    const by = playerOf(item.from);
+    const [on] = targets.filter((t) => t.key === member);
+    const outcomes = await rollPlayerSaves([on], act.save.ability, act.save.dc);
+    await applyPlayer(by, logOf({ ...draftOf(actionDraft('reaction'), { ...act, targets: [member] }, targets), outcomes }, targets), item);
+    if (outcomes[member].saved) return false;
+    play.record(stoppedCast(event(), row.use, by.name));
+    return true;
+  };
   /** A cura que um jogador ligado fez em outros. */
   const applyHeal = (player, chosen, item) => {
     const event = healActEvent({ player, act: item.act, state, targets: chosen });
@@ -902,23 +946,28 @@ export default function useSceneActions({ play, cast }) {
     setVolley({ ...volley, open: false, done: [...volley.done, e.id] });
     onDamage(e.payload.attackKey, { critical: !!e.rolls.isCritical });
   };
-  const missed = shown?.kind === 'attack' && shown.rolls.isFumble;
   const volleyCard = !shown && volley?.open && {
     event: { id: volley.events[0].id, label: volley.label, rows: volley.events.map((e) => ({ event: e, done: volley.done.includes(e.id), onDamage: strikes.actionOf(e.payload.attackKey)?.damage?.length ? () => volleyDamage(e) : null })) },
     onClose: () => setVolley((x) => (x?.open ? null : x)),
   };
+  /** O que fazer com uma rolagem que não vira um golpe: o dano do ataque, aplicar, os outros ataques. */
+  function nextSteps(event) {
+    const hits = event.kind === 'attack' && !event.rolls.isFumble && strikes.actionOf(event.payload.attackKey)?.damage?.length;
+    return [
+      ...(hits ? [{ label: `Roll damage${event.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => onDamage(event.payload.attackKey, { critical: !!event.rolls.isCritical }) }] : []),
+      ...actionsOf(event).filter((a) => a.primary),
+      ...(volley && event.kind === 'damageRoll' && volley.done.length < volley.events.length ? [{ label: 'Other attacks', onClick: () => setVolley({ ...volley, open: true }) }] : []),
+    ];
+  }
   const result = shown ? {
     event: shown,
-    steps: [
-      ...(shown.kind === 'attack' && !missed && strikes.actionOf(shown.payload.attackKey)?.damage?.length ? [{ label: `Roll damage${shown.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => onDamage(shown.payload.attackKey, { critical: !!shown.rolls.isCritical }) }] : []),
-      ...actionsOf(shown).filter((a) => a.primary),
-      ...(volley && shown.kind === 'damageRoll' && volley.done.length < volley.events.length ? [{ label: 'Other attacks', onClick: () => setVolley({ ...volley, open: true }) }] : []),
-    ],
+    steps: nextSteps(shown),
     onAdjust: adjust,
+    onChange: canEditRoll(shown) ? () => changeRoll(shown) : null,
     onUndo: play.doc?.events[play.doc.cursor - 1]?.id === shown.id ? play.undo : null,
     onClose: desk.hush,
   } : volleyCard || null;
 
-  const api = { strikes, clock, blockOf: groupOf, catchInZone, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, askCheckOf, pickSource, prepOf, rollRepeatSave, reminders, answerTrial, passTime, openPlace, places, logPlayerAction, sendTo, openHp, endMark, endCondition, triggerHazard };
+  const api = { strikes, foes, castStopped, clock, blockOf: groupOf, catchInZone, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, askCheckOf, pickSource, prepOf, rollRepeatSave, reminders, answerTrial, passTime, openPlace, places, logPlayerAction, sendTo, openHp, endMark, endCondition, triggerHazard };
   return api;
 }

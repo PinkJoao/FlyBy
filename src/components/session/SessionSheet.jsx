@@ -22,6 +22,9 @@ import { summonGroupView } from '../../engine/playSummons';
 import { auraOf, effectiveAc, effectiveDefenses, effectiveSenses, effectiveSpeeds } from '../../engine/playEffects';
 import { vitals } from '../../engine/playHealth';
 import { spentOf } from '../../engine/playCombat';
+import { namesFor } from '../../engine/reactions';
+import { sheetReactions } from '../../engine/reactionsNow';
+import { resolveSpellObj } from '../../engine/spells';
 import { guardsOf } from '../../engine/situation';
 import { bodyOf } from '../../engine/surroundings';
 import { testBreakdown } from '../../engine/playChecks';
@@ -34,7 +37,7 @@ import useSessionVitals from '../../hooks/useSessionVitals';
 import useTableSync from '../../hooks/useTableSync';
 import useCharacterStore from '../../store/characterStore';
 import { playDocs } from '../../store/liveDocs';
-import useSessionStore, { isOver, watchGifts } from '../../store/sessionStore';
+import useSessionStore, { isOver, setReacts, watchGifts } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import { serveAsk } from '../../store/sheetDesk';
 
@@ -55,6 +58,9 @@ function Sheet({ character }) {
   const bestiary = useBestiary(!!summons?.length);
   const allies = useMemo(() => alliesOf((summons ?? []).map((g) => summonGroupView(g, pickCreature(bestiary.list, g.ref?.name, g.ref?.source), catalog.features ?? []))), [summons, bestiary.list, catalog]);
 
+  const reacts = useMemo(() => (state ? sheetReactions({ catalog, state, conditionOf: (s) => resolveSpellObj(db, s.name, s.source)?.time?.find((t) => t.unit === 'reaction')?.condition }) : []), [catalog, state, db]);
+  useEffect(() => setReacts(reacts), [reacts]);
+
   const body = useMemo(() => (state ? bodyOf({
     con: catalog.checks.abilities.find((a) => a.ability === 'con')?.score ?? 10,
     defenses: effectiveDefenses(catalog, state),
@@ -74,6 +80,7 @@ function Sheet({ character }) {
     guards: guardsOf(state?.modifiers),
     allies,
     body,
+    counter: namesFor(reacts, 'cast').length > 0,
     used: state?.combat ? spentOf(state.combat.used) : null,
   });
   useTableSync({ characterId: character.id, state, catalog, record });

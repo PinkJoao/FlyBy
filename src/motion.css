@@ -24,7 +24,9 @@
  *     de volta (hooks/usePageTravel.js); com `data-travel-lines` (o nome em duas linhas), um some antes do outro.
  *
  *   ::view-transition-*(scene-order, scene-hud, scene-log, scene-foot, scene-spend): da cena ao combate do mestre, e de volta (`data-travel-scene`,
- *     hooks/usePageTravel.js): a ordem entra pela esquerda (no celular, do alto), o histórico e a barra do pé vão ao lugar novo, o resto se cruza.
+ *     hooks/usePageTravel.js): a ordem entra pela esquerda como uma gaveta (no celular, do alto), e o histórico e a barra do pé vão ao lugar novo.
+ *   ::view-transition-*(scene-who, scene-story, scene-sheet): na mesma troca, o alto e o texto da cena recuam e a ficha de quem luta sobe; na volta, o contrário.
+ *    Quem sai some em --dur-tap e quem entra espera metade disso: as duas telas não se leem uma por cima da outra.
  *
  *   [data-ghost]: a cópia do que sumiu, saindo (src/reshape.js): nada dentro dela recomeça.
  *
@@ -203,9 +205,6 @@
   animation: motion-vt-in var(--dur-enter) ease-out calc(var(--dur-tap) / 2) both;
 }
 
-[data-travel-scene] :is(.motion-page, .motion-rise, .motion-pop, .motion-next) {
-  animation-duration: calc(var(--dur-tap) * 0.01);
-}
 [data-travel-scene] [data-order-panel] {
   view-transition-name: scene-order;
 }
@@ -221,9 +220,35 @@
 [data-travel-scene] [data-spend] {
   view-transition-name: scene-spend;
 }
+[data-travel-scene] [data-scene-part='who'] {
+  view-transition-name: scene-who;
+}
+[data-travel-scene] [data-scene-part='story'] {
+  view-transition-name: scene-story;
+}
+[data-travel-scene] [data-scene-part='sheet'] {
+  view-transition-name: scene-sheet;
+}
+[data-travel-scene]::view-transition-group(travel-name) {
+  animation-duration: var(--dur-big);
+}
+::view-transition-old(scene-who):only-child,
+::view-transition-old(scene-story):only-child {
+  animation: motion-recede var(--dur-tap) ease-in reverse both;
+}
+::view-transition-new(scene-who):only-child,
+::view-transition-new(scene-story):only-child {
+  animation: motion-recede var(--dur-big) var(--ease) calc(var(--dur-tap) / 2) both;
+}
+::view-transition-old(scene-sheet):only-child {
+  animation: motion-vt-sink var(--dur-tap) ease-in both;
+}
+::view-transition-new(scene-sheet):only-child {
+  animation: motion-rise var(--dur-big) var(--ease) calc(var(--dur-tap) / 2) both;
+}
 ::view-transition-group(scene-log),
 ::view-transition-group(scene-foot) {
-  animation-duration: var(--dur-slide);
+  animation-duration: var(--dur-big);
   animation-timing-function: var(--ease);
 }
 ::view-transition-group(scene-log) {
@@ -242,21 +267,55 @@
 ::view-transition-new(scene-foot) {
   object-position: 100% 100%;
 }
-::view-transition-new(scene-order):only-child,
-::view-transition-new(scene-spend):only-child {
-  animation: motion-from-left var(--dur-enter) var(--ease) both;
+::view-transition-old(scene-log) {
+  display: none;
 }
-::view-transition-old(scene-order):only-child,
+::view-transition-new(scene-log) {
+  animation: none;
+}
+::view-transition-old(scene-log):only-child {
+  display: block;
+  animation: motion-vt-out var(--dur-tap) ease-out both;
+}
+::view-transition-new(scene-log):only-child {
+  animation: motion-vt-in var(--dur-enter) ease-out calc(var(--dur-tap) / 2) both;
+}
+::view-transition-old(scene-foot) {
+  animation: motion-vt-out var(--dur-tap) ease-out both;
+}
+::view-transition-new(scene-foot) {
+  animation: motion-vt-in var(--dur-enter) ease-out calc(var(--dur-tap) / 2) both;
+}
+::view-transition-new(scene-order):only-child {
+  animation: motion-drawer var(--dur-big) var(--ease) both;
+}
+::view-transition-old(scene-order):only-child {
+  animation: motion-drawer var(--dur-exit) ease-in reverse both;
+}
+::view-transition-new(scene-spend):only-child {
+  animation: motion-from-left var(--dur-enter) var(--ease) calc(var(--dur-tap) / 2) both;
+}
 ::view-transition-old(scene-spend):only-child {
-  animation: motion-from-left var(--dur-exit) ease-in reverse both;
+  animation: motion-from-left var(--dur-tap) ease-in reverse both;
 }
 ::view-transition-new(scene-hud):only-child {
-  animation: motion-from-top var(--dur-enter) var(--ease) both;
+  animation: motion-from-top var(--dur-big) var(--ease) both;
 }
 ::view-transition-old(scene-hud):only-child {
   animation: motion-from-top var(--dur-exit) ease-in reverse both;
 }
 
+@keyframes motion-drawer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes motion-recede {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
 @keyframes motion-from-left {
   from {
     opacity: 0;

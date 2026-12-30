@@ -10,6 +10,7 @@
 //   damageLines(event): o dano por tipo, na ordem das partes.
 //   readAct(raw): a mensagem recebida, ou null.
 //   actText(act): "18 to hit", "9 slashing + 4 fire damage, DC 15 Dexterity save", "9 HP healed".
+//   handLines(act): "Changed by hand, rolled 9", do que o jogador mudou depois de rolar (`was`, o total de antes).
 //   mergeAct(acts, item): a lista do mestre com mais um `{ from, act, fight, round }`: o dano entra no ataque da mesma arma que o esperava no
 //     mesmo combate, e uma rolagem refeita troca a antiga; a que já está na lista não entra de novo.
 //   ageOf(item, stage): 'late' (de um combate que acabou, ou de outro), a rodada em que foi feito, se já passou, ou null.
@@ -77,8 +78,8 @@ export function damageLines(event) {
 export function actOf(event, { targets = [], economy = null } = {}) {
   const p = event.payload ?? {};
   const name = baseName(event.label);
-  const base = { id: event.id, key: p.attackKey ?? p.spellKey ?? name, name, targets, economy, of: p.reroll?.of ?? null };
-  if (event.kind === 'attack') return { ...base, kind: 'attack', total: event.rolls.total, critical: !!p.critical, fumble: !!event.rolls.isFumble, near: !!p.near, cover: p.cover ?? null, mode: p.mode ?? null, mastery: p.mastery ?? null, ...(p.smite ? { smite: true } : {}) };
+  const base = { id: event.id, key: p.attackKey ?? p.spellKey ?? name, name, targets, economy, of: p.reroll?.of ?? null, ...(p.counter ? { counter: p.counter } : {}), ...(p.edited && Number.isFinite(p.edited.from) ? { was: p.edited.from } : {}) };
+  if (event.kind === 'attack') return { ...base, kind: 'attack', total: event.rolls.total, critical: !!p.critical, fumble: !!event.rolls.isFumble, near: !!p.near, cover: p.cover ?? null, mode: p.mode ?? null, mastery: p.mastery ?? null, ...(p.reach ? { reach: p.reach } : {}), ...(p.smite ? { smite: true } : {}) };
   if (event.kind === 'damageRoll') {
     const save = p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: p.save.onSave ?? 'half' } : null;
     return { ...base, kind: 'damage', lines: damageLines(event), critical: !!p.critical, save, mastery: p.mastery ?? null, ...(p.melee ? { melee: true } : {}) };
@@ -122,11 +123,15 @@ export function readAct(raw) {
     fumble: !!raw.fumble,
     near: !!raw.near,
     ...(raw.melee ? { melee: true } : {}),
+    ...(['melee', 'ranged'].includes(raw.reach) ? { reach: raw.reach } : {}),
     ...(raw.smite ? { smite: true } : {}),
     mode: ['advantage', 'disadvantage'].includes(raw.mode) ? raw.mode : null,
     cover: COVER.some((c) => c.value === raw.cover && c.value !== 'none') ? raw.cover : null,
     of: word(raw.of, 64) || null,
+    ...(Number.isSafeInteger(raw.edit) && raw.edit > 0 ? { edit: raw.edit } : {}),
+    ...(int(raw.was, -99, 9999) !== null ? { was: int(raw.was, -99, 9999) } : {}),
     level: int(raw.level, 0, 9),
+    ...(word(raw.counter, 64) ? { counter: word(raw.counter, 64) } : {}),
     choice: word(raw.choice, 20) || null,
     mastery: readMastery(raw.mastery),
     ...(word(raw.form?.name, 120) ? { form: { name: word(raw.form.name, 120), source: word(raw.form.source, 40) || null, temp: int(raw.form.temp, 0, 9999) ?? 0 } } : {}),
@@ -146,11 +151,20 @@ export function actText(act) {
   return parts.join(', ');
 }
 
+/** O que o jogador mudou à mão, para o mestre ver. */
+export const handLines = (act) => [act.hit?.was != null && `To hit changed by hand, rolled ${act.hit.was}`, act.was != null && `Changed by hand, rolled ${act.was}`].filter(Boolean);
+
 /** Os cartões do mestre com mais um. */
 export function mergeAct(acts, item) {
   const { from, act } = item;
   const mine = (a) => a.from === from && a.fight === item.fight;
-  if (acts.some((a) => a.from === from && (a.act.id === act.id || a.act.hit?.id === act.id))) return acts;
+  const known = acts.findIndex((a) => a.from === from && (a.act.id === act.id || a.act.hit?.id === act.id));
+  if (known !== -1) {
+    const was = acts[known].act;
+    const same = was.id === act.id ? was : was.hit;
+    if ((act.edit ?? 0) <= (same.edit ?? 0)) return acts;
+    return swap(acts, known, same === was.hit ? { ...was, hit: act } : { ...act, targets: act.targets.length ? act.targets : was.targets, economy: act.economy ?? was.economy, ...(was.hit ? { hit: was.hit } : {}) });
+  }
   const old = act.of ? acts.findIndex((a) => mine(a) && (a.act.id === act.of || a.act.hit?.id === act.of)) : -1;
   if (old !== -1) {
     const was = acts[old].act;

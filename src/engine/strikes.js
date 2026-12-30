@@ -28,7 +28,7 @@
 //   - Uma condição citada muitas vezes tem um "se": o cartão a oferece desligada.
 // -----------------------------------------------------------------------------
 
-import { CONDITIONS } from './playEffects';
+import { CONDITIONS, DAMAGE_TYPES } from './playEffects';
 import { coverBonus, coverText, landed } from './situation';
 import { plainText } from './playFeatures';
 import { damageLines } from './sessionAct';
@@ -138,5 +138,5 @@ export function readStruck(raw) {
   const int = (v) => (Number.isFinite(v) ? Math.min(9999, Math.max(-99, Math.trunc(v))) : null);
   const id = word(raw?.id, 64);
   if (!id || !word(raw.name, 60) || !['hit', 'crit', 'miss'].includes(raw.outcome)) return null;
-  return { id, key: word(raw.key, 200), name: word(raw.name, 60), attack: word(raw.attack, 60), total: int(raw.total), ac: int(raw.ac), outcome: raw.outcome };
+  return { id, key: word(raw.key, 200), name: word(raw.name, 60), attack: word(raw.attack, 60), total: int(raw.total), ac: int(raw.ac), outcome: raw.outcome, types: (Array.isArray(raw.types) ? raw.types : []).filter((t) => DAMAGE_TYPES.includes(t)), reach: ['melee', 'ranged'].includes(raw.reach) ? raw.reach : null };
 }

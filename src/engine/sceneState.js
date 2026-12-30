@@ -91,7 +91,7 @@
 //     diz): o acerto, a salvaguarda, várias
 //       linhas de dano com tipos e os efeitos no acerto ou na falha; `mode` 'heal' cura. Um alvo com `linked` false é um jogador no papel:
 //      a linha diz o que lhe contar (TELL), e as condições e os efeitos ficam no lugar dele. lastPlayerDc(doc, player): a última CD anotada dele.
-//     reactionOp(member): o gasto da reação. repeatSaveEvent(opts): a salvaguarda que um efeito repete no fim da vez.
+//     reactionOp(member): o gasto da reação. repeatSaveEvent(opts): a salvaguarda que um efeito repete no fim da vez; repeatSaveOutcome(opts), o que ela faz.
 //     pendingConcentrationChecks(doc, state): os saves de concentração ainda pedidos. offTurnReminders(opts): o que lembrar
 //       fora da vez (lendárias, reações, concentração, a salvaguarda que se repete).
 //     coverOf(target): a cobertura que soma na CA e na salvaguarda de DES.
@@ -1351,7 +1351,7 @@ export function rechargeEvent({ member, name, action, key, rng, now = new Date()
     label: `${name}: ${action.name} recharge`,
     rolls: { total: roll.total, parts: [{ label: `Recharge ${action.recharge === 6 ? '6' : `${action.recharge}-6`}`, formula: '1d6', total: roll.total, groups: roll.groups }] },
     ops: back ? [{ op: 'restore', member, key }] : [],
-    payload: { lines: [back ? 'Ready again' : 'Still spent'], member, recharges: [{ member, key, total: roll.total, back }] },
+    payload: { lines: [back ? 'Ready again' : 'Still spent'], member, recharges: [{ member, key, total: roll.total, back, need: action.recharge }] },
   }, now);
 }
 
@@ -1382,6 +1382,7 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, m
   const after = { ...state, initiative: {} };
   const held = new Set(waiting);
   const caught = new Set(surprised);
+  const rolled = [];
   for (const g of groups) {
     if (held.has(g.id) || (g.ally && g.ally.order !== 'own')) continue;
     let value;
@@ -1402,6 +1403,7 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, m
       value = r.total;
       parts.push({ label: g.name, formula: `1d20${signed(num(bonus[g.id]))}`, total: r.total, groups: r.parts.flatMap((p) => p.groups) });
     }
+    if (parts.length > rolled.length) rolled.push(g.id);
     ops.push({ op: 'initiative', group: g.id, value });
     after.initiative[g.id] = value;
   }
@@ -1412,7 +1414,7 @@ export function startCombatEvent({ state, groups, bonus = {}, conditions = {}, m
     label: 'Combat starts',
     rolls: parts.length ? { parts } : null,
     ops,
-    payload: { round: 1, started: true, lines: [...lines, caught.size ? `Surprised: ${groups.filter((g) => caught.has(g.id)).map((g) => g.name).join(', ')}` : '', first ? `First: ${slotName(first)}` : '', held.size ? `Not in the fight yet: ${groups.filter((g) => held.has(g.id)).map((g) => g.name).join(', ')}` : ''].filter(Boolean) },
+    payload: { round: 1, started: true, rolled, lines: [...lines, caught.size ? `Surprised: ${groups.filter((g) => caught.has(g.id)).map((g) => g.name).join(', ')}` : '', first ? `First: ${slotName(first)}` : '', held.size ? `Not in the fight yet: ${groups.filter((g) => held.has(g.id)).map((g) => g.name).join(', ')}` : ''].filter(Boolean) },
   }, now);
 }
 
@@ -1453,7 +1455,7 @@ export function nextTurnEvent({ state, groups, bonus = {}, statsOf, maxOf, rng, 
         const back = roll.total >= r.recharge;
         parts.push({ label: `${who}: ${r.name}`, formula: '1d6', total: roll.total, groups: roll.groups });
         lines.push(`${who}: ${r.name} ${back ? 'recharged' : 'still spent'} (${roll.total})`);
-        recharged.push({ member, key: r.key, total: roll.total, back });
+        recharged.push({ member, key: r.key, total: roll.total, back, need: r.recharge });
         if (back) ops.push({ op: 'restore', member, key: r.key });
       }
       if (v.spent.reaction) ops.push({ op: 'restore', member, key: 'reaction' });
@@ -1873,12 +1875,24 @@ export const reactionOp = (member) => ({ op: 'spend', member, key: 'reaction' })
  */
 export function repeatSaveEvent({ state, member, name, label, bonus, rng, now = new Date() }) {
   const v = memberView(state, member, 0);
-  const mod = (v.modifiers ?? []).find((m) => m.label === label);
-  const rep = mod?.repeat ?? { ability: 'wis', dc: 10 };
+  const rep = (v.modifiers ?? []).find((m) => m.label === label)?.repeat ?? { ability: 'wis', dc: 10 };
   const r = memberSave({ name, ability: rep.ability, dc: rep.dc, bonus, view: v, rng });
+  const { ops, lines } = repeatSaveOutcome({ state, member, name, label, saved: r.saved });
+  return makeEvent('repeatSave', {
+    label: `${name}: ${label} save`,
+    rolls: r.rolls,
+    ops,
+    payload: { member, effect: label, saved: r.saved, lines: [r.line, ...lines] },
+  }, now);
+}
+
+/** O que a salvaguarda repetida faz: { ops, lines }. */
+export function repeatSaveOutcome({ state, member, name, label, saved }) {
+  const v = memberView(state, member, 0);
+  const mod = (v.modifiers ?? []).find((m) => m.label === label);
   const ops = [];
-  const lines = [r.line];
-  if (r.saved) {
+  const lines = [];
+  if (saved) {
     ops.push({ op: 'effect', member, name: label, on: false });
     for (const c of mod?.conditions ?? []) if (v.conditions.includes(c)) ops.push({ op: 'condition', member, name: c, on: false });
     lines.push(`${label} ends`);
@@ -1887,12 +1901,7 @@ export function repeatSaveEvent({ state, member, name, label, bonus, rng, now = 
     ops.push({ op: 'effect', member, name: label, on: true, modifier: { ...mod, stage: null, conditions: [...(mod.conditions ?? []), mod.stage] } });
     lines.push(`${name}: ${mod.stage}`);
   }
-  return makeEvent('repeatSave', {
-    label: `${name}: ${label} save`,
-    rolls: r.rolls,
-    ops,
-    payload: { member, effect: label, saved: r.saved, lines },
-  }, now);
+  return { ops, lines };
 }
 
 /**

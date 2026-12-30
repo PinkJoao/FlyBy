@@ -74,7 +74,7 @@ export function readHello(raw) {
 }
 
 /** Os sinais do personagem em jogo. */
-export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, passives = null, aura = null, guards = [], allies = [], body = null, used = null }) {
+export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves = null, passives = null, aura = null, guards = [], allies = [], body = null, used = null, counter = false }) {
   return {
     t: 'vitals',
     hp: hp.current,
@@ -90,6 +90,7 @@ export function vitalsOf({ hp, ac, conditions = {}, concentration = null, saves 
     ...(allies.length ? { allies } : {}),
     ...(body ? { body } : {}),
     ...(used ? { used } : {}),
+    ...(counter ? { counter } : {}),
   };
 }
 
@@ -114,6 +115,7 @@ export function readVitals(raw) {
     ...(aura ? { aura } : {}),
     ...(body ? { body } : {}),
     ...(used ? { used } : {}),
+    ...(raw.counter === true ? { counter: true } : {}),
     hp,
     max,
     temp: int(raw.temp, 0, 9999) ?? 0,
@@ -191,7 +193,7 @@ export function readMessage(raw) {
       return { t: 'have', ids: (Array.isArray(raw.ids) ? raw.ids : []).slice(0, 200).map((id) => text(id, 64)) };
     case 'initiative': {
       const total = int(raw.total, -99, 999);
-      return total == null ? null : { t: 'initiative', total, ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), ...whenOf(raw) };
+      return total == null ? null : { t: 'initiative', total, ...(raw.changed === true ? { changed: true } : {}), ...(raw.asked ? { asked: text(raw.asked, 64) } : {}), ...whenOf(raw) };
     }
     case 'endTurn':
       return { t: 'endTurn', fight: text(raw.fight, 64), round: int(raw.round, 1, 9999), ...(raw.turn ? { turn: text(raw.turn, 160) } : {}) };
@@ -218,6 +220,10 @@ export function readMessage(raw) {
     }
     case 'ungift':
       return { t: 'ungift', to: keys(raw.to), of: keys(raw.of), name: text(raw.name, 60) };
+    case 'casting': {
+      const id = text(raw.cast?.id, 64);
+      return id ? { t: 'casting', cast: { id, name: text(raw.cast.name, 80), key: text(raw.cast.key, 160), level: int(raw.cast.level, 0, 9) ?? 1 }, ...(raw.over === true ? { over: true } : {}), ...whenOf(raw) } : null;
+    }
     case 'unact':
       return { t: 'unact', id: text(raw.id, 64) };
     case 'result':

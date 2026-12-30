@@ -6,7 +6,8 @@
 //   dado (useRollStage) e depois o cartão do resultado (RollResult); e deixa ajustar a última rolagem com os mesmos dados.
 //
 // FUNÇÕES
-//   useRollDesk({ undo, redo }): { rollShow, result, show(event, opts), hush(), closeRoll(), choose(args), keep(event, args), lastId, adjustOf(doc) }.
+//   useRollDesk({ undo, redo, steps, tell }): { rollShow, result, show(event, opts), hush(), closeRoll(), choose(args), keep(event, args), lastId, adjustOf(doc) }.
+//     `steps(event)`: se uma rolagem que não é um teste ainda pede um passo; sem ele não há cartão, e `tell(event)` avisa de passagem.
 //     choose({ dialog, effects, aim, quick }): as opções da rolagem, com os efeitos somados e a fita dos dados, ou null se cancelou.
 //     show(event, { still }): o dado e depois o resultado; `still` vai direto ao resultado. hush() tira o resultado.
 //     keep(event, { dialog, effects, aim, options, again }): lembra a rolagem; `again(options)` a grava de novo e devolve o evento, ou null.
@@ -16,22 +17,43 @@
 //   - Ajustar é desfazer e gravar de novo, com a fita da primeira (engine/rollAsk): numa sessão, a mesa recebe a troca pelo mesmo
 //     caminho do Undo. Só a última do histórico se ajusta: as outras já têm consequências.
 //   - O dado só volta à tela se um dado novo caiu; um bônus a mais só muda o número.
+//   - O cartão com tempo é só do teste de d20: é nele que se reage, se muda ou se invalida. O dano, a cura e os outros dados vão ao histórico
+//     com um aviso que passa sozinho, e de lá também se mudam.
+//   - O que foi mudado à mão não se ajusta: ajustar traria de volta os dados que caíram.
 //   - A lembrança não é gravada: depois de recarregar, a rolagem se desfaz e se refaz, não se ajusta.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { askRoll } from '../components/play/rollDialog';
 import { applyEffects, effectsByAim } from '../engine/playEffects';
-import { defaultOptions, mustAsk, newTape, replayTape } from '../engine/rollAsk';
+import { defaultOptions, isTest, mustAsk, newTape, replayTape } from '../engine/rollAsk';
+import { DUR } from '../motion';
 import useSettingsStore from '../store/settingsStore';
 import useRollStage from './useRollStage';
 
-export default function useRollDesk({ undo, redo }) {
+export default function useRollDesk({ undo, redo, steps = null, tell = null }) {
   const { rollShow, stage, closeRoll: leaveRoll } = useRollStage();
   const atOnce = useSettingsStore((s) => s.rollAtOnce);
   const physicalDice = useSettingsStore((s) => s.physicalDice);
   const [result, setResult] = useState(null);
   const [last, setLast] = useState(null);
+  const wait = useRef(null);
+  useEffect(() => () => clearTimeout(wait.current), []);
+
+  const open = (event) => {
+    clearTimeout(wait.current);
+    if (event && !isTest(event) && !steps?.(event)) {
+      setResult(null);
+      tell?.(event);
+      return;
+    }
+    if (!event?.payload?.started) {
+      setResult(event);
+      return;
+    }
+    setResult(null);
+    wait.current = setTimeout(() => setResult(event), DUR.big + DUR.enter);
+  };
 
   const adjust = async () => {
     const { dialog, effects, aim, options, again } = last;
@@ -45,10 +67,10 @@ export default function useRollDesk({ undo, redo }) {
   return {
     rollShow,
     result,
-    show: (event, { still = false } = {}) => setResult(!still && stage(event) ? null : event),
-    hush: () => setResult(null),
+    show: (event, { still = false } = {}) => open(!still && stage(event) ? null : event),
+    hush: () => open(null),
     closeRoll: () => {
-      setResult(rollShow?.event ?? null);
+      open(rollShow?.event ?? null);
       leaveRoll();
     },
     choose: async ({ dialog, effects: all = [], aim = null, quick = false }) => {
@@ -59,6 +81,9 @@ export default function useRollDesk({ undo, redo }) {
     },
     keep: (event, args) => setLast({ id: event.id, effects: [], aim: null, ...args }),
     lastId: last?.id ?? null,
-    adjustOf: (doc) => (last && doc?.events[doc.cursor - 1]?.id === last.id ? adjust : null),
+    adjustOf: (doc) => {
+      const now = doc?.events[doc.cursor - 1];
+      return last && now?.id === last.id && !now.payload?.edited ? adjust : null;
+    },
   };
 }

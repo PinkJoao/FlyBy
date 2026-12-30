@@ -3,10 +3,10 @@
 // =============================================================================
 // O QUE FAZ
 //   Depois do dado, um cartão com o total, os dados e o que fazer agora: "Roll damage" depois de um ataque, "Apply to" no dano de um
-//   monstro, "Adjust" (a mesma rolagem com vantagem, um bônus) e "Undo". Sem próximo passo, some sozinho.
+//   monstro, "Adjust" (a mesma rolagem com vantagem, um bônus), "Change" (outro resultado, à mão, engine/rollEdit) e "Undo". Sem próximo passo, some sozinho.
 //
 // FUNÇÕES
-//   RollResult({ event, steps, onAdjust, onUndo, onClose }): `steps` são os próximos passos ({ label, onClick }), o primeiro em destaque.
+//   RollResult({ event, steps, onAdjust, onChange, onUndo, onClose }): `steps` são os próximos passos ({ label, onClick }), o primeiro em destaque.
 //     Num Multiattack sem alvo o evento traz `rows` ({ event, done, onDamage }), um golpe por linha (AttackRows).
 //   useCards(): quantos cartões estão na tela, com este.
 //
@@ -24,6 +24,7 @@ import { createPortal } from 'react-dom';
 import { backStack } from '../../backStack';
 import { namesOf } from '../../engine/targetNames';
 import { diceOf } from '../../engine/rollAsk';
+import { changeText, shownTotal } from '../../engine/rollEdit';
 import { useBackLayer, useLayersOpen } from '../../hooks/useBack';
 import { READ_MS } from '../../session/beats';
 import Button from '../common/Button';
@@ -49,7 +50,7 @@ function AttackRows({ rows, run }) {
   );
 }
 
-export default function RollResult({ event, steps = [], onAdjust = null, onUndo = null, onClose }) {
+export default function RollResult({ event, steps = [], onAdjust = null, onChange = null, onUndo = null, onClose }) {
   const boxRef = useRef(null);
   const covered = useLayersOpen() > 0;
   const cards = useCards();
@@ -99,24 +100,27 @@ export default function RollResult({ event, steps = [], onAdjust = null, onUndo 
         <span className={styles.title}>{event.label}</span>
         {event.rows ? <AttackRows rows={event.rows} run={run} /> : (
           <>
-            <strong className={d20 ? `${styles.total} ${styles[d20]}` : styles.total}>{rolls.total}</strong>
+            <strong className={d20 ? `${styles.total} ${styles[d20]}` : styles.total}>{shownTotal(event)}</strong>
             <span className={styles.dice}>{diceOf(event)}</span>
+            {payload?.edited && <span className={styles.note}>{changeText(event)}</span>}
           </>
         )}
         <span className={styles.tags}>
           {rolls.mode && rolls.mode !== 'normal' && <Tag>{rolls.mode === 'advantage' ? 'Advantage' : 'Disadvantage'}</Tag>}
           {critical && <Tag tone="success">{['attack', 'damageRoll', 'use'].includes(kind) ? 'Critical' : 'Natural 20'}</Tag>}
           {rolls.isFumble && <Tag tone="danger">Natural 1</Tag>}
+          {payload?.edited && <Tag tone="warning">Changed</Tag>}
           {kind === 'damageRoll' && payload?.types?.length > 0 && <Tag>{payload.types.join(' / ')}</Tag>}
         </span>
         {payload?.at?.length > 0 && <span className={styles.note}>{`At ${namesOf(payload.at.map((t) => t.name))}`}</span>}
         {payload?.act && <span className={styles.note}>Sent to the DM</span>}
         {!waits && <Countdown ms={READ_MS} />}
         {first && <Button variant={first.soft ? 'default' : 'primary'} block onClick={run(first.onClick)}>{first.label}</Button>}
-        {(rest.length > 0 || onAdjust || onUndo) && (
+        {(rest.length > 0 || onAdjust || onChange || onUndo) && (
           <span className={styles.more}>
             {rest.map((s) => <Button key={s.label} size="sm" onClick={run(s.onClick)}>{s.label}</Button>)}
             {onAdjust && <Button size="sm" onClick={run(onAdjust)} title="Advantage, a bonus or an effect, with the same dice">Adjust</Button>}
+            {onChange && <Button size="sm" onClick={run(onChange)} title="Type another result; it stays marked as changed">Change</Button>}
             {onUndo && <Button size="sm" onClick={run(onUndo)}>Undo</Button>}
           </span>
         )}

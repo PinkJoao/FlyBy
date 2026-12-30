@@ -45,7 +45,7 @@ export default function SceneOverlays({ actions, sceneId }) {
       {r && (r.kind === 'd20'
         ? <D20Overlay key={r.event.id} show={r.show} onDone={actions.closeRoll} />
         : <DiceTrayOverlay key={r.event.id} show={r.show} onDone={actions.closeRoll} />)}
-      {actions.result && <RollResult key={actions.result.event.id} {...actions.result} />}
+      {actions.result && <RollResult key={`${actions.result.event.id}|${actions.result.event.payload?.edited ? actions.result.event.rolls.total : ''}`} {...actions.result} />}
       {pick && (
         <SelectorPanel
           entity={pick.kind === 'condition' ? conditionEntity : pick.kind === 'source' ? SOURCE_BY_SCOPE[pick.scope] ?? sourceEntity : effectSourceEntity}

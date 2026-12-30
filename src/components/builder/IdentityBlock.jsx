@@ -60,7 +60,7 @@ export default function IdentityBlock({
           {imageExtra}
         </div>
       )}
-      <div className={styles.nameWrap} data-flip="who-name" data-flip-fade="move">
+      <div className={styles.nameWrap} data-flip="who-name" data-flip-fade="move" data-flip-swap="">
         {dice ? <NameDice {...dice} name={name} onName={onName}>{field}</NameDice> : field}
         <span className={`${styles.nameRule} ornate-rule ornate-rule-center`} aria-hidden="true" />
         {sub != null && <p className={styles.sub}>{sub}</p>}

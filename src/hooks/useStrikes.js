@@ -6,11 +6,11 @@
 //   aplica o dano, as condições e as salvaguardas no fim.
 //
 // FUNÇÕES
-//   useStrikes({ play, state, cast, targets }): { strikes, aimAt(member, opts), mark(event, keys, more), sent(event), rule(strike, outcome), drop(strike),
+//   useStrikes({ play, state, cast, targets }): { strikes, aimAt(member, opts), mark(event, keys, more), sent(event), remark(event), changed(event), rule(strike, outcome), drop(strike),
 //     pendingOf(attackKey), actionOf(attackKey), unitOf(member), finish(strike, event, log) }.
 //     strikes: os golpes à espera (engine/strikes). aimAt: o campo de alvos do diálogo; `many` para vários, `steps` (os nomes) para um alvo por
 //       ataque, `fixed` para já marcados. mark: o evento com os alvos e o resultado contra a CA. sent: o golpe gravado vira cartão, e o jogador
-//       ligado é avisado (tell). rule: o mestre trocou o resultado. finish: o turno aplicado, como card do monstro.
+//       ligado é avisado (tell). remark e changed: o mesmo para uma rolagem mudada à mão (engine/rollEdit): a linha contra a CA e o cartão com o número novo, se o golpe ainda não foi aplicado. rule: o mestre trocou o resultado. finish: o turno aplicado, como card do monstro.
 //   groupIdOf(member): o grupo de uma chave de membro. hitOf(event): os números de um ataque gravado, para o strikeOutcome.
 //
 // DECISÕES E ARMADILHAS
@@ -27,7 +27,7 @@ import { sentOf } from '../engine/sessionAct';
 import { strikeNews } from '../engine/sessionFeed';
 import { useData } from '../data/dataContext';
 import { sayStruck, spreadNews } from '../store/sessionStore';
-import useStrikeStore, { addStrike, aimLast, closeStrike, ruleStrike } from '../store/strikeStore';
+import useStrikeStore, { addStrike, aimLast, closeStrike, openStrike, ruleStrike } from '../store/strikeStore';
 
 const hitOf = ({ rolls, payload }) => ({ total: rolls.total, critical: rolls.isCritical, fumble: rolls.isFumble, near: payload.near, cover: payload.cover });
 const groupIdOf = (member) => String(member).replace(/#\d+$/, '');
@@ -42,13 +42,25 @@ export default function useStrikes({ play, state, cast, targets }) {
   };
   const targetOf = (key) => targets.find((t) => t.key === key);
 
+  /** A ação do bloco, ou da magia, de uma chave "membro|seção:i". */
+  const actionOf = (attackKey) => {
+    const at = String(attackKey).lastIndexOf('|');
+    const [section, index] = attackKey.slice(at + 1).split(':');
+    const stats = cast.blockOf(attackKey.slice(0, at), state)?.stats;
+    const spells = section.match(/^spell-(\d+)$/);
+    return spells ? creatureSpells(stats, db)[spells[1]]?.rows[index]?.action : stats?.[section]?.[index];
+  };
+
   /** Avisa o jogador ligado que foi alvo, e a mesa do golpe. */
   const tell = (act, member, outcome) => {
     const on = act.targets.map(targetOf).filter(Boolean);
+    const action = act.key ? actionOf(act.key) : null;
+    const types = (action?.damage ?? []).map((d) => d.type).filter(Boolean);
+    const reach = action?.attack?.kind ?? null;
     const news = strikeNews({ name: nameOf(member), attack: act.name, targets: on.map((t) => t.name), outcome });
     if (news) spreadNews({ id: `${act.id}|strike`, ...news, own: true });
     for (const t of on) {
-      if (t.linked && outcome) sayStruck(t.characterId, { id: act.id, key: member, name: nameOf(member), attack: act.name, total: act.total, ac: t.ac == null ? null : t.ac + coverBonus(act.cover), outcome });
+      if (t.linked && outcome) sayStruck(t.characterId, { id: act.id, key: member, name: nameOf(member), attack: act.name, total: act.total, ac: t.ac == null ? null : t.ac + coverBonus(act.cover), outcome, types, reach });
     }
   };
 
@@ -79,7 +91,21 @@ export default function useStrikes({ play, state, cast, targets }) {
       if (!at?.length) return;
       aimLast(member, at);
       addStrike(event.id);
-      if (event.kind === 'attack') tell({ id: event.id, name, total: event.rolls.total, targets: at, cover: event.payload.cover }, member, strikeOutcome(hitOf(event), targetOf(at[0])?.ac));
+      if (event.kind === 'attack') tell({ id: event.id, key: event.payload.attackKey, name, total: event.rolls.total, targets: at, cover: event.payload.cover }, member, strikeOutcome(hitOf(event), targetOf(at[0])?.ac));
+    },
+    remark: (event) => {
+      const at = event.payload.aims?.[0];
+      if (!at || event.kind !== 'attack') return event;
+      const on = targetOf(at);
+      const lines = event.payload.lines.map((l) => (!l.startsWith('Against ') ? l : on ? outcomeLine(on.name, on.ac, strikeOutcome(hitOf(event), on.ac), event.payload.cover) : l.replace(/: (hits|misses|critical hit)$/, '')));
+      return { ...event, payload: { ...event.payload, lines } };
+    },
+    changed: (event) => {
+      const { aims: at, member, name } = event.payload;
+      const over = play.doc.events.some((e) => e.payload?.strike === event.id || e.payload?.of === event.id);
+      if (!at?.length || !ids.includes(event.id) || over) return;
+      openStrike(event.id);
+      if (event.kind === 'attack') tell({ id: event.id, key: event.payload.attackKey, name, total: event.rolls.total, targets: at, cover: event.payload.cover }, member, strikeOutcome(hitOf(event), targetOf(at[0])?.ac));
     },
     rule: ({ act, member }, outcome) => {
       ruleStrike(act.id, landed(outcome, act.near));
@@ -87,13 +113,7 @@ export default function useStrikes({ play, state, cast, targets }) {
     },
     drop: ({ act }) => closeStrike(act.id),
     pendingOf: (attackKey) => strikes.find((s) => s.act.kind === 'attack' && s.act.key === attackKey && s.act.ruled !== 'miss') ?? null,
-    actionOf: (attackKey) => {
-      const at = String(attackKey).lastIndexOf('|');
-      const [section, index] = attackKey.slice(at + 1).split(':');
-      const stats = cast.blockOf(attackKey.slice(0, at), state)?.stats;
-      const spells = section.match(/^spell-(\d+)$/);
-      return spells ? creatureSpells(stats, db)[spells[1]]?.rows[index]?.action : stats?.[section]?.[index];
-    },
+    actionOf,
     unitOf: (member) => {
       const group = cast.byId.get(groupIdOf(member));
       return group && { id: member, name: nameOf(member), art: group.art, side: sideOf(state, group) };

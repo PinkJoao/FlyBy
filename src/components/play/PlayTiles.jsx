@@ -103,7 +103,7 @@ export default function PlayTiles({
       <AcCard ac={ac} baseAc={baseAc} rows={acRows(acBreakdown, acEffects)} empty="Equip armor or a shield in Build to change AC." />
       <MoveCard combat={!!combat} speed={speed} baseSpeed={baseSpeed} speeds={speeds} reach={reach} moveLeft={moveLeft} onMove={onMove} onDash={onDash} empty="The species sets the speed, in Build." />
       <StatCard
-        flip="tile-init"
+        flip="tile-last"
         value={combat ? combat.initiative : formatBonus(initiative)}
         label={combat ? 'Initiative' : 'Roll initiative'}
         mark="dice"

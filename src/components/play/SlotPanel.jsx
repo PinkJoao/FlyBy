@@ -33,13 +33,18 @@ import styles from './ActionPanel.module.css';
  */
 export default function SlotPanel({ list, catalog, state, slotLabel, used = false }) {
   const close = useDialogClose();
-  const { attacks, spells, moreSpells, features, basics, readied = null } = list;
+  const { attacks, spells, moreSpells, features, basics, readied = null, now = [] } = list;
   const magic = basics.find((b) => b.name === 'Magic');
   return (
     <SpendWindow warn={used ? 'Already used this turn.' : null}>
       {readied && (
         <SpendGroup title="Readied">
           <SpendRow icon="actReady" name={readied} detail="The trigger happened: do it now" onPick={() => close({ kind: 'readied' })} />
+        </SpendGroup>
+      )}
+      {now.length > 0 && (
+        <SpendGroup title="For this moment">
+          {now.map((r) => <SpendRow key={r.key} icon={r.icon} name={r.name} onPick={() => close({ kind: 'now', now: r })} />)}
         </SpendGroup>
       )}
       {attacks.length > 0 && (

@@ -30,11 +30,13 @@
 //   askCost(props): com que gasto do turno lançar (CostPanel).
 //   askResource(props): mudar à mão o que resta ou o máximo de um recurso (ResourcePanel).
 //   askRerollDice(props): quais dados do dano ou da cura rolar de novo (RerollDicePanel); fecha com os ids marcados.
+//   askRollChange(props): mudar à mão o resultado de uma rolagem (RollChangePanel); fecha com a mudança, ou null.
 // -----------------------------------------------------------------------------
 
 import useDialogStore from '../../store/dialogStore';
 import ResourcePanel from './ResourcePanel';
 import RerollDicePanel from './RerollDicePanel';
+import RollChangePanel from './RollChangePanel';
 import { HpPanel, HealPanel, HurtPanel, HitDicePanel } from './HpPanels';
 import ShortRestPanel from './ShortRestPanel';
 import UsePanel from './UsePanel';
@@ -183,4 +185,9 @@ export function askResource({ title, ...props }) {
 /** Quais dados rolar de novo: a lista dos ids, ou null. */
 export function askRerollDice({ title, ...props }) {
   return openPanel(title, <RerollDicePanel {...props} />, 420);
+}
+
+/** Mudar à mão o resultado de uma rolagem: { dice, by }, ou null. */
+export function askRollChange({ event, note = '' }) {
+  return openPanel(`Change: ${event.label}`, <RollChangePanel event={event} note={note} />, 420);
 }

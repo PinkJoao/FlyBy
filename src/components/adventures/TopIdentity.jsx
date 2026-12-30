@@ -24,7 +24,7 @@ import styles from './TopIdentity.module.css';
 export default function TopIdentity({ headRef = null, image = null, count = 0, imageTitle, onImage, name, onName, placeholder, nameLabel, path = [], sub = null }) {
   const leaveTo = useLeaveTo();
   return (
-    <div ref={headRef} className={styles.identity} data-fold-from="">
+    <div ref={headRef} className={styles.identity} data-fold-from="" data-scene-part="who">
       <button type="button" className={styles.thumb} title={imageTitle} aria-label={imageTitle} onClick={onImage} data-press>
         {image ? <img src={image} alt="" /> : <Icon name="addImage" />}
         {count > 1 && <span className={styles.count} aria-hidden="true">{count}</span>}
@@ -32,6 +32,7 @@ export default function TopIdentity({ headRef = null, image = null, count = 0, i
       <div className={styles.text}>
         <AutoTextarea
           className={styles.name}
+          data-scene-name=""
           rows={1}
           value={name}
           onChange={(e) => onName(e.target.value.replace(/\s*\n\s*/g, ' '))}

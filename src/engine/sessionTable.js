@@ -17,7 +17,7 @@
 //   woundWord(view): "Unhurt", "Hurt", "Bloodied" ou "Down"; null sem PV conhecidos.
 //   actingRow(table), nextRow(table): quem age agora e quem vem depois; `yourTurn(table)`: é a vez deste jogador? `yourMove(table)`: ou de algo que ele
 //     invocou (engine/allies)?
-//   canReact(table): este jogador ainda pode usar uma Reação?
+//   canReact(table): este jogador ainda pode usar uma Reação? isHeld(conditions): se uma condição a impede.
 //   clockOf(table): o relógio dos prazos (engine/until) na ordem da mesa, ou null.
 //   syncStep({ table, combat, seen }): o que a ficha faz para acompanhar a mesa: { kind: 'start'|'turn'|'end', fight, round, init } ou null.
 //
@@ -135,10 +135,13 @@ export const yourMove = (table) => yourTurn(table) || (!!table?.fight && !!table
 
 const NO_REACTION = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
 
+/** Uma destas condições deixa sem agir, e sem Reação? */
+export const isHeld = (conditions = []) => conditions.some((name) => NO_REACTION.includes(conditionId(name)));
+
 /** Este jogador pode usar uma Reação? Não a 0 PV, nem com uma condição que o deixa sem agir. */
 export function canReact(table) {
   const row = table?.rows?.find((r) => r.key === table.you);
-  return !row || (row.word !== 'Down' && !(row.conditions ?? []).some((name) => NO_REACTION.includes(conditionId(name))));
+  return !row || (row.word !== 'Down' && !isHeld(row.conditions));
 }
 
 /** O que a ficha faz para acompanhar a mesa, ou null. */

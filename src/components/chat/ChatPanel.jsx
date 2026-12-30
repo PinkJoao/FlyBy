@@ -13,7 +13,7 @@
 //   Por dentro: ChatTools(props): os símbolos do topo; toolsOf(chat, props): o que eles fazem; useStickToEnd(): a lista presa à última linha; Unread({ n }): o número; nobody(): sem rosto.
 //
 // DECISÕES E ARMADILHAS
-//   - Quem lê mais acima não é levado para o fim quando algo chega: aparece "Latest". O que a própria pessoa escreve leva ao fim.
+//   - Quem lê mais acima não é levado para o fim quando algo chega: aparece "Latest". Só subir solta a caixa do fim: linhas que chegam juntas crescem entre o rolar e o aviso dele. O que a própria pessoa escreve leva ao fim.
 //   - A lista fica no fim por um ResizeObserver, e não por evento: uma imagem que carrega e o teclado do celular também mudam a altura.
 //   - O filtro mora no chatStore: a gaveta remonta o painel a cada abertura.
 // -----------------------------------------------------------------------------
@@ -59,6 +59,7 @@ const toolsOf = (chat, { doc, undo, onClear }) => ({ undo, onClear: onClear && (
 function useStickToEnd() {
   const box = useRef(null);
   const stuck = useRef(true);
+  const last = useRef(0);
   const [away, setAway] = useState(false);
   const toEnd = () => {
     const el = box.current;
@@ -75,7 +76,9 @@ function useStickToEnd() {
   }, []);
   const onScroll = () => {
     const el = box.current;
-    stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR;
+    stuck.current = near || (stuck.current && el.scrollTop >= last.current);
+    last.current = el.scrollTop;
     setAway(!stuck.current);
   };
   return { box, onScroll, away, toEnd };

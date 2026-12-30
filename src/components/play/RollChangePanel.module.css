@@ -1,0 +1,48 @@
+/* =============================================================================
+ * RollChangePanel.module.css: a janela que muda o resultado de uma rolagem
+ * =============================================================================
+ * CLASSES
+ *   .dice: a fila dos dados; .die: um dado, com as faces em cima, o valor e o que tinha caído; .changed: o que foi trocado.
+ * -------------------------------------------------------------------------- */
+
+.dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.die {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 56px;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.die input {
+  width: 56px;
+  height: 44px;
+  box-sizing: border-box;
+  text-align: center;
+  font: inherit;
+  font-size: var(--fs-field);
+  font-weight: 600;
+  color: var(--text-h);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.die small {
+  min-height: 1.2em;
+  font-size: var(--fs-small);
+}
+
+.changed input {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}

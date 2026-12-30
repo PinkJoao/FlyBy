@@ -25,7 +25,7 @@ export function PanelHead({ back, title = 'Combat', sub, children = null }) {
       {back}
       <span className={styles.where}>
         <b>{title}</b>
-        {sub && <small>{sub}</small>}
+        {sub && <small data-scene-name="">{sub}</small>}
       </span>
       {children}
     </div>
@@ -53,7 +53,7 @@ function TurnLine({ title, news, dot, fix, stale }) {
  */
 export default function OrderPanel({ head, chips = [], rows, title, soon = null, news = null, dot = null, fix = null, stale = false, label = 'Combat', tour, ...list }) {
   return (
-    <section className={`${styles.panel} ${stale ? styles.stale : ''}`} aria-label={label} data-order-panel="" data-flip="order" data-flip-from="left">
+    <section className={`${styles.panel} ${stale ? styles.stale : ''}`} aria-label={label} data-order-panel="" data-flip="order" data-flip-from="left" data-flip-far="">
       {head}
       <TurnLine title={soon ? `${title}. ${soon}` : title} news={news} dot={dot} fix={fix} stale={stale} />
       {chips.length > 0 && <div className={styles.panelChips}>{chips}</div>}

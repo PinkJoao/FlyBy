@@ -203,7 +203,7 @@ export function readAsk(raw) {
       const dc = int(raw.dc, 1, 40);
       if (!dc || !Object.hasOwn(ABILITY_NAME, raw.ability)) return null;
       const marks = (Array.isArray(raw.marks) ? raw.marks : []).slice(0, 4).map((c) => conditionId(word(c, 40))).filter(Boolean);
-      return { ...base, ability: raw.ability, ...(Object.hasOwn(ABILITY_NAME, raw.or ?? '') ? { or: raw.or } : {}), dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(raw.mode === 'disadvantage' ? { mode: raw.mode } : {}), ...(amount ? { amount, type, ...readParts(raw.parts) } : {}), ...(marks.length ? { marks, ...timed(raw.until) } : {}) };
+      return { ...base, ...(word(raw.counter, 64) ? { counter: word(raw.counter, 64), spell: word(raw.spell) || 'The spell' } : {}), ability: raw.ability, ...(Object.hasOwn(ABILITY_NAME, raw.or ?? '') ? { or: raw.or } : {}), dc, onSave: raw.onSave === 'none' ? 'none' : 'half', ...(raw.mode === 'disadvantage' ? { mode: raw.mode } : {}), ...(amount ? { amount, type, ...readParts(raw.parts) } : {}), ...(marks.length ? { marks, ...timed(raw.until) } : {}) };
     }
     case 'check': {
       const tool = isTool(word(raw.skill)) ? word(raw.skill) : null;
@@ -308,6 +308,7 @@ export function askDone(ask, events, total = null) {
   const parts = [];
   if (ask.what === 'save') parts.push(`${total} against DC ${ask.dc}: ${passed(ask, total) ? 'saved' : 'failed'}`);
   const met = (hurt?.parts ?? []).filter((p) => p.trait).map((p) => `${TRAIT[p.trait]} to ${p.type}`).join(', ') || (hurt?.trait ? TRAIT[hurt.trait] ?? hurt.trait : '');
+  if (ask.counter && !passed(ask, total)) parts.push(`${ask.spell} fails`);
   if (hurt) parts.push(`${hurt.taken} damage taken${met ? ` (${met})` : ''}`);
   const marks = (ask.marks ?? []).map(conditionName).filter((name) => events.some((e) => e.kind === 'condition') && !events.some((e) => e.payload?.ward && e.label.endsWith(name)));
   if (marks.length) parts.push(marks.join(', '));

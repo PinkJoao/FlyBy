@@ -7,7 +7,8 @@
 //
 // FUNÇÕES
 //   serveInbox({ sceneId, play, cast, table }): trata uma mensagem; false se não há nenhuma. `play` é { state, record } e `table`, a mesa de agora.
-//   sceneSteps(docs, id): { record(event), undo(), redo() } de uma cena.
+//   sceneSteps(docs, id): { record(event), undo(), redo(), edit(eventId, make) } de uma cena; `edit` troca um evento no lugar (engine/rollEdit).
+//   reopen(sceneId, from, act, name): por dentro, o que o jogador mudou à mão e já estava aplicado sai da cena e volta a esperar o mestre.
 //   went(event): por dentro, o que um evento que passou a valer manda aos jogadores, e o cartão que ele resolve.
 //
 // DECISÕES E ARMADILHAS
@@ -23,10 +24,11 @@
 // -----------------------------------------------------------------------------
 
 import { notify } from '../components/common/notify';
-import { nextTurnEvent, playerInitiativeEvent, untouchedFight } from '../engine/sceneState';
+import { currentSceneState, nextTurnEvent, playerInitiativeEvent, untouchedFight } from '../engine/sceneState';
 import { dropAct, unact } from '../engine/sessionAct';
 import { answerNoteEvent } from '../engine/sessionAsk';
 import { recordEvent, redoEvent, undoEvent } from '../engine/playState';
+import { editInDoc } from '../engine/rollEdit';
 import { sceneDocs } from './liveDocs';
 import useSessionStore, {
   hearAct, hearCheck, hearSave, hearUnact, keepAct, rollFor, sendAsks, setCall, shareRoll, takeAct, takeBackAsks, takeInbox, turnPassed, unrollFor,
@@ -57,7 +59,26 @@ export const sceneSteps = (docs, id) => ({
     if (item) keepAct(item);
   },
   redo: () => went(docs.change(id, redoEvent)?.event),
+  edit: (eventId, make) => {
+    const event = docs.change(id, (cur) => editInDoc(cur, eventId, currentSceneState, make))?.event;
+    const { rolledFor } = event?.payload ?? {};
+    if (rolledFor) {
+      unrollFor(rolledFor);
+      rollFor(rolledFor, event.rolls.total);
+    }
+    shareRoll(event);
+    return event ?? null;
+  },
 });
+
+/** O que um jogador mudou à mão depois de aplicado volta a ser um cartão, com o número novo. */
+function reopen(sceneId, from, act, name) {
+  const dropped = sceneDocs.change(sceneId, (cur) => dropAct(cur, from, act.id))?.dropped;
+  if (!dropped) return;
+  takeBackAsks(dropped.payload.sent);
+  keepAct(dropped.payload.item);
+  notify(`${name} changed: ${act.name}. Apply it again`);
+}
 
 /** Trata a próxima mensagem dos jogadores nesta cena. */
 export function serveInbox({ sceneId, play, cast, table }) {
@@ -71,15 +92,18 @@ export function serveInbox({ sceneId, play, cast, table }) {
   takeInbox(next.id);
   if (msg.t === 'initiative') {
     const old = (msg.asked && now.called && msg.asked !== now.called) || (msg.fight && msg.fight !== table.fight);
-    const wanted = now.calls[from] === 'asked' || state.initiative[unit.id] == null;
+    const wanted = now.calls[from] === 'asked' || state.initiative[unit.id] == null || msg.changed;
     if (!old && !state.combat.on) setCall(from, msg.total);
     else if (!old && wanted) {
       const fresh = !now.acts.length && untouchedFight(sceneDocs.read(sceneId));
-      record(playerInitiativeEvent({ group: unit.id, name: unit.name, value: msg.total, by: 'Rolled on their own device', reseat: fresh ? { state, groups: cast.groups, bonus: cast.bonus, maxOf: cast.maxOf } : null }));
+      record(playerInitiativeEvent({ group: unit.id, name: unit.name, value: msg.total, by: msg.changed ? 'Changed on their own device' : 'Rolled on their own device', reseat: fresh ? { state, groups: cast.groups, bonus: cast.bonus, maxOf: cast.maxOf } : null }));
       setCall(from, null);
     }
   }
-  if (msg.t === 'act') hearAct(from, msg.act, msg);
+  if (msg.t === 'act') {
+    if (msg.act.edit) reopen(sceneId, from, msg.act, unit.name);
+    hearAct(from, msg.act, msg);
+  }
   if (msg.t === 'unact' && !hearUnact(from, msg.id)) {
     const dropped = sceneDocs.change(sceneId, (cur) => dropAct(cur, from, msg.id))?.dropped;
     if (dropped) {

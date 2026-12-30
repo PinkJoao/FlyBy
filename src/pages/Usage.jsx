@@ -12,6 +12,7 @@
 // DECISÕES E ARMADILHAS
 //   - A chave chega a outro aparelho pelo link, depois do `#`: ela não vai em pedido nenhum, e sai do endereço ao abrir.
 //   - Abrir com a chave tira este aparelho da conta: quem lê os números não é um dos que eles contam.
+//   - Onde o navegador nega a cópia, o link aparece numa janela (copyOut): antes o botão falhava calado.
 //   - Os dias são uma lista com a barra ao lado do número: a tabela e o gráfico são a mesma coisa.
 // -----------------------------------------------------------------------------
 
@@ -20,7 +21,7 @@ import AppMenu from '../components/common/AppMenu';
 import BackButton from '../components/common/BackButton';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
-import { notify } from '../components/common/notify';
+import { copyOut } from '../components/session/copyOut';
 import useSettingsStore from '../store/settingsStore';
 import { useLeaveTo } from '../hooks/useBack';
 import { claimUsage, dayOf, ownerKey, readUsage, saveOwnerKey, summary } from '../usage';
@@ -99,10 +100,7 @@ export default function Usage() {
   const days = all?.days.filter(([d]) => d.startsWith(month)) ?? [];
   const most = Math.max(1, ...days.map(([, n]) => n));
   const inMonth = data?.months[month] ? Object.keys(data.months[month]).length : null;
-  const copy = async () => {
-    await navigator.clipboard.writeText(`${location.origin}/usage#${key}`);
-    notify('Link copied. Whoever opens it can read these numbers');
-  };
+  const copy = () => copyOut(`${location.origin}/usage#${key}`, 'Link');
 
   return (
     <div className={`${styles.page} motion-page`}>
@@ -140,7 +138,7 @@ export default function Usage() {
               ))}
             </ul>
           </section>
-          <p className={styles.note}>A device counts once in each period, by the time in Brasília. “Right now” is the last six minutes. A phone and a computer of the same person are two devices. This device is not counted while “Count this device” is off in Settings.</p>
+          <p className={styles.note}>A device counts once in each period, by the time in Brasília. “Right now” is the last six minutes. A phone and a computer of the same person are two devices. This device is not counted while “Count this device” is off in Settings. Whoever has the link below can read these numbers.</p>
           <Button onClick={copy}>Copy the link for my other device</Button>
         </>
       )}

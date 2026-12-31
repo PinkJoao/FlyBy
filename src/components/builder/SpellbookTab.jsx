@@ -46,7 +46,8 @@
 // DECISÕES E ARMADILHAS
 //   - Em "All" cada linha diz de que origem é e age nela (`entry.from`): preparar, trocar e tirar mexem na classe da magia. A mesma
 //     magia em duas origens são duas linhas. Se as origens têm CD diferentes, a linha diz a sua, e a faixa do
-//     alto tem um bloco por classe (originTile; um número de cada não cabia: duas classes davam onze), que abre a classe. `origin` é a origem em que o SELETOR
+//     alto tem um bloco por classe (originTile; um número de cada não cabia: duas classes davam onze), que abre a classe; com três ou
+//     mais, os números vão do menor ao maior (spreadCells). Com mais de uma classe, a contagem fica nos botões de origem. `origin` é a origem em que o SELETOR
 //     age (`actKey`): o "Prepare spell" pergunta a classe quando há mais de uma. Os espaços vêm da ficha inteira (`slotOrigin`).
 //   - A linha é baixa: o nome, o alcance, o que se rola e só as marcas que mudam a decisão (spellMarks); o tempo só quando não é
 //     uma ação, o círculo só quando a lista não está agrupada por ele. As marcas são UM botão, que explica todas: 40 px de toque numa lista densa.
@@ -123,8 +124,8 @@
 //     Heart Animal Speaker).
 // -----------------------------------------------------------------------------
 
-import { showSpellSlots, showSpellStat } from './spellStatDialog';
-import { mainNumbers, numberGroups, slotSummary, slotsAt, spellLimits } from '../../engine/spellStats';
+import { showSpellSlots, showSpellSpread, showSpellStat } from './spellStatDialog';
+import { mainNumbers, numberGroups, numberSpread, slotSummary, slotsAt, spellLimits } from '../../engine/spellStats';
 import Pips from '../common/Pips';
 import StatStrip from '../common/StatStrip';
 import ListControls from '../common/ListControls';
@@ -158,7 +159,7 @@ import Icon from '../common/Icon';
 import Tag from '../common/Tag';
 import CostMark from '../common/CostMark';
 import { showSpellMarks, spellMarks } from './spellMarks';
-import { ALL, originIcon, originTabs, originTile } from './originIcon';
+import { ALL, originIcon, originTabs, originTile, spreadCells } from './originIcon';
 import Collapse from '../common/Collapse';
 import { NAME_SORT } from '../../sorting';
 import Button from '../common/Button';
@@ -446,7 +447,8 @@ export default function SpellbookTab({
   const casting = derived.spellcasting;
   const slots = slotSummary(slotOrigin, casting);
   const bothSlots = slots.total > 0 && !!slots.pact;
-  const cells = isCargo ? [] : mainNumbers(single ? [single] : realOrigins, derived.proficiencyBonus).flatMap((g) => (g.name ? [originTile(g, selectOrigin)] : g.numbers.map((n) => ({
+  const spread = single ? null : numberSpread(realOrigins);
+  const cells = isCargo ? [] : spread ? spreadCells(spread, () => showSpellSpread(spread.classes, selectOrigin)) : mainNumbers(single ? [single] : realOrigins, derived.proficiencyBonus).flatMap((g) => (g.name ? [originTile(g, selectOrigin)] : g.numbers.map((n) => ({
     key: `${g.origin.key}|${n.key}`,
     value: n.key === 'atk' ? signed(n.value) : n.value,
     label: NUMBER_LABEL[n.key],
@@ -463,21 +465,9 @@ export default function SpellbookTab({
       onClick: () => showSpellSlots({ origin: slotOrigin, all: casting, character, db }),
     });
   }
+  const classesWithSpells = realOrigins.filter((o) => o.kind === 'class' && spellLimits(o).length).length;
   const counted = single ? [single] : realOrigins.filter((o) => o.kind === 'class' && spellLimits(o).length);
-  const classBar = (o) => {
-    const limits = spellLimits(o).filter((l) => l.key !== 'known');
-    const [have, max] = ['have', 'max'].map((k) => limits.reduce((n, l) => n + l[k], 0));
-    return {
-      key: o.key,
-      value: `${have}/${max}`,
-      label: `${o.label} spells`,
-      pct: max ? (have / max) * 100 : 100,
-      tone: limits.some((l) => l.over) ? 'danger' : limits.some((l) => l.missing) ? 'warning' : undefined,
-      title: `Only the ${o.label} spells`,
-      onClick: () => selectOrigin(o.key),
-    };
-  };
-  const bars = isCargo ? [] : counted.length > 1 ? counted.map(classBar) : counted.flatMap((o) => spellLimits(o).map((l) => ({
+  const bars = isCargo ? [] : counted.length > 1 ? [] : counted.flatMap((o) => spellLimits(o).map((l) => ({
     key: `${o.key}|${l.key}`,
     value: `${l.have}/${l.max}`,
     label: LIMIT_LABEL[l.key],
@@ -682,7 +672,7 @@ export default function SpellbookTab({
         <TabBar
           variant="sub"
           fill
-          items={originTabs(origins)}
+          items={originTabs(origins, classesWithSpells > 1)}
           active={view}
           onChange={selectOrigin}
           ariaLabel="Spell origins"

@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { mainNumbers, numberGroups, slotSummary, slotsAt, spellLimits, spellNumbers, spellTimes } from './spellStats';
+import { mainNumbers, numberGroups, numberSpread, slotSummary, slotsAt, spellCount, spellLimits, spellNumbers, spellTimes } from './spellStats';
 
 const wizard = {
   ability: 'int',
@@ -119,5 +119,23 @@ describe('espaços', () => {
     expect(mainNumbers([a, gift, b], 4).map((g) => g.name)).toEqual(['Wizard', 'Warlock']);
     expect(mainNumbers([gift], 4).map((g) => g.origin.key)).toEqual(['feat:x']);
     expect(mainNumbers([], 4)).toEqual([]);
+  });
+
+  it('com três classes de números diferentes, a CD e o ataque vão do menor ao maior', () => {
+    const cls = (key, saveDc, attackBonus) => ({ key, kind: 'class', label: key, saveDc, attackBonus });
+    const list = [cls('a', 17, 9), cls('b', 13, 5), cls('c', 15, 7)];
+    expect(numberSpread(list)).toEqual({ dc: [13, 17], atk: [5, 9], classes: list });
+    expect(numberSpread(list.slice(0, 2))).toBeNull();
+    expect(numberSpread(list.map((o) => ({ ...o, saveDc: 17, attackBonus: 9 })))).toBeNull();
+    expect(numberSpread([list[0], list[1], { ...list[2], kind: 'feat' }])).toBeNull();
+  });
+
+  it('a contagem de várias classes soma, sem o grimório, e o tom é o da pior', () => {
+    const full = { ...warlock, cantripLimit: 1, prepareLimit: 1, knownLimit: null, cantrips: [1], prepared: [{}], unprepared: [], arcana: [] };
+    expect(spellCount([wizard])).toEqual({ have: 17, max: 18, tone: 'warning' });
+    expect(spellCount([full])).toEqual({ have: 2, max: 2, tone: null });
+    expect(spellCount([wizard, full])).toEqual({ have: 19, max: 20, tone: 'warning' });
+    expect(spellCount([wizard, { ...full, cantrips: [1, 2] }]).tone).toBe('danger');
+    expect(spellCount([{ ability: 'int' }])).toBeNull();
   });
 });

@@ -6,6 +6,7 @@
  *     vem do data-wheel-x).
  *   .main, .sub, .fill: as duas aparências e as abas que crescem para a linha.
  *   .tab, .on, .icon: a aba, a ativa e o ícone dela.
+ *   .count, .tally: o número da aba; o .tally vem mais forte, com o tom .warning (falta) ou .danger (passou do limite).
  *   .indicator, .still: o realce que desliza; .still na primeira medida.
  *   .stick: a barra gruda no alto ao rolar (celular e desktop) (top: --tabbar-top). O fundo
  *     só aparece com ela presa, no alto ou no pé ([data-anchored]).
@@ -79,6 +80,20 @@
   font-size: var(--fs-small);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+.tally {
+  display: inline-flex;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+.tally.warning {
+  color: var(--warning-text);
+}
+.tally.danger {
+  color: var(--danger-text);
 }
 
 .main .tab {

@@ -40,8 +40,8 @@
 //   - A origem e o círculo escolhidos e as seções recolhidas são só desta tela.
 // -----------------------------------------------------------------------------
 
-import { showSpellStat } from '../builder/spellStatDialog';
-import { mainNumbers, numberGroups } from '../../engine/spellStats';
+import { showSpellSpread, showSpellStat } from '../builder/spellStatDialog';
+import { mainNumbers, numberGroups, numberSpread } from '../../engine/spellStats';
 import StatStrip from '../common/StatStrip';
 import ListControls from '../common/ListControls';
 import TabBar from '../common/TabBar';
@@ -58,7 +58,7 @@ import { showDetailPopup } from '../common/detailPopup';
 import Collapse from '../common/Collapse';
 import Icon from '../common/Icon';
 import { SpellRow } from '../builder/SpellbookTab';
-import { ALL, originIcon, originTabs, originTile } from '../builder/originIcon';
+import { ALL, originIcon, originTabs, originTile, spreadCells } from '../builder/originIcon';
 import { castWays } from '../../engine/playCast';
 import { castLevels, playWho } from '../../engine/spellReading';
 import CostFilter from './CostFilter';
@@ -124,7 +124,8 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
     });
   const signed = (n) => (n >= 0 ? `+${n}` : String(n));
   const mixed = !single && numberGroups(origins).length > 1;
-  const cells = mainNumbers(shown.map((o) => ({ ...(sourceOf(o) ?? {}), key: o.key, kind: o.kind, label: o.label, saveDc: o.saveDc, attackBonus: o.attackBonus })), derived?.proficiencyBonus)
+  const spread = single ? null : numberSpread(origins);
+  const cells = spread ? spreadCells(spread, () => showSpellSpread(spread.classes, setOriginKey)) : mainNumbers(shown.map((o) => ({ ...(sourceOf(o) ?? {}), key: o.key, kind: o.kind, label: o.label, saveDc: o.saveDc, attackBonus: o.attackBonus })), derived?.proficiencyBonus)
     .flatMap((g) => {
       if (g.name) return [originTile(g, setOriginKey)];
       const { origin: o, numbers } = g;

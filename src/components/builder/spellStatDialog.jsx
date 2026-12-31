@@ -12,6 +12,7 @@
 //   open(title, body): a janela.
 //   showSpellStat(args): um número ou contador.
 //   showSpellSlots(args): os espaços.
+//   showSpellSpread(classes, onOpen): a CD e o ataque de cada classe, com três ou mais diferentes; tocar numa abre as magias dela.
 //
 // DECISÕES E ARMADILHAS
 //   - A feature vem do dado ("Spellcasting", "Pact Magic"; a subclasse conjuradora tem a
@@ -21,6 +22,9 @@
 import useDialogStore from '../../store/dialogStore';
 import { classFeatureLevels } from '../../engine/classProgression';
 import { resolveClassObj, resolveSubclassObj } from '../../engine/resolve';
+import { formatBonus } from '../../engine/math';
+import MenuList from '../common/MenuList';
+import { menu } from '../common/dialog';
 import { showRulePopup } from '../common/RulePopup';
 import { ruleOpener } from '../common/ruleNamed';
 import SpellStatPanel, { SlotsPanel } from './SpellStatPanel';
@@ -71,4 +75,20 @@ export function showSpellStat({ stat, origin, character, db }) {
 /** Abre os espaços de magia de uma origem (`all`: a conjuração derivada, no multiclasse). */
 export function showSpellSlots({ origin, all, character, db }) {
   open('Spell slots', <SlotsPanel origin={origin} all={all} onRule={castingFeature(character, db, origin)} />);
+}
+
+/** Lista a CD e o ataque de cada classe; tocar numa chama `onOpen` com a chave da origem. */
+export function showSpellSpread(classes, onOpen) {
+  menu({
+    title: 'Save DC and attack',
+    maxWidth: 360,
+    content: (
+      <MenuList
+        items={[
+          { heading: 'Tap one to see its spells' },
+          ...classes.map((o) => ({ label: o.label, sub: `Save DC ${o.saveDc} · Attack ${formatBonus(o.attackBonus ?? 0)}`, onClick: () => onOpen(o.key) })),
+        ]}
+      />
+    ),
+  });
 }

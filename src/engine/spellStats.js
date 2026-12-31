@@ -12,6 +12,8 @@
 //   numberGroups(origins): as origens que têm a mesma CD e o mesmo ataque, juntas; mais de um grupo quer dizer que "a CD" depende da magia.
 //   mainNumbers(origins, profBonus): os números da vista "All": os das classes (ou, sem classe, os de quem os tiver), com o
 //     nome da origem quando não são iguais.
+//   numberSpread(origins): com três ou mais classes de números diferentes, a CD e o ataque do menor ao maior e os de cada classe; senão, null.
+//   spellCount(origins): quantas magias (truques e preparadas) as origens têm e podem ter, somadas, e o tom do que falta ou passou.
 //   spellLimits(origin): os contadores `{ key, have, max, over, missing }`.
 //   slotSummary(origin, all): `{ levels, total, pact, arcana }`; com `all` (a conjuração
 //     derivada), os espaços do personagem inteiro para uma classe conjuradora.
@@ -22,6 +24,9 @@
 //   - As parcelas SOMAM o valor mostrado: o que a base, a proficiência e o atributo não
 //     explicam é dos itens (itemSpellBonuses), com o nome deles quando a origem o diz.
 //   - O "grimório" é um PISO (o mago pode copiar mais): `over` nunca acende nele.
+//   - O nome num grupo de `mainNumbers` é o da primeira classe dele: com três classes, duas de mesma CD perdiam uma. Dali em diante vale
+//     o `numberSpread`, que cabe com quantas classes forem.
+//   - No `spellCount`, passar do limite numa classe não paga o que falta em outra: o tom é o da pior.
 //   - Multiclasse: o espaço do pacto lança a magia da outra classe e vice-versa, então
 //     a classe conjuradora mostra os dois (`all`); a espécie e o talento seguem sem gemas.
 //   - O pacto aparece nos grupos até o círculo dele (a magia de 1o círculo do bruxo
@@ -62,6 +67,22 @@ export function mainNumbers(origins, profBonus) {
   const classes = (origins ?? []).filter((o) => o.kind === 'class');
   const groups = numberGroups(classes).length ? numberGroups(classes) : numberGroups(origins).slice(0, 1);
   return groups.map(([origin]) => ({ origin, name: groups.length > 1 ? origin.label : null, numbers: spellNumbers(origin, profBonus) }));
+}
+
+/** A CD e o ataque de três ou mais classes com números diferentes: `{ dc: [min, max], atk: [min, max], classes }`, ou null. */
+export function numberSpread(origins) {
+  const classes = (origins ?? []).filter((o) => o.kind === 'class' && o.saveDc != null);
+  if (classes.length < 3 || numberGroups(classes).length < 2) return null;
+  const range = (of) => [Math.min(...classes.map(of)), Math.max(...classes.map(of))];
+  return { dc: range((o) => o.saveDc), atk: range((o) => o.attackBonus ?? 0), classes };
+}
+
+/** As magias escolhidas e o limite, somados: `{ have, max, tone }`, ou null sem limite nenhum. */
+export function spellCount(origins) {
+  const limits = (origins ?? []).flatMap(spellLimits).filter((l) => l.key !== 'known');
+  if (!limits.length) return null;
+  const sum = (k) => limits.reduce((n, l) => n + l[k], 0);
+  return { have: sum('have'), max: sum('max'), tone: limits.some((l) => l.over) ? 'danger' : limits.some((l) => l.missing) ? 'warning' : null };
 }
 
 /** Os contadores de uma origem: o que tem, o máximo, se passou e se falta. */

@@ -296,7 +296,7 @@ const tabSpellbook = {
       anchor: TUT.TAB_SPELL_ORIGINS,
       optional: true,
       title: 'By source',
-      body: 'All shows every spell together, each one saying where it comes from. The other buttons keep one source: a caster class, your species or a feat.',
+      body: 'All shows every spell together, each one saying where it comes from. The other buttons keep one source: a caster class, your species or a feat. With two or more caster classes, each button also counts the spells you chose, and All adds them up.',
       placement: 'bottom',
     },
     {

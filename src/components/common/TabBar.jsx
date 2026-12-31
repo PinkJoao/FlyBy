@@ -10,7 +10,8 @@
 //   Substitui as oito barras feitas à mão.
 //
 // FUNÇÕES
-//   TabBar(props): `items` ([{ id, label, icon?, tour? }]), `active` (o id),
+//   TabBar(props): `items` ([{ id, label, icon?, tour?, title?, count?, tally? }]; `tally` é um número junto do nome,
+//     `{ value, text, tone }`, que rola ao mudar), `active` (o id),
 //     `onChange(id)`, `variant` ('main' | 'sub'), `fill` (as abas crescem para
 //     ocupar a linha quando cabem), `stick` (a barra gruda no alto ao rolar, na
 //     altura de --tabbar-top, no desktop também), `dock` (com `stick`: a
@@ -67,6 +68,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import useActiveInView from '../../hooks/useActiveInView';
 import useStuck, { scrollParent } from '../../hooks/useStuck';
 import { reducedMotion } from '../../motion';
+import AnimatedNumber from './AnimatedNumber';
 import Icon from './Icon';
 import styles from './TabBar.module.css';
 
@@ -170,7 +172,7 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
   const stuck = useStuck(markRef, navRef, stick);
   useStickBelow(navRef, markRef, stick);
   useActiveInView(navRef, active);
-  const box = useIndicator(navRef, active, [items.length, items.map((i) => `${i.label}${i.count ?? ''}`).join('|')]);
+  const box = useIndicator(navRef, active, [items.length, items.map((i) => `${i.label}${i.count ?? ''}${i.tally?.text ?? ''}`).join('|')]);
   const goTo = useRef(false);
   useEffect(() => {
     if (goTo.current) scrollToTabTop(navRef.current);
@@ -206,10 +208,16 @@ export default function TabBar({ items, active, onChange, variant = 'main', fill
             className={it.id === active ? `${styles.tab} ${styles.on}` : styles.tab}
             data-active={it.id === active ? 'true' : undefined}
             data-tour={it.tour}
+            title={it.title}
             onClick={() => pick(it.id)}
           >
             {it.icon && <Icon name={it.icon} className={styles.icon} />}
             {it.label}
+            {it.tally && (
+              <span className={it.tally.tone ? `${styles.tally} ${styles[it.tally.tone]}` : styles.tally} aria-hidden="true">
+                <AnimatedNumber value={it.tally.value}>{it.tally.text}</AnimatedNumber>
+              </span>
+            )}
             {it.count > 0 && <span className={styles.count} aria-hidden="true">{it.count}</span>}
           </button>
         ))}

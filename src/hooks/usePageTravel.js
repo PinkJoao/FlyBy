@@ -34,7 +34,9 @@
 //   - Só viaja o que está à vista dos DOIS lados: com a ficha rolada, a volta só esmaece. Uma peça marcada de um lado só
 //     apareceria parada no meio da tela.
 //   - O nome vai com a caixa do tamanho do TEXTO: na ficha ele é um campo da largura da página, e no celular o texto fica no
-//     centro dele; sem isso as duas fotos do nome não se alinham. O alinhamento da ficha já centra o campo mais estreito.
+//     centro dele; sem isso as duas fotos do nome não se alinham.
+//   - A caixa encolhida fica onde o texto ESTAVA (`translate`), medido, e não onde a tela a põe: dentro do NameDice ela encostava à
+//     esquerda, e no celular o nome viajava até a borda e pulava para o centro no fim.
 //   - O nome que no card quebra em duas linhas não casa com o da ficha, de uma só: com `data-travel-lines` no <html> o antigo
 //     some antes de o novo aparecer, em vez de os dois se cruzarem dobrados.
 //   - Só as duas peças entram na foto (`data-travel-page` no <html> tira a página dela). Com a página inteira fotografada, a
@@ -140,19 +142,24 @@ function pageReady() {
 
 /** Dá a uma peça o nome da viagem; o nome escrito fica do tamanho do texto. */
 function tagPiece(el, piece, tagged) {
-  tagged.push([el, el.style.width]);
+  tagged.push([el, el.style.width, el.style.translate]);
   el.style.viewTransitionName = `travel-${piece}`;
   if (piece !== 'name') return;
   if (wraps(el)) document.documentElement.dataset.travelLines = '';
-  el.style.width = `${textWidth(el)}px`;
+  const was = el.getBoundingClientRect();
+  const width = textWidth(el);
+  el.style.width = `${width}px`;
+  const off = was.left + (getComputedStyle(el).textAlign === 'center' ? (was.width - width) / 2 : 0) - el.getBoundingClientRect().left;
+  if (Math.abs(off) > 0.5) el.style.translate = `${off}px`;
 }
 
 /** Tira os nomes da viagem. */
 function clearTags(tagged) {
   delete document.documentElement.dataset.travelLines;
-  for (const [el, width] of tagged) {
+  for (const [el, width, translate] of tagged) {
     el.style.viewTransitionName = '';
     el.style.width = width;
+    el.style.translate = translate;
   }
 }
 

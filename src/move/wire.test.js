@@ -21,8 +21,8 @@ describe('a conversa entre os dois endereços', () => {
     await expect(unseal(iv, bent, key)).rejects.toThrow();
   });
 
-  it('divide em pedaços de 500 KB, e um texto vazio ainda é um pedaço', () => {
-    expect(split('x'.repeat(1_100_000)).map((p) => p.length)).toEqual([512_000, 512_000, 76_000]);
+  it('divide em pedaços do tamanho pedido, e um texto vazio ainda é um pedaço', () => {
+    expect(split('x'.repeat(1_100_000), 512_000).map((p) => p.length)).toEqual([512_000, 512_000, 76_000]);
     expect(split('')).toEqual(['']);
   });
 

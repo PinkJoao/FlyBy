@@ -11,6 +11,8 @@
 // DECISÕES E ARMADILHAS
 //   - O ícone antigo segue levando ao app novo, mesmo com o endereço antigo fora do ar (visto num Android): ninguém precisa trocar com pressa.
 //   - No Samsung Internet, o Android pede para o Google verificar o app antes de instalar: sem o aviso, a pessoa desistiria no meio.
+//   - Outra janela do app, aberta e vazia enquanto a mudança corria, se recarrega na tela inicial: a lista é lida uma vez só, e ela seguia
+//     vazia com as fichas já gravadas.
 //   - O recado é apagado ao ser lido: aparece uma vez só, também com o StrictMode montando duas vezes.
 // -----------------------------------------------------------------------------
 
@@ -39,6 +41,9 @@ export default function MovedWelcome() {
       localStorage.removeItem(WELCOME);
       if (news) alert({ title: 'FlyBy has a new address', message: movedText(news, location.host, isSamsungInternet(navigator.userAgent)) });
     } catch { /* sem armazenamento, não há recado */ }
+    const arrived = (e) => e.key === WELCOME && e.newValue && location.pathname === '/' && location.reload();
+    addEventListener('storage', arrived);
+    return () => removeEventListener('storage', arrived);
   }, []);
   return null;
 }

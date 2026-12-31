@@ -13,17 +13,21 @@
 //   toText(bytes), fromText(text): bytes em letras que cabem num endereço, e de volta.
 //   newKeys(), publicOf(keys), sharedKey(mine, theirs): as chaves de uma mudança só, e a que os dois calculam sem mandar.
 //   seal(value, key), unseal(iv, text, key): um valor comprimido e cifrado, e de volta; o que mudou no caminho não abre.
-//   split(text): os pedaços. keep(name, value), kept(name), forget(): a gaveta, no banco `flyby-move` de cada endereço.
+//   split(text, size): os pedaços. moving(at, total): o que se lê enquanto eles passam. newId(): o número de uma mudança, com a hora na frente.
+//   keep(name, value), kept(name), forget(): a gaveta, no banco `flyby-move` de cada endereço. sweep(): tira dela o que ficou de uma mudança velha.
 //   done(request): espera um pedido do IndexedDB. Por dentro: pipe(bytes, stream), drawer(mode, act).
 //   here(place): o endereço de uma página deste site, ou '/'. go(url): vai, sem deixar a página de agora no botão de voltar.
 //
 // DECISÕES E ARMADILHAS
-//   - PART é 500 KB: o Firefox recusa um endereço de 1 MB, e os outros um de 2 MB (medido).
+//   - PART é o maior que passa com folga: o Firefox recusa um endereço de 1 MB, e os outros um de 2 MB (medido). Menos pedaços, menos tempo para
+//     alguém sair no meio: com 500 KB, uma campanha cheia de imagens levava 25 s.
+//   - Cada mudança guarda o que é seu com o número dela no nome: duas janelas mudando ao mesmo tempo não apagam uma a da outra.
 //   - ATENÇÃO: `here` só aceita uma página deste site: o `#home=` pode vir de qualquer lugar, e um `javascript:` ali rodaria com os dados da pessoa.
 //   - A chave particular não pode ser lida nem por quem a guardou, e a gaveta se esvazia no fim: o que fica no histórico do navegador não abre mais.
 // -----------------------------------------------------------------------------
 
-const PART = 500 * 1024;
+const PART = (/Firefox/.test(globalThis.navigator?.userAgent) ? 500 : 1400) * 1024;
+const STALE_MS = 10 * 60_000;
 const CURVE = { name: 'ECDH', namedCurve: 'P-256' };
 const CIPHER = 'AES-GCM';
 const STORE = 'kept';
@@ -67,7 +71,13 @@ export async function unseal(iv, text, key) {
 }
 
 /** Um texto em pedaços que cabem num endereço. */
-export const split = (text) => Array.from({ length: Math.max(1, Math.ceil(text.length / PART)) }, (_, i) => text.slice(i * PART, (i + 1) * PART));
+export const split = (text, size = PART) => Array.from({ length: Math.max(1, Math.ceil(text.length / size)) }, (_, i) => text.slice(i * size, (i + 1) * size));
+
+/** O que se lê enquanto eles passam. */
+export const moving = (at, total) => `Moving your characters${total > 1 ? `: ${at + 1} of ${total}` : ''}. Keep this page open.`;
+
+/** O número de uma mudança, com a hora na frente. */
+export const newId = () => `${Date.now().toString(36)}-${toText(crypto.getRandomValues(new Uint8Array(12)))}`;
 
 /** Espera um pedido do IndexedDB. */
 export const done = (request) => new Promise((ok, fail) => {
@@ -94,6 +104,13 @@ async function drawer(mode, act) {
 export const keep = (name, value) => drawer('readwrite', (s) => s.put(value, name));
 export const kept = (name) => drawer('readonly', (s) => s.get(name));
 export const forget = () => drawer('readwrite', (s) => s.clear());
+
+/** Tira o que ficou de uma mudança velha. */
+export async function sweep(now = Date.now()) {
+  const names = await drawer('readonly', (s) => s.getAllKeys());
+  const old = names.filter((n) => !(now - parseInt(n, 36) < STALE_MS));
+  for (const n of old) await drawer('readwrite', (s) => s.delete(n));
+}
 
 /** O endereço de uma página deste site, ou '/'. */
 export function here(place, origin = location.origin) {

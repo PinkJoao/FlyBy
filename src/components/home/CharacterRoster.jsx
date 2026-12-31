@@ -10,6 +10,7 @@
 //
 // DECISÕES E ARMADILHAS
 //   - "Join a table" aparece para todos na lista vazia: quem chega pelo convite do mestre não tem personagem ainda.
+//   - "Bring my characters" (move/welcome.js) só existe no endereço do app, para quem o abriu antes de o antigo mandar o que tinha.
 //   - Com a sessão de uma campanha dele no ar, o cartão ganha o "Join" (useOpenOnes).
 //   - Abrir pelo cartão leva o retrato e o nome até a ficha: por isso o `state: TRAVEL`.
 // -----------------------------------------------------------------------------
@@ -22,6 +23,7 @@ import { TRAVEL } from '../../hooks/usePageTravel';
 import useWaiting from '../../hooks/useWaiting';
 import { orderRoster, playedAt } from '../../pages/roster';
 import { NAME_SORT } from '../../sorting';
+import { bringLink } from '../../move/welcome';
 import useCampaignKeys from '../../store/campaignKeys';
 import useCharacterStore from '../../store/characterStore';
 import useRosterStore from '../../store/rosterStore';
@@ -77,6 +79,7 @@ export default function CharacterRoster({ view, foot, onNew, onImport }) {
         {newCard}
         <NewCard icon="qr" title="Join a table" sub="Read the code your DM shows you" onClick={() => navigate('/join')} />
         <NewCard icon="importFile" title="Import" sub="A FlyBy file, a Foundry character, or several at once" onClick={onImport} />
+        {bringLink() && <NewCard icon="group" title="Bring my characters" sub="From FlyBy's old address, in this browser" onClick={() => location.assign(bringLink())} />}
       </EmptyRoster>
     );
   }

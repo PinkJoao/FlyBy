@@ -6,7 +6,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { slotSummary, slotsAt, spellLimits, spellNumbers, spellTimes } from './spellStats';
+import { mainNumbers, numberGroups, slotSummary, slotsAt, spellLimits, spellNumbers, spellTimes } from './spellStats';
 
 const wizard = {
   ability: 'int',
@@ -109,5 +109,15 @@ describe('espaços', () => {
 
   it('os usos próprios', () => {
     expect(spellTimes(wizard)).toEqual([{ name: 'Shield', label: '1/Long Rest', note: null }]);
+  });
+
+  it('a vista de todas as origens: um par de números quando são iguais, um por classe quando não', () => {
+    const [a, b] = [{ ...wizard, key: 'class:wizard', kind: 'class', label: 'Wizard' }, { ...warlock, key: 'class:warlock', kind: 'class', label: 'Warlock' }];
+    const gift = { ...wizard, key: 'feat:x', kind: 'feat', label: 'Gift' };
+    expect(numberGroups([a, gift, b]).map((g) => g.length)).toEqual([2, 1]);
+    expect(mainNumbers([a, gift], 4).map((g) => [g.name, g.numbers.length])).toEqual([[null, 2]]);
+    expect(mainNumbers([a, gift, b], 4).map((g) => g.name)).toEqual(['Wizard', 'Warlock']);
+    expect(mainNumbers([gift], 4).map((g) => g.origin.key)).toEqual(['feat:x']);
+    expect(mainNumbers([], 4)).toEqual([]);
   });
 });

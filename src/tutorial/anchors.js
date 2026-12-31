@@ -73,6 +73,7 @@ export const TUT = {
   PLAY_TURN_POD: 'play-turn-pod',
   PLAY_SUMMONS: 'play-summons',
   PLAY_FORM: 'play-form',
+  PLAY_FEATURES_SOURCES: 'play-features-sources',
   PLAY_FEATURES_CONTROLS: 'play-features-controls',
   PLAY_FEATURES_LIST: 'play-features-list',
   PLAY_SPELLS_SLOTS: 'play-spells-slots',

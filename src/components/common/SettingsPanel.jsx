@@ -262,7 +262,7 @@ export default function SettingsPanel() {
           </button>
         ))}
       </nav>
-      {!phone && <div key={open} className={`${styles.body} motion-rise`}><Subject id={open} /></div>}
+      {!phone && <div key={open} className={`${styles.body} fade-scroll`}><div className="motion-rise"><Subject id={open} /></div></div>}
     </div>
   );
 }

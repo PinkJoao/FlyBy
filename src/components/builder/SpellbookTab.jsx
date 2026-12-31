@@ -4,8 +4,8 @@
 // O QUE FAZ
 //   Espelha o InventoryTab de propósito, e a ordem da página segue a do resto do
 //   app: no topo a faixa de números tocáveis (StatStrip: CD, ataque, espaços e os
-//   contadores, cada um explicado ao toque), sub-abas de ORIGEM (classe conjuradora, racial,
-//   talento e o balde de carga; ocultas com uma origem só), busca com "Prepare spell", Filtrar (o círculo),
+//   contadores, cada um explicado ao toque), sub-abas de ORIGEM ("All", que abre e junta tudo,
+//   classe conjuradora, racial, talento e o balde de carga; ocultas com uma origem só), busca com "Prepare spell", Filtrar (o círculo),
 //   Agrupar e Ordenar (ListControls), e a lista. Cada linha abre o DetailView da magia na moldura
 //   comum de preview (PreviewLayer), com a origem na nota do rodapé.
 //
@@ -21,6 +21,7 @@
 //
 // FUNÇÕES
 //   signed(n), cap(s): formatação de número com sinal e de capitalização.
+//   preparesHere(o): se o jogador escolhe magias nesta origem.
 //   spellsOf(origin): todas as magias da origem, com a flag `granted`.
 //   sectionOf(entry, groupBy), sectionRank(entry, groupBy): seção e ordem dela.
 //   groupRows(list, groupBy): agrupa uma lista já ordenada em seções.
@@ -40,9 +41,13 @@
 //   SpellThumb(props): arte do fluff, senão o glyph da escola.
 //   SpellRow(props): uma linha da lista. Exportada para a aba Spells do play mode
 //     (components/play/SpellsTab), que passa `onCast` (o botão de lançar),
-//     `usesLeft` (os usos grátis que sobram), `costTags` (os gastos, em forma e cor) e `spent` (sem espaço), e não passa preparar nem trocar.
+//     `usesLeft` (os usos grátis que sobram), `costTags` (os gastos, em forma e cor), `from` (de que origem é, na vista "All") e `spent` (sem espaço), e não passa preparar nem trocar.
 //
 // DECISÕES E ARMADILHAS
+//   - Em "All" cada linha diz de que origem é e age nela (`entry.from`): preparar, trocar e tirar mexem na classe da magia. A mesma
+//     magia em duas origens são duas linhas. Se as origens têm CD diferentes, a linha diz a sua, e a faixa do
+//     alto tem um bloco por classe (originTile; um número de cada não cabia: duas classes davam onze), que abre a classe. `origin` é a origem em que o SELETOR
+//     age (`actKey`): o "Prepare spell" pergunta a classe quando há mais de uma. Os espaços vêm da ficha inteira (`slotOrigin`).
 //   - A linha é baixa: o nome, o alcance, o que se rola e só as marcas que mudam a decisão (spellMarks); o tempo só quando não é
 //     uma ação, o círculo só quando a lista não está agrupada por ele. As marcas são UM botão, que explica todas: 40 px de toque numa lista densa.
 //   - A fita de preparar é de quem troca as preparadas no descanso (`origin.changesDaily`). O feiticeiro e o bardo, que só trocam ao subir de
@@ -119,7 +124,7 @@
 // -----------------------------------------------------------------------------
 
 import { showSpellSlots, showSpellStat } from './spellStatDialog';
-import { slotSummary, slotsAt, spellLimits, spellNumbers } from '../../engine/spellStats';
+import { mainNumbers, numberGroups, slotSummary, slotsAt, spellLimits } from '../../engine/spellStats';
 import Pips from '../common/Pips';
 import StatStrip from '../common/StatStrip';
 import ListControls from '../common/ListControls';
@@ -153,7 +158,7 @@ import Icon from '../common/Icon';
 import Tag from '../common/Tag';
 import CostMark from '../common/CostMark';
 import { showSpellMarks, spellMarks } from './spellMarks';
-import { originIcon } from './originIcon';
+import { ALL, originIcon, originTabs, originTile } from './originIcon';
 import Collapse from '../common/Collapse';
 import { NAME_SORT } from '../../sorting';
 import Button from '../common/Button';
@@ -198,6 +203,9 @@ const ORDINAL_SHORT = ['Cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th
 function signed(n) {
   return n >= 0 ? `+${n}` : `${n}`;
 }
+
+/** Se o jogador escolhe magias nesta origem (uma classe com truques ou preparadas). */
+const preparesHere = (o) => o.kind === 'class' && (o.cantripLimit > 0 || o.prepareLimit > 0);
 
 /** Todas as magias da origem, com a flag `granted` (sempre preparadas). */
 function spellsOf(origin) {
@@ -289,7 +297,8 @@ export default function SpellbookTab({
     () => (cargoOrigin ? [...realOrigins, cargoOrigin] : realOrigins),
     [realOrigins, cargoOrigin],
   );
-  const [originKey, setOriginKey] = useState(null);
+  const [originKey, setOriginKey] = useState(ALL);
+  const [actKey, setActKey] = useState(null);
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('name');
@@ -301,8 +310,11 @@ export default function SpellbookTab({
   const [session, setSession] = useState([]);
   const [replacing, setReplacing] = useState(null);
 
-  const origin = origins.find((o) => o.key === originKey) ?? origins[0];
-  const isCargo = origin?.kind === CARGO_KEY;
+  const single = useMemo(() => (origins.length === 1 ? origins[0] : origins.find((o) => o.key === originKey) ?? null), [origins, originKey]);
+  const origin = useMemo(() => single ?? origins.find((o) => o.key === actKey) ?? origins.find(preparesHere) ?? origins[0], [single, origins, actKey]);
+  const viewAll = !single;
+  const view = single?.key ?? ALL;
+  const isCargo = single?.kind === CARGO_KEY;
   const assignTargets = useMemo(
     () => realOrigins.filter((o) => o.kind === 'class' && o.uid),
     [realOrigins],
@@ -316,7 +328,11 @@ export default function SpellbookTab({
     return new Set([...base, ...expandedSpells]);
   }, [db, listClass, expandedSpells]);
   const elsewhere = useMemo(() => preparedElsewhere(derived.spellcasting?.origins, origin?.key), [derived, origin]);
-  const who = useMemo(() => (origin?.kind === CARGO_KEY ? null : spellWho(origin, derived.spellcasting, { level: derived.level, prof: derived.proficiencyBonus })), [origin, derived]);
+  const whos = useMemo(
+    () => new Map(realOrigins.map((o) => [o.key, spellWho(o, derived.spellcasting, { level: derived.level, prof: derived.proficiencyBonus })])),
+    [realOrigins, derived],
+  );
+  const who = whos.get(origin?.key) ?? null;
   const pickerEntity = useMemo(
     () =>
       makeSpellEntity(db, {
@@ -350,8 +366,12 @@ export default function SpellbookTab({
     setGroupBy(cat === 'all' ? 'level' : 'school');
   };
 
-  const all = spellsOf(origin);
-  const infoEntry = infoKey ? all.find((s) => s.raw.name === infoKey) : null;
+  const classOf = (o) => (o?.uid ? character.classes.find((c) => c.uid === o.uid) : null);
+  const keyOf = (s) => `${s.from.key}|${s.cargoIndex ?? ''}|${s.raw.name}`;
+  const all = (single ? [single] : origins).flatMap((o) => spellsOf(o).map((s) => ({ ...s, from: o })));
+  const infoEntry = infoKey ? all.find((s) => keyOf(s) === infoKey) : null;
+  const infoCargo = infoEntry?.from.kind === CARGO_KEY;
+  const mixed = viewAll && numberGroups(realOrigins).length > 1;
 
   const levels = [...new Set(all.map((s) => s.raw.level))].sort((a, b) => a - b);
 
@@ -378,17 +398,21 @@ export default function SpellbookTab({
     return a.raw.name.localeCompare(b.raw.name);
   });
 
+  const caster = realOrigins.find((o) => o.kind === 'class' && o.casterCode);
+  const slotOrigin = viewAll
+    ? { ...(caster ?? {}), arcana: realOrigins.flatMap((o) => o.arcana ?? []), maxPrepareLevel: Math.max(0, ...realOrigins.map((o) => o.maxPrepareLevel ?? 0)) }
+    : origin;
   const byLevel = groupBy === 'level' && !isCargo;
   const rows = groupRows(sorted, groupBy).map(([label, list]) => ({ label, list, level: byLevel ? list[0].raw.level : null }));
   if (byLevel && category === 'all' && !q) {
-    const { levels: slotLevels, pact, arcana: secrets } = slotSummary(origin);
+    const { levels: slotLevels, pact, arcana: secrets } = slotSummary(slotOrigin, viewAll ? derived.spellcasting : null);
     const open = new Set([...slotLevels.map((l) => l.level), ...secrets.map((a) => a.level), ...(pact ? [pact.level] : [])]);
     for (const r of rows) open.delete(r.level);
     for (const level of open) rows.push({ label: spellLevelLabel(level), list: [], level });
     rows.sort((a, b) => a.level - b.level);
   }
 
-  const sectionKey = (label) => `${origin.key}|${category}|${groupBy}|${label}`;
+  const sectionKey = (label) => `${view}|${category}|${groupBy}|${label}`;
   const toggleSection = (label) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -400,11 +424,13 @@ export default function SpellbookTab({
 
   const cantripCount = origin.cantrips.length;
   const preparedCount = origin.prepared.length;
-  const cantripsFull = cantripCount >= origin.cantripLimit;
   const arcana = origin.arcana ?? [];
   const freeArcanumLevels = new Set(arcana.filter((a) => !a.spell).map((a) => a.level));
-  const canPrepare = origin.kind === 'class' && (origin.cantripLimit > 0 || origin.prepareLimit > 0);
-  const prepareDisabled = cantripsFull && origin.prepareLimit === 0 && freeArcanumLevels.size === 0;
+  const makers = origins.filter(preparesHere);
+  const isFull = (o) => o.cantrips.length >= o.cantripLimit && o.prepareLimit === 0 && !(o.arcana ?? []).some((a) => !a.spell);
+  const openMakers = (single ? makers.filter((o) => o === single) : makers).filter((o) => !isFull(o));
+  const canPrepare = single ? makers.includes(single) : makers.length > 0;
+  const prepareDisabled = openMakers.length === 0;
 
   const replRaw = replacing?.raw ?? null;
   const replIsCantrip = replRaw?.level === 0;
@@ -412,20 +438,21 @@ export default function SpellbookTab({
   const replIsPrepared = !!replRaw && !replIsCantrip && !replIsArcanum;
   const freeCantripsFull = cantripCount - (replIsCantrip ? 1 : 0) >= origin.cantripLimit;
   const freePreparedFull = preparedCount - (replIsPrepared ? 1 : 0) >= origin.prepareLimit;
-  const freeSlots = Math.max(0, origin.cantripLimit - cantripCount) + Math.max(0, origin.prepareLimit - preparedCount);
+  const freeOf = (o) => Math.max(0, o.cantripLimit - o.cantrips.length) + Math.max(0, o.prepareLimit - o.prepared.length);
+  const freeSlots = freeOf(origin);
   const freeArcanumForPick = replIsArcanum ? new Set([...freeArcanumLevels, replRaw.level]) : freeArcanumLevels;
 
-  const about = (stat) => () => showSpellStat({ stat, origin, character, db });
+  const about = (stat, from) => () => showSpellStat({ stat, origin: from, character, db });
   const casting = derived.spellcasting;
-  const slots = slotSummary(origin, casting);
+  const slots = slotSummary(slotOrigin, casting);
   const bothSlots = slots.total > 0 && !!slots.pact;
-  const cells = isCargo ? [] : spellNumbers(origin, derived.proficiencyBonus).map((n) => ({
-    key: n.key,
+  const cells = isCargo ? [] : mainNumbers(single ? [single] : realOrigins, derived.proficiencyBonus).flatMap((g) => (g.name ? [originTile(g, selectOrigin)] : g.numbers.map((n) => ({
+    key: `${g.origin.key}|${n.key}`,
     value: n.key === 'atk' ? signed(n.value) : n.value,
     label: NUMBER_LABEL[n.key],
     title: `What ${NUMBER_LABEL[n.key]} means`,
-    onClick: about(n),
-  }));
+    onClick: about(n, g.origin),
+  }))));
   if (!isCargo && (slots.total > 0 || slots.pact)) {
     cells.push({
       key: 'slots',
@@ -433,24 +460,38 @@ export default function SpellbookTab({
       value: bothSlots ? `${slots.total} + ${slots.pact.count}` : slots.pact ? slots.pact.count : slots.total,
       label: bothSlots ? 'Slots + pact' : slots.pact ? `Pact, ${ORDINAL_SHORT[slots.pact.level]}` : 'Slots',
       title: 'Your spell slots',
-      onClick: () => showSpellSlots({ origin, all: casting, character, db }),
+      onClick: () => showSpellSlots({ origin: slotOrigin, all: casting, character, db }),
     });
   }
-  const bars = isCargo ? [] : spellLimits(origin).map((l) => ({
-    key: l.key,
+  const counted = single ? [single] : realOrigins.filter((o) => o.kind === 'class' && spellLimits(o).length);
+  const classBar = (o) => {
+    const limits = spellLimits(o).filter((l) => l.key !== 'known');
+    const [have, max] = ['have', 'max'].map((k) => limits.reduce((n, l) => n + l[k], 0));
+    return {
+      key: o.key,
+      value: `${have}/${max}`,
+      label: `${o.label} spells`,
+      pct: max ? (have / max) * 100 : 100,
+      tone: limits.some((l) => l.over) ? 'danger' : limits.some((l) => l.missing) ? 'warning' : undefined,
+      title: `Only the ${o.label} spells`,
+      onClick: () => selectOrigin(o.key),
+    };
+  };
+  const bars = isCargo ? [] : counted.length > 1 ? counted.map(classBar) : counted.flatMap((o) => spellLimits(o).map((l) => ({
+    key: `${o.key}|${l.key}`,
     value: `${l.have}/${l.max}`,
     label: LIMIT_LABEL[l.key],
     pct: l.max ? (l.have / l.max) * 100 : 100,
     tone: l.over ? 'danger' : l.missing ? 'warning' : undefined,
     title: `What ${LIMIT_LABEL[l.key]} means`,
-    onClick: about(l),
-  }));
+    onClick: about(l, o),
+  })));
 
-  const classEntry = origin.uid ? character.classes.find((c) => c.uid === origin.uid) : null;
-  const ownedNames = new Set(all.map((s) => s.raw.name.toLowerCase()));
+  const classEntry = classOf(origin);
+  const ownedNames = new Set(spellsOf(origin).map((s) => s.raw.name.toLowerCase()));
   const inClassList = (raw) => listNames.has(raw.name.toLowerCase());
 
-  const setSpells = (spells) => onChangeSpells?.(origin.uid, spells);
+  const setSpells = (spells, uid = origin.uid) => onChangeSpells?.(uid, spells);
 
   const addSpell = async (raw) => {
     if (!classEntry) return;
@@ -494,8 +535,18 @@ export default function SpellbookTab({
     if (freeSlots - (usesSlot ? 1 : 0) <= 0) closePicker();
   };
 
-  /** Abre o seletor para preparar, em modo múltiplo até as vagas livres acabarem. */
-  const openPrepare = () => {
+  /** Abre o seletor para preparar, em modo múltiplo até as vagas livres acabarem; em "All", com mais de uma classe, pergunta qual. */
+  const openPrepare = async () => {
+    let key = openMakers[0]?.key;
+    if (openMakers.length > 1) {
+      key = await ask({
+        title: 'Prepare a spell',
+        message: 'For which class? Each one has its own spell list and its own limits.',
+        actions: openMakers.map((o) => ({ label: `${o.label} (${freeOf(o) ? `${freeOf(o)} free` : 'full'})`, value: o.key })),
+      });
+    }
+    if (!key) return;
+    setActKey(key);
     setSession([]);
     setPrepareOpen(true);
   };
@@ -509,18 +560,19 @@ export default function SpellbookTab({
 
   /** Alterna a preparação de uma magia do repertório. */
   const togglePrepared = (entry) => {
-    if (!classEntry || entry.granted) return;
+    const cls = classOf(entry.from);
+    if (!cls || entry.granted) return;
     const name = entry.raw.name.toLowerCase();
-    const list = classEntry.spells ?? [];
+    const list = cls.spells ?? [];
     if (!list.some((s) => String(s.id ?? s.name).toLowerCase() === name)) {
-      setSpells([...list, { id: entry.raw.name, source: entry.raw.source }]);
+      setSpells([...list, { id: entry.raw.name, source: entry.raw.source }], cls.uid);
       return;
     }
     setSpells(list.map((s) => (
       String(s.id ?? s.name).toLowerCase() === name
         ? { ...s, prepared: s.prepared === false }
         : s
-    )));
+    )), cls.uid);
   };
 
   /** Dá origem a uma magia da carga, avisando sem esconder opções. */
@@ -595,16 +647,18 @@ export default function SpellbookTab({
 
   /** Abre o seletor para escolher a substituta desta magia. */
   const startReplace = (entry) => {
-    if (!classEntry || entry.granted) return;
+    if (!classOf(entry.from) || entry.granted) return;
+    setActKey(entry.from.key);
     setReplacing(entry);
     setInfoKey(null);
     setPrepareOpen(true);
   };
 
   const removeSpell = (entry) => {
-    if (!classEntry || entry.granted || entry.free) return;
+    const cls = classOf(entry.from);
+    if (!cls || entry.granted || entry.free) return;
     const name = entry.raw.name.toLowerCase();
-    setSpells((classEntry.spells ?? []).filter((s) => String(s.id ?? s.name).toLowerCase() !== name));
+    setSpells((cls.spells ?? []).filter((s) => String(s.id ?? s.name).toLowerCase() !== name), cls.uid);
     setInfoKey(null);
   };
 
@@ -628,15 +682,15 @@ export default function SpellbookTab({
         <TabBar
           variant="sub"
           fill
-          items={origins.map((o) => ({ id: o.key, label: o.label, icon: originIcon(o) }))}
-          active={origin.key}
+          items={originTabs(origins)}
+          active={view}
           onChange={selectOrigin}
           ariaLabel="Spell origins"
           data-tour={TUT.TAB_SPELL_ORIGINS}
         />
       )}
 
-      <TabPanel active={origin.key} order={origins.map((o) => o.key)}>
+      <TabPanel active={view} order={[ALL, ...origins.map((o) => o.key)]}>
         {cells.length + bars.length > 0 && <StatStrip dataTour={TUT.TAB_SPELL_CARDS} cells={cells} bars={bars} />}
 
         {isCargo && (
@@ -699,7 +753,7 @@ export default function SpellbookTab({
                     aria-expanded={!isCollapsed}
                   >
                     <span className={styles.panelTitle}>{label}</span>
-                    {level != null && slotsAt(origin, level, casting).map((p) => <GroupSlots key={p.kind} pool={p} short={bothSlots} />)}
+                    {level != null && slotsAt(slotOrigin, level, casting).map((p) => <GroupSlots key={p.kind} pool={p} short={bothSlots} />)}
                     <span
                       className={isCollapsed ? `${styles.panelChevron} ${styles.panelChevronClosed}` : styles.panelChevron}
                       aria-hidden="true"
@@ -711,31 +765,34 @@ export default function SpellbookTab({
                 <Collapse open={!isCollapsed}>
                   {list.length === 0 && (
                     <p className={styles.emptyGroup}>
-                      {slotsAt(origin, level).some((p) => p.kind === 'arcanum')
+                      {slotsAt(slotOrigin, level).some((p) => p.kind === 'arcanum')
                         ? 'Your Mystic Arcanum of this level has no spell yet.'
-                        : level > origin.maxPrepareLevel
+                        : level > slotOrigin.maxPrepareLevel
                           ? 'You cannot prepare spells of this level here. These slots cast lower ones, often stronger.'
                           : 'No spell of this level yet. These slots can also cast a lower one, often stronger.'}
                     </p>
                   )}
                   <ul className={styles.list}>
                     {list.map((entry, i) => {
-                      const isArc = !entry.granted && (origin.arcanumLevels ?? []).includes(entry.raw.level);
-                      const canPrepareThis = !!classEntry && !entry.granted && !isArc && entry.raw.level > 0 && (origin.changesDaily !== false || entry.prepared === false);
+                      const { from } = entry;
+                      const cargo = from.kind === CARGO_KEY;
+                      const isArc = !entry.granted && (from.arcanumLevels ?? []).includes(entry.raw.level);
+                      const canPrepareThis = !!classOf(from) && !entry.granted && !isArc && entry.raw.level > 0 && (from.changesDaily !== false || entry.prepared === false);
                       return (
                         <SpellRow
                           // ATENÇÃO: a key leva o índice porque a mesma magia pode repetir.
-                          key={`${origin.key}|${entry.cargoIndex ?? i}|${entry.raw.name}|${entry.castMode ?? 'pick'}`}
+                          key={`${from.key}|${entry.cargoIndex ?? i}|${entry.raw.name}|${entry.castMode ?? 'pick'}`}
                           entry={entry}
-                          origin={origin}
+                          origin={from}
+                          from={viewAll ? { label: from.label, icon: originIcon(from), saveDc: mixed ? from.saveDc : null, attack: mixed ? from.attackBonus : null } : null}
                           showLevel={level == null}
                           arcanum={isArc}
                           thumb={imgUrl(spellEntity.fluff(entry.raw, db)?.images?.[0]?.href)}
-                          onInfo={() => setInfoKey(entry.raw.name)}
-                          onReplace={classEntry && !entry.granted && !entry.free ? () => startReplace(entry) : null}
+                          onInfo={() => setInfoKey(keyOf(entry))}
+                          onReplace={classOf(from) && !entry.granted && !entry.free ? () => startReplace(entry) : null}
                           onTogglePrepared={canPrepareThis ? () => togglePrepared(entry) : null}
-                          onAssign={isCargo ? () => assignSpell(entry) : null}
-                          assignDisabled={isCargo && assignTargets.length === 0}
+                          onAssign={cargo ? () => assignSpell(entry) : null}
+                          assignDisabled={cargo && assignTargets.length === 0}
                         />
                       );
                     })}
@@ -754,7 +811,7 @@ export default function SpellbookTab({
           title={infoEntry.raw.name}
           maxWidth={860}
           footer={
-            isCargo ? (
+            infoCargo ? (
               <>
                 <Button variant="danger" onClick={() => discardSpell(infoEntry)}>Discard</Button>
                 <Button
@@ -766,7 +823,7 @@ export default function SpellbookTab({
                   Assign…
                 </Button>
               </>
-            ) : !infoEntry.free && !infoEntry.granted && classEntry ? (
+            ) : !infoEntry.free && !infoEntry.granted && classOf(infoEntry.from) ? (
               <>
                 <Button variant="danger" onClick={() => removeSpell(infoEntry)}>Remove</Button>
                 <Button variant="primary" onClick={() => startReplace(infoEntry)}>Change</Button>
@@ -779,24 +836,24 @@ export default function SpellbookTab({
             raw={infoEntry.raw}
             db={db}
             hideHeader
-            who={who}
+            who={whos.get(infoEntry.from.key) ?? null}
             status={
-              isCargo ? (
+              infoCargo ? (
                 assignTargets.length > 0
                   ? 'No origin yet. Assign it to a class to start using it.'
                   : 'No origin, and no spellcasting class to assign it to.'
               ) : infoEntry.free ? (
                 <>
                   <Tag tone="accent">Free</Tag>
-                  {typeof infoEntry.free === 'string' ? infoEntry.free : origin.label} added it to your spellbook for free. It does not count against your known spells; prepare it like the others.
+                  {typeof infoEntry.free === 'string' ? infoEntry.free : infoEntry.from.label} added it to your spellbook for free. It does not count against your known spells; prepare it like the others.
                 </>
               ) : infoEntry.granted ? (
                 <>
                   <Tag tone="accent">Always Prepared</Tag>
-                  Granted by {origin.label}. It does not count against your prepared spells.
+                  Granted by {infoEntry.from.label}. It does not count against your prepared spells.
                 </>
-              ) : classEntry ? (
-                `Prepared for ${origin.label}.`
+              ) : classOf(infoEntry.from) ? (
+                `Prepared for ${infoEntry.from.label}.`
               ) : null
             }
           />
@@ -895,12 +952,13 @@ function rollLabel(raw) {
   return roll.kind === 'save' ? `${roll.detail} save` : null;
 }
 
-export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePrepared, onAssign, assignDisabled, onCast, castLabel = 'Cast', castDisabled = false, spent = false, usesLeft = null, costTags = null, flash = null, origin = null, showLevel = true }) {
+export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePrepared, onAssign, assignDisabled, onCast, castLabel = 'Cast', castDisabled = false, spent = false, usesLeft = null, costTags = null, flash = null, origin = null, from = null, showLevel = true }) {
   const raw = entry.raw;
   const ref = useRef(null);
   useFlash(ref, flash, spellTint(raw) ?? 'var(--accent)');
   const time = castingTimeLabel(raw);
-  const meta = [!costTags && time !== '1 Action' ? time : null, shortRange(raw), rollLabel(raw)].filter(Boolean);
+  const against = [saveOrAttack(raw).kind === 'save' && from?.saveDc != null ? `DC ${from.saveDc}` : saveOrAttack(raw).kind === 'attack' && from?.attack != null ? signed(from.attack) : null, rollLabel(raw)].filter(Boolean).join(' ');
+  const meta = [!costTags && time !== '1 Action' ? time : null, shortRange(raw), against].filter(Boolean);
   const cast = castTypeLabel(entry);
   const marks = spellMarks(entry, { origin });
   const unprepared = !!onTogglePrepared && entry.prepared === false;
@@ -923,6 +981,7 @@ export function SpellRow({ entry, arcanum, thumb, onInfo, onReplace, onTogglePre
                 </span>
               ))}
             </span>
+            {from && <span className={styles.rowFrom} title={`From ${from.label}`}><Icon name={from.icon} /> {from.label}</span>}
             {entry.free && <Tag tone="accent">Free</Tag>}
             {arcanum && <Tag>1/Long Rest</Tag>}
             {cast && cast !== 'Ritual' && <Tag title={entry.usesNote ?? (cast === 'No Spell Slot' ? NO_SLOT_NOTE : undefined)}>{cast}</Tag>}

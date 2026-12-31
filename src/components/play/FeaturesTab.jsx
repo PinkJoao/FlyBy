@@ -3,13 +3,14 @@
 // =============================================================================
 // O QUE FAZ
 //   A aba "Features" do play mode (resposta P3), no desenho das abas Spells e Inventory. Abre no que dá para usar agora, pelo gasto do turno; as outras vistas são o que volta num
-//   descanso, o que está sempre valendo (em cartões) e "By source", a lista inteira de antes: as sub-abas por tipo (Class,
-//   Subclass, Species, Feats), a busca com o alternador Active | Passive e as seções
+//   descanso, o que está sempre valendo (em cartões) e "By source", a lista inteira: a busca com o alternador Active | Passive e as seções
 //   recolhíveis (a classe, a
 //   subclasse, as invocações, a espécie, o talento de origem, os talentos). Cada
 //   feature mostra o nível, os custos das suas activities e o pool com o que sobra;
 //   o botão USA a feature (e pergunta qual activity quando há mais de uma). Tocar no
 //   nome abre o texto dela.
+//
+//   No alto, os botões de origem, os das magias: All, cada classe (com a subclasse), a espécie e os talentos; valem em todas as vistas.
 //
 // FUNÇÕES
 //   costLabel(activation): o rótulo curto de um custo de activity; os tipos são os de
@@ -69,7 +70,8 @@
 //    ativa é o que `isActiveFeature` diz (activity, pool, custo do turno,
 //     gatilho da prosa) mais o que tem Summon ou Transform. A busca sem resultado no
 //     lado escolhido diz quantas batem no outro e troca com um toque. Os pools órfãos só
-//     aparecem em Active; as sub-abas por tipo valem para os dois lados.
+//     aparecem em Active e em "All". As sub-abas Class, Subclass, Species e Feats que havia aqui saíram: os botões de origem
+//     fazem isso em toda vista, e a subclasse segue numa seção própria.
 //   - A sub-aba, o alternador e as seções recolhidas são só desta tela.
 // -----------------------------------------------------------------------------
 
@@ -78,7 +80,7 @@ import TabBar from '../common/TabBar';
 import TabPanel from '../common/TabPanel';
 import SearchField from '../common/SearchField';
 import { Fragment, useState } from 'react';
-import { FEATURE_KINDS, featureCosts, isActiveFeature } from '../../engine/playFeatures';
+import { featureCosts, featureSources, isActiveFeature } from '../../engine/playFeatures';
 import { remainingOf } from '../../engine/playState';
 import { recoveryText } from '../../engine/playCatalog';
 import { specialRecovery } from '../../engine/playUse';
@@ -101,6 +103,7 @@ import { weaponRuleOf } from '../../engine/playWeapons';
 import { transformRuleOf } from '../../engine/playForms';
 import { learnedNow, restProficiencies } from '../../engine/restLearn';
 import { SKILL_LABEL } from '../builder/labels';
+import { ALL, originTabs } from '../builder/originIcon';
 import styles from '../builder/SpellbookTab.module.css';
 import play from './PlayTabs.module.css';
 
@@ -213,28 +216,16 @@ function Panel({ label, mark, count, collapsed, onToggle, children, dataTour }) 
   );
 }
 
-/** A lista inteira, por fonte: as sub-abas por tipo, Active e Passive, e uma seção por classe, subclasse, espécie ou talento. */
+/** A lista inteira, por fonte: Active e Passive, e uma seção por classe, subclasse, espécie ou talento. */
 function SourceView({ features, orphans, needle, search, activeOf, row, collapsed, toggle }) {
-  const [kind, setKind] = useState('all');
   const [mode, setMode] = useState('active');
-  const kinds = FEATURE_KINDS.filter((k) => features.some((f) => f.kind === k.id));
-  const matches = features.filter((f) => (kind === 'all' || f.kind === kind) && (!needle || f.name.toLowerCase().includes(needle)));
+  const matches = features.filter((f) => (!needle || f.name.toLowerCase().includes(needle)));
   const shown = matches.filter((f) => activeOf(f) === (mode === 'active'));
   const other = matches.length - shown.length;
   const otherMode = mode === 'active' ? 'passive' : 'active';
   const sections = [...new Set(shown.map((f) => f.section))].map((s) => [s, shown.filter((f) => f.section === s)]);
   return (
     <>
-      {kinds.length > 1 && (
-        <TabBar
-          variant="sub"
-          fill
-          items={[{ id: 'all', label: 'All' }, ...kinds.map((k) => ({ id: k.id, label: k.label }))]}
-          active={kind}
-          onChange={setKind}
-          ariaLabel="Feature kinds"
-        />
-      )}
       <div className={styles.controls}>
         {search}
         <SegmentedControl
@@ -248,7 +239,7 @@ function SourceView({ features, orphans, needle, search, activeOf, row, collapse
         />
       </div>
 
-      {orphans.length > 0 && mode === 'active' && kind === 'all' && !needle && (
+      {orphans.length > 0 && mode === 'active' && !needle && (
         <Panel label="Resources" count={orphans.length} collapsed={collapsed.has('Resources')} onToggle={() => toggle('Resources')}>
           <ul className={styles.list}>{orphans.map((f) => row(f))}</ul>
         </Panel>
@@ -291,6 +282,12 @@ const EMPTY = {
   always: 'Nothing is always on.',
 };
 
+const EMPTY_FROM = {
+  ready: (name) => `Nothing from ${name} to use right now.`,
+  rest: (name) => `Nothing spent from ${name}. Every use is ready.`,
+  always: (name) => `Nothing from ${name} is always on.`,
+};
+
 /**
  * A aba de features do jogo.
  * @param {{ catalog: object, state: object, onUse: Function, onSpecial: Function, onLog?: Function, onResource?: Function }} props
@@ -299,6 +296,7 @@ export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, o
   const view = useSettingsStore((s) => s.featuresView);
   const setView = useSettingsStore((s) => s.setFeaturesView);
   const [query, setQuery] = useState('');
+  const [fromKey, setFromKey] = useState(ALL);
   const [collapsed, setCollapsed] = useState(() => new Set());
   const features = catalog.featureList ?? [];
   const learns = new Map(onLearn ? restProficiencies(catalog).map((rule) => {
@@ -336,7 +334,11 @@ export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, o
 
   if (!features.length && !orphans.length) return <p className={styles.empty}>This character has no features.</p>;
 
-  const all = [...orphans, ...features].filter((f) => !needle || f.name.toLowerCase().includes(needle));
+  const sources = featureSources(features);
+  const from = sources.length > 1 ? sources.find((s) => s.key === fromKey) ?? null : null;
+  const mine = from ? features.filter((f) => f.from?.key === from.key) : features;
+  const loose = from ? [] : orphans;
+  const all = [...loose, ...mine].filter((f) => !needle || f.name.toLowerCase().includes(needle));
   const active = all.filter(activeOf);
   const ready = active.filter((f) => !spentOf(f));
   const spent = active.filter(spentOf);
@@ -349,10 +351,17 @@ export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, o
   const groups = (list, keyOf, order) => [...new Set([...order, ...list.map(keyOf)])].map((k) => [k, list.filter((f) => keyOf(f) === k)]).filter(([, l]) => l.length);
   const sections = view === 'ready' ? groups(ready, costOf, [...COST_SECTIONS.map(([, label]) => label), FREE]) : view === 'rest' ? groups(spent, restOf, []) : [];
   const search = <SearchField placeholder="Search features…" value={query} onChange={setQuery} />;
+  const searchAll = () => {
+    setFromKey(ALL);
+    setView('source');
+  };
   const bare = view === 'always' ? !always.length : view !== 'source' && !sections.length;
 
   return (
     <div className={styles.tab}>
+      {sources.length > 1 && (
+        <TabBar variant="sub" fill items={originTabs(sources)} active={from?.key ?? ALL} onChange={setFromKey} ariaLabel="Feature sources" data-tour={TUT.PLAY_FEATURES_SOURCES} />
+      )}
       <TabBar
         variant="sub"
         fill
@@ -362,17 +371,17 @@ export default function FeaturesTab({ catalog, state, onUse, onSpecial, onLog, o
         ariaLabel="Features to show"
         data-tour={TUT.PLAY_FEATURES_CONTROLS}
       />
-      <TabPanel active={view} order={VIEWS.map((v) => v.id)}>
+      <TabPanel active={`${from?.key ?? ALL}|${view}`} order={[ALL, ...sources.map((s) => s.key)].flatMap((k) => VIEWS.map((v) => `${k}|${v.id}`))}>
         <div className={play.view} data-tour={TUT.PLAY_FEATURES_LIST}>
           {view === 'source' ? (
-            <SourceView features={features} orphans={orphans} needle={needle} search={search} activeOf={activeOf} row={row} collapsed={collapsed} toggle={toggle} />
+            <SourceView features={mine} orphans={loose} needle={needle} search={search} activeOf={activeOf} row={row} collapsed={collapsed} toggle={toggle} />
           ) : (
             <>
               <div className={styles.controls}>{search}</div>
               {bare && (
                 <p className={styles.empty}>
-                  {needle ? 'No match here. ' : `${EMPTY[view]} `}
-                  {needle && <Button variant="link" onClick={() => setView('source')}>Search every feature</Button>}
+                  {needle ? `No match here${from ? ` for ${from.label}` : ''}. ` : `${from ? EMPTY_FROM[view](from.label) : EMPTY[view]} `}
+                  {needle && <Button variant="link" onClick={searchAll}>Search every feature</Button>}
                 </p>
               )}
               {sections.map(([label, list]) => {

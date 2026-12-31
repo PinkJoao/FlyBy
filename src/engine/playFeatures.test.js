@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, it, expect } from 'vitest';
-import { featureList, htmlToEntries, namedEntries, plainText, turnCostsOf, featureCosts, triggerOf, isActiveFeature } from './playFeatures';
+import { featureList, featureSources, htmlToEntries, namedEntries, plainText, turnCostsOf, featureCosts, triggerOf, isActiveFeature } from './playFeatures';
 
 const feat = (name, value, subtype = '', extra = {}) => ({ type: 'feat', name, system: { type: { value, subtype }, description: { value: `<p>${name} text.</p>` } }, flags: { builder5e: { level: 1 } }, ...extra });
 
@@ -23,6 +23,21 @@ describe('playFeatures', () => {
   it('namedEntries acha o traço aninhado', () => {
     const list = namedEntries([{ type: 'entries', name: 'A', entries: [{ type: 'entries', name: 'B', entries: ['x'] }] }]);
     expect(list.map((e) => e.name)).toEqual(['A', 'B']);
+  });
+
+  it('duas classes com a mesma feature no mesmo nível: cada uma fica com a sua, com chave própria', () => {
+    const cls = (name) => ({ name, source: 'XPHB', classFeatures: [[], [], [], [], [`Extra Attack|${name}|XPHB|5`]] });
+    const db = {
+      classes: { fighter: { class: [cls('Fighter')], classFeature: [{ name: 'Extra Attack', source: 'XPHB', className: 'Fighter', classSource: 'XPHB', level: 5, entries: ['fighter'] }] }, barbarian: { class: [cls('Barbarian')], classFeature: [{ name: 'Extra Attack', source: 'XPHB', className: 'Barbarian', classSource: 'XPHB', level: 5, entries: ['barbarian'] }] } },
+    };
+    const extra = () => feat('Extra Attack', 'class', '', { flags: { builder5e: { level: 5 } } });
+    const actor = { items: [{ type: 'race', name: 'Elf; Drow Lineage' }, feat('Trance', 'race'), feat('Alert', 'feat', 'origin'), { type: 'class', name: 'Fighter' }, extra(), feat('Defense', 'feat', 'fightingStyle'), { type: 'class', name: 'Barbarian' }, extra()] };
+    const character = { classes: ['fighter', 'barbarian'].map((classId) => ({ uid: classId, classId, source: 'XPHB', level: 5 })) };
+    const list = featureList(actor, character, db);
+    expect(list.filter((f) => f.name === 'Extra Attack').map((f) => f.from.key)).toEqual(['class:fighter', 'class:barbarian']);
+    expect(new Set(list.map((f) => f.key)).size).toBe(list.length);
+    expect(list.find((f) => f.name === 'Defense').from.key).toBe('class:fighter');
+    expect(featureSources(list).map((s) => s.label)).toEqual(['Fighter', 'Barbarian', 'Drow Lineage', 'Feats']);
   });
 
   it('tipo e seção pelo item, e a opção sem resolvedor fica com a classe que vem antes', () => {

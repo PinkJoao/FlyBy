@@ -14,6 +14,8 @@
 //   SpellsTab(props): a aba.
 //
 // DECISÕES E ARMADILHAS
+//   - A aba abre em "All": todas as origens juntas, por círculo, cada linha dizendo de onde é (e com a CD dela, se elas diferem);
+//     o Cast age na origem da linha (`s.from`).
 //   - A magia de área ativa (`activeOf`, engine/playCast.activeZone: Hunger of Hadar, Web, Cordon of
 //     Arrows) troca o Cast por "Use", que pergunta: encerrar, lançar de novo ou o dano de novo.
 //   - O ritual do grimório que o mago com Ritual Adept não preparou aparece e lança só como ritual
@@ -39,7 +41,7 @@
 // -----------------------------------------------------------------------------
 
 import { showSpellStat } from '../builder/spellStatDialog';
-import { spellNumbers } from '../../engine/spellStats';
+import { mainNumbers, numberGroups } from '../../engine/spellStats';
 import StatStrip from '../common/StatStrip';
 import ListControls from '../common/ListControls';
 import TabBar from '../common/TabBar';
@@ -56,7 +58,7 @@ import { showDetailPopup } from '../common/detailPopup';
 import Collapse from '../common/Collapse';
 import Icon from '../common/Icon';
 import { SpellRow } from '../builder/SpellbookTab';
-import { originIcon } from '../builder/originIcon';
+import { ALL, originIcon, originTabs, originTile } from '../builder/originIcon';
 import { castWays } from '../../engine/playCast';
 import { castLevels, playWho } from '../../engine/spellReading';
 import CostFilter from './CostFilter';
@@ -82,23 +84,27 @@ function rawIndex(origin) {
  */
 export default function SpellsTab({ catalog, state, derived, db, onCast, onResource, activeOf = () => false, onUse = null, cast = null }) {
   const origins = (catalog.spells ?? []).filter((o) => o.spells.length);
-  const [originKey, setOriginKey] = useState(origins[0]?.key ?? null);
+  const [originKey, setOriginKey] = useState(ALL);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [cost, setCost] = useState('all');
   const [showAll, setShowAll] = useState(false);
   const [collapsed, setCollapsed] = useState(() => new Set());
-  const origin = origins.find((o) => o.key === originKey) ?? origins[0];
-  const raws = rawIndex((derived?.spellcasting?.origins ?? []).find((o) => o.key === origin?.key));
-  const entryOf = (s) => raws.get(s.name)
-    ?? (origin?.kind === 'item'
+  const single = origins.length === 1 ? origins[0] : origins.find((o) => o.key === originKey) ?? null;
+  const view = single?.key ?? ALL;
+  const shown = single ? [single] : origins;
+  const sourceOf = (o) => (derived?.spellcasting?.origins ?? []).find((x) => x.key === o.key);
+  const raws = new Map(shown.map((o) => [o.key, rawIndex(sourceOf(o))]));
+  const entryOf = (s) => raws.get(s.from.key)?.get(s.name)
+    ?? (s.from.kind === 'item'
       ? { raw: resolveSpellObj(db, s.name, s.source), castType: s.stored ? `Stored, level ${s.stored.level}` : s.chargeKey ? 'resource' : s.castType, uses: s.chargeKey ? s.chargeCost : s.count ?? (s.castType === 'daily' ? 1 : null) }
       : null);
 
-  if (!origin) return <p className={styles.empty}>This character has no spells.</p>;
+  if (!origins.length) return <p className={styles.empty}>This character has no spells.</p>;
 
   const needle = query.trim().toLowerCase();
-  const here = origin.spells.filter((s) => (showAll || s.prepared !== false || s.ritualOnly) && entryOf(s)?.raw);
+  const every = shown.flatMap((o) => o.spells.map((s) => ({ ...s, own: s, from: o })));
+  const here = every.filter((s) => (showAll || s.prepared !== false || s.ritualOnly) && entryOf(s)?.raw);
   const costsOf = (s) => spellCosts(s, catalog).map((c) => c.cost);
   const costs = [...new Set(here.flatMap(costsOf))];
   const paid = costs.includes(cost) ? cost : 'all';
@@ -107,7 +113,7 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
     .filter((s) => !needle || s.name.toLowerCase().includes(needle))
     .filter((s) => category === 'all' || s.level === category)
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-  const levels = [...new Set(origin.spells.filter((s) => showAll || s.prepared !== false || s.ritualOnly).map((s) => s.level))].sort((a, b) => a - b);
+  const levels = [...new Set(here.map((s) => s.level))].sort((a, b) => a - b);
   const sections = levels.filter((lv) => category === 'all' || lv === category).map((lv) => [lv, visible.filter((s) => s.level === lv)]).filter(([, list]) => list.length);
   const toggle = (lv) =>
     setCollapsed((prev) => {
@@ -116,20 +122,24 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
       else next.add(lv);
       return next;
     });
-  const source = (derived?.spellcasting?.origins ?? []).find((o) => o.key === origin.key);
-  const numbers = spellNumbers(source ? { ...source, saveDc: origin.saveDc, attackBonus: origin.attackBonus } : null, derived?.proficiencyBonus);
   const signed = (n) => (n >= 0 ? `+${n}` : String(n));
-  const who = playWho(origin, derived, catalog.stats?.level ?? derived?.level ?? 1);
-  const cell = (key, label, value) => {
-    const stat = numbers.find((n) => n.key === key);
-    return { key, label, value, title: stat ? `What ${label} means` : undefined, onClick: stat ? () => showSpellStat({ stat, origin: source, db }) : undefined };
-  };
-  const cells = [
-    origin.saveDc != null ? cell('dc', 'Save DC', origin.saveDc) : null,
-    origin.attackBonus != null ? cell('atk', 'Attack', signed(origin.attackBonus)) : null,
-  ].filter(Boolean);
+  const mixed = !single && numberGroups(origins).length > 1;
+  const cells = mainNumbers(shown.map((o) => ({ ...(sourceOf(o) ?? {}), key: o.key, kind: o.kind, label: o.label, saveDc: o.saveDc, attackBonus: o.attackBonus })), derived?.proficiencyBonus)
+    .flatMap((g) => {
+      if (g.name) return [originTile(g, setOriginKey)];
+      const { origin: o, numbers } = g;
+      const source = sourceOf(o);
+      const cell = (key, label, value) => {
+        const stat = source && numbers.find((n) => n.key === key);
+        return { key: `${o.key}|${key}`, label, value, title: stat ? `What ${label} means` : undefined, onClick: stat ? () => showSpellStat({ stat, origin: source, db }) : undefined };
+      };
+      return [
+        o.saveDc != null ? cell('dc', 'Save DC', o.saveDc) : null,
+        o.attackBonus != null ? cell('atk', 'Attack', signed(o.attackBonus)) : null,
+      ].filter(Boolean);
+    });
 
-  const pools = origin.kind === 'item' ? [] : slotPools(catalog, state);
+  const pools = single?.kind === 'item' ? [] : slotPools(catalog, state);
 
   return (
     <div className={styles.tab}>
@@ -137,14 +147,14 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
         <TabBar
           variant="sub"
           fill
-          items={origins.map((o) => ({ id: o.key, label: o.label, icon: originIcon(o) }))}
-          active={origin.key}
+          items={originTabs(origins)}
+          active={view}
           onChange={setOriginKey}
           ariaLabel="Spell origins"
         />
       )}
 
-      <TabPanel active={origin.key} order={origins.map((o) => o.key)}>
+      <TabPanel active={view} order={[ALL, ...origins.map((o) => o.key)]}>
         {cells.length > 0 && <StatStrip cells={cells} />}
         {pools.length > 0 && <SlotBar pools={pools} onPool={onResource} dataTour={TUT.PLAY_SPELLS_SLOTS} />}
 
@@ -176,6 +186,7 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
                 <ul className={styles.list}>
                   {list.map((s) => {
                     const entry = { ...entryOf(s), prepared: s.prepared };
+                    const { from: origin, own } = s;
                     const usesKey = s.uses ?? s.chargeKey ?? null;
                     const uses = usesKey ? (catalog.resources ?? []).find((r) => r.key === usesKey) : null;
                     return (
@@ -183,6 +194,7 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
                         key={s.key}
                         entry={entry}
                         origin={origin}
+                        from={single ? null : { label: origin.label, icon: originIcon(origin), saveDc: mixed ? origin.saveDc : null, attack: mixed ? origin.attackBonus : null }}
                         showLevel={false}
                         spent={s.prepared !== false && !canCastNow(catalog, state, s)}
                         arcanum={!!s.arcanum}
@@ -195,10 +207,10 @@ export default function SpellsTab({ catalog, state, derived, db, onCast, onResou
                           const levels = using || origin.kind === 'item' ? null : castLevels(entry.raw);
                           const first = levels ? castWays(catalog, state, s).find((w) => w.left == null || w.left > 0)?.level ?? s.level : null;
                           const actions = (n) => [{ label: levels ? `Cast at level ${n ?? s.level}` : label, value: { level: n }, tone: 'primary' }];
-                          showDetailPopup({ entity: spellEntity, raw: entry.raw, db, who, level: first, status: s.prepared === false ? 'Not prepared' : origin.label, actions: off ? [] : actions })
-                            .then((v) => v && (using ? onUse(origin, s) : onCast(origin, s, null, levels ? v.level : null)));
+                          showDetailPopup({ entity: spellEntity, raw: entry.raw, db, who: playWho(origin, derived, catalog.stats?.level ?? derived?.level ?? 1), level: first, status: s.prepared === false ? 'Not prepared' : origin.label, actions: off ? [] : actions })
+                            .then((v) => v && (using ? onUse(origin, own) : onCast(origin, own, null, levels ? v.level : null)));
                         }}
-                        onCast={() => (onUse && activeOf(s) ? onUse(origin, s) : onCast(origin, s))}
+                        onCast={() => (onUse && activeOf(s) ? onUse(origin, own) : onCast(origin, own))}
                         castLabel={onUse && activeOf(s) ? 'Use' : 'Cast'}
                         castDisabled={s.prepared === false && !s.ritualOnly && !(onUse && activeOf(s))}
                         usesLeft={uses ? `${remainingOf(state, uses.key, uses.max)}/${uses.max}` : null}

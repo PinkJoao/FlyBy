@@ -18,6 +18,7 @@
  *   Painéis
  *   .empty, .panel*, .list, .row*, .thumb*, .metaDot: as linhas (as etiquetas são a
  *     Tag comum);
+ *     .rowFrom (de que origem é, na vista "All"),
  *     .rowGranted (concedida, sempre preparada) tem a faixa lateral do item
  *     equipado, .rowUnprepared recua para o segundo plano (o nome apagado e o ícone
  *     esmaecido; o texto inteiro com opacidade ficava ilegível).
@@ -263,6 +264,15 @@
 .rowMetaLine {
   font-size: var(--fs-label);
   color: var(--text-dim);
+}
+
+.rowFrom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--accent-text, var(--text-muted));
 }
 
 .metaDot {

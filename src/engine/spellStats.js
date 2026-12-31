@@ -9,6 +9,9 @@
 //
 // FUNÇÕES
 //   spellNumbers(origin, profBonus): a CD e o ataque `{ key, value, parts }`.
+//   numberGroups(origins): as origens que têm a mesma CD e o mesmo ataque, juntas; mais de um grupo quer dizer que "a CD" depende da magia.
+//   mainNumbers(origins, profBonus): os números da vista "All": os das classes (ou, sem classe, os de quem os tiver), com o
+//     nome da origem quando não são iguais.
 //   spellLimits(origin): os contadores `{ key, have, max, over, missing }`.
 //   slotSummary(origin, all): `{ levels, total, pact, arcana }`; com `all` (a conjuração
 //     derivada), os espaços do personagem inteiro para uma classe conjuradora.
@@ -41,6 +44,24 @@ export function spellNumbers(origin, profBonus) {
   if (origin.saveDc != null) out.push(build('dc', 'dc', origin.saveDc, [{ key: 'base', value: 8 }]));
   if (origin.attackBonus != null) out.push(build('atk', 'attack', origin.attackBonus, []));
   return out;
+}
+
+/** As origens de mesma CD e mesmo ataque, juntas. */
+export function numberGroups(origins) {
+  const out = new Map();
+  for (const o of origins ?? []) {
+    if (o.saveDc == null && o.attackBonus == null) continue;
+    const key = `${o.saveDc}|${o.attackBonus}`;
+    out.set(key, [...(out.get(key) ?? []), o]);
+  }
+  return [...out.values()];
+}
+
+/** Os números que resumem várias origens: `{ origin, name, numbers }` por grupo; `name` só quando há mais de um. */
+export function mainNumbers(origins, profBonus) {
+  const classes = (origins ?? []).filter((o) => o.kind === 'class');
+  const groups = numberGroups(classes).length ? numberGroups(classes) : numberGroups(origins).slice(0, 1);
+  return groups.map(([origin]) => ({ origin, name: groups.length > 1 ? origin.label : null, numbers: spellNumbers(origin, profBonus) }));
 }
 
 /** Os contadores de uma origem: o que tem, o máximo, se passou e se falta. */

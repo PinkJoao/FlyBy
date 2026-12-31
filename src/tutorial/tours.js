@@ -296,7 +296,7 @@ const tabSpellbook = {
       anchor: TUT.TAB_SPELL_ORIGINS,
       optional: true,
       title: 'By source',
-      body: 'One tab per source: each caster class, plus racial and feat spells.',
+      body: 'All shows every spell together, each one saying where it comes from. The other buttons keep one source: a caster class, your species or a feat.',
       placement: 'bottom',
     },
     {
@@ -424,6 +424,13 @@ const playTabActions = {
 const playTabFeatures = {
   id: 'play-tab-features',
   steps: [
+    {
+      anchor: TUT.PLAY_FEATURES_SOURCES,
+      optional: true,
+      title: 'Whose features',
+      body: 'All shows everything together. Pick a class, your species or your feats to see only what comes from there.',
+      placement: 'bottom',
+    },
     {
       anchor: TUT.PLAY_FEATURES_CONTROLS,
       title: 'What you can do now',

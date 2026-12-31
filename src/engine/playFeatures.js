@@ -11,6 +11,7 @@
 //   featureList(actor, character, db): as features, na ordem da aba (com o `consumes` do dado); as
 //     opções que a "Channel Divinity" de uma subclasse antiga lista por referência (Control Undead, Dreadful
 //     Aspect do Oathbreaker) ganham `consumes: Channel Divinity`.
+//   featureSources(features): de onde elas vêm (cada classe com a subclasse, a espécie, os talentos), na ordem dos botões da aba.
 //   htmlToEntries(html): o texto de reserva, do HTML que o export guarda no item.
 //   namedEntries(entries, out): os blocos com nome de umas entries, achatados.
 //   featureIdent(item): a identidade do item, a mesma das chaves do catálogo.
@@ -27,6 +28,9 @@
 //     usa ou declara) para o alternador da aba; a feature de arma (Hex Warrior, engine/playWeapons) é ativa.
 //
 // DECISÕES E ARMADILHAS
+//   - `from` diz a origem da feature: a classe (com a subclasse, as opções e o Fighting Style dela), a espécie ou os talentos. O texto
+//     é procurado primeiro na classe do item que veio antes no ator: guerreiro e bárbaro têm a mesma Extra Attack no mesmo nível, e
+//     as duas iam para a última classe.
 //   - O lugar de cada feature (classe ou subclasse, e o texto) é achado por nome, nível e
 //     LIVRO, e só depois por nome e nível: a "Channel Divinity" do paladino (XPHB) e a guarda-
 //     chuva da subclasse antiga (Conquest, XGE) têm o mesmo nome e nível, e a da classe ia
@@ -175,28 +179,31 @@ export function namedEntries(entries, out = []) {
  * @returns {Array<{ key: string, name: string, kind: string, section: string, level: number|null, rank: number, actionKey: string, entries: any[], costs: string[], trigger: string|null, roll: string|null }>}
  */
 export function featureList(actor, character, db) {
-  const known = new Map();
+  const byClass = new Map();
   const subclassNames = new Map();
   const classNames = [];
   for (const cls of character?.classes ?? []) {
     const classObj = cls.classId ? resolveClassObj(db, cls.classId, cls.source) : null;
     if (!classObj) continue;
     classNames.push(classObj.name);
+    const known = new Map();
+    byClass.set(classObj.name, known);
+    const from = { key: `class:${cls.classId}`, kind: 'class', classId: cls.classId, label: classObj.name };
     for (const f of resolveClassFeatures(db, cls.classId, classObj, cls.level || 1)) {
-      const place = { kind: 'class', section: classObj.name, entries: f.entries, consumes: f.consumes?.name ?? null };
+      const place = { kind: 'class', from, section: classObj.name, entries: f.entries, consumes: f.consumes?.name ?? null };
       known.set(`${norm(f.name)}|${f.level}`, place);
       known.set(`${norm(f.name)}|${f.level}|${norm(f.source)}`, place);
     }
     const subObj = cls.subclassId ? resolveSubclassObj(db, cls.classId, cls.subclassId, cls.subclassSource) : null;
     if (!subObj) continue;
     for (const f of resolveSubclassFeatures(subObj, cls.classId, db, { max: cls.level || 1 })) {
-      const place = { kind: 'subclass', section: subObj.name, entries: f.entries, consumes: f.consumes?.name ?? null };
+      const place = { kind: 'subclass', from, section: subObj.name, entries: f.entries, consumes: f.consumes?.name ?? null };
       subclassNames.set(norm(f.name), place);
       known.set(`${norm(f.name)}|${f.level}`, place);
       known.set(`${norm(f.name)}|${f.level}|${norm(f.source)}`, place);
     }
   }
-  for (const [key, place] of known) {
+  for (const known of byClass.values()) for (const [key, place] of known) {
     if (place.kind !== 'subclass' || !/^channel divinity\|/.test(key)) continue;
     for (const e of place.entries ?? []) {
       const ref = e?.type === 'refSubclassFeature' ? norm(String(e.subclassFeature).split('|')[0]) : null;
@@ -218,25 +225,40 @@ export function featureList(actor, character, db) {
     const parent = subclassNames.get(norm(String(name).split(':')[0]));
     return String(name).includes(':') && parent ? { ...parent, entries: null } : null;
   };
+  const knownAt = (name, keys) => {
+    const maps = [byClass.get(name), ...byClass.values()].filter(Boolean);
+    for (const known of maps) for (const k of keys) if (known.has(k)) return known.get(k);
+    return null;
+  };
+  const fromOf = (name) => [...(byClass.get(name)?.values() ?? [])][0]?.from ?? { key: `class:${norm(name)}`, kind: 'class', classId: norm(name), label: name };
+  const FEATS = { key: 'feats', kind: 'feat', label: 'Feats' };
   const out = [];
-  let current = { kind: 'class', section: classNames[0] ?? 'Class' };
+  const seen = new Set();
+  let className = classNames[0] ?? 'Class';
+  let current = { kind: 'class', section: className };
   let speciesName = raceObj?.name ?? 'Species';
   for (const item of actor?.items ?? []) {
     if (item.type === 'race') speciesName = item.name;
-    if (item.type === 'class') current = { kind: 'class', section: item.name };
+    if (item.type === 'class') {
+      className = item.name;
+      current = { kind: 'class', section: item.name };
+    }
     if (item.type === 'subclass') current = { kind: 'subclass', section: item.name };
     if (item.type !== 'feat' || isBasicActionItem(item)) continue;
     const type = item.system?.type?.value;
     const subtype = item.system?.type?.subtype || '';
     const level = item.flags?.builder5e?.level ?? null;
     let place;
-    if (type === 'race') place = { kind: 'species', section: speciesName, entries: traits.find((t) => norm(t.name) === norm(item.name))?.entries ?? null };
-    else if (type === 'feat') place = { kind: 'feat', section: FEAT_LABELS[subtype] ?? 'Feats', entries: byName(feats, item) };
+    if (type === 'race') place = { kind: 'species', from: { key: 'species', kind: 'race', label: String(raceObj?.name ?? speciesName).split(';').pop().trim() }, section: speciesName, entries: traits.find((t) => norm(t.name) === norm(item.name))?.entries ?? null };
+    else if (type === 'feat') place = { kind: 'feat', from: subtype === 'fightingStyle' ? fromOf(className) : FEATS, section: FEAT_LABELS[subtype] ?? 'Feats', entries: byName(feats, item) };
     else if (subtype) place = { kind: 'class', section: OPTION_LABELS[subtype] ?? current.section, entries: byName(options, item), option: true };
-    else place = known.get(`${norm(item.name)}|${level}|${norm(item.system?.source?.book)}`) ?? known.get(`${norm(item.name)}|${level}`) ?? optionPlace(item.name) ?? { ...current, entries: null };
+    else place = knownAt(className, [`${norm(item.name)}|${level}|${norm(item.system?.source?.book)}`, `${norm(item.name)}|${level}`]) ?? optionPlace(item.name) ?? { ...current, entries: null };
     const ident = featureIdent(item);
+    const from = place.from ?? fromOf(className);
+    const key = `feature:${ident}|${level ?? ''}`;
     out.push({
-      key: `feature:${ident}|${level ?? ''}`,
+      key: seen.has(key) ? `${key}|${from.key}` : key,
+      from,
       name: item.name,
       kind: place.kind,
       section: place.section,
@@ -247,6 +269,7 @@ export function featureList(actor, character, db) {
       entries: place.entries?.length ? place.entries : htmlToEntries(item.system?.description?.value),
       ...(place.consumes ? { consumes: place.consumes } : {}),
     });
+    seen.add(key);
     const last = out[out.length - 1];
     last.costs = turnCostsOf(last.entries);
     last.trigger = triggerOf(last.entries);
@@ -257,4 +280,9 @@ export function featureList(actor, character, db) {
     .map((f, i) => ({ f, i }))
     .sort((a, b) => order(a.f) - order(b.f) || a.f.rank - b.f.rank || a.i - b.i)
     .map(({ f }) => f);
+}
+
+/** De onde vêm as features: cada classe, a espécie e os talentos, sem repetir. */
+export function featureSources(features) {
+  return [...new Map((features ?? []).filter((f) => f.from).map((f) => [f.from.key, f.from])).values()];
 }

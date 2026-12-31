@@ -1,0 +1,204 @@
+/* =============================================================================
+ * PdfLooks.module.css: as três folhinhas do visual da ficha PDF
+ * =============================================================================
+ * CLASSES
+ *   .fan: o leque; com `data-busy` as não escolhidas se recolhem. .look: uma folha com o nome embaixo, o botão. .label: o nome.
+ *   .leaf: o papel, nas cores do visual (`--page`, `--edge`, `--ink`, `--lead`, `--rule`, `--box`, postas pelo componente).
+ *   .top, .face, .who: o retrato e o nome. .boxes: as seis caixas. .lines: as linhas do texto, que se escrevem com `data-busy`.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - As folhas de fora giram pelo pé (`--turn`), como cartas na mão; a escolhida fica reta e sobe. Só transform e opacity se movem.
+ *   - Os nomes ficam retos: só o papel gira.
+ *   - No celular a folha é estreita: o nome vai para baixo do retrato.
+ * -------------------------------------------------------------------------- */
+
+.fan {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4) 0 0;
+}
+
+.look {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 0;
+  max-width: 136px;
+  min-width: 0;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: transform var(--dur-slide) var(--ease), opacity var(--dur-exit) var(--ease);
+}
+
+.look:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.leaf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  aspect-ratio: 210 / 270;
+  padding: 10px 9px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: radial-gradient(circle at 50% 50%, var(--page) 58%, var(--edge) 130%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.28), inset 0 0 0 4px var(--page), inset 0 0 0 5px var(--lead);
+  text-align: left;
+  transform: rotate(var(--turn)) translateY(6px) scale(0.93);
+  transform-origin: 50% 100%;
+  transition: transform var(--dur-slide) var(--ease), box-shadow var(--dur-slide) var(--ease);
+}
+
+.look[aria-checked='true'] .leaf {
+  box-shadow: 0 10px 22px rgb(0 0 0 / 0.36), inset 0 0 0 4px var(--page), inset 0 0 0 5px var(--lead);
+  transform: translateY(-6px);
+}
+
+@media (hover: hover) {
+  .look:not([aria-checked='true']):hover .leaf {
+    transform: rotate(calc(var(--turn) / 2)) translateY(1px) scale(0.96);
+  }
+}
+
+.label {
+  font-size: var(--fs-body);
+}
+
+.look[aria-checked='true'] .label {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px 0;
+}
+
+.face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--lead);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--box);
+  color: var(--lead);
+  font-size: 18px;
+}
+
+.who {
+  min-width: 0;
+}
+
+.who b,
+.who i {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who b {
+  font: 700 12px/1.25 'Cinzel Variable', Cinzel, serif;
+  color: var(--lead);
+}
+
+.who i {
+  font: italic 12px/1.2 'Alegreya Variable', Alegreya, serif;
+  color: var(--ink);
+}
+
+@media (max-width: 480px) {
+  .leaf {
+    aspect-ratio: 210 / 330;
+  }
+
+  .top {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .who {
+    max-width: 100%;
+  }
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+}
+
+.boxes i {
+  height: 13px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--box);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px;
+}
+
+.lines i {
+  width: var(--w);
+  height: 2px;
+  background: var(--ink);
+  opacity: 0.55;
+  transform-origin: 0 50%;
+}
+
+.fan[data-busy] .look:not([aria-checked='true']) {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.fan[data-busy] .look:first-child:not([aria-checked='true']) {
+  transform: translateX(40%) scale(0.8);
+}
+
+.fan[data-busy] .look:last-child:not([aria-checked='true']) {
+  transform: translateX(-40%) scale(0.8);
+}
+
+.fan[data-busy] .lines i {
+  animation: write var(--dur-sweep) var(--ease) calc(var(--i) * var(--dur-tap)) infinite both;
+}
+
+@keyframes write {
+  0% { transform: scaleX(0); }
+  30%, 85% { transform: scaleX(1); opacity: 0.55; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+:global(:root[data-motion='calm']) .fan :is(.look, .leaf),
+:global(:root[data-motion='calm']) .lines i {
+  transition: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fan :is(.look, .leaf),
+  .lines i {
+    transition: none;
+    animation: none;
+  }
+}

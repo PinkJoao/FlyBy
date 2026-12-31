@@ -64,9 +64,9 @@ Start a session and your players join from their own phones with a QR code or a 
 
 ### PDF export
 
-Export a filled-in, printable sheet made for FlyBy, on white or parchment: a combat page with the portrait, boxes to tick for hit points, death saves, spell slots and limited-use abilities, then your features, spells, equipment and story. Keep it to a few pages or print everything in full.
+Export a filled-in sheet made for FlyBy in three looks, light, parchment and dark: a combat page with the portrait, boxes to tick for hit points, death saves, spell slots and limited-use abilities, then your features, spells, equipment and story. Tap a spell in the table to jump to its card. Keep it to a few pages or print everything in full.
 
-<p align="center"><img src="docs/images/pdf.png" alt="Three pages of a FlyBy PDF: the combat page with the portrait on parchment, a features page on parchment and spell cards on white" width="100%"></p>
+<p align="center"><img src="docs/images/pdf.png" alt="Three pages of the same FlyBy PDF, one in each look: the combat page with the portrait on parchment, a features page in light and spell cards in dark" width="100%"></p>
 
 ### Foundry VTT export and import
 

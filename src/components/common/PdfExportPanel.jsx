@@ -3,7 +3,7 @@
 // =============================================================================
 // O QUE FAZ
 //   O corpo do diálogo "Export PDF". No alto, o que quase todo mundo
-//   quer: o visual (pergaminho ou branco), o papel e o atalho de conteúdo
+//   quer: o visual (as três folhinhas do PdfLooks), o papel e o atalho de conteúdo
 //   (Compact, Standard, Complete). "Customize" abre o resto: as seções, o detalhe por
 //   grupo (desligado, só títulos, completo), o flavour e os campos da página de
 //   combate. Cada mudança grava na hora no settingsStore; Export fecha e gera.
@@ -17,7 +17,8 @@
 // DECISÕES E ARMADILHAS
 //   - O atalho "Custom" não é clicável: ele só ACENDE quando as escolhas não
 //     batem com nenhum atalho, e então o Customize já vem aberto.
-//   - A janela fica aberta enquanto a ficha é montada: o botão vira "Creating PDF…" e
+//   - Quem nunca escolheu um visual recebe o do tema em que o app está; tocar numa folhinha é escolher.
+//   - A janela fica aberta enquanto a ficha é montada: o botão vira "Creating…" e
 //     as opções param de responder. Pronta, ela fecha; se falhar, continua aberta com as mesmas opções.
 // -----------------------------------------------------------------------------
 
@@ -26,6 +27,8 @@ import PanelFoot from './PanelFoot';
 import { useState } from 'react';
 import useSettingsStore from '../../store/settingsStore';
 import { applyPreset, presetOf, FEATURE_GROUPS } from '../../pdf/pdfOptions';
+import { lookForApp } from '../../pdf/theme';
+import PdfLooks from './PdfLooks';
 import { useDialogClose } from './dialogContext';
 import { problem } from './dialog';
 import { pdfProblem } from '../../problems';
@@ -66,10 +69,11 @@ function Check({ checked, label, onChange }) {
 
 /**
  * O painel de opções do PDF.
- * @param {{ onExport: (options: object) => Promise<void> }} props
+ * @param {{ onExport: (options: object) => Promise<void>, who: { name: string, sub: string, portrait: string|null, icon: string } }} props
  */
-export default function PdfExportPanel({ onExport }) {
+export default function PdfExportPanel({ onExport, who }) {
   const opts = useSettingsStore((s) => s.pdf);
+  const look = opts.themeChosen ? opts.theme : lookForApp(document.documentElement.dataset.theme);
   const setOpts = useSettingsStore((s) => s.setPdfOptions);
   const close = useDialogClose();
   const preset = presetOf(opts);
@@ -80,7 +84,7 @@ export default function PdfExportPanel({ onExport }) {
   const create = async () => {
     setBusy(true);
     try {
-      await runShown(() => onExport(opts));
+      await runShown(() => onExport({ ...opts, theme: look }));
     } catch (e) {
       setBusy(false);
       console.error('Failed to create the PDF', e);
@@ -95,10 +99,12 @@ export default function PdfExportPanel({ onExport }) {
   return (
     <div className={styles.panel}>
       <div className={styles.panel} inert={busy}>
-        <div className={styles.row}>
-          <span className={styles.label}>Look</span>
-          <Seg value={opts.theme} options={[['parchment', 'Parchment'], ['white', 'White']]} onChange={(v) => setOpts({ ...opts, theme: v })} />
-        </div>
+        <PdfLooks value={look} who={who} busy={busy} onChange={(v) => setOpts({ ...opts, theme: v, themeChosen: true })} />
+        <p className={styles.look}>
+          {look === 'white' && 'Plain white, the lightest on ink.'}
+          {look === 'parchment' && 'Warm paper with aged edges.'}
+          {look === 'dark' && 'Made for screens. Printing it takes a lot of ink.'}
+        </p>
         <div className={styles.row}>
           <span className={styles.label}>Paper</span>
           <Seg value={opts.pageSize} options={[['A4', 'A4'], ['LETTER', 'Letter']]} onChange={(v) => setOpts({ ...opts, pageSize: v })} />
@@ -173,7 +179,7 @@ export default function PdfExportPanel({ onExport }) {
 
       <PanelFoot>
         <Button disabled={busy} onClick={() => close()}>Cancel</Button>
-        <Button variant="primary" busy={busy} busyLabel="Creating PDF…" onClick={create}>Export PDF</Button>
+        <Button variant="primary" busy={busy} busyLabel="Creating…" onClick={create}>Export PDF</Button>
       </PanelFoot>
     </div>
   );

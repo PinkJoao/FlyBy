@@ -10,68 +10,60 @@
 //   o nome no alto (da segunda em diante) e a paginação no pé.
 //
 // FUNÇÕES
-//   pageSize(id): as dimensões do papel em pontos.
-//   CharacterSheet(props): o documento.
+//   CharacterSheet({ model, onRender }): o documento; `model.fit` são as alturas medidas (measure.jsx), e sem elas valem as estimativas.
 //
 // DECISÕES E ARMADILHAS
 //   - As fontes são registradas por quem chama (exportPdf, o preview e os
 //     testes), com registerPdfFonts: o caminho do arquivo depende do ambiente.
+//   - Uma só <Page>, com as seções em lista plana: uma View em volta de uma seção faz o @react-pdf cortar texto no pé (sections.jsx).
 //   - A seção sem conteúdo (sem magia, sem item) não desenha nem abre página.
 //   - Depois da página de combate, cada seção abre página nova só quando há
 //     texto longo (alguma feature completa ou os cartões de magia); na ficha
-//     compacta elas seguem uma depois da outra. A história nunca força página.
+//     compacta elas seguem uma depois da outra. O equipamento, a história e as notas nunca forçam página: tomam o que sobra da anterior.
 // -----------------------------------------------------------------------------
 
-import { Document, Page, View } from '@react-pdf/renderer';
+import { Document, Page } from '@react-pdf/renderer';
 import { themeFor, FONTS } from './theme';
 import { PageBackground, RunningHeader, Footer } from './parts';
+import { emblemCredit } from './classEmblem';
+import { PAD, pageSize } from './page';
 import { CombatSection, FeaturesSection, SpellsSection, CreaturesSection, InventorySection, BiographySection, NotesSection } from './sections';
 
-const PAGE_SIZES = { A4: [595.28, 841.89], LETTER: [612, 792] };
-const PAD = { top: 38, bottom: 40, side: 34 };
+/** As seções que continuam na folha da anterior, se couberem. */
+const FLOWS = new Set(['inventory', 'bio', 'notes']);
 
-/** As dimensões do papel em pontos. */
-function pageSize(id) {
-  return PAGE_SIZES[id] ?? PAGE_SIZES.A4;
-}
-
-/** A ficha completa. */
-export default function CharacterSheet({ model }) {
+/** A ficha completa. `model.fit` são as alturas medidas (measure.jsx). */
+export default function CharacterSheet({ model, onRender }) {
   const opts = model.options;
   const t = themeFor(opts.theme);
-  const [width, height] = pageSize(opts.pageSize);
-  const w = width - 2 * PAD.side;
+  const { width, height, w, contentHeight } = pageSize(opts.pageSize);
   const s = opts.sections;
-  const inv = model.inventory;
+  const { fit } = model;
   const compact = !model.featureGroups.some((g) => g.detail === 'full') && !model.spellcasting.cards?.length;
 
   const parts = [
-    s.combat && <CombatSection key="combat" m={model} t={t} opts={opts} contentHeight={height - PAD.top - PAD.bottom} />,
-    s.features && model.featureGroups.length > 0 && <FeaturesSection key="features" groups={model.featureGroups} t={t} w={w} />,
-    s.spells && model.spellcasting.origins.length > 0 && <SpellsSection key="spells" sc={model.spellcasting} t={t} w={w} />,
-    s.creatures && model.creatures?.length > 0 && <CreaturesSection key="creatures" cards={model.creatures} t={t} w={w} />,
-    s.inventory && <InventorySection key="inventory" inv={inv} t={t} w={w} />,
-    s.biography && <BiographySection key="bio" b={model.biography} t={t} w={w} portrait={opts.fields.portrait ? model.header.portrait : null} />,
-    model.notes?.length > 0 && <NotesSection key="notes" notes={model.notes} t={t} w={w} />,
+    s.combat && ['combat', CombatSection, { m: model, opts, contentHeight }],
+    s.features && model.featureGroups.length > 0 && ['features', FeaturesSection, { groups: model.featureGroups }],
+    s.spells && model.spellcasting.origins.length > 0 && ['spells', SpellsSection, { sc: model.spellcasting, fit, contentHeight }],
+    s.creatures && model.creatures?.length > 0 && ['creatures', CreaturesSection, { cards: model.creatures, fit, contentHeight }],
+    s.inventory && ['inventory', InventorySection, { inv: model.inventory }],
+    s.biography && ['bio', BiographySection, { b: model.biography, portrait: opts.fields.portrait ? model.header.portrait : null }],
+    model.notes?.length > 0 && ['notes', NotesSection, { notes: model.notes }],
   ].filter(Boolean);
 
   return (
-    <Document title={model.header.name || 'Character Sheet'} author="FlyBy" creator="FlyBy" producer="FlyBy">
+    <Document title={model.header.name || 'Character Sheet'} author="FlyBy" creator="FlyBy" producer="FlyBy" language="en" onRender={onRender}>
       <Page
         size={[width, height]}
         style={{ paddingTop: PAD.top, paddingBottom: PAD.bottom, paddingHorizontal: PAD.side, fontFamily: FONTS.body, backgroundColor: t.page }}
       >
         <PageBackground t={t} width={width} height={height} />
         <RunningHeader t={t} name={model.header.name} width={width} />
-        {parts.map((el, i) => {
-          const breaks = i > 0 && (i === 1 && s.combat ? true : !compact && el.key !== 'bio');
-          return (
-            <View key={el.key} break={breaks} style={i > 0 && !breaks ? { marginTop: 14 } : null}>
-              {el}
-            </View>
-          );
+        {parts.map(([key, Section, props], i) => {
+          const fresh = i > 0 && (i === 1 && s.combat ? true : !compact && !FLOWS.has(key));
+          return <Section key={key} t={t} w={w} {...props} start={fresh ? { break: true } : { gap: i ? 14 : 0 }} />;
         })}
-        <Footer t={t} width={width} />
+        <Footer t={t} width={width} credit={s.combat ? emblemCredit(model.header.classIds ?? []) : ''} />
       </Page>
     </Document>
   );

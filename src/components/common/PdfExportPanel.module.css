@@ -4,6 +4,7 @@
  * CLASSES
  *   .panel: a coluna do painel, na largura do diálogo.
  *   .row, .label: uma linha rótulo + controle (quebra no celular estreito).
+ *   .look: a frase que diz para que serve o visual escolhido.
  *   .hint: a frase que explica o atalho escolhido.
  *   .more: o botão que abre o Customize.
  *   .custom, .heading, .checks, .check: o bloco de personalização.
@@ -33,6 +34,13 @@
 .label {
   font-size: var(--fs-body);
   color: var(--text-h);
+}
+
+.look {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-meta);
+  text-align: center;
+  color: var(--text-muted);
 }
 
 .hint {

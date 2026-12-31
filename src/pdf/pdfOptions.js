@@ -5,7 +5,8 @@
 //   Puro. A forma das opções, os padrões, os atalhos (Compact, Standard, que é o
 //   padrão, e Complete) e a
 //   normalização de um valor gravado:
-//     theme       'white' | 'parchment'
+//     theme       'white' (Light na tela) | 'parchment' | 'dark'
+//     themeChosen a pessoa escolheu o visual; sem isso vale o do tema do app (lookForApp, theme.js)
 //     pageSize    'A4' | 'LETTER'
 //     sections    combat, features, spells, creatures (summons e formas),
 //                 inventory, biography (liga e desliga)
@@ -28,6 +29,7 @@
 // DECISÕES E ARMADILHAS
 //   - Gravado no aparelho pelo settingsStore, não no personagem: é preferência
 //     de apresentação, não decisão de jogo.
+//   - O pergaminho era o padrão e era gravado sem ninguém o escolher: sozinho ele não conta como escolha. O branco gravado conta.
 //   - Um valor gravado por uma versão antiga ou corrompido NUNCA quebra a
 //     exportação: cada campo cai no padrão, um por um.
 // -----------------------------------------------------------------------------
@@ -39,6 +41,7 @@ const ITEM_DETAIL = ['names', 'magic', 'all'];
 
 export const DEFAULT_PDF_OPTIONS = {
   theme: 'parchment',
+  themeChosen: false,
   pageSize: 'A4',
   sections: { combat: true, features: true, spells: true, creatures: true, inventory: true, biography: true },
   fields: { portrait: true, skills: true, attacks: true, resources: true, proficiencies: true, tableBoxes: true },
@@ -96,7 +99,8 @@ export function normalizePdfOptions(raw) {
   const d = DEFAULT_PDF_OPTIONS;
   const detail = raw?.detail ?? {};
   return {
-    theme: pick(raw?.theme, ['white', 'parchment'], d.theme),
+    theme: pick(raw?.theme, ['white', 'parchment', 'dark'], d.theme),
+    themeChosen: raw?.themeChosen === true || raw?.theme === 'white',
     pageSize: pick(raw?.pageSize, ['A4', 'LETTER'], d.pageSize),
     sections: flags(raw?.sections, d.sections),
     fields: flags(raw?.fields, d.fields),

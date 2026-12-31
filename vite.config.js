@@ -121,6 +121,6 @@ export default defineConfig({
   },
   test: {
     pool: 'threads',
-    exclude: [...configDefaults.exclude, 'DnD Source Material/**', '**/.*/**', 'testing/ui/**', 'testing/media/**'],
+    exclude: [...configDefaults.exclude, 'DnD Source Material/**', '**/.*/**', 'testing/ui/**', 'testing/media/**', 'test-results/**'],
   },
 })

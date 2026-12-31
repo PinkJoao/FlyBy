@@ -8,17 +8,17 @@
 //   de componentes não exporta funções).
 //
 // FUNÇÕES
-//   showPdfExport(onExport): abre o painel; onExport recebe as opções e gera a ficha.
+//   showPdfExport(onExport, who): abre o painel; onExport recebe as opções e gera a ficha, e `who` é quem aparece nas folhinhas (PdfLooks).
 // -----------------------------------------------------------------------------
 
 import { menu } from './dialog';
 import PdfExportPanel from './PdfExportPanel';
 
 /** Abre o painel num diálogo; `onExport` recebe as opções escolhidas. */
-export function showPdfExport(onExport) {
+export function showPdfExport(onExport, who) {
   return menu({
     title: 'Export PDF',
     maxWidth: 520,
-    content: <PdfExportPanel onExport={onExport} />,
+    content: <PdfExportPanel onExport={onExport} who={who} />,
   });
 }

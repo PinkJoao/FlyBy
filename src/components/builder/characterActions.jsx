@@ -25,6 +25,8 @@ import { foundryProblem } from '../../problems';
 import { collect } from '../../data/backupRepo';
 import { saveJson } from '../../saveFile';
 import { backupFile, fileName } from '../../schema/backup';
+import { classSummary } from '../../schema/character';
+import { portraitIcon } from '../common/portraitIcon';
 import useCharacterStore from '../../store/characterStore';
 import useSessionStore, { leaveSession } from '../../store/sessionStore';
 import MenuList from '../common/MenuList';
@@ -47,7 +49,7 @@ const exportPdf = (character, db) =>
   showPdfExport(async (options) => {
     const { exportCharacterPdf } = await import('../../pdf/exportPdf');
     await exportCharacterPdf(character, deriveFromDb(character, db), db, options);
-  });
+  }, { name: character.meta?.name, sub: classSummary(character), portrait: character.meta?.portrait ?? null, icon: portraitIcon(character) });
 
 /** Abre a janela com os três formatos. */
 const openExport = (character, db) =>

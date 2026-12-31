@@ -27,6 +27,7 @@
 import { pdf } from '@react-pdf/renderer';
 import CharacterSheet from './CharacterSheetDoc';
 import { buildSheetModel } from './sheetModel';
+import { measureSheet } from './measure';
 import { registerPdfFonts } from './fonts';
 import { loadCorsImage } from '../data/imageProxy';
 import { normalizePdfOptions } from './pdfOptions';
@@ -75,7 +76,7 @@ export async function exportCharacterPdf(character, derived, db, options) {
   registerPdfFonts();
   const portrait = await pdfPortrait(character.meta?.portrait);
   const bestiary = normalizePdfOptions(options).sections.creatures ? await creaturesOrNone(db) : [];
-  const model = buildSheetModel({ ...character, meta: { ...character.meta, portrait } }, derived, db, options, { bestiary });
+  const model = await measureSheet(buildSheetModel({ ...character, meta: { ...character.meta, portrait } }, derived, db, options, { bestiary }));
   const blob = await pdf(<CharacterSheet model={model} />).toBlob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

@@ -10,13 +10,13 @@
 //   Blocks(props): os blocos do entries.js (parágrafo, lista, tabela, inset).
 //   TableBlock(props): uma tabela de entries.
 //   Ornament(props): a régua com losango no meio, sob os títulos.
-//   SectionTitle(props), GroupTitle(props): os títulos de seção e de grupo.
+//   SectionTitle(props), GroupTitle(props): os títulos de seção e de grupo; o de seção entra no sumário do arquivo (`bookmark`).
 //   Label(props): o rótulo em versalete.
 //   Box(props): o quadro com borda e fundo do tema.
 //   Pips(props): círculos ou losangos para marcar à mão.
 //   PageBackground(props): o papel, a borda envelhecida e a moldura dupla.
 //   RunningHeader(props), Footer(props): o cabeçalho das páginas seguintes e o
-//     rodapé com a paginação.
+//     rodapé com a paginação e, na última página, o crédito do emblema.
 //
 // DECISÕES E ARMADILHAS
 //   - O fundo e a moldura são `fixed` e absolutos, desenhados ANTES do conteúdo:
@@ -99,7 +99,7 @@ export function Blocks({ blocks, t, size = 9, justify = false, muted = false }) 
       return (
         <View key={i} style={{ marginBottom: 2.5 }}>
           {b.items.map((item, j) => (
-            <View key={j} style={{ flexDirection: 'row' }}>
+            <View key={j} wrap={blocksText(item).length > 700} style={{ flexDirection: 'row' }}>
               <Text style={{ ...para, width: 9, color: t.red }}>•</Text>
               <View style={{ flex: 1 }}>
                 <Blocks blocks={item} t={t} size={size} justify={justify} muted={muted} />
@@ -137,9 +137,9 @@ export function Ornament({ t, width = 515, mt = 2, mb = 6 }) {
 }
 
 /** O título de uma seção, com a régua. */
-export function SectionTitle({ t, width, children }) {
+export function SectionTitle({ t, width, children, start }) {
   return (
-    <View minPresenceAhead={120}>
+    <View wrap={false} minPresenceAhead={120} break={start?.break} style={{ marginTop: start?.gap ?? 0 }} bookmark={{ title: children, fit: true }}>
       <Text style={{ fontFamily: FONTS.title, fontWeight: 700, fontSize: 15, color: t.red, letterSpacing: 1.2, textAlign: 'center' }}>
         {children}
       </Text>
@@ -151,7 +151,7 @@ export function SectionTitle({ t, width, children }) {
 /** O título de um grupo (classe, subclasse, espécie). */
 export function GroupTitle({ t, title, subtitle, ahead = 50 }) {
   return (
-    <View minPresenceAhead={ahead} style={{ flexDirection: 'row', alignItems: 'flex-end', borderBottomWidth: 1, borderBottomColor: t.red, marginTop: 8, marginBottom: 4, paddingBottom: 1.5 }}>
+    <View wrap={false} minPresenceAhead={ahead} style={{ flexDirection: 'row', alignItems: 'flex-end', borderBottomWidth: 1, borderBottomColor: t.red, marginTop: 8, marginBottom: 4, paddingBottom: 1.5 }}>
       <Text style={{ flex: 1, fontFamily: FONTS.title, fontWeight: 700, fontSize: 11.5, color: t.red, letterSpacing: 0.6 }}>{title}</Text>
       {subtitle ? <Text style={{ fontFamily: FONTS.body, fontStyle: 'italic', fontSize: 8.5, color: t.muted }}>{subtitle}</Text> : null}
     </View>
@@ -228,19 +228,19 @@ export function RunningHeader({ t, name, width }) {
   return (
     <Text
       fixed
-      style={{ position: 'absolute', top: 24, left: 0, width, textAlign: 'center', fontFamily: FONTS.title, fontSize: 7.5, letterSpacing: 1, color: t.muted }}
+      style={{ position: 'absolute', top: 24, left: 0, width, textAlign: 'center', fontFamily: FONTS.title, fontSize: 7.5, letterSpacing: 1, color: t.margin }}
       render={({ pageNumber }) => (pageNumber > 1 ? name : '')}
     />
   );
 }
 
 /** O rodapé com a paginação. */
-export function Footer({ t, width }) {
+export function Footer({ t, width, credit = '' }) {
   return (
     <Text
       fixed
-      style={{ position: 'absolute', bottom: 22, left: 0, width, textAlign: 'center', fontFamily: FONTS.body, fontStyle: 'italic', fontSize: 7, color: t.muted }}
-      render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}  ·  FlyBy`}
+      style={{ position: 'absolute', bottom: 22, left: 0, width, textAlign: 'center', fontFamily: FONTS.body, fontStyle: 'italic', fontSize: 7, color: t.margin }}
+      render={({ pageNumber, totalPages }) => [`${pageNumber} / ${totalPages}`, 'FlyBy', pageNumber === totalPages && credit].filter(Boolean).join('  ·  ')}
     />
   );
 }

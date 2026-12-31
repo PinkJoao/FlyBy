@@ -9,66 +9,47 @@
 //
 // FUNÇÕES
 //   body(t, size): o estilo do texto corrido.
-//   Header(props): nome, linha de classes, espécie, nível e retrato.
-//   AbilityRow(props), StatStrip(props), TableBoxes(props): o alto da página
-//     de combate.
-//   SkillList(props), Senses(props), AttackTable(props), Resources(props),
-//     Proficiencies(props): as duas colunas da página de combate.
-//   CombatSection(props): a página de combate.
-//   FeatureItem(props), TitleGrid(props), FeatureGroup(props),
-//     FeaturesSection(props): as features por grupo.
-//   SlotTracker(props), SpellTable(props), SpellCard(props), CardGrid(props),
-//     SpellsSection(props): a conjuração.
-//     CreatureCard(props), CreaturesSection(props): os summons e as formas, dois
-//       cartões por linha (opcional).
-//   isLongCard(card), pairs(list): o cartão que pode partir, e as linhas de dois.
+//   Header(props): nome, linha de classes, espécie, emblema, nível e retrato.
+//   AbilityRow(props), Shield(props), StatStrip(props), TableBoxes(props): o alto da página de combate, com a CA dentro do escudo.
+//   SkillList(props), Senses(props), AttackTable(props), Resources(props), Proficiencies(props): as duas colunas da página de combate.
+//   CombatTop(props), CombatRight(props), CombatSection(props): a página de combate, e as duas partes que o measure.jsx mede.
+//   keepFirst(blocks), FeatureItem(props), TitleGrid(props), FeatureGroup(props), FeaturesSection(props): as features por grupo.
+//   anchor(kind, name), cardId(name): os destinos dos atalhos entre a tabela e os cartões.
+//   SlotTracker(props), SpellTable(props), SpellCard(props), SpellTop(props), SpellsSection(props): a conjuração.
+//   CardPages(props): as folhas de cartões já repartidos (packCards.js).
+//   CreatureCard(props), CreaturesSection(props): os summons e as formas (opcional).
 //   ItemTable(props), Coins(props), InventorySection(props): o inventário.
-//   TextBox(props), BiographySection(props): a história. NotesSection(props): as notas do jogador.
-//   isLong(blocks, limit), rightColumnHeight(m, f): o texto que pode partir, e a
-//     altura estimada da coluna direita da página de combate.
+//   TextBox(props), TextPair(props), BiographySection(props): a história. NotesSection(props): as notas do jogador.
+//   isLong(blocks, limit), pairs(list), rightColumnHeight(m, f): o texto que pode partir, as linhas de dois, e a altura estimada da coluna
+//     direita quando ninguém mediu.
 //
 // DECISÕES E ARMADILHAS
-//   - QUEBRA DE PÁGINA: caixa, linha de tabela, cartão, item e todo texto curto
-//     são inquebráveis (`wrap={false}`); só o texto LONGO (acima de SHORT_CHARS,
-//     ou LONG_ITEM_CHARS num item) pode continuar na página seguinte, e mesmo ele
-//     leva o título junto. Os limites são altos de propósito (um texto de 1200
-//     caracteres cabe com folga numa página): partir só o que precisa.
-//   - TÍTULO PRESO ao que vem depois, num bloco inquebrável: a feature ao primeiro
-//     parágrafo (até KEEP_FIRST_CHARS), a tabela de magias (título e colunas) às
-//     duas primeiras linhas, o círculo dos cartões à primeira linha de cartões, o
-//     contêiner do inventário ao primeiro item, o grupo de features (classe,
-//     subclasse, espécie) à introdução ou à primeira feature. Só o
-//     `minPresenceAhead` não basta: medido, ele deixou órfãos o Channel Divinity
-//     (um parágrafo de 3 linhas não parte e pulou inteiro depois que o título
-//     ficou), o "4th Level", o Magic Initiate, o "Case, Map or Scroll" e o "Life
-//     Domain". Ele fica só como reserva onde o primeiro bloco é longo demais.
-//   - A página de combate cabe numa folha: as notas ganham só as linhas que
-//     sobram na coluna direita (rightColumnHeight, estimada) e somem abaixo de 3;
-//     antes, no papel Carta, a caixa de notas ia sozinha para a página 2.
-//   - Os cartões vão em LINHAS de dois, e a linha é INQUEBRÁVEL para o cartão
-//     não partir no meio, exceto quando um deles passa de CARD_WRAP_CHARS ou
-//     traz tabela: um cartão maior que a página seria cortado. (Com flexWrap o
-//     @react-pdf não sabe partir a linha e reclama do nó grande demais.) O título
-//     do círculo vai PRESO à primeira linha de cartões; quando ela pode partir,
-//     o título pede 200 pt livres. Só o minPresenceAhead deixava o "4th Level"
-//     órfão no pé quando a linha seguinte, inquebrável, pulava inteira.
-//   - Com as descrições ligadas, a linha da tabela de inventário ganha o texto
-//     do item logo abaixo, recuado; o flavour sai em itálico apagado.
-//   - Recurso com até MAX_PIPS usos ganha uma caixa por uso; acima disso (Lay
-//     on Hands, pontos de feitiçaria altos) vira "____ / máximo", para o lápis.
-//   - As caixas da mesa (PV atual, temporário, dados gastos, testes contra a
-//     morte, inspiração, exaustão) ficam em branco: são para o lápis.
-//   - Retrato: o círculo no cabeçalho (recortado, `cover`) e, na história, o
-//     retrato inteiro (`contain`, sem cortar) ao lado da aparência. Os dois
-//     obedecem ao campo Portrait das opções.
+//   - LISTA PLANA: a seção e o grupo devolvem Fragment, nunca uma View em volta. Quando um bloco que pode partir chega ao pé da
+//     folha e o primeiro filho dele não cabe, o @react-pdf põe esse filho ali mesmo e o CORTA; com caixas dentro de caixas isso apagava o
+//     texto de magias e traços inteiros. Não embrulhe uma seção numa View. O sheetLayout.test.jsx acusa o texto cortado.
+//   - QUEBRA DE PÁGINA: caixa, linha de tabela, cartão, item e todo texto curto são inquebráveis (`wrap={false}`); só o texto LONGO (acima
+//     de SHORT_CHARS, ou LONG_ITEM_CHARS num item) continua na página seguinte, e mesmo ele leva o título junto.
+//   - TÍTULO PRESO: o título de um grupo viaja DENTRO do bloco inquebrável do primeiro item (`lead`), e o da feature com o primeiro
+//     parágrafo (até KEEP_FIRST_CHARS). O `minPresenceAhead` sozinho deixa título órfão: a biblioteca só o respeita num nó que não parte.
+//   - Os cartões vêm repartidos em folhas (packCards.js) com a altura medida (`fit`, measure.jsx): a linha de dois da versão anterior
+//     deixava um vão embaixo do cartão curto. O cartão mais alto que a folha ocupa a largura toda e pode partir.
+//   - A página de combate cabe numa folha: as notas ganham só as linhas que sobram na coluna direita, e somem abaixo de 3.
+//   - Com as descrições ligadas, a linha da tabela de inventário ganha o texto do item logo abaixo, recuado; o flavour sai em itálico apagado.
+//   - Recurso com até MAX_PIPS usos ganha uma caixa por uso; acima disso vira "____ / máximo", para o lápis.
+//   - As caixas da mesa (PV atual, temporário, dados gastos, testes contra a morte, inspiração, exaustão) ficam em branco: são para o lápis.
+//   - Retrato: o círculo no cabeçalho (`cover`) e, na história, inteiro (`contain`) ao lado da aparência. Os dois obedecem ao campo Portrait.
 // -----------------------------------------------------------------------------
 
-import { View, Text, Image } from '@react-pdf/renderer';
+import { View, Text, Image, Link, Svg, Path } from '@react-pdf/renderer';
 import { FONTS } from './theme';
 import { Blocks, SectionTitle, GroupTitle, Label, Box, Pips } from './parts';
 import { blocksText } from './entries';
+import { emblemOf } from './classEmblem';
+import { packCards, estimateCard } from './packCards';
 
-const CARD_WRAP_CHARS = 2200;
+const CARDS_TITLE = 30;
+const SECTION_TITLE = 36;
+const NOTES_FRAME = 30;
 const SHORT_CHARS = 1200;
 const LONG_ITEM_CHARS = 2000;
 const KEEP_FIRST_CHARS = 900;
@@ -76,7 +57,7 @@ const KEEP_FIRST_CHARS = 900;
 /** O texto é longo o bastante para PODER continuar na página seguinte? */
 const isLong = (blocks, limit = SHORT_CHARS) => blocksText(blocks).length > limit;
 
-/** A altura estimada (pt) da coluna direita da página de combate, sem as notas. */
+/** A altura estimada (pt) da coluna direita da página de combate, sem as notas, para quando ninguém mediu. */
 function rightColumnHeight(m, f) {
   const profLines = Object.values(m.proficiencies)
     .reduce((n, v) => n + Math.max(1, Math.ceil((String(v).length + 12) / 80)), 0);
@@ -103,6 +84,10 @@ function Header({ h, t, showPortrait }) {
         <Text style={{ ...body(t, 10.5), fontStyle: 'italic', marginTop: 1 }}>{h.classLine}</Text>
         <Text style={{ ...body(t, 9), color: t.muted }}>{[h.species, h.background, h.alignment].filter(Boolean).join('  ·  ')}</Text>
       </View>
+      {(h.classIds ?? []).map((id) => {
+        const icon = emblemOf(id);
+        return icon ? <Svg key={id} viewBox={icon.viewBox} style={{ width: 27, height: 27, marginRight: 9 }}><Path d={icon.d} fill={t.red} /></Svg> : null;
+      })}
       <View style={{ width: 52, height: 52, borderWidth: 1.2, borderColor: t.red, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: t.box }}>
         <Text style={{ fontFamily: FONTS.title, fontWeight: 700, fontSize: 18, color: t.ink }}>{h.level}</Text>
         <Label t={t} size={5.5}>LEVEL</Label>
@@ -132,10 +117,21 @@ function AbilityRow({ abilities, t }) {
   );
 }
 
+/** A CA dentro do escudo, como na ficha do app. */
+function Shield({ value, t }) {
+  return (
+    <View style={{ width: 29, height: 32, marginTop: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg viewBox="0 0 36 40" style={{ position: 'absolute', left: 0, top: 0, width: 29, height: 32 }}>
+        <Path d="M18 2 33 7v13c0 9-6 15-15 18C9 35 3 29 3 20V7z" fill={t.redSoft} stroke={t.red} strokeWidth={1.8} />
+      </Svg>
+      <Text style={{ fontFamily: FONTS.title, fontWeight: 700, fontSize: 13, color: t.ink }}>{value}</Text>
+    </View>
+  );
+}
+
 /** A faixa de números de combate. */
 function StatStrip({ c, t }) {
   const stats = [
-    ['ARMOR CLASS', c.ac, c.shield ? 'with shield' : null],
     ['INITIATIVE', c.initiative],
     ['SPEED', c.speed, c.otherSpeeds.join(', ') || null],
     ['SIZE', c.size],
@@ -145,16 +141,23 @@ function StatStrip({ c, t }) {
   ];
   return (
     <View style={{ flexDirection: 'row', marginBottom: 6 }}>
-      {stats.map(([label, value, sub], i) => (
-        <Box key={label} t={t} style={{ flex: 1, marginLeft: i ? 5 : 0, alignItems: 'center', paddingVertical: 4 }}>
+      <Box t={t} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
+        <Label t={t} size={5.8}>ARMOR CLASS</Label>
+        <Shield value={c.ac} t={t} />
+        {c.shield ? <Text style={{ ...body(t, 6.5), color: t.muted, fontStyle: 'italic', textAlign: 'center' }}>with shield</Text> : null}
+      </Box>
+      {stats.map(([label, value, sub]) => (
+        <Box key={label} t={t} style={{ flex: 1, marginLeft: 5, alignItems: 'center', paddingVertical: 4 }}>
           <Label t={t} size={5.8}>{label}</Label>
-          <Text style={/[a-z]/i.test(String(value))
-            ? { ...body(t, String(value).length > 7 ? 10 : 12.5), fontWeight: 700, marginTop: 1.5 }
-            : { fontFamily: FONTS.title, fontWeight: 700, fontSize: 13, color: t.ink, marginTop: 2 }}
-          >
-            {value}
-          </Text>
-          {sub ? <Text style={{ ...body(t, 6.5), color: t.muted, fontStyle: 'italic', textAlign: 'center' }}>{sub}</Text> : null}
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={/[a-z]/i.test(String(value))
+              ? { ...body(t, String(value).length > 7 ? 10 : 12.5), fontWeight: 700 }
+              : { fontFamily: FONTS.title, fontWeight: 700, fontSize: 14, color: t.ink }}
+            >
+              {value}
+            </Text>
+            {sub ? <Text style={{ ...body(t, 6.5), color: t.muted, fontStyle: 'italic', textAlign: 'center' }}>{sub}</Text> : null}
+          </View>
         </Box>
       ))}
     </View>
@@ -312,40 +315,62 @@ function Proficiencies({ p, t }) {
   );
 }
 
-/** A página de combate. */
-export function CombatSection({ m, t, opts, contentHeight }) {
-  const f = opts.fields;
-  const columnsTop = f.tableBoxes ? 250 : 196;
-  const notesLines = Math.min(24, Math.floor((contentHeight - columnsTop - rightColumnHeight(m, f) - 40) / 13));
+/** O alto da página de combate, na largura toda. */
+export function CombatTop({ m, t, f }) {
   return (
-    <View>
+    <>
       <Header h={m.header} t={t} showPortrait={f.portrait} />
       <AbilityRow abilities={m.abilities} t={t} />
       <StatStrip c={m.combat} t={t} />
       {f.tableBoxes ? <TableBoxes t={t} /> : null}
+    </>
+  );
+}
+
+/** A coluna direita da página de combate, sem as notas. */
+export function CombatRight({ m, t, f }) {
+  return (
+    <>
+      {f.attacks ? <AttackTable rows={m.attacks} t={t} /> : null}
+      {m.resources.length ? <Resources rows={m.resources} t={t} /> : null}
+      {f.proficiencies ? <Proficiencies p={m.proficiencies} t={t} /> : null}
+    </>
+  );
+}
+
+/** A página de combate; as notas levam as linhas que sobram. */
+export function CombatSection({ m, t, opts, contentHeight }) {
+  const f = opts.fields;
+  const above = m.fit ? m.fit.top + m.fit.right : (f.tableBoxes ? 320 : 266) + rightColumnHeight(m, f);
+  const notesLines = Math.min(24, Math.floor((contentHeight - above - NOTES_FRAME) / 13));
+  return (
+    <>
+      <CombatTop m={m} t={t} f={f} />
       <View style={{ flexDirection: 'row' }}>
         <View style={{ width: '36%', marginRight: 6 }}>
           {f.skills ? <SkillList skills={m.skills} t={t} /> : null}
           <Senses c={m.combat} t={t} />
         </View>
         <View style={{ flex: 1 }}>
-          {f.attacks ? <AttackTable rows={m.attacks} t={t} /> : null}
-          {m.resources.length ? <Resources rows={m.resources} t={t} /> : null}
-          {f.proficiencies ? <Proficiencies p={m.proficiencies} t={t} /> : null}
+          <CombatRight m={m} t={t} f={f} />
           {f.tableBoxes && notesLines >= 3 ? <TextBox label="NOTES" t={t} lines={notesLines} /> : null}
         </View>
       </View>
-    </View>
+    </>
   );
 }
 
-/** Uma feature com o texto completo. */
-function FeatureItem({ item, t }) {
+/** O primeiro bloco cabe preso ao título? */
+const keepFirst = (blocks) => (blocks?.[0]?.type === 'p' && blocksText(blocks.slice(0, 1)).length <= KEEP_FIRST_CHARS ? 1 : 0);
+
+/** Uma feature com o texto completo; `lead` é o título do grupo, preso à primeira. */
+function FeatureItem({ item, t, lead = null }) {
   const blocks = item.blocks ?? [];
-  const first = blocks[0]?.type === 'p' && blocksText(blocks.slice(0, 1)).length <= KEEP_FIRST_CHARS ? 1 : 0;
+  const first = keepFirst(blocks);
   return (
     <View wrap={isLong(item.blocks) || item.options.length > 0} style={{ marginBottom: 5 }}>
       <View minPresenceAhead={48} wrap={false}>
+        {lead}
         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
           <Text style={{ flex: 1, fontFamily: FONTS.title, fontWeight: 700, fontSize: 9, color: t.ink, letterSpacing: 0.3 }}>{item.name}</Text>
           {item.tag ? <Text style={{ ...body(t, 7.5), color: t.muted, fontStyle: 'italic' }}>{item.tag}</Text> : null}
@@ -356,68 +381,89 @@ function FeatureItem({ item, t }) {
         <Blocks blocks={blocks.slice(0, first)} t={t} justify />
       </View>
       <Blocks blocks={blocks.slice(first)} t={t} justify />
-      {item.options.map((o) => (
-        <View key={o.name} wrap={isLong(o.blocks)} style={{ marginLeft: 8, borderLeftWidth: 1, borderLeftColor: t.rule, paddingLeft: 5, marginBottom: 2 }}>
-          <Text style={{ ...body(t, 8.5), fontWeight: 700, fontStyle: 'italic' }}>{o.name}</Text>
-          <Blocks blocks={o.blocks} t={t} size={8.5} justify />
-        </View>
-      ))}
+      {item.options.map((o) => {
+        const kept = keepFirst(o.blocks);
+        return (
+          <View key={o.name} wrap={isLong(o.blocks)} style={{ marginLeft: 8, borderLeftWidth: 1, borderLeftColor: t.rule, paddingLeft: 5, marginBottom: 2 }}>
+            <View wrap={false}>
+              <Text style={{ ...body(t, 8.5), fontWeight: 700, fontStyle: 'italic' }}>{o.name}</Text>
+              <Blocks blocks={(o.blocks ?? []).slice(0, kept)} t={t} size={8.5} justify />
+            </View>
+            <Blocks blocks={(o.blocks ?? []).slice(kept)} t={t} size={8.5} justify />
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/** Só os títulos, em duas colunas. */
-function TitleGrid({ items, t }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-      {items.map((it, i) => (
-        <View key={i} wrap={false} style={{ width: '50%', paddingRight: 8, paddingVertical: 1.5, flexDirection: 'row' }}>
-          <Text style={{ ...body(t, 7.5), color: t.muted, width: 22 }}>{it.level ? `Lv ${it.level}` : ''}</Text>
-          <Text style={{ ...body(t, 8.8), flex: 1 }}>
-            <Text style={{ fontWeight: 700 }}>{it.name}</Text>
-            {it.notes.length ? <Text style={{ fontStyle: 'italic', color: t.red }}> ({it.notes.join('; ')})</Text> : null}
-            {!it.level && it.tag ? <Text style={{ fontStyle: 'italic', color: t.muted }}>{`  ${it.tag}`}</Text> : null}
-          </Text>
-        </View>
-      ))}
+/** A lista em pares, para as linhas de dois. */
+const pairs = (list) => list.reduce((acc, c, i) => (i % 2 ? acc[acc.length - 1].push(c) : acc.push([c]), acc), []);
+
+/** Só os títulos, em duas colunas; `lead` fica preso à primeira linha. */
+function TitleGrid({ items, t, lead = null }) {
+  const cell = (it, i) => (
+    <View key={i} style={{ width: '50%', paddingRight: 8, paddingVertical: 1.5, flexDirection: 'row' }}>
+      <Text style={{ ...body(t, 7.5), color: t.muted, width: 22 }}>{it.level ? `Lv ${it.level}` : ''}</Text>
+      <Text style={{ ...body(t, 8.8), flex: 1 }}>
+        <Text style={{ fontWeight: 700 }}>{it.name}</Text>
+        {it.notes.length ? <Text style={{ fontStyle: 'italic', color: t.red }}> ({it.notes.join('; ')})</Text> : null}
+        {!it.level && it.tag ? <Text style={{ fontStyle: 'italic', color: t.muted }}>{`  ${it.tag}`}</Text> : null}
+      </Text>
     </View>
   );
+  return pairs(items).map((row, i) => (
+    <View key={i} wrap={false}>
+      {i ? null : lead}
+      <View style={{ flexDirection: 'row' }}>{row.map(cell)}</View>
+    </View>
+  ));
 }
 
 /** Um grupo de features (classe, subclasse, espécie, talentos). */
 function FeatureGroup({ g, t }) {
-  const full = g.detail === 'full';
-  const flavor = g.flavor ? (
-    <View wrap={isLong(g.flavor)} style={{ backgroundColor: t.panel, borderRadius: 3, padding: 5, marginBottom: 5 }}>
-      <Blocks blocks={g.flavor} t={t} size={8.5} justify muted />
-    </View>
-  ) : null;
-  const items = full ? g.items.map((it, i) => <FeatureItem key={i} item={it} t={t} />) : [<TitleGrid key="grid" items={g.items} t={t} />];
-  const firstLong = flavor ? isLong(g.flavor) : full && isLong(g.items[0]?.blocks);
-  const [first, ...rest] = flavor ? [flavor, ...items] : items;
+  const title = <GroupTitle t={t} title={g.title} subtitle={g.subtitle} ahead={0} />;
+  const items = (lead) => (g.detail === 'full'
+    ? g.items.map((it, i) => <FeatureItem key={i} item={it} t={t} lead={i ? null : lead} />)
+    : <TitleGrid items={g.items} t={t} lead={lead} />);
+  if (!g.flavor?.length) return items(title);
+  const panel = { backgroundColor: t.panel, paddingHorizontal: 5 };
+  const whole = !isLong(g.flavor) || g.flavor.length < 2;
+  const kept = whole ? g.flavor : g.flavor.slice(0, 1);
   return (
-    <View>
-      <View wrap={!!firstLong}>
-        <GroupTitle t={t} title={g.title} subtitle={g.subtitle} ahead={firstLong ? 120 : 0} />
-        {first}
+    <>
+      <View wrap={false}>
+        {title}
+        <View style={{ ...panel, paddingTop: 5, borderTopLeftRadius: 3, borderTopRightRadius: 3, ...(whole ? { paddingBottom: 5, marginBottom: 5, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 } : {}) }}>
+          <Blocks blocks={kept} t={t} size={8.5} justify muted />
+        </View>
       </View>
-      {rest}
-    </View>
+      {whole ? null : (
+        <View style={{ ...panel, paddingBottom: 5, marginBottom: 5, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }}>
+          <Blocks blocks={g.flavor.slice(1)} t={t} size={8.5} justify muted />
+        </View>
+      )}
+      {items(null)}
+    </>
   );
 }
 
 /** As features, grupo por grupo. */
-export function FeaturesSection({ groups, t, w }) {
+export function FeaturesSection({ groups, t, w, start }) {
   if (!groups.length) return null;
   return (
-    <View>
-      <SectionTitle t={t} width={w}>Features &amp; Traits</SectionTitle>
+    <>
+      <SectionTitle t={t} width={w} start={start}>Features & Traits</SectionTitle>
       {groups.map((g) => <FeatureGroup key={g.id} g={g} t={t} />)}
-    </View>
+    </>
   );
 }
 
 const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
+
+/** O destino de um nome dentro do arquivo. */
+const anchor = (kind, name) => `${kind}-${String(name).replace(/[^A-Za-z0-9]+/g, '-')}`;
+const cardId = (name) => anchor('card', name);
 
 /** Os slots para marcar à mão, com o pacto à parte. */
 function SlotTracker({ slots, pact, t }) {
@@ -444,14 +490,16 @@ function SlotTracker({ slots, pact, t }) {
 }
 
 /** O bloco de uma origem de conjuração: atributo, DC, ataque e a tabela. */
-function SpellTable({ o, t }) {
+function SpellTable({ o, t, hasCard, rowId }) {
   const col = [{ width: 14 }, { width: 16, textAlign: 'center' }, { flex: 2.4 }, { width: 34 }, { flex: 1.1 }, { width: 34, textAlign: 'center' }, { flex: 1.6 }];
   const prep = (p) => (p === 'always' ? 2 : p === 'yes' ? 1 : 0);
   const row = (r, i) => (
     <View key={i} wrap={false} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 1.5, backgroundColor: i % 2 ? 'transparent' : t.stripe }}>
       <View style={col[0]}>{r.prepared ? <Pips t={t} n={1} shape="diamond" size={6} filled={prep(r.prepared) ? 1 : 0} /> : null}</View>
       <Text style={{ ...body(t, 8.5), ...col[1] }}>{r.level}</Text>
-      <Text style={{ ...body(t, 8.5), fontWeight: 700, ...col[2] }}>{r.name}</Text>
+      {hasCard(r.name)
+        ? <Link id={rowId(r.name)} src={`#${cardId(r.name)}`} style={{ ...body(t, 8.5), fontWeight: 700, textDecoration: 'none', ...col[2] }}>{r.name}</Link>
+        : <Text style={{ ...body(t, 8.5), fontWeight: 700, ...col[2] }}>{r.name}</Text>}
       <Text style={{ ...body(t, 8), ...col[3] }}>{r.time}</Text>
       <Text style={{ ...body(t, 8), ...col[4] }}>{r.range}</Text>
       <Text style={{ ...body(t, 8), ...col[5] }}>{[r.c ? 'C' : '-', r.r ? 'R' : '-', r.m ? 'M' : '-'].join(' ')}</Text>
@@ -481,17 +529,14 @@ function SpellTable({ o, t }) {
   );
 }
 
-/** O cartão pode partir entre páginas (texto longo ou tabela)? */
-const isLongCard = (card) => !!card && (blocksText(card.blocks).length + blocksText(card.higher).length > CARD_WRAP_CHARS
-  || card.blocks.some((b) => b.type === 'table'));
-
-/** O cartão de uma magia, com o texto completo. */
-function SpellCard({ card, t }) {
+/** O cartão de uma magia, com o texto completo; o nome volta à tabela. */
+export function SpellCard({ card, t, back = false }) {
   const meta = [['Casting Time', card.time], ['Range', card.range], ['Components', card.components], ['Duration', card.duration]];
+  const name = { fontFamily: FONTS.title, fontWeight: 700, fontSize: 9, color: t.red };
   return (
-    <View style={{ width: '49%', borderWidth: 0.8, borderColor: t.rule, borderRadius: 4, backgroundColor: t.box }}>
-      <View style={{ backgroundColor: t.redSoft, borderTopLeftRadius: 4, borderTopRightRadius: 4, paddingHorizontal: 5, paddingVertical: 2.5, borderBottomWidth: 0.8, borderBottomColor: t.red }}>
-        <Text style={{ fontFamily: FONTS.title, fontWeight: 700, fontSize: 9, color: t.red }}>{card.name}</Text>
+    <View id={back ? cardId(card.name) : undefined} style={{ marginBottom: 6, borderWidth: 0.8, borderColor: t.rule, borderRadius: 4, backgroundColor: t.box }}>
+      <View wrap={false} style={{ backgroundColor: t.redSoft, borderTopLeftRadius: 4, borderTopRightRadius: 4, paddingHorizontal: 5, paddingVertical: 2.5, borderBottomWidth: 0.8, borderBottomColor: t.red }}>
+        {back ? <Link src={`#${anchor('row', card.name)}`} style={{ ...name, textDecoration: 'none' }}>{card.name}</Link> : <Text style={name}>{card.name}</Text>}
         <Text style={{ ...body(t, 7.5), fontStyle: 'italic', color: t.muted }}>{card.levelLine}</Text>
       </View>
       <View style={{ padding: 5 }}>
@@ -508,52 +553,64 @@ function SpellCard({ card, t }) {
   );
 }
 
-/** A lista em pares, para as linhas de dois cartões. */
-const pairs = (list) => list.reduce((acc, c, i) => (i % 2 ? acc[acc.length - 1].push(c) : acc.push([c]), acc), []);
-
-/** Os cartões de magia por círculo. */
-function CardGrid({ cards, t }) {
-  const levels = [...new Set(cards.map((c) => c.level))];
-  const row = ([a, b]) => (
-    <View key={a.key} wrap={isLongCard(a) || isLongCard(b)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-      <SpellCard card={a} t={t} />
-      {b ? <SpellCard card={b} t={t} /> : null}
-    </View>
-  );
-  return levels.map((lvl) => {
-    const [first, ...rest] = pairs(cards.filter((c) => c.level === lvl));
-    const longFirst = isLongCard(first[0]) || isLongCard(first[1]);
+/** As folhas de cartões em duas colunas. `lead(n)` é o título de cada folha, e `start` como começa a primeira. */
+function CardPages({ pages, start, lead, card }) {
+  return pages.map((p, n) => {
+    const at = n ? { break: true } : { break: start?.break, style: { marginTop: start?.gap ?? 0 } };
+    if (p.wide) return <View key={n} {...at}>{lead(n)}{card(p.wide)}</View>;
     return (
-      <View key={lvl}>
-        <View wrap={longFirst} minPresenceAhead={longFirst ? 200 : 0}>
-          <GroupTitle t={t} title={lvl === 0 ? 'Cantrips' : `${ORD[lvl]} Level`} subtitle="Spell descriptions" ahead={longFirst ? 200 : 0} />
-          {row(first)}
+      <View key={n} wrap={false} {...at}>
+        {lead(n)}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          {p.cols.map((col, i) => <View key={i} style={{ width: '49%' }}>{col.map(card)}</View>)}
         </View>
-        {rest.map(row)}
       </View>
     );
   });
 }
 
-/** A conjuração: slots, origens e cartões. */
-export function SpellsSection({ sc, t, w }) {
-  if (!sc.origins.length) return null;
+/** O alto da conjuração: slots, tabelas por origem e a legenda. */
+export function SpellTop({ sc, t }) {
+  const named = new Set((sc.cards ?? []).map((c) => c.name));
+  const seen = new Set();
+  const rowId = (name) => (seen.has(name) ? undefined : (seen.add(name), anchor('row', name)));
   return (
-    <View>
-      <SectionTitle t={t} width={w}>Spellcasting</SectionTitle>
+    <>
       <SlotTracker slots={sc.slots} pact={sc.pact} t={t} />
-      {sc.origins.map((o) => <SpellTable key={o.id} o={o} t={t} />)}
-      {sc.cards?.length ? <CardGrid cards={sc.cards} t={t} /> : null}
-    </View>
+      {sc.origins.map((o) => <SpellTable key={o.id} o={o} t={t} hasCard={(n) => named.has(n)} rowId={rowId} />)}
+      <Text style={{ ...body(t, 7.5), color: t.muted, fontStyle: 'italic', marginBottom: 6 }}>
+        C: concentration. R: ritual. M: material component. A filled diamond marks a prepared spell.
+      </Text>
+    </>
+  );
+}
+
+/** A conjuração: slots, origens e cartões. */
+export function SpellsSection({ sc, t, w, start, fit, contentHeight }) {
+  if (!sc.origins.length) return null;
+  const room = contentHeight - CARDS_TITLE;
+  const left = fit ? room - (fit.spells + SECTION_TITLE) : 0;
+  const pages = sc.cards?.length ? packCards(sc.cards, { height: room, first: left > 150 ? left : room, heightOf: (c) => fit?.spellCards[c.key] ?? estimateCard(c) }) : [];
+  return (
+    <>
+      <SectionTitle t={t} width={w} start={start}>Spellcasting</SectionTitle>
+      <SpellTop sc={sc} t={t} />
+      <CardPages
+        pages={pages}
+        start={{ break: pages[0]?.fresh || !!pages[0]?.wide }}
+        lead={(n) => <GroupTitle t={t} title={n ? 'Spell cards, continued' : 'Spell cards'} subtitle="In the order of the table" ahead={0} />}
+        card={(c) => <SpellCard key={c.key} card={c} t={t} back />}
+      />
+    </>
   );
 }
 
 /** O cartão de uma criatura (summon, companheiro, forma do Wild Shape). */
-function CreatureCard({ card, t }) {
+export function CreatureCard({ card, t }) {
   const meta = [['Armor Class', card.ac], ['Hit Points', card.hp], ['Speed', card.speed]];
   return (
-    <View style={{ width: '49%', borderWidth: 0.8, borderColor: t.rule, borderRadius: 4, backgroundColor: t.box }}>
-      <View style={{ backgroundColor: t.redSoft, borderTopLeftRadius: 4, borderTopRightRadius: 4, paddingHorizontal: 5, paddingVertical: 2.5, borderBottomWidth: 0.8, borderBottomColor: t.red }}>
+    <View style={{ marginBottom: 6, borderWidth: 0.8, borderColor: t.rule, borderRadius: 4, backgroundColor: t.box }}>
+      <View wrap={false} style={{ backgroundColor: t.redSoft, borderTopLeftRadius: 4, borderTopRightRadius: 4, paddingHorizontal: 5, paddingVertical: 2.5, borderBottomWidth: 0.8, borderBottomColor: t.red }}>
         <Text style={{ fontFamily: FONTS.title, fontWeight: 700, fontSize: 9, color: t.red }}>{card.name}</Text>
         <Text style={{ ...body(t, 7.5), fontStyle: 'italic', color: t.muted }}>{card.origin}</Text>
       </View>
@@ -573,19 +630,19 @@ function CreatureCard({ card, t }) {
   );
 }
 
-/** Os summons e as formas, dois cartões por linha. */
-export function CreaturesSection({ cards, t, w }) {
+/** Os summons e as formas, encaixados em duas colunas. */
+export function CreaturesSection({ cards, t, w, start, fit, contentHeight }) {
   if (!cards.length) return null;
+  const pages = packCards(cards, { height: contentHeight - SECTION_TITLE, heightOf: (c) => fit?.creatureCards[c.key] ?? estimateCard(c) });
   return (
-    <View>
-      <SectionTitle t={t} width={w}>Summons &amp; Forms</SectionTitle>
-      {pairs(cards).map(([a, b]) => (
-        <View key={a.key} wrap={false} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-          <CreatureCard card={a} t={t} />
-          {b ? <CreatureCard card={b} t={t} /> : null}
-        </View>
-      ))}
-    </View>
+    <CardPages
+      pages={pages}
+      start={start}
+      lead={(n) => (n
+        ? <GroupTitle t={t} title="Summons & Forms, continued" ahead={0} />
+        : <SectionTitle t={t} width={w}>Summons & Forms</SectionTitle>)}
+      card={(c) => <CreatureCard key={c.key} card={c} t={t} />}
+    />
   );
 }
 
@@ -593,36 +650,31 @@ export function CreaturesSection({ cards, t, w }) {
 function ItemTable({ g, t }) {
   const col = [{ flex: 3 }, { width: 28, textAlign: 'center' }, { width: 46, textAlign: 'right' }, { flex: 2, paddingLeft: 8 }];
   const long = (it) => blocksText(it.blocks).length + blocksText(it.flavor).length > LONG_ITEM_CHARS;
-  const [first, ...rest] = g.items;
   const row = (it, i) => (
     <View
       key={it.uid ?? i}
       wrap={long(it)}
-      style={{ backgroundColor: i % 2 ? 'transparent' : t.stripe, paddingVertical: 1.5 }}
+      style={{ marginBottom: i === g.items.length - 1 ? 6 : 0 }}
     >
-      <View wrap={false} minPresenceAhead={it.blocks || it.flavor ? 30 : 0} style={{ flexDirection: 'row' }}>
+      <View wrap={false} minPresenceAhead={it.blocks || it.flavor ? 30 : 0}>
+        {i ? null : <GroupTitle t={t} title={g.title} ahead={0} />}
+        <View style={{ flexDirection: 'row', backgroundColor: i % 2 ? 'transparent' : t.stripe, paddingVertical: 1.5 }}>
         <Text style={{ ...body(t, 8.8), fontWeight: 700, ...col[0] }}>{it.name}</Text>
-        <Text style={{ ...body(t, 8.5), ...col[1] }}>{it.quantity > 1 ? `x${it.quantity}` : ''}</Text>
-        <Text style={{ ...body(t, 8), color: t.muted, ...col[2] }}>{it.weight}</Text>
-        <Text style={{ ...body(t, 7.5), color: t.red, fontStyle: 'italic', ...col[3] }}>{it.tags.join(', ')}</Text>
+          <Text style={{ ...body(t, 8.5), ...col[1] }}>{it.quantity > 1 ? `x${it.quantity}` : ''}</Text>
+          <Text style={{ ...body(t, 8), color: t.muted, ...col[2] }}>{it.weight}</Text>
+          <Text style={{ ...body(t, 7.5), color: t.red, fontStyle: 'italic', ...col[3] }}>{it.tags.join(', ')}</Text>
+        </View>
       </View>
       {it.blocks || it.flavor ? (
-        <View style={{ marginLeft: 10, marginRight: 4, marginTop: 1.5 }}>
+        <View style={{ backgroundColor: i % 2 ? 'transparent' : t.stripe, paddingLeft: 10, paddingRight: 4, paddingVertical: 1.5 }}>
           {it.flavor ? <Blocks blocks={it.flavor} t={t} size={8} muted justify /> : null}
           {it.blocks ? <Blocks blocks={it.blocks} t={t} size={8.2} justify /> : null}
         </View>
       ) : null}
     </View>
   );
-  return (
-    <View style={{ marginBottom: 6 }}>
-      <View wrap={!first || long(first)}>
-        <GroupTitle t={t} title={g.title} />
-        {first ? row(first, 0) : null}
-      </View>
-      {rest.map((it, i) => row(it, i + 1))}
-    </View>
-  );
+  if (!g.items.length) return <GroupTitle t={t} title={g.title} ahead={0} />;
+  return g.items.map(row);
 }
 
 /** Moedas, peso e sintonia. */
@@ -657,13 +709,13 @@ function Coins({ inv, t }) {
 }
 
 /** O inventário. */
-export function InventorySection({ inv, t, w }) {
+export function InventorySection({ inv, t, w, start }) {
   return (
-    <View>
-      <SectionTitle t={t} width={w}>Equipment</SectionTitle>
+    <>
+      <SectionTitle t={t} width={w} start={start}>Equipment</SectionTitle>
       <Coins inv={inv} t={t} />
       {inv.groups.map((g) => <ItemTable key={g.id} g={g} t={t} />)}
-    </View>
+    </>
   );
 }
 
@@ -671,7 +723,7 @@ export function InventorySection({ inv, t, w }) {
 function TextBox({ label, text, t, lines = 3, style }) {
   return (
     <Box t={t} wrap={String(text ?? '').length > SHORT_CHARS} style={{ marginBottom: 6, ...style }}>
-      <View minPresenceAhead={30}>
+      <View wrap={false} minPresenceAhead={30}>
         <Label t={t} color={t.red} align="left">{label}</Label>
       </View>
       {text ? (
@@ -685,13 +737,29 @@ function TextBox({ label, text, t, lines = 3, style }) {
   );
 }
 
-/** A história do personagem. */
-export function BiographySection({ b, t, w, portrait }) {
+/** Dois quadros lado a lado; o texto longo põe um embaixo do outro. */
+function TextPair({ boxes, t }) {
+  if (boxes.some(([, text]) => String(text ?? '').length > SHORT_CHARS)) return boxes.map(([label, text]) => <TextBox key={label} label={label} text={text} t={t} />);
   return (
-    <View>
-      <SectionTitle t={t} width={w}>Biography</SectionTitle>
+    <View wrap={false} style={{ flexDirection: 'row' }}>
+      {boxes.map(([label, text], i) => <TextBox key={label} label={label} text={text} t={t} style={{ flex: 1, marginLeft: i ? 5 : 0 }} />)}
+    </View>
+  );
+}
+
+/** A história do personagem. */
+export function BiographySection({ b, t, w, portrait, start }) {
+  const longLooks = String(b.appearance ?? '').length > SHORT_CHARS;
+  const picture = portrait ? (
+    <View style={{ width: 150, marginRight: 6, borderWidth: 1.5, borderColor: t.red, borderRadius: 4, padding: 3, backgroundColor: t.box }}>
+      <Image src={portrait} style={{ width: '100%', maxHeight: 200, objectFit: 'contain' }} />
+    </View>
+  ) : null;
+  return (
+    <>
+      <SectionTitle t={t} width={w} start={start}>Biography</SectionTitle>
       {b.details.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>
+        <View wrap={false} style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>
           {b.details.map((d) => (
             <Text key={d.label} style={{ ...body(t, 8.8), marginRight: 14 }}>
               <Text style={{ fontWeight: 700, color: t.red }}>{d.label}: </Text>{d.value}
@@ -699,35 +767,26 @@ export function BiographySection({ b, t, w, portrait }) {
           ))}
         </View>
       ) : null}
-      {portrait ? (
+      {picture ? (
         <View wrap={false} style={{ flexDirection: 'row', marginBottom: 6 }}>
-          <View style={{ width: 150, marginRight: 6, borderWidth: 1.5, borderColor: t.red, borderRadius: 4, padding: 3, backgroundColor: t.box }}>
-            <Image src={portrait} style={{ width: '100%', maxHeight: 200, objectFit: 'contain' }} />
-          </View>
-          <TextBox label="APPEARANCE" text={b.appearance} t={t} lines={9} style={{ flex: 1, marginBottom: 0 }} />
+          {picture}
+          {longLooks ? null : <TextBox label="APPEARANCE" text={b.appearance} t={t} lines={9} style={{ flex: 1, marginBottom: 0 }} />}
         </View>
-      ) : (
-        <TextBox label="APPEARANCE" text={b.appearance} t={t} />
-      )}
-      <View style={{ flexDirection: 'row' }}>
-        <TextBox label="PERSONALITY" text={b.personality} t={t} style={{ flex: 1, marginRight: 5 }} />
-        <TextBox label="IDEALS" text={b.ideals} t={t} style={{ flex: 1 }} />
-      </View>
-      <View style={{ flexDirection: 'row' }}>
-        <TextBox label="BONDS" text={b.bonds} t={t} style={{ flex: 1, marginRight: 5 }} />
-        <TextBox label="FLAWS" text={b.flaws} t={t} style={{ flex: 1 }} />
-      </View>
+      ) : null}
+      {picture && !longLooks ? null : <TextBox label="APPEARANCE" text={b.appearance} t={t} />}
+      <TextPair t={t} boxes={[['PERSONALITY', b.personality], ['IDEALS', b.ideals]]} />
+      <TextPair t={t} boxes={[['BONDS', b.bonds], ['FLAWS', b.flaws]]} />
       <TextBox label="BACKSTORY" text={b.backstory} t={t} lines={10} />
-    </View>
+    </>
   );
 }
 
 /** As notas do jogador, quando ele as pediu. */
-export function NotesSection({ notes, t, w }) {
+export function NotesSection({ notes, t, w, start }) {
   return (
-    <View>
-      <SectionTitle t={t} width={w}>Notes</SectionTitle>
+    <>
+      <SectionTitle t={t} width={w} start={start}>Notes</SectionTitle>
       {notes.map((n, i) => <TextBox key={i} label={n.day.toUpperCase()} text={n.text} t={t} />)}
-    </View>
+    </>
   );
 }

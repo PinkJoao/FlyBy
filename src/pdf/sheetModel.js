@@ -722,6 +722,7 @@ export function buildSheetModel(character, derived, db, options, { bestiary = []
     header: {
       name: character.meta?.name ?? '',
       classLine,
+      classIds: classes.map((c) => c.classId),
       species: speciesText,
       background: backgroundOf(character, db)?.name ?? '',
       alignment: ALIGNMENT_NAME[id.alignment] ?? id.alignment ?? '',

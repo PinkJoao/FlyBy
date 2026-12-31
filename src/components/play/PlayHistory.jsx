@@ -14,8 +14,6 @@
 // FUNÇÕES
 //   timeLabel(iso): a hora do evento.
 //   detailOf(event): o número, as marcas e as linhas de um evento.
-//   DieShape(props): um dado na silhueta colorida da forma dele, com o valor;
-//     DIE_SHAPES guarda o contorno, a face e a faceta de cada tipo.
 //   DiceList(props): os dados de um grupo.
 //   RollCard(props): o cartão de um evento; openFromCard(e, open) abre a prévia só quando o clique não veio de um controle.
 //   PlayHistory({ items, empty, filterKey, look, onPicture, ...card }): a lista; `card`, o que os botões dos cartões fazem.
@@ -35,7 +33,7 @@
 //   - A feature levada ao histórico à mão (`logged`) mostra o custo do turno
 //     na Tag do tom do gasto e diz que nada foi rolado. O gasto de um extra ligado na
 //     rolagem (`spent`) vira uma linha em qualquer tipo de card.
-//   - Cada dado aparece na SILHUETA da forma dele (DieShape): com 2d4 e
+//   - Cada dado aparece na SILHUETA da forma dele (./DieShape): com 2d4 e
 //     2d8 na mesma parte, dá para ver qual é qual. No estilo do
 //     rolador do Google: cada tipo com a cor dele (tokens
 //     --die-d4 a --die-d20, mais sóbrios no tema papel), a face da frente mais clara e
@@ -80,6 +78,7 @@ import { changeText } from '../../engine/rollEdit';
 import { useRef } from 'react';
 import useListMotion from '../../hooks/useListMotion';
 import { ABILITY_FULL } from '../builder/labels';
+import DieShape from './DieShape';
 import styles from './PlayHistory.module.css';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
@@ -159,12 +158,14 @@ function detailOf(event) {
       break;
     case 'heal':
       total = p.healed;
-      lines.push(`${p.from} to ${p.to} hit points`);
+      if (p.lines) lines.push(...p.lines);
+      else lines.push(`${p.from} to ${p.to} hit points`);
       if (p.bonus) lines.push(`${p.bonus.label}: +${p.bonus.value}`);
       break;
     case 'maxHp':
       total = p.amount;
-      lines.push(`Maximum ${p.from} to ${p.to}`);
+      if (p.lines) lines.push(...p.lines);
+      else lines.push(`Maximum ${p.from} to ${p.to}`);
       break;
     case 'hitDice':
       total = p.restored != null ? p.restored : p.healed;
@@ -175,6 +176,7 @@ function detailOf(event) {
       break;
     case 'tempHp':
       total = p.to;
+      lines.push(...(p.lines ?? []));
       if (p.bonus) lines.push(`${p.bonus.label}: +${p.bonus.value}`);
       if (p.kept) lines.push(`Kept the ${p.from} you had (more than ${p.amount})`);
       break;
@@ -296,66 +298,6 @@ function detailOf(event) {
   return { total, tags, lines };
 }
 
-/** Os dados de um grupo: o mantido em destaque, o descartado riscado. */
-/**
- * A silhueta de cada dado, no estilo do rolador do Google: o contorno, a
- * face da frente (mais clara) e a faceta de baixo (mais escura).
- */
-const DIE_SHAPES = {
-  4: {
-    base: '16,1.5 31,29.5 1,29.5',
-    face: null,
-    shade: null,
-    y: 21.5
-  },
-  6: {
-    base: '3,3 29,3 29,29 3,29',
-    face: null,
-    shade: null,
-    y: 16.5
-  },
-  8: {
-    base: '16,1 30,9 30,23 16,31 2,23 2,9',
-    face: '16,1 30,23 2,23',
-    shade: '2,23 30,23 16,31',
-    y: 17
-  },
-  10: {
-    base: '16,1 30,12 30,19 16,31 2,19 2,12',
-    face: '16,1 26,16 16,25 6,16',
-    shade: '2,19 6,16 16,25 26,16 30,19 16,31',
-    y: 16
-  },
-  12: {
-    base: '16.0,1.0 24.8,3.9 30.3,11.4 30.3,20.6 24.8,28.1 16.0,31.0 7.2,28.1 1.7,20.6 1.7,11.4 7.2,3.9',
-    face: '16.0,7.5 24.1,13.4 21.0,22.9 11.0,22.9 7.9,13.4',
-    shade: null,
-    y: 16.5
-  },
-  20: {
-    base: '16,1 29.5,8.5 29.5,23.5 16,31 2.5,23.5 2.5,8.5',
-    face: '16,6 26,23 6,23',
-    shade: '2.5,23.5 6,23 26,23 29.5,23.5 16,31',
-    y: 17.5
-  }
-};
-
-/** Um dado na silhueta colorida da forma dele (d4 triângulo verde, d20 hexágono laranja...), com o valor dentro. */
-function DieShape({ faces, value, className, title }) {
-  const shape = DIE_SHAPES[faces === 100 ? 10 : faces];
-  const text = String(value);
-  const kind = shape ? `d${faces === 100 ? 10 : faces}` : 'other';
-  return (
-    <svg className={`${className} ${styles[kind]}`} viewBox="0 0 32 32" role="img" aria-label={`d${faces}: ${text}`}>
-      {title && <title>{title}</title>}
-      {shape ? <polygon className={styles.base} points={shape.base} /> : <circle className={styles.base} cx="16" cy="16" r="14.5" />}
-      {shape?.face && <polygon className={styles.face} points={shape.face} />}
-      {shape?.shade && <polygon className={styles.shade} points={shape.shade} />}
-      <text x="16" y={shape?.y ?? 16.5} fontSize={text.length > 2 ? 9 : text.length > 1 ? 11 : 13}>{text}</text>
-    </svg>
-  );
-}
-
 /** Os dados de um grupo, cada um na silhueta do dado. */
 function DiceList({ group }) {
   return (
@@ -365,7 +307,7 @@ function DiceList({ group }) {
           key={i}
           faces={group.faces}
           value={r.value}
-          className={[styles.die, !r.kept && styles.dropped, (r.raw ?? r.was) != null && styles.adjusted, group.faces === 20 && r.kept && (r.raw ?? r.value) === 20 && styles.nat20, group.faces === 20 && r.kept && (r.raw ?? r.value) === 1 && styles.nat1].filter(Boolean).join(' ')}
+          className={[!r.kept && styles.dropped, (r.raw ?? r.was) != null && styles.adjusted, group.faces === 20 && r.kept && (r.raw ?? r.value) === 20 && styles.nat20, group.faces === 20 && r.kept && (r.raw ?? r.value) === 1 && styles.nat1].filter(Boolean).join(' ')}
           title={r.was != null ? `Rolled ${r.was}, changed to ${r.value}` : r.raw != null ? `Rolled ${r.raw}, counts as ${r.value}` : `d${group.faces}`}
         />
       ))}

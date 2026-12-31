@@ -11,7 +11,7 @@
 //   untilOf(who, when, clock): o prazo pela PRÓXIMA vez de alguém. minuteOf(who, clock): 1 minuto, 10 rodadas.
 //   isOver(until, clock): o prazo passou?
 //   untilText(until, you): por extenso; `you`, a chave de quem lê. leaveText(until, you): o mesmo, começando com minúscula.
-//   untilChoices({ target, source, clock }): as opções da janela "How long?".
+//   untilChoices({ target, source, clock }): as opções da janela "How long?". untilFor(until, target, other, clock): a escolhida para um alvo, na vez de outro.
 //   readTime(text, self): o prazo que um texto de regra diz: { whose: 'target'|'source', when }, { minute: true }, ou null.
 //   timeOf(time, { target, source, clock }): esse prazo na ordem de agora, ou null fora de um combate.
 //   timedEffect(effect, who): o efeito de um turno com o prazo resolvido para um alvo.
@@ -75,6 +75,11 @@ export const untilText = (until, you = null) => leaveText(until, you).replace(/^
 export function untilChoices({ target, source = null, clock }) {
   const people = [target, ...(source && source.key !== target.key ? [source] : [])];
   return [...people.flatMap((who) => ['end', 'start'].map((when) => untilOf(who, when, clock))), minuteOf(source ?? target, clock)];
+}
+
+/** O mesmo prazo para outro alvo: o que era da vez de um passa a ser da vez dele. */
+export function untilFor(until, target, other, clock) {
+  return until && !until.minute && until.key === target.key && until.when ? untilOf(other, until.when, clock) : until;
 }
 
 const esc = (s) => String(s).replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');

@@ -110,7 +110,7 @@ import SpendPod from '../combat/SpendPod';
 import { spendSlots } from '../combat/orderRows';
 import { askTurn } from './sceneDialogs';
 import { askNumber } from '../common/numberDialog';
-import { askModifier, askMove, askUntil } from '../play/playDialogs';
+import { askModifier, askMove } from '../play/playDialogs';
 import SelectorPanel from '../../selector/SelectorPanel';
 import conditionEntity from '../../selector/entities/condition';
 import effectSourceEntity from '../../selector/entities/effectSource';
@@ -295,11 +295,7 @@ export default function CreatureSheet({ group: own, play, actions, identity = {}
   const changeHp = (options) => actions.openHp(group, member, options);
   const mark = (what, name, on, modifier = null, until = null) => play.record(markEvent({ state, member, name: who, what, mark: name, on, modifier, until }));
   /** Põe uma condição, com o prazo dela num combate. */
-  const addCondition = async (name) => {
-    const { turnMember, clock } = actions;
-    const time = await askUntil({ name, target: { key: member, name: who }, source: turnMember ? { key: turnMember, name: actions.nameOf(turnMember) } : null, clock });
-    if (time) mark('condition', name, true, null, time.until);
-  };
+  const addCondition = (name) => actions.putCondition({ key: member, member, name: who }, name);
   const setExhaustion = (level) => play.record(exhaustionEvent({ state, member, name: who, level }));
   /** Liga o efeito à concentração de quem se concentra numa magia com o mesmo nome (pergunta quem, se forem vários). */
   const linkConcentration = async (label, modifier) => {

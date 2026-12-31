@@ -51,6 +51,7 @@ import ActButton from '../common/ActButton';
 import { useDialogClose } from '../common/dialogContext';
 import SegmentedControl from '../common/SegmentedControl';
 import AmountStepper from './AmountStepper';
+import AlsoTo from './AlsoTo';
 import panel from './PlayPanels.module.css';
 import styles from './HpPanels.module.css';
 import Button from '../common/Button';
@@ -104,8 +105,9 @@ function Quick({ title, sign, tone, disabled, onPick }) {
  * Os PV num lugar só: os números de um toque e os painéis completos.
  * @param {{ vitals: { current: number, max: number, temp: number }|null, defenses?: object, dice?: string|null|false }} props
  */
-export function HpPanel({ vitals, defenses = null, dice = null, status = [], ac = null, top = false }) {
+export function HpPanel({ vitals, defenses = null, dice = null, status = [], ac = null, top = false, also = null }) {
   const close = useDialogClose();
+  const [more, setMore] = useState([]);
   return (
     <div className={panel.form}>
       <div className={styles.big}>
@@ -113,12 +115,13 @@ export function HpPanel({ vitals, defenses = null, dice = null, status = [], ac 
         {vitals && <HpBar v={vitals} />}
       </div>
       {(ac != null || status.length > 0) && <span className={panel.note}>{[ac != null && `Armor Class ${ac}.`, status.length > 0 && sentence(status)].filter(Boolean).join(' ')}</span>}
-      <Quick title="Take damage" sign="-" tone="hurt" disabled={!!vitals && !vitals.current && !vitals.temp} onPick={(amount) => close({ kind: 'hurt', amount })} />
+      <AlsoTo list={also} value={more} onChange={setMore} />
+      <Quick title="Take damage" sign="-" tone="hurt" disabled={!more.length && !!vitals && !vitals.current && !vitals.temp} onPick={(amount) => close({ kind: 'hurt', amount, also: more })} />
       {defenses && defenseLine(defenses) && <span className={panel.note}>{defenseLine(defenses)}. Hurt asks the type.</span>}
-      <Quick title="Regain hit points" sign="+" tone="heal" disabled={!!vitals && vitals.current >= vitals.max} onPick={(amount) => close({ kind: 'heal', amount })} />
+      <Quick title="Regain hit points" sign="+" tone="heal" disabled={!more.length && !!vitals && vitals.current >= vitals.max} onPick={(amount) => close({ kind: 'heal', amount, also: more })} />
       <div className={styles.more}>
-        <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={() => close({ open: 'hurt' })} title="Any number, with a damage type, a save or a lower maximum" />
-        <ActButton icon="heal" tone="heal" label="Heal" onClick={() => close({ open: 'heal' })} title="Any number, temporary hit points or a higher maximum" />
+        <ActButton icon="hurt" tone="hurt" label="Hurt" onClick={() => close({ open: 'hurt', also: more })} title="Any number, with a damage type, a save or a lower maximum" />
+        <ActButton icon="heal" tone="heal" label="Heal" onClick={() => close({ open: 'heal', also: more })} title="Any number, temporary hit points or a higher maximum" />
         {dice !== false && <ActButton icon="hitDice" label="Hit dice" value={dice} onClick={() => close({ open: 'hitDice' })} title="Spend hit dice to heal, or give spent ones back" />}
       </div>
       {top && <Button block onClick={() => close({ open: 'top' })}>Back to the top</Button>}
@@ -130,8 +133,9 @@ export function HpPanel({ vitals, defenses = null, dice = null, status = [], ac 
  * O painel de cura: HP, temporário ou máximo.
  * @param {{ vitals: { current: number, max: number, temp: number }, maxNote?: string }} props
  */
-export function HealPanel({ vitals: known, maxNote = 'Like Aid: lasts until your next Long Rest.' }) {
+export function HealPanel({ vitals: known, maxNote = 'Like Aid: lasts until your next Long Rest.', also = null, alsoAt = [] }) {
   const close = useDialogClose();
+  const [more, setMore] = useState(alsoAt);
   const [amount, setAmount] = useState('');
   const [kind, setKind] = useState('heal');
   const [replace, setReplace] = useState(false);
@@ -149,11 +153,12 @@ export function HealPanel({ vitals: known, maxNote = 'Like Aid: lasts until your
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        if (n > 0) close({ kind, amount: n, replace });
+        if (n > 0) close({ kind, amount: n, replace, also: more });
       }}
     >
       {known && <p className={styles.now}>{vitals.current} / {vitals.max} HP{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</p>}
       <AmountStepper value={amount} onChange={setAmount} jumps={HP_JUMPS} />
+      <AlsoTo list={also} value={more} onChange={setMore} badge={() => (n > 0 ? { text: `+${n}`, tone: 'heal' } : null)} />
       <SegmentedControl
         block
         ariaLabel="Kind of healing"
@@ -182,8 +187,9 @@ export function HealPanel({ vitals: known, maxNote = 'Like Aid: lasts until your
  * O painel de dano: o número, o tipo opcional (com `defenses`) e se corta o máximo.
  * @param {{ vitals: { current: number, max: number, temp: number }, defenses?: object }} props
  */
-export function HurtPanel({ vitals: known, defenses = null, evasion = false, cutNext = null, mercy = false }) {
+export function HurtPanel({ vitals: known, defenses = null, evasion = false, cutNext = null, mercy = false, also = null, alsoAt = [] }) {
   const close = useDialogClose();
+  const [more, setMore] = useState(alsoAt);
   const [amount, setAmount] = useState('');
   const [type, setType] = useState('');
   const [affectMax, setAffectMax] = useState(false);
@@ -215,11 +221,12 @@ export function HurtPanel({ vitals: known, defenses = null, evasion = false, cut
       className={panel.form}
       onSubmit={(e) => {
         e.preventDefault();
-        if (typed > 0) close({ amount: typed, type, affectMax, save: save === 'none' ? null : save, evasion, fell, mercy: spare && downs });
+        if (typed > 0) close({ amount: typed, type, affectMax, save: save === 'none' ? null : save, evasion, fell, mercy: spare && downs, also: more });
       }}
     >
       {known && <p className={styles.now}>{vitals.current} / {vitals.max} HP{vitals.temp ? ` · ${vitals.temp} temporary` : ''}</p>}
       <AmountStepper value={amount} onChange={setAmount} jumps={HP_JUMPS} />
+      <AlsoTo list={also} value={more} onChange={setMore} badge={(t) => (typed > 0 ? { text: `-${adjustDamage(saveDamage(typed, save), t.defenses ? traitFor({ defenses: t.defenses }, type) : null)}`, tone: 'hurt' } : null)} />
       {defenses && (feet == null
         ? <Button variant="link" onClick={() => setFeet('10')}>From a fall</Button>
         : (

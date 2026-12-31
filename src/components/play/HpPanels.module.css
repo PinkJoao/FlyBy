@@ -84,6 +84,6 @@
   gap: 6px;
 }
 
-.more > :last-child {
+.more > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }

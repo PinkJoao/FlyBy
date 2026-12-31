@@ -86,6 +86,10 @@
 //     hitSpellsOf(attack), castOnHit(attack): as magias que somam a um acerto, e lançar uma. struckBy(name, aim): quem levou o golpe de onde a
 //     feature vem. moveCtx(): o que a janela de andar precisa. (engine/timely)
 //     damageOf(event, critical), resultSteps(event): o dano que segue um ataque, e o próximo passo no cartão do resultado.
+//     attackPlan(attack), damagePlan(attack, opts): o que cada rolagem põe na janela; straight(plan): a conta dela no botão que já rola, ou null se há o que
+//       escolher. attackAgain(event): a janela do golpe seguinte, com a arma e o alvo marcados. askedPlan(ask): o mesmo para o teste que o mestre pediu.
+//     fireShots(atk, name, noun, aimed): os projéteis já com alvo (ShotField). ridersOf(event), spendRider(rider, at): o que o acerto permite, no cartão
+//       (engine/timely, hitRiders).
 //     featureEffectFromHistory(event): o dano ou a cura de uma feature que rolou só o
 //       ataque, sem gastar de novo.
 //     changeRoll(event): o "Change" de qualquer rolagem: o resultado mudado à mão, no mesmo card (engine/rollEdit), e a mesa avisada.
@@ -299,9 +303,10 @@ import { activityEvent, featureModifierOps, apotheosisApplies, activityLabel, sl
 import { featureCosts } from '../engine/playFeatures';
 import { featureUseOf, riderSpendOps } from '../engine/playFeatureRolls';
 import { inspirationEvent, rerollOptions, rerollEvent, rerollDiceOptions, rerollDiceEvent, rerollableDice } from '../engine/playRerolls';
-import { castWays, castEvent, spellAttackOf, healParts, spellHealEvent, castTriggers, spellRecallEvent, slotRegainEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula, moveMarkEvent } from '../engine/playCast';
+import { shotShares, splitShots, castWays, castEvent, spellAttackOf, healParts, spellHealEvent, castTriggers, spellRecallEvent, slotRegainEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula, moveMarkEvent } from '../engine/playCast';
 import {
   rollEffects, applyEffects, featureModifier, effectiveAc, effectiveSpeed, effectiveSpeeds, effectiveSenses, conditionEvent, modifierEvent, removeModifierEvent, conditionId, sourceModifier, makeModifier, effectiveDefenses, conditionList, fixedRollBonus, attackRollContext, defaultGrip, spellModifier, spellEffectChoice, spellEffectReplacesRoll, spellMarks, castOnceEffects, woundedEffects,
+  effectsByAim,
 } from '../engine/playEffects';
 import { grazeEvent, grazeText, masteryOf, vexOps } from '../engine/mastery';
 import { hideOps, reveal } from '../engine/hiding';
@@ -325,7 +330,7 @@ import { isTool, toolSkillEffects } from '../engine/toolSkills';
 import { askHp, askHeal, askHurt, askHitDice, askShortRest, askUse, askCast, askSlotRecovery, askFontOfMagic, askModifier, askSkillCheck, askMove, askAction, askSlot, askCost, askResource, askRerollDice, askRollChange, askWho, askUntil, askHold } from '../components/play/playDialogs';
 import RestLearnPanel from '../components/play/RestLearnPanel';
 import ActionsTab from '../components/play/ActionsTab';
-import { actionContext, attackStepOp, basicActionList, costAvailable, offhandAttack, slotChoices, spellCosts } from '../engine/playBasicActions';
+import { actionContext, attackProgress, attackStepOp, basicActionList, costAvailable, offhandAttack, slotChoices, spellCosts } from '../engine/playBasicActions';
 import FeaturesTab from '../components/play/FeaturesTab';
 import SpellsTab from '../components/play/SpellsTab';
 import InventoryTab from '../components/play/InventoryTab';
@@ -333,10 +338,13 @@ import SummonsTab from '../components/play/SummonsTab';
 import useRollDesk from '../hooks/useRollDesk';
 import { turnList } from '../engine/turnList';
 import { allyEvent } from '../engine/allies';
-import { hitSpells, letdown, ridesHit, slotSpent, sneakEffects, sneakOn, struckLast } from '../engine/timely';
+import { hitRiders, hitSpells, letdown, ridesHit, slotSpent, sneakEffects, sneakOn, struckLast } from '../engine/timely';
 import TurnSweep from '../components/play/TurnSweep';
 import RollResult from '../components/play/RollResult';
 import { damageText } from '../components/play/attackText';
+import { mustAsk } from '../engine/rollAsk';
+import { rollLabel } from '../engine/rollText';
+import { setPeek } from '../store/rollPeek';
 import useTableAsks from '../hooks/useTableAsks';
 import usePlaced, { useHoldUpdate } from '../hooks/usePlaced';
 import useTableTurn from '../hooks/useTableTurn';
@@ -521,9 +529,10 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
   const undo = () => acts.untell(moveCursor(play.undo, 'undo'));
   const redo = () => acts.tell(moveCursor(play.redo, 'redo'));
-  const desk = useRollDesk({ undo, redo, tell: (event) => setToast(toastOf(event)) });
+  const desk = useRollDesk({ undo, redo, steps: (event) => event.kind === 'damageRoll' && attacksLeft(event) > 0, tell: (event) => setToast(toastOf(event)) });
   const { rollShow, closeRoll } = desk;
   const trackAmmo = useSettingsStore((s) => s.trackAmmo);
+  const physicalDice = useSettingsStore((s) => s.physicalDice);
   const [picker, setPicker] = useState(null);
 
 
@@ -955,14 +964,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       || (activity.consumes ?? []).some((c) => c.spellSlot != null);
     let options = {};
     const reach = acts.aimOf(activity.attack ? 'one' : activity.heal ? 'heal' : activity.save || (activity.damage ?? []).length ? 'many' : null);
-    const struck = activity.save ? struckBy(action.name, reach) : [];
+    const struck = activity.save ? extra.at ?? struckBy(action.name, reach) : [];
     const aim = struck.length ? { ...reach, picked: struck } : reach;
     const asks = needs || !!(aim && activity.save);
     const gift = giftOfFeature(action.name, catalog);
     const giftAim = gift && acts.giveTo(gift);
     const who = giftAim ? await askWho({ title: action.name, aim: giftAim }) : null;
     if (giftAim && !who) return;
-    if (asks) {
+    if (extra.at && !needs) options = { at: extra.at };
+    else if (asks) {
       options = await askUse({ title: activityLabel(action, activity), catalog, state, action, activity, only, aim });
       if (!options) return;
     }
@@ -1068,7 +1078,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   };
 
   /** Leva uma feature ao histórico com o custo do turno; `spend` gasta um do pool. */
-  const logFeature = async (feature, spend = null) => {
+  const logFeature = async (feature, spend = null, on = null) => {
     const costs = featureCosts(feature, catalog.actions.find((a) => a.key === feature.actionKey));
     let cost = costs.length === 1 ? costs[0] : null;
     if (costs.length > 1 && state.combat) {
@@ -1108,7 +1118,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const amount = spend ? 1 : use?.spent ?? 1;
     if (pay && amount > 0 && leftOf(catalog, state, pay) < amount && !(await confirm({ title: 'Not enough left', message: 'There is not enough left to pay for this. Use it anyway?', confirmLabel: 'Use anyway' }))) return;
     const aim = use?.save ? acts.aimOf('many') : null;
-    const struck = struckBy(feature.name, aim);
+    const struck = on ?? struckBy(feature.name, aim);
     const at = !aim ? null : struck.length ? struck : (await askWho({ title: feature.name, aim, confirmLabel: 'Use' }))?.at;
     if (aim && !at) return;
     const aimed = (event) => (aim ? acts.aimed(event, aim, at) : event);
@@ -1192,11 +1202,15 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const aim = marks ? acts.aimOf('one') : spell.mechanics?.save && (!spell.mechanics.damage?.dice || spell.mechanics.damage.held) && !spell.mechanics.attack ? acts.aimOf('many') : null;
     const giftAt = (lv) => (marks ? null : giftOfSpell(spell, { raw: rawSpell, level: lv }));
     const giftAim = giftAt(spell.level) && acts.giveTo(giftAt(spell.level), aim);
+    const shotsAt = (lv) => projectileCount(spell, lv, catalog.stats?.level ?? 1);
+    const shotAim = spell.mechanics?.damage?.dice && (shotsAt(spell.level)?.count ?? 0) > 1 ? acts.aimOf('one') : null;
     let at = null;
-    if (!way || creatures.length || light || transformRule || stores.length || targeted || aim || giftAim) {
-      const r = await askCast({ catalog, state, origin, spell, level, creatures, light, transform: transformRule, stores, aim, spent: state.combat && cost.cost !== 'reaction' ? slotSpent(play.doc) : null, give: giftAim ? { aim: giftAim, at: giftAt } : null });
+    let byHand = false;
+    if (!way || creatures.length || light || transformRule || stores.length || targeted || aim || giftAim || shotAim) {
+      const r = await askCast({ catalog, state, origin, spell, level, creatures, light, transform: transformRule, stores, aim, spent: state.combat && cost.cost !== 'reaction' ? slotSpent(play.doc) : null, give: giftAim ? { aim: giftAim, at: giftAt } : null, shots: shotAim && { aim: shotAim, of: shotsAt } });
       if (!r) return;
       at = r.at;
+      byHand = r.byHand;
       way = way ?? r.way;
       onSelf = giftAim ? at.includes(acts.you) : !!r.onSelf;
       summon = r.summon;
@@ -1279,9 +1293,9 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       await rollPieces(pieces, origin, spell);
       return;
     }
-    const shots = projectileCount(spell, way.level, catalog.stats?.level ?? 1);
+    const shots = shotsAt(way.level);
     if (shots && spell.mechanics?.damage?.dice) {
-      await rollShots(origin, spell, way.level, shots);
+      await rollShots(origin, spell, way.level, shots, shotAim && at.length ? { at, targets: shotAim.targets, byHand } : null);
       return;
     }
     if (spell.mechanics?.attack) rollAttack(spellAttackOf(origin, spell, way.level));
@@ -1289,9 +1303,31 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     else if (spell.mechanics?.heal?.dice) rollSpellHeal(origin, spell, way.level);
   };
 
-  /** Os projéteis da magia: um ataque por raio (o dano sai do card de cada um), ou o dano por alvo, quantos dardos em cada. */
-  const rollShots = async (origin, spell, level, { count, noun }) => {
+  /** Os projéteis já com alvo: um ataque por raio, um depois do outro, ou o dano de todos numa rolagem, com uma parte por alvo. */
+  const fireShots = async (atk, name, noun, { at, targets, byHand }) => {
+    if (atk.attack) {
+      for (const [i, key] of at.entries()) {
+        const beam = { ...atk, each: true, name: `${name} (${noun} ${i + 1} of ${at.length})` };
+        const { dialog, effects, edges } = attackPlan(beam);
+        setAim({ harm: [key] });
+        const quick = !byHand && !!straight({ dialog, effects: [...effects, ...edges(targets)], targets, keys: [key] });
+        const done = await rollAttack(beam, quick);
+        if (!done) return;
+        if (quick && i < at.length - 1) await desk.still();
+      }
+      return;
+    }
+    const shares = shotShares(at, targets);
+    const all = { ...atk, name: `${name} (${at.length} ${noun}${at.length > 1 ? 's' : ''})` };
+    const hail = shares.length > 1 ? splitShots(all, shares, noun) : { ...all, damage: { ...atk.damage, dice: timesFormula(atk.damage.dice, at.length), bonus: (atk.damage.bonus ?? 0) * at.length } };
+    setAim({ harm: shares.map((s) => s.key) });
+    await rollDamage(hail, {}, !!straight({ ...damagePlan(hail), targets, keys: shares.map((s) => s.key) }));
+  };
+
+  /** Os projéteis da magia: um ataque por raio (o dano sai do card de cada um), ou o dano por alvo, quantos dardos em cada; `aimed`, os que já têm alvo. */
+  const rollShots = async (origin, spell, level, { count, noun }, aimed = null) => {
     const atk = spellAttackOf(origin, spell, level);
+    if (aimed) return fireShots(atk, spell.name, noun, aimed);
     if (atk.attack) {
       for (let i = 0; i < count; i += 1) await rollAttack({ ...atk, each: true, name: `${spell.name} (${noun} ${i + 1} of ${count})` });
       return;
@@ -1473,14 +1509,20 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
 
   const saveAbility = (ability, quick) => rollTest({ type: 'save', id: ability }, `${ABILITY_FULL[ability]} save`, quick);
 
-  /** A salvaguarda ou o teste que o mestre pediu: resolve com o total, ou null se o jogador fechou a rolagem. */
-  const rollAsked = async (ask) => {
+  /** O que a rolagem de um pedido do mestre põe na janela. */
+  const askedPlan = (ask) => {
     const check = ask.what === 'check';
     const totalOf = (id) => testBreakdown(catalog, state, { type: 'save', id }).total;
     const saves = ask.or && totalOf(ask.or) > totalOf(ask.ability) ? ask.or : ask.ability;
     const test = ask.tool ? toolTest(ask.tool, 'dex') : check ? { type: 'skill', id: skillCode(ask.skill) } : { type: 'save', id: saves };
     const name = check ? askText(ask) : `${ABILITY_FULL[saves]} save`;
     const why = check ? 'The DM asked for it' : `DC ${ask.dc}${ask.from ? `, from ${ask.from}` : ''}`;
+    return { test, name, dialog: { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, defaultMode: ask.mode, note: `${why}. The result goes to the DM` }, effects: testEffects(test) };
+  };
+
+  /** A salvaguarda ou o teste que o mestre pediu: resolve com o total, ou null se o jogador fechou a rolagem; `quick` rola direto. */
+  const rollAsked = async (ask, quick = false) => {
+    const { test, name, dialog, effects } = askedPlan(ask);
     let total = null;
     await roll(
       (options) => {
@@ -1488,9 +1530,9 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
         total = event.rolls.total;
         return { ...event, payload: { ...event.payload, asked: ask } };
       },
-      { title: name, kind: 'd20', parts: testParts(catalog, test), rollData: catalog.rollData, defaultMode: ask.mode, note: `${why}. The result goes to the DM`, told: true },
-      false,
-      testEffects(test),
+      { ...dialog, told: true },
+      quick,
+      effects,
     );
     return total;
   };
@@ -1676,27 +1718,38 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     if (list[pick]) await castSpell(list[pick].origin, list[pick].spell, 'bonus');
   };
 
-  const rollAttack = (attack, quick, spend = false, cost = 'action', extraOps = []) =>
-    roll(
+  /** O que a rolagem de um ataque põe na janela: o diálogo, os efeitos e, por alvo, o que muda nela. */
+  const attackPlan = (attack) => ({
+    dialog: {
+      title: `${attack.name}: attack`,
+      kind: 'd20',
+      parts: attack.toHit?.parts ?? [{ label: 'Spell attack', formula: attack.attack?.bonus ?? 0 }],
+      rollData: catalog.rollData,
+      note: attackNotes(attack, catalog),
+    },
+    effects: rollEffects(state, catalog, attackRollContext(attack, 'attack', catalog)),
+    edges: (targets) => [...rollEdges({ places, senses, roll: { kind: 'attack', ranged: attack.kind === 'weapon' && !isMelee(attack) }, targets }), ...targetEdges(targets, { melee: isMelee(attack) }), ...rangeEdges(attack)],
+  });
+
+  const rollAttack = (attack, quick, spend = false, cost = 'action', extraOps = []) => {
+    const { dialog, effects, edges } = attackPlan(attack);
+    return roll(
       (options) => {
         const event = withOps(rollAttackEvent({ catalog, attack, options }), extraOps);
         return spend ? withAmmo(event, attack) : event;
       },
       {
-        title: `${attack.name}: attack`,
+        ...dialog,
         aim: 'one',
         cover: 'attack',
-        edges: (targets) => [...rollEdges({ places, senses, roll: { kind: 'attack', ranged: attack.kind === 'weapon' && !isMelee(attack) }, targets }), ...targetEdges(targets, { melee: isMelee(attack) }), ...rangeEdges(attack)],
-        kind: 'd20',
-        parts: attack.toHit?.parts ?? [{ label: 'Spell attack', formula: attack.attack?.bonus ?? 0 }],
-        rollData: catalog.rollData,
-        note: attackNotes(attack, catalog),
+        edges,
         also: (event) => (hitSpellsOf(attack).length ? { ...event, payload: { ...event.payload, smite: true } } : event),
       },
       quick,
-      rollEffects(state, catalog, attackRollContext(attack, 'attack', catalog)),
+      effects,
       spend ? cost : null,
     );
+  };
 
   /** A munição gasta pelo ataque, no mesmo evento. */
   const withAmmo = (event, attack) => {
@@ -1705,32 +1758,42 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     return { ...event, ops: [...event.ops, ...ammo.ops], payload: { ...event.payload, ammo: ammo.ammo, ammoLeft: ammo.left, ammoMissing: ammo.missing } };
   };
 
-  const rollDamage = (attack, { critical = false, castUsed = [], mode = null } = {}, quick = false, spend = false, cost = null, extraOps = []) =>
-    roll(
+  /** O que a rolagem de dano de um ataque põe na janela: o diálogo e os efeitos. */
+  const damagePlan = (attack, { critical = false, castUsed = [], mode = null } = {}) => ({
+    dialog: {
+      title: `${attack.name}: damage`,
+      kind: 'damage',
+      parts: damageParts(attack),
+      rollData: catalog.rollData,
+      defaultCritical: critical && canCrit(attack),
+      canCrit: canCrit(attack),
+      versatileDice: attack.versatile ?? null,
+      hands: attack.hands ?? null,
+      defaultGrip: defaultGrip(attack, catalog),
+      shield: catalog.shield ?? null,
+      damageTypes: attack.damage?.typeOptions ?? null,
+      note: [attack.save ? `The target makes a DC ${attack.save.dc} ${ABILITY_FULL[attack.save.ability] ?? ''} saving throw` : '', attackNotes(attack, catalog)].filter(Boolean).join('. '),
+    },
+    effects: [...sneakEffects(castOnceEffects(rollEffects(state, catalog, attackRollContext(attack, 'damage', catalog)), castUsed), sneakOn({ attack, mode, doc: play.doc })), ...woundedEffects(attack), ...(attack.extras ?? []), ...itemExtraEffects(attack)],
+  });
+
+  const rollDamage = (attack, opts = {}, quick = false, spend = false, cost = null, extraOps = []) => {
+    const { dialog, effects } = damagePlan(attack, opts);
+    return roll(
       (options) => {
-        const event = withOps(rollDamageEvent({ catalog, attack, options }), typeof extraOps === 'function' ? extraOps(options) : extraOps);
+        const event = withOps(rollDamageEvent({ catalog, attack, options, after: opts.after }), typeof extraOps === 'function' ? extraOps(options) : extraOps);
         return spend ? withAmmo(event, attack) : event;
       },
       {
-        title: `${attack.name}: damage`,
+        ...dialog,
         aim: canCrit(attack) ? 'one' : 'many',
         also: (event) => (state.combat && masteryOf(attack, catalog)?.id === 'vex' ? withOps(event, vexOps({ state, clock, you: acts.you, target: event.payload.at?.[0] ?? null })) : event),
-        kind: 'damage',
-        parts: damageParts(attack),
-        rollData: catalog.rollData,
-        defaultCritical: critical && canCrit(attack),
-        canCrit: canCrit(attack),
-        versatileDice: attack.versatile ?? null,
-        hands: attack.hands ?? null,
-        defaultGrip: defaultGrip(attack, catalog),
-        shield: catalog.shield ?? null,
-        damageTypes: attack.damage?.typeOptions ?? null,
-        note: [attack.save ? `The target makes a DC ${attack.save.dc} ${ABILITY_FULL[attack.save.ability] ?? ''} saving throw` : '', attackNotes(attack, catalog)].filter(Boolean).join('. '),
       },
       quick,
-      [...sneakEffects(castOnceEffects(rollEffects(state, catalog, attackRollContext(attack, 'damage', catalog)), castUsed), sneakOn({ attack, mode, doc: play.doc })), ...woundedEffects(attack), ...(attack.extras ?? []), ...itemExtraEffects(attack)],
+      effects,
       spend ? cost : null,
     );
+  };
 
   /** O ataque ou o dano de uma arma, pelo botão tocado: o custo do turno, o passo do Extra Attack e a munição vão em quem for rolado. */
   const attackOrDamage = (attack, kind, cost, extraOps = []) =>
@@ -1751,16 +1814,24 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     attackOrDamage(attack, kind, step ? null : 'action', step ? [step] : []);
   };
 
-  /** O "Roll damage" do cartão de um ataque no histórico. */
-  const damageFromHistory = async (attackKey, { level = null, name = null, ...opts } = {}) => {
-    const pet = summonViews.flatMap((view) => [...(view.stats?.actions ?? []), ...(view.stats?.bonus ?? []), ...(view.stats?.reactions ?? [])].map((action) => ({ view, action }))).find(({ view, action }) => summonAttack(view.group, action, view.stats).key === attackKey);
-    if (pet) return summonRoll(pet.view, pet.action, 'damage', !!opts.critical);
+  /** A criatura invocada de um ataque do histórico, com a ação dela. */
+  const petOf = (attackKey) => summonViews.flatMap((view) => [...(view.stats?.actions ?? []), ...(view.stats?.bonus ?? []), ...(view.stats?.reactions ?? [])].map((action) => ({ view, action }))).find(({ view, action }) => summonAttack(view.group, action, view.stats).key === attackKey);
+
+  /** O ataque de uma chave do histórico, e a magia dele, se é de uma. */
+  const attackOfKey = (attackKey, { level = null, name = null } = {}) => {
     const offhand = String(attackKey).endsWith('#offhand');
     const base = attackByKey(catalog, offhand ? String(attackKey).slice(0, -'#offhand'.length) : attackKey);
     const origin = base ? null : catalog.spells.find((o) => o.spells.some((s) => s.key === attackKey));
     const spell = origin?.spells.find((s) => s.key === attackKey);
     const fromSpell = spell ? { ...spellAttackOf(origin, spell, level ?? spell.level), ...(name ? { name } : {}) } : null;
-    const attack = base && offhand ? offhandAttack(base, catalog) : base ?? fromSpell ?? strikeFromKey(attackKey, catalog);
+    return { attack: (base && offhand ? offhandAttack(base, catalog) : base ?? fromSpell ?? strikeFromKey(attackKey, catalog)) ?? null, spell };
+  };
+
+  /** O "Roll damage" do cartão de um ataque no histórico; `quick` rola direto. */
+  const damageFromHistory = async (attackKey, { quick = false, ...opts } = {}) => {
+    const pet = petOf(attackKey);
+    if (pet) return summonRoll(pet.view, pet.action, 'damage', !!opts.critical);
+    const { attack, spell } = attackOfKey(attackKey, opts);
     if (!attack) {
       alert({ title: 'Attack not found', message: 'This attack is no longer on the character.' });
       return;
@@ -1780,7 +1851,7 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       if (kind === 'second') return rollDamage(second, opts);
       if (kind !== 'hit') return;
     }
-    rollDamage(attack, opts);
+    rollDamage(attack, opts, quick);
   };
 
   /** Usa um consumível; a poção de cura pergunta se é bebida ou dada. */
@@ -1933,15 +2004,63 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     return applyFeature(item.action, { ...basic, activation: { ...basic.activation, type: r.cost.cost } });
   };
 
-  /** O dano (ou a cura) que segue uma rolagem de ataque. */
-  const damageOf = (event, critical = false) =>
-    event.kind === 'use'
-      ? featureEffectFromHistory(event)
-      : damageFromHistory(event.payload?.attackKey, { critical: critical || !!event.payload?.critical || !!event.payload?.near, level: event.payload?.level ?? null, name: event.payload?.name ?? null, mode: event.rolls?.mode ?? null });
+  /** Como foi o ataque de um evento, para o dano dele. */
+  const damageOpts = (event, critical) => ({ critical: critical || !!event.payload?.critical || !!event.payload?.near, level: event.payload?.level ?? null, name: event.payload?.name ?? null, mode: event.rolls?.mode ?? null, after: event.id });
+
+  /** O dano (ou a cura) que segue uma rolagem de ataque, em quem ela acertou. */
+  const damageOf = (event, critical = false, quick = false, at = event.payload?.at?.map((t) => t.key)) => {
+    if (event.kind === 'use') return featureEffectFromHistory(event);
+    if (at?.length) setAim({ harm: at });
+    return damageFromHistory(event.payload?.attackKey, { ...damageOpts(event, critical), quick });
+  };
+
+  /** A conta de uma rolagem sem nada a escolher além do alvo, para o botão que rola direto; null se a janela tem de abrir. */
+  const straight = ({ dialog, effects, targets = null, keys = [] }) => {
+    const own = effectsByAim(effects, targets && { targets }, keys).filter((e) => e.defaultOn || !(e.mark || e.wounded || e.on));
+    if (mustAsk({ dialog, effects: own, physicalDice })) return null;
+    const { text, faces, mode } = rollLabel({ dialog, effects: own });
+    return { label: `Roll ${text}`, die: faces, mode };
+  };
+
+  /** O mesmo, do dano que segue um ataque. */
+  const damageStep = (event, critical = false, at = event.payload?.at?.map((t) => t.key) ?? []) => {
+    if (event.kind !== 'attack' || petOf(event.payload.attackKey)) return null;
+    const { attack, spell } = attackOfKey(event.payload.attackKey, event.payload);
+    if (!attack || (spell && activeZone(state, spell)) || (attack.strike && strikeFromKey(`${event.payload.attackKey}#second`, catalog))) return null;
+    return straight({ ...damagePlan(attack, damageOpts(event, critical)), targets: acts.aimOf('one')?.targets, keys: at });
+  };
+
+  /** Quantos ataques da ação Attack ainda restam depois deste, com a mesma arma; 0 se a vez já passou. */
+  const attacksLeft = (event) => {
+    const p = attackProgress(catalog, state);
+    if (!p?.done || !state.combat.used?.action || (session && !session.mine) || !attackByKey(catalog, event?.payload?.attackKey)) return 0;
+    return Math.max(0, p.max - p.done);
+  };
+
+  /** O próximo ataque da mesma ação: a janela abre com a arma e o alvo já marcados. */
+  const attackAgain = (event) => {
+    if (event.payload.at?.length) setAim({ harm: event.payload.at.map((t) => t.key) });
+    attackFromInventory(attackByKey(catalog, event.payload.attackKey), 'attack');
+  };
+
+  /** O que mais este golpe permite, com a salvaguarda de quem o levou (Stunning Strike). */
+  const ridersOf = (event) => {
+    const attack = attackByKey(catalog, event.payload?.attackKey);
+    return hitRiders({ catalog, state, doc: play.doc, event, attack }).map((r) => ({ ...r, icon: attack.martialArts || attack.kind === 'unarmed' ? 'featFist' : 'sparkles' }));
+  };
+
+  /** Usa uma delas em quem levou o golpe, sem perguntar o alvo de novo. */
+  const spendRider = (rider, at) => (rider.feature ? logFeature(rider.feature, null, at) : applyFeature(rider.action, rider.activity, { at }));
+
+  const againSteps = (event, soft = false) => {
+    const left = attacksLeft(event);
+    return left ? [{ label: `Attack again (${left} left)`, icon: 'actAttack', soft, onClick: () => attackAgain(event) }] : [];
+  };
 
   /** O próximo passo no cartão de um resultado: o dano de um ataque que o mestre não vai julgar. */
   const resultSteps = (event) => {
     const p = event.payload ?? {};
+    if (event.kind === 'damageRoll') return againSteps(event);
     const held = event.kind === 'check' && /^Escape a Grapple/.test(event.label) && state.conditions?.grappled ? [{ label: 'I got free', onClick: () => setCondition('grappled', 0) }] : [];
     if (held.length) return held;
     const swing = event.kind === 'attack' && p.mastery?.id === 'graze' && !p.critical && !p.act ? [{ label: `${grazeText(p.mastery)}${event.rolls.isFumble ? '' : ', on a miss'}`, onClick: () => graze(event) }] : [];
@@ -1952,7 +2071,9 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
     const strikes = event.kind === 'attack' && (spell ? !!spell.mechanics?.damage?.dice : attackByKey(catalog, p.attackKey)?.damage !== null);
     if (!strikes && !(event.kind === 'use' && p.only === 'attack')) return inspired;
     const heals = event.kind === 'use' && !(p.types ?? []).length;
-    return [{ label: `${heals ? 'Roll healing' : 'Roll damage'}${p.critical || p.near || event.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => damageOf(event) }, ...(p.smite ? [{ label: 'Smite', onClick: () => castOnHit(attackByKey(catalog, p.attackKey)) }] : []), ...swing, ...inspired];
+    const direct = damageStep(event);
+    const window = { label: `${heals ? 'Roll healing' : 'Roll damage'}${p.critical || p.near || event.rolls.isCritical ? ' (critical)' : ''}`, onClick: () => damageOf(event) };
+    return [...(direct ? [{ ...direct, onClick: () => damageOf(event, false, true) }, { ...window, label: 'Options' }] : [window]), ...againSteps(event), ...(p.smite ? [{ label: 'Smite', onClick: () => castOnHit(attackByKey(catalog, p.attackKey)) }] : []), ...ridersOf(event).map((r) => ({ label: r.name, note: r.cost, icon: r.icon, soft: true, onClick: () => spendRider(r, null) })), ...swing, ...inspired];
   };
 
   /** O dano do Graze, depois de um erro. */
@@ -2023,6 +2144,18 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
   useEffect(() => () => endReacting(), []);
 
   useEffect(() => {
+    const eventOf = (id) => play.doc?.events.find((x) => x.id === id);
+    setPeek({
+      hit: ({ id, outcome, targets }) => {
+        const event = eventOf(id);
+        return { roll: event && outcome !== 'miss' ? damageStep(event, outcome === 'crit', targets.map((t) => t.key)) : null, again: event ? attacksLeft(event) : 0, riders: event && outcome !== 'miss' ? ridersOf(event) : [] };
+      },
+      ask: (ask) => straight(askedPlan(ask)),
+    });
+    return () => setPeek(null);
+  });
+
+  useEffect(() => {
     if (!todo || !play.state) return;
     setTodo(null);
     if (todo === 'smite') queueMicrotask(() => castOnHit(attackByKey(catalog, play.doc.events.slice(0, play.doc.cursor).findLast((e) => e.kind === 'attack')?.payload?.attackKey)));
@@ -2034,7 +2167,17 @@ export function PlayInner({ character, derived: sheet, sideSlot, levelSlot, life
       if (e) graze(e);
     } else if (todo.damage) {
       const e = play.doc.events.find((x) => x.id === todo.damage.id);
-      if (e) damageOf(e, todo.damage.critical);
+      if (e) damageOf(e, todo.damage.critical, todo.damage.quick, todo.damage.at);
+    } else if (todo.rider) {
+      const e = play.doc.events.find((x) => x.id === todo.rider.id);
+      const rider = e && ridersOf(e).find((r) => r.name === todo.rider.name);
+      if (rider) spendRider(rider, todo.rider.at);
+    } else if (todo.change) {
+      const e = play.doc.events.find((x) => x.id === todo.change);
+      if (e) changeRoll(e);
+    } else if (todo.again) {
+      const e = play.doc.events.find((x) => x.id === todo.again);
+      if (e) attackAgain(e);
     }
   });
 

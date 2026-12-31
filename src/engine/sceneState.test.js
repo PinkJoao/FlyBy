@@ -28,9 +28,10 @@ import {
   secretEvent, secretFound, secretTally, snippet,
   hazardCheckEvent, hazardTriggerEvent, hazardResetEvent, hazardState,
   clockEndOps, fmtClock, lightEvent, sceneClock, sceneLight,
-  playedOf, sideOf,
+  playedOf, sideOf, togetherEvent,
 } from './sceneState';
 import { applyEffects } from './playEffects';
+import { askNoteEvent } from './sessionAsk';
 
 const apply = (state, event) => applySceneEvent(state, event);
 const rngOf = (values) => sequenceRng(values);
@@ -868,5 +869,33 @@ describe('os retratos e a última vez que a cena foi jogada', () => {
     doc = recordEvent(doc, { ...lightEvent({ state: currentSceneState(doc), light: 'dark' }), at: '2026-12-20T20:00:00.000Z' }).doc;
     expect(playedOf(doc)).toEqual({ at: '2026-12-20T20:00:00.000Z', round: null });
     expect(playedOf(undoEvent(doc).doc)).toBeNull();
+  });
+});
+
+describe('a mesma coisa a vários, à mão', () => {
+  const state = emptySceneState();
+  const aria = askNoteEvent({ player: { id: 'p1', name: 'Aria', characterId: 'c1' }, asks: [{ id: 'k', what: 'damage', amount: 5, type: 'fire' }] });
+
+  it('o dano a dois monstros e uma jogadora é um evento só, com uma linha por alvo', () => {
+    const foes = hurtEvent({ state, targets: [{ member: 'o1', name: 'Ogre 1', max: 20 }, { member: 'o2', name: 'Ogre 2', max: 20 }], amount: 5, type: 'fire' });
+    const event = togetherEvent([foes, aria], 'Damage to 3 creatures');
+    expect(event.kind).toBe('damage');
+    expect(event.payload.lines).toEqual(['Ogre 1: 5 damage, 20 to 15 HP', 'Ogre 2: 5 damage, 20 to 15 HP', expect.stringContaining('Aria: ')]);
+    expect(event.payload.sent).toEqual([{ to: 'c1', ask: aria.payload.sent[0].ask }]);
+    expect(event.payload.targets).toEqual(['o1', 'o2']);
+    expect(event.payload.players).toEqual(['p1']);
+    const after = applySceneEvent(state, event);
+    expect(memberView(after, 'o2', 20).current).toBe(15);
+  });
+
+  it('a cura e a condição também, e um alvo só fica como era', () => {
+    const hurt = applySceneEvent(state, hurtEvent({ state, targets: [{ member: 'o1', name: 'Ogre 1', max: 20 }, { member: 'o2', name: 'Ogre 2', max: 20 }], amount: 9 }));
+    const heals = ['1', '2'].map((n) => healEvent({ state: hurt, member: `o${n}`, name: `Ogre ${n}`, max: 20, kind: 'heal', amount: 4 }));
+    expect(togetherEvent(heals, 'Healing for 2 creatures').payload.lines).toEqual(['Ogre 1: 4 healed, 11 to 15 HP', 'Ogre 2: 4 healed, 11 to 15 HP']);
+    const prone = ['1', '2'].map((n) => markEvent({ state, member: `o${n}`, name: `Ogre ${n}`, what: 'condition', mark: 'Poisoned', on: true }));
+    const both = togetherEvent(prone, 'Poisoned on 2 creatures');
+    expect(both.payload.lines).toEqual(['Ogre 1: Poisoned', 'Ogre 2: Poisoned']);
+    expect(memberView(applySceneEvent(state, both), 'o2', 20).conditions).toEqual(['Poisoned']);
+    expect(togetherEvent([heals[0]], 'x')).toBe(heals[0]);
   });
 });

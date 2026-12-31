@@ -21,6 +21,7 @@
 //     submit(e): fecha com a forma escolhida.
 //
 // DECISÕES E ARMADILHAS
+//   - `shots` ({ aim, of(level) }) põe os projéteis da magia na mesma janela, com quem cada um atinge (ShotField); `byHand` pede a janela de cada ataque.
 //   - `level` é o círculo que a janela da magia já escolheu ("Cast at level 5"): a forma dele vem marcada.
 //   - Uma forma sem nada sobrando continua escolhível (liberdade com aviso);
 //     a tela pergunta antes de gravar.
@@ -30,8 +31,9 @@
 
 import PanelFoot from '../common/PanelFoot';
 import AimField from './AimField';
+import ShotField from './ShotField';
 import { useEffect, useRef, useState } from 'react';
-import { castWays } from '../../engine/playCast';
+import { castWays, fitShots } from '../../engine/playCast';
 import { limitText } from '../../engine/gifts';
 import { spellModifier } from '../../engine/playEffects';
 import { useDialogClose } from '../common/dialogContext';
@@ -46,7 +48,7 @@ import { creatureStats } from '../../engine/creature';
  * O conteúdo do diálogo de lançar.
  * @param {{ catalog: object, state: object, origin: object, spell: object, creatures?: object[] }} props
  */
-export default function CastPanel({ catalog, state, origin, spell, level = null, creatures = [], light = false, transform = null, stores = [], aim = null, give = null, spent = null }) {
+export default function CastPanel({ catalog, state, origin, spell, level = null, creatures = [], light = false, transform = null, stores = [], aim = null, give = null, spent = null, shots = null }) {
   const close = useDialogClose();
   const ways = castWays(catalog, state, spell);
   const open = (w) => w.left == null || w.left > 0;
@@ -55,7 +57,11 @@ export default function CastPanel({ catalog, state, origin, spell, level = null,
   const effect = spellModifier(spell, catalog);
   const [onSelf, setOnSelf] = useState(false);
   const field = give?.aim ?? aim;
-  const [at, setAt] = useState(field?.picked ?? []);
+  const [at, setAt] = useState(field?.picked ?? shots?.aim.picked ?? []);
+  const [full, setFull] = useState(true);
+  const [byHand, setByHand] = useState(false);
+  const volley = shots?.of(ways.find((w) => w.id === pick)?.level ?? spell.level) ?? null;
+  const aimed = volley ? fitShots(at, volley.count, full) : at;
   const reach = give ? give.at(ways.find((w) => w.id === pick)?.level ?? spell.level) : null;
   const [summonOn, setSummonOn] = useState(creatures.length > 0 || light);
   const [selfOn, setSelfOn] = useState(transform?.kind === 'shapechange');
@@ -86,7 +92,7 @@ export default function CastPanel({ catalog, state, origin, spell, level = null,
     const summon = summonOn && many ? { pick: true, count: Math.max(1, Number(count) || 1) }
       : summonOn && creature ? { creature, variant: chosenVariant, count: Math.max(1, Number(count) || 1) }
         : summonOn && light ? { light: true } : null;
-    if (way) close({ way, at, onSelf, summon, transform: !!transform && selfOn, store: storeOn && store ? store : null });
+    if (way) close({ way, at: aimed, byHand, onSelf, summon, transform: !!transform && selfOn, store: storeOn && store ? store : null });
   };
 
   return (
@@ -144,6 +150,9 @@ export default function CastPanel({ catalog, state, origin, spell, level = null,
         </div>
       )}
       {field && <AimField aim={field.label ? { ...field, label: limitText(reach) } : field} value={at} onChange={setAt} />}
+      {volley && <ShotField shots={volley} targets={shots.aim.targets} value={aimed} onChange={(keys) => { setAt(keys); setFull(keys.length === volley.count); }} />}
+      {volley && aimed.length > 0 && aimed.length < volley.count && <p className={styles.warn}>{`${volley.count - aimed.length} ${volley.noun}${volley.count - aimed.length > 1 ? 's have' : ' has'} no target and will not fire.`}</p>}
+      {volley && spell.mechanics?.attack && <Toggle size="sm" checked={byHand} onChange={setByHand} label="Open each roll" hint={`For cover or a bonus on a ${volley.noun}`} />}
       {reach && at.length > reach.limit && <p className={styles.warn}>At this level it reaches {reach.limit} creature{reach.limit > 1 ? 's' : ''}; you chose {at.length}.</p>}
 
       <PanelFoot>

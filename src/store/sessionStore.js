@@ -30,8 +30,9 @@
 //     hearAct(from, act, when), hearUnact(from, id): o que um jogador fez, com o combate e a rodada dele, ou desfez. takeAct(item), keepAct(item): tira ou devolve um cartão.
 //     hearSave(id): a salvaguarda foi rolada. rollFor(save, total): o mestre a rolou por quem está fora. unrollFor(save): e desfez: ela é pedida de novo.
 //     askChecks(ids, { skill, mode }), hearCheck(from, msg), endChecks(ids): os testes que uma janela do mestre pede às fichas.
+//     splitTargets(item): um cartão por alvo, para mudar um só.
 //     guardAct(item, guard): a defesa que um monstro usou contra ele. tellCasting(calls, cast), endCasting(calls): a magia de um monstro, a quem pode pará-la.
-//     ruleAct(item, ruled): o ataque acertou e espera o dano. sayStruck(to, struck): o ataque de um monstro nele. sayResult(to, said, hit, more): o resultado, para o jogador e para a mesa; `hit`, o de um ataque; `more`, o que só ele lê. spreadNews(line): uma notícia da mesa.
+//     ruleAct(item, ruled, auto): o ataque acertou e espera o dano; `auto`, quando foi a CA que decidiu. sayStruck(to, struck): o ataque de um monstro nele. sayResult(to, said, hit, more): o resultado, para o jogador e para a mesa; `hit`, o de um ataque; `more`, o que só ele lê. spreadNews(line): uma notícia da mesa.
 //   A conversa, dos dois lados (`side`: 'host' ou 'guest'): sayChat(side, text): manda uma mensagem. sendPicture(side, { src, name }): mostra uma imagem; false se
 //     ela não pode ir. clearNews(side): tira da lista as rolagens e as notícias. turnPassed(next): um jogador passou a vez (`host.passed`).
 //     showScenery(list): a imagem da cena e as fixadas, aos jogadores; sceneryKey(characterId): onde o jogador as guarda (`guest.scenery`).
@@ -105,7 +106,7 @@ import { hashOf, lightPicture } from '../session/picture';
 import { showImageViewer } from './imageViewerStore';
 import { notify } from '../components/common/notify';
 import useSettingsStore from './settingsStore';
-import { mergeAct, unact } from '../engine/sessionAct';
+import { mergeAct, splitAct, unact } from '../engine/sessionAct';
 import { endAsk, endId, giftSent, liveGift } from '../engine/gifts';
 import { matesOf, tableFor, yourMove } from '../engine/sessionTable';
 import { createPlayer } from '../schema/adventure';
@@ -631,7 +632,10 @@ export const takeAct = (item) => setActs((acts) => acts.filter((a) => a.act.id !
 export const keepAct = (item) => setActs((acts) => [...acts.filter((a) => a.act.id !== item.act.id), item]);
 
 /** O mestre disse se o ataque acertou: o cartão espera o dano. */
-export const ruleAct = (item, ruled) => setActs((acts) => acts.map((a) => (a.act.id === item.act.id ? { ...a, act: { ...a.act, ruled } } : a)));
+export const ruleAct = (item, ruled, auto = false) => setActs((acts) => acts.map((a) => (a.act.id === item.act.id ? { ...a, act: { ...a.act, ruled, auto } } : a)));
+
+/** Um cartão por alvo, para o mestre mudar um só. */
+export const splitTargets = (item) => setActs((acts) => acts.flatMap((a) => (a.act.id === item.act.id ? splitAct(a.act).map((act) => ({ ...a, act })) : [a])));
 
 /** A defesa que um monstro usou contra este ataque: { chave: quanto soma à CA }. */
 export const guardAct = (item, guard) => setActs((acts) => acts.map((a) => (a.act.id === item.act.id ? { ...a, act: { ...a.act, guard } } : a)));
@@ -885,7 +889,7 @@ export function setAsk(id, patch = null) {
 
 /** O que o jogador fez, ou desfez, para o mestre. */
 export function sayAct(act, when = {}) {
-  if (act.kind === 'damage') dropHits((h) => h.key === act.key);
+  if (act.kind === 'damage') dropHits((h) => (act.after ? h.id === act.after : h.key === act.key));
   afterDice(() => guest?.say({ t: 'act', act, ...when }));
 }
 export function sayUnact(id) {

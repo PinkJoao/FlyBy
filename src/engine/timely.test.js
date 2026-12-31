@@ -10,7 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { letdown, passiveNote, ridesHit, slotSpent, sneakEffects, sneakOn, struckLast } from './timely';
+import { hitRiders, letdown, passiveNote, ridesHit, slotSpent, sneakEffects, sneakOn, struckLast } from './timely';
 import { effectiveSpeed } from './playEffects';
 import { applyOp, emptyPlayState } from './playState';
 import { SOLO, soloClock } from './until';
@@ -96,5 +96,36 @@ describe('o fim do Haste', () => {
     expect(over(done)).toBe(done);
     const other = { ...end, ops: [{ op: 'modifier', remove: 'x' }] };
     expect(over(other)).toBe(other);
+  });
+});
+
+describe('o que o golpe ainda permite', () => {
+  const stun = { name: 'Stunning Strike', entries: ['Once per turn when you hit a creature with a Monk weapon or an Unarmed Strike, you can expend 1 Focus Point. The target must make a Constitution saving throw.'] };
+  const palm = { name: 'Open Hand Technique', entries: ['Whenever you hit a creature with an attack granted by your Flurry of Blows, you can impose one of the following effects on that target.'] };
+  const topple = { id: 't', name: 'Topple', save: { ability: 'dex' }, activation: { type: 'none' } };
+  const catalog = {
+    rollData: { prof: 3, 'abilities.wis.mod': 3 },
+    resources: [{ key: 'pool:monks-focus', kind: 'pool', item: "Monk's Focus", name: "Monk's Focus", max: 5 }],
+    featureList: [stun, palm],
+    actions: [{ key: 'palm', name: palm.name, activities: [{ id: 'a', name: 'Addle', activation: { type: 'none' } }, topple] }],
+  };
+  const fist = { kind: 'unarmed', martialArts: true };
+  const hit = { ...ev('attack'), id: 'h1' };
+  const names = (doc, attack = fist, state = emptyPlayState()) => hitRiders({ catalog, state, doc, event: hit, attack }).map((r) => r.name);
+
+  it('Stunning Strike uma vez por turno, com Focus, e na arma certa', () => {
+    expect(names(docOf(ROUND, hit))).toEqual(['Stunning Strike']);
+    expect(hitRiders({ catalog, state: emptyPlayState(), doc: docOf(ROUND, hit), event: hit, attack: fist })[0].cost).toBe("1 Monk's Focus");
+    expect(names(docOf(ROUND, ev('use', {}, 'Stunning Strike'), hit))).toEqual([]);
+    expect(names(docOf(ROUND, hit), { kind: 'weapon' })).toEqual([]);
+    expect(names(docOf(ROUND, hit), { kind: 'spell' })).toEqual([]);
+    expect(names(docOf(ROUND, hit), fist, { ...emptyPlayState(), spent: { 'pool:monks-focus': 5 } })).toEqual([]);
+  });
+
+  it('a Open Hand Technique só depois do Flurry, uma por golpe', () => {
+    const flurry = ev('use', {}, 'Flurry of Blows');
+    expect(names(docOf(ROUND, flurry, hit))).toEqual(['Stunning Strike', 'Topple']);
+    expect(names(docOf(ROUND, flurry, ev('use', {}, 'Open Hand Technique: Topple'), hit))).toEqual(['Stunning Strike', 'Topple']);
+    expect(names(docOf(ROUND, flurry, hit, ev('use', {}, 'Open Hand Technique: Topple')))).toEqual(['Stunning Strike']);
   });
 });

@@ -31,6 +31,84 @@
   margin-bottom: var(--space-1);
 }
 
+.on {
+  position: relative;
+  display: inline-flex;
+}
+
+.on::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-strike] .by {
+  animation: card-lunge var(--dur-big) var(--ease) var(--dur-tap) backwards;
+}
+
+[data-strike] .arrow {
+  animation: card-dart var(--dur-big) var(--ease) var(--dur-tap) backwards;
+}
+
+[data-strike='hit'] .on,
+[data-strike='crit'] .on {
+  animation: card-struck var(--dur-big) ease-out var(--dur-enter) backwards;
+}
+
+[data-strike='hit'] .on::after,
+[data-strike='crit'] .on::after {
+  border: 3px solid var(--danger);
+  animation: card-ring var(--dur-big) ease-out var(--dur-enter) backwards;
+}
+
+[data-strike='crit'] .on::after {
+  border-width: 5px;
+  border-color: var(--gold, var(--warning));
+}
+
+[data-strike='miss'] .on {
+  animation: card-dodge var(--dur-big) var(--ease) var(--dur-tap) backwards;
+}
+
+.landed {
+  animation: card-land var(--dur-enter) var(--ease) var(--dur-enter) backwards;
+}
+
+@keyframes card-lunge {
+  45% { transform: translateX(16px) scale(1.06); }
+}
+
+@keyframes card-dart {
+  from { opacity: 0; transform: translateX(-14px); }
+}
+
+@keyframes card-struck {
+  20% { transform: translateX(8px) rotate(6deg); }
+  45% { transform: translateX(-5px) rotate(-4deg); }
+  70% { transform: translateX(3px) rotate(2deg); }
+}
+
+@keyframes card-ring {
+  from { opacity: 0.9; transform: scale(0.7); }
+  to { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes card-dodge {
+  50% { transform: translate(12px, -10px) rotate(12deg); }
+}
+
+@keyframes card-land {
+  from { opacity: 0; transform: scale(1.7); }
+}
+
+:global([data-motion='calm']) .faces *,
+:global([data-motion='calm']) .landed {
+  animation: none;
+}
+
 .arrow {
   font-size: 22px;
   color: var(--text-dim);
@@ -242,6 +320,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .faces *,
+  .on::after,
+  .landed {
+    animation: none !important;
+  }
+
   .track {
     visibility: hidden;
   }

@@ -71,13 +71,14 @@ export const sceneSteps = (docs, id) => ({
   },
 });
 
-/** O que um jogador mudou à mão depois de aplicado volta a ser um cartão, com o número novo. */
+/** O que um jogador mudou à mão depois de aplicado volta a ser um cartão, com o número novo; o erro que a CA decidiu, ela decide de novo. */
 function reopen(sceneId, from, act, name) {
   const dropped = sceneDocs.change(sceneId, (cur) => dropAct(cur, from, act.id))?.dropped;
   if (!dropped) return;
   takeBackAsks(dropped.payload.sent);
-  keepAct(dropped.payload.item);
-  notify(`${name} changed: ${act.name}. Apply it again`);
+  const { held, ...item } = dropped.payload.item;
+  keepAct(item);
+  if (!held) notify(`${name} changed: ${act.name}. Apply it again`);
 }
 
 /** Trata a próxima mensagem dos jogadores nesta cena. */

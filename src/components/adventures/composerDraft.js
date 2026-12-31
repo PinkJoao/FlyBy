@@ -140,6 +140,7 @@ export function logOf(draft, targets) {
     damage: lines.map((d) => ({ amount: Math.trunc(Number(d.amount) || 0), type: d.type })),
     save: draft.mode === 'save' ? { ability: draft.source?.abilities ? draft.source.abilities.join('/') : draft.ability, dc: Math.trunc(Number(draft.dc) || 0), onSave: draft.onSave } : null,
     abilities: draft.mode === 'save' && draft.source?.abilities ? draft.source.abilities : null,
+    ...(draft.shares ? { shares: draft.shares } : {}),
     outcomes: draft.mode === 'attack'
       ? Object.fromEntries(picked.map((t) => [t.member ?? t.key, { hit: hitOf(draft, t) }]))
       : draft.mode === 'save' ? draft.outcomes ?? {} : {},

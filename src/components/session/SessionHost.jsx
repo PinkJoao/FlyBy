@@ -15,8 +15,9 @@
 //   - A vez é avisada com texto e, onde o aparelho deixa, uma vibração curta: o jogador espera com o celular na mesa.
 // -----------------------------------------------------------------------------
 
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 import { yourTurn } from '../../engine/sessionTable';
 import useWakeLock from '../../hooks/useWakeLock';
 import { nearbyWorks } from '../../session/nearby';
@@ -31,6 +32,7 @@ import styles from './Session.module.css';
 const SessionSheet = lazy(() => import('./SessionSheet'));
 
 export default function SessionHost() {
+  const { pathname } = useLocation();
   const keepAwake = useSettingsStore((s) => s.keepAwake);
   const asking = useSessionStore((s) => !!s.host?.asks.length && !s.inviting);
   const inSession = useSessionStore((s) => !!s.host || (!!s.guest && !['ended', 'refused'].includes(s.guest.status)));
@@ -52,10 +54,12 @@ export default function SessionHost() {
     if (works) nearbyWorks();
   }, [works]);
 
-  useEffect(() => {
-    if (!turn) return;
-    notify('Your turn');
+  const callTurn = useEffectEvent(() => {
+    if (!pathname.startsWith('/play/')) notify('Your turn');
     navigator.vibrate?.(200);
+  });
+  useEffect(() => {
+    if (turn) callTurn();
   }, [turn]);
 
   useEffect(() => {

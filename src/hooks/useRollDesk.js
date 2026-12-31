@@ -10,6 +10,7 @@
 //     `steps(event)`: se uma rolagem que não é um teste ainda pede um passo; sem ele não há cartão, e `tell(event)` avisa de passagem.
 //     choose({ dialog, effects, aim, quick }): as opções da rolagem, com os efeitos somados e a fita dos dados, ou null se cancelou.
 //     show(event, { still }): o dado e depois o resultado; `still` vai direto ao resultado. hush() tira o resultado.
+//     still(): a promessa de que o dado da última rolagem parou, para rolar o próximo raio (settle solta quem espera).
 //     keep(event, { dialog, effects, aim, options, again }): lembra a rolagem; `again(options)` a grava de novo e devolve o evento, ou null.
 //     adjustOf(doc): a função do "Adjust", ou null quando a última do histórico não é a lembrada.
 //
@@ -38,7 +39,12 @@ export default function useRollDesk({ undo, redo, steps = null, tell = null }) {
   const [result, setResult] = useState(null);
   const [last, setLast] = useState(null);
   const wait = useRef(null);
+  const rolling = useRef([]);
+  const moving = useRef(false);
   useEffect(() => () => clearTimeout(wait.current), []);
+
+  /** Quem esperava o dado parar segue. */
+  const settle = () => rolling.current.splice(0).forEach((go) => go());
 
   const open = (event) => {
     clearTimeout(wait.current);
@@ -67,11 +73,18 @@ export default function useRollDesk({ undo, redo, steps = null, tell = null }) {
   return {
     rollShow,
     result,
-    show: (event, { still = false } = {}) => open(!still && stage(event) ? null : event),
+    show: (event, { still = false } = {}) => {
+      const staged = !still && stage(event);
+      moving.current = staged;
+      open(staged ? null : event);
+    },
+    still: () => (moving.current ? new Promise((go) => rolling.current.push(go)) : new Promise((go) => setTimeout(go, DUR.big))),
     hush: () => open(null),
     closeRoll: () => {
       open(rollShow?.event ?? null);
       leaveRoll();
+      moving.current = false;
+      settle();
     },
     choose: async ({ dialog, effects: all = [], aim = null, quick = false }) => {
       const effects = effectsByAim(all, aim, aim?.picked ?? []);

@@ -8,7 +8,7 @@
 //
 // FUNÇÕES
 //   PlayerCalls(): os cartões, ou nada.
-//   hitCard(hit, look, roll): o resultado de um ataque; o erro com Graze oferece o dano dele. struckCard(struck, look, react, names): o ataque de um monstro nele; `names`, as reações que servem (engine/reactions). castingCard(casting, look, react, names): a magia que um monstro começou a lançar. askCard(item, opts): o de um pedido; `open` leva à ficha em jogo, para rolar. doneCard(item, base, act, open, react): o do que já foi feito, com a reação a esse dano. backCard(items, act): o resumo do que esperava por ele.
+//   hitCard(hit, look, { roll, smite, again, ride, change }): o resultado de um ataque, com o dano que rola no próprio botão (`roll`, store/rollPeek) quantos golpes restam (`again`) e o que mais ele permite (`ride`, o Stunning Strike), e a volta ao número que saiu (`change`); o erro com Graze oferece o dano dele. struckCard(struck, look, react, names): o ataque de um monstro nele; `names`, as reações que servem (engine/reactions). castingCard(casting, look, react, names): a magia que um monstro começou a lançar. askCard(item, opts): o de um pedido; `open` leva à ficha em jogo, para rolar. doneCard(item, base, act, open, react): o do que já foi feito, com a reação a esse dano. backCard(items, act): o resumo do que esperava por ele.
 //   capital(text): com a primeira letra maiúscula. orList(names), reactLabel(names), hitText(struck): os textos da reação e do golpe.
 //   reactsTo(guest, moment, facts): os nomes das reações que servem agora. quietStrucks(guest): os golpes que viram só um aviso que passa.
 //
@@ -40,6 +40,7 @@ import { grazeText } from '../../engine/mastery';
 import { namesOf } from '../../engine/targetNames';
 import useCharacterStore from '../../store/characterStore';
 import { REACT_MS, readTime } from '../../session/beats';
+import { peekAsk, peekHit } from '../../store/rollPeek';
 import useSessionStore, { dropCasting, dropHits, dropStrucks, sayAnswer, setAsk, setTodo, startReacting, tellWatch } from '../../store/sessionStore';
 import useSettingsStore from '../../store/settingsStore';
 import { notify } from '../common/notify';
@@ -58,20 +59,32 @@ const SAYS = {
   form: 'Your stats are the ones of the new form. It ends with the spell, or when its Temporary Hit Points run out.',
 };
 
-/** O resultado de um ataque. */
-function hitCard(hit, look, roll, smite) {
+/** O resultado de um ataque: o dano rola no próprio cartão, e, se ainda há ataques, o próximo golpe parte dele. */
+function hitCard(hit, look, { roll, smite, again, ride, change }) {
   const { id, name, outcome, total, targets, graze } = hit;
   const drop = () => dropHits((h) => h.id === id);
   const on = namesOf(targets.map((t) => t.name));
   const miss = outcome === 'miss';
-  return {
+  const { roll: direct, again: left, riders } = peekHit(hit);
+  const none = { label: 'No damage this time', onClick: drop };
+  const next = left ? [{ label: `Attack again (${left} left)`, icon: 'actAttack', primary: miss && !graze, onClick: () => { drop(); again(); } }] : [];
+  const card = {
     id: `hit|${id}`,
     title: `Your ${name} ${miss ? 'misses' : 'hits'}${on ? ` ${on}` : ''}`,
     faces: [look(null), ...targets.map((t) => look(t.key))].filter(Boolean),
+    strike: outcome,
     word: miss ? 'Miss' : outcome === 'crit' ? 'Critical hit' : 'Hit',
     tone: miss ? 'bad' : 'good',
     lines: [total != null && `${total} to hit`],
-    ...(graze ? { later: true, buttons: [{ label: grazeText(graze), primary: true, onClick: () => { drop(); roll(); } }], extra: { label: 'No damage this time', onClick: drop } } : miss ? { pass: drop } : { later: true, buttons: [...(hit.smite ? [{ label: 'Smite', onClick: smite }] : []), { label: 'Roll damage', primary: true, onClick: roll }], extra: { label: 'No damage this time', onClick: drop } }),
+  };
+  const fix = { label: 'Change', onClick: change };
+  if (graze) return { ...card, later: true, buttons: [{ label: grazeText(graze), primary: true, onClick: () => { drop(); roll(); } }], extra: [fix, none] };
+  if (miss) return { ...card, pass: drop, buttons: next, extra: fix };
+  return {
+    ...card,
+    later: !hit.smite && !riders.length,
+    buttons: [...(hit.smite ? [{ label: 'Smite', onClick: smite }] : []), ...riders.map((r) => ({ label: r.name, note: r.cost, icon: r.icon, onClick: () => ride(r.name) })), direct ? { ...direct, primary: true, onClick: () => roll(true) } : { label: 'Roll damage', primary: true, onClick: () => roll() }],
+    extra: [direct && { label: 'Options', onClick: () => roll() }, fix, none].filter(Boolean),
   };
 }
 
@@ -103,6 +116,7 @@ function struckCard({ id, key, name, attack, total, ac, outcome }, look, react, 
     id: `struck|${id}|${outcome}`,
     title: `${name} hits you`,
     faces: [look(key), look(null)].filter(Boolean),
+    strike: outcome,
     word: outcome === 'crit' ? 'Critical hit' : 'Hit',
     tone: 'bad',
     lines: [hitText({ attack, total, ac }), names.length > 1 && `You can use ${orList(names)}`],
@@ -171,13 +185,18 @@ function askCard(item, { me, look, open, askFirst, reactTo }) {
   };
   const base = { id: `ask|${id}`, title: `From ${ask.from || 'the DM'}`, faces: [look(ask.from), me].filter(Boolean) };
   if (done) return doneCard(item, base, act, open, reactTo(item));
+  /** Os botões de um teste: o que já rola, com a conta, e a janela em "Options". */
+  const rolls = (label, ...more) => {
+    const direct = peekAsk(ask);
+    return { buttons: [direct ? { ...direct, primary: true, onClick: act({ go: 'quick' }) } : { label, primary: true, onClick: act({ go: true }) }], extra: [...(direct ? [{ label: 'Options', onClick: act({ go: true }) }] : []), ...more] };
+  };
   base.waits = { id: `ask|${id}`, by: ask.from || null };
   if (ask.what === 'save') {
     const stake = ask.counter ? `On a failure, ${ask.spell} fails, and what it cost comes back.` : ask.amount ? `${damageText(ask)} on a failure, ${ask.onSave === 'none' ? 'none' : 'half'} on a success. Your sheet takes it for you.` : 'The result goes straight to the DM.';
-    return { ...base, title: `${from}: roll a ${ABILITY_NAME[ask.ability]} save`, word: `DC ${ask.dc}`, lines: [stake], later: true, buttons: [{ label: 'Roll the save', primary: true, onClick: act({ go: true }) }] };
+    return { ...base, title: `${from}: roll a ${ABILITY_NAME[ask.ability]} save`, word: `DC ${ask.dc}`, lines: [stake], later: true, ...rolls('Roll the save') };
   }
   if (ask.what === 'check') {
-    return { ...base, title: `${from} asks for a check`, word: ask.skill, lines: ['The result goes straight to the DM.'], later: true, buttons: [{ label: 'Roll', primary: true, onClick: act({ go: true }) }], extra: { label: 'Not now', onClick: () => { setAsk(id); sayAnswer(`${askText(ask)}: not now`); } } };
+    return { ...base, title: `${from} asks for a check`, word: ask.skill, lines: ['The result goes straight to the DM.'], later: true, ...rolls('Roll', { label: 'Not now', onClick: () => { setAsk(id); sayAnswer(`${askText(ask)}: not now`); } }) };
   }
   if (!askFirst && !needsOk(ask)) return null;
   return {
@@ -242,7 +261,13 @@ export default function PlayerCalls() {
     ...asks.filter((a) => !a.done).map(asked),
     ...castings,
     ...struck,
-    ...hits.map((h) => hitCard(h, look, () => { setTodo(h.graze ? { graze: h.id } : { damage: { id: h.id, critical: h.outcome === 'crit' } }); open(); }, () => { setTodo('smite'); open(); })),
+    ...hits.map((h) => hitCard(h, look, {
+      roll: (quick = false) => { setTodo(h.graze ? { graze: h.id } : { damage: { id: h.id, critical: h.outcome === 'crit', quick, at: h.targets.map((t) => t.key) } }); open(); },
+      smite: () => { setTodo('smite'); open(); },
+      again: () => { setTodo({ again: h.id }); open(); },
+      change: () => { setTodo({ change: h.id }); open(); },
+      ride: (name) => { setTodo({ rider: { id: h.id, name, at: h.targets.map((t) => t.key) } }); open(); },
+    })),
     away.length > 0 && backCard(away, me, open),
     ...asks.filter((a) => a.done && !away.includes(a)).map(asked),
   ].filter(Boolean);

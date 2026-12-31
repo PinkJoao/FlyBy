@@ -19,12 +19,6 @@
 //
 // FUNÇÕES
 //   parseManual(text): os números digitados, ou null se algum não é número.
-//   previewFormula(props, state): a fórmula que vai ser rolada, em texto (com o reroll do
-//     1, os 3d20 da Elven Accuracy, o `max` do Savage Attacker e o piso do dado de dano
-//     do Great Weapon Fighting e do Clean Hits, `diceMin`, como rollDamageEvent faz).
-//   shownFormula(text, data): a fórmula com as refs trocadas pelo valor; o extra do Rage
-//     aparecia como "@scale.barbarian.rage-damage" (passe ao vivo). Os dados
-//     que um Cunning Strike tira do Sneak Attack (`forgo`) também saem da prévia.
 //   gripOptions(hands, oneDice, twoDice): as empunhaduras do controle (versátil: uma ou duas mãos com
 //     o dado de cada; a Lance: montado com uma mão ou a pé com duas).
 //   RollPanel(props): o conteúdo do diálogo.
@@ -42,6 +36,7 @@
 //     Enter passar), Esc e o X cancelam. O botão Roll ganha o foco num
 //     setTimeout DEPOIS da montagem: o DialogHost foca o próprio cartão no efeito
 //     dele, que roda depois do nosso, e com o foco no cartão o Enter não rolava.
+//   - A fórmula no alto é a de engine/rollText, a mesma dos botões que rolam direto.
 //   - A prévia mostra o modo LÍQUIDO: o do seletor somado às vantagens e
 //     desvantagens dos efeitos ligados (o Poisoned já aparece como 2d20kl).
 //   - O bônus é validado com os MESMOS dados das fórmulas do catálogo
@@ -64,9 +59,9 @@
 
 import PanelFoot from '../common/PanelFoot';
 import { useEffect, useRef, useState } from 'react';
-import { validateFormula, resolveMode, resolveRefs } from '../../engine/dice';
+import { validateFormula } from '../../engine/dice';
+import { formulaText, netModeOf } from '../../engine/rollText';
 import DamageTypePicker from './DamageTypePicker';
-import { forgoDice, withDiceMin } from '../../engine/playActions';
 import { effectsByAim } from '../../engine/playEffects';
 import { COVER, coverBonus, coverPart } from '../../engine/situation';
 import { useDialogClose } from '../common/dialogContext';
@@ -101,31 +96,6 @@ function gripOptions(hands, oneDice, twoDice) {
   return [{ value: 'one', label: `One hand (${oneDice})` }, { value: 'two', label: `Two hands (${twoDice})` }];
 }
 
-/** A fórmula que vai ser rolada, em texto ("2d20kh + 5 + 1d4"). */
-function previewFormula({ kind, parts, versatileDice, rollData }, { mode, bonus, critical, versatile, rerollOnes, elven, twice, diceMin, swap }) {
-  const list = (parts ?? []).map((p, i) => {
-    const base = i === 0 && swap ? swap : i === 0 && versatile && versatileDice ? versatileDice : String(p.formula);
-    const f = shownFormula(i === 0 && diceMin && kind !== 'd20' ? withDiceMin(base, diceMin, rollData) : base, rollData);
-    return i === 0 && twice && kind !== 'd20' ? `max(${f}, ${f})` : f;
-  });
-  if (kind === 'd20') {
-    const count = mode === 'normal' ? 1 : mode === 'advantage' && elven ? 3 : 2;
-    list.unshift(`${count}d20${rerollOnes ? 'ro1' : ''}${mode === 'advantage' ? 'kh' : mode === 'disadvantage' ? 'kl' : ''}`);
-  }
-  if (String(bonus ?? '').trim()) list.push(String(bonus).trim());
-  const text = list.filter((f) => f !== '0').join(' + ').replace(/\+ -/g, '- ');
-  return critical && /d/.test(text) ? `${text} (dice doubled)` : text;
-}
-
-/** A fórmula com as refs trocadas pelo valor (a ref sem valor fica como está). */
-function shownFormula(text, data) {
-  try {
-    return resolveRefs(text, data ?? {}).replace(/^\((-?\d+|\d*d\d+)\)$/, '$1');
-  } catch {
-    return text;
-  }
-}
-
 /**
  * O conteúdo do diálogo de rolagem.
  * @param {{ kind: 'd20'|'damage', parts: { label: string, formula: string|number }[], rollData: object,
@@ -155,8 +125,7 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
   }, []);
 
   const on = effects.filter((e) => effectIds.includes(e.id));
-  const forgo = on.reduce((s, e) => s + (e.forgo ?? 0), 0);
-  const netMode = resolveMode((mode === 'advantage' ? 1 : 0) + on.reduce((s, e) => s + (e.adv ?? 0), 0), (mode === 'disadvantage' ? 1 : 0) + on.reduce((s, e) => s + (e.dis ?? 0), 0));
+  const netMode = netModeOf(mode, on);
   const bonusError = String(bonus).trim() ? validateFormula(bonus, rollData) : null;
   const manual = physical ? parseManual(manualText) : [];
   const manualError = physical && manual === null ? 'Type whole numbers, separated by spaces' : null;
@@ -187,10 +156,7 @@ export default function RollPanel({ kind, parts, rollData, defaultMode = 'normal
   return (
     <form className={styles.form} onSubmit={submit}>
       <p className={styles.formula}>
-        {previewFormula(
-          { kind, parts: [...parts, ...(covers === 'save' && coverPart(cover) ? [coverPart(cover)] : []), ...on.filter((e) => e.part).map((e) => (forgo && e.part.forgoable ? { ...e.part, formula: forgoDice(e.part.formula, forgo, rollData) } : e.part))], versatileDice, rollData },
-          { mode: netMode, bonus, critical, versatile, rerollOnes: on.some((e) => e.rerollOnes), elven: on.some((e) => e.elven), twice: on.some((e) => e.twice), swap: on.find((e) => e.dice)?.dice ?? null, diceMin: on.reduce((m, e) => (e.diceMin ? Math.max(m ?? 0, e.diceMin) : m), null) },
-        )}
+        {formulaText({ kind, parts: [...parts, ...(covers === 'save' && coverPart(cover) ? [coverPart(cover)] : [])], versatileDice, rollData }, { on, mode: netMode, bonus, critical, versatile })}
       </p>
       {start && <p className={styles.note}>The dice you rolled stay. Only what you add is rolled now.</p>}
       {note && <p className={styles.note}>{note}</p>}

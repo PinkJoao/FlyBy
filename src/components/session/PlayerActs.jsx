@@ -8,8 +8,9 @@
 //
 // FUNÇÕES
 //   PlayerActs(props): `actions` (useSceneActions) e `sceneId`. As ações em fila, a mais antiga primeiro.
-//   actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run }): o cartão, com o rascunho do turno (draftOf) e as salvaguardas já roladas.
+//   actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, callHits }): o cartão, com o rascunho do turno (draftOf) e as salvaguardas já roladas.
 //   castingCard(casting, unit, stoppers, foes): a magia que um jogador começou a lançar e um monstro pode parar (useFoeReactions).
+//   Swing({ swing }): por dentro, o golpe que a CA decide: responde uma vez, assim que chega.
 //   strikeCard({ item, unit, actions, marks }): o ataque de um monstro; o que errou some sozinho, com "It hits instead".
 //   marksOf(id, act, member, name): por dentro, a salvaguarda que segue o golpe (a garra do ghoul, o Topple), num chip ligado, ou as
 //     condições que o texto cita, em chips desligados. baseOf(name): o nome sem o número.
@@ -19,6 +20,10 @@
 //
 // DECISÕES E ARMADILHAS
 //   - Nada muda sem o toque do mestre (N7). "Change" abre a janela por etapas do turno já preenchida: cobertura, outro alvo, outro número.
+//   - A CA conhecida decide o golpe do jogador sozinha: o acerto só aparece ao mestre com o dano, com "It misses instead" ao lado, e o erro
+//     já fica gravado. Os PV continuam a mudar só no Apply. Espera o Hit ou Miss dele o golpe de CA desconhecida, o que uma reação
+//     muda, o que chegou tarde, o desfeito (`held`) e todos, com "I call each hit" ligado.
+//   - Uma rolagem com quanto cada alvo leva (os dardos do Magic Missile) é um cartão só; "Change" a separa, um cartão por alvo.
 //   - Hit num ataque só avisa o jogador e o cartão se cala até o dano chegar; Miss já grava o turno.
 //   - As salvaguardas roladas moram aqui, não no cartão: guardar com "Later" e voltar não as rola de novo.
 //   - A reação de um monstro só aparece quando ele a tem livre e ela serve: a magia que ele pode parar vem num cartão com tempo, antes do cartão dela; o
@@ -32,11 +37,12 @@
 //   - Quem está fora não segura a mesa: o mestre rola a salvaguarda dele com o bônus que a ficha mandou.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useData } from '../../data/dataContext';
 import { actText, ageOf, draftOf, hitOfAct, resultText, handLines } from '../../engine/sessionAct';
 import sourceEntity from '../../selector/entities/source';
-import useSessionStore, { dropCasting, keepAct, ruleAct, sayResult, takeAct } from '../../store/sessionStore';
+import useSessionStore, { dropCasting, keepAct, ruleAct, sayResult, splitTargets, takeAct } from '../../store/sessionStore';
+import useSettingsStore from '../../store/settingsStore';
 import { actionDraft, hitOf, logOf, withSource } from '../adventures/composerDraft';
 import { conditionsIn, riderOf, startsFire, strikeOutcome } from '../../engine/strikes';
 import { masteryRider, riderText } from '../../engine/mastery';
@@ -80,6 +86,7 @@ function strikeCard({ item, unit, actions, marks }) {
     faces: [unit, on].filter(Boolean),
     word: { miss: 'Miss', hit: 'Hit', crit: 'Critical hit' }[outcome] ?? `${act.total} to hit`,
     tone: { miss: 'bad', hit: 'good', crit: 'good' }[outcome] ?? null,
+    strike: outcome,
     lines: [`${act.name}: ${act.total}${on?.ac != null ? ` against AC ${on.ac}${coverOf(act)}` : ', AC not known'}`, act.near && outcome === 'crit' && !act.critical && 'A hit from within 5 feet is critical', outcome && outcome !== 'miss' && again],
     later: true,
   };
@@ -87,11 +94,13 @@ function strikeCard({ item, unit, actions, marks }) {
     return { ...card, buttons: [{ label: 'Miss', onClick: () => strikes.drop(item) }, { label: 'Hit', primary: true, onClick: () => strikes.rule(item, 'hit') }], extra: { label: 'Dismiss it', onClick: () => strikes.drop(item) } };
   }
   if (outcome === 'miss') return { ...card, later: false, pass: () => strikes.drop(item), extra: { label: 'It hits instead', onClick: () => strikes.rule(item, 'hit') } };
+  const direct = harms ? actions.damageStep(item) : null;
+  const roll = (quick) => () => actions.onDamage(act.key, { strike: item, quick });
   return {
     ...card,
     chips: harms ? [] : marks.chips,
-    buttons: [harms ? { label: 'Roll damage', primary: true, onClick: () => actions.onDamage(act.key, { strike: item }) } : { label: 'Apply', primary: true, onClick: land }],
-    extra: { label: 'It misses instead', onClick: () => strikes.rule(item, 'miss') },
+    buttons: [direct ? { ...direct, primary: true, onClick: roll(true) } : harms ? { label: 'Roll damage', primary: true, onClick: roll(false) } : { label: 'Apply', primary: true, onClick: land }],
+    extra: [...(direct ? [{ label: 'Options', onClick: roll(false) }] : []), { label: 'It misses instead', onClick: () => strikes.rule(item, 'miss') }],
   };
 }
 
@@ -104,7 +113,7 @@ function lateCard({ card, item, act, chosen, change }) {
   const dismiss = { label: 'Dismiss', onClick: drop };
   const late = { ...card, note: 'Late: that fight is over', extra: null };
   if (act.kind === 'attack') {
-    return { ...late, word: `${act.total} to hit`, lines: ['The damage was never rolled', ...handLines(act)], buttons: [{ ...dismiss, primary: true }, { label: 'Log it', onClick: change }] };
+    return { ...late, auto: null, word: `${act.total} to hit`, lines: ['The damage was never rolled', ...handLines(act)], buttons: [{ ...dismiss, primary: true }, { label: 'Log it', onClick: change }] };
   }
   if (!chosen.length) return { ...late, lines: ['Its targets are not in this scene'], buttons: [{ ...dismiss, primary: true }, { label: 'Choose targets', onClick: change }] };
   return { ...late, buttons: [dismiss, ...card.buttons.filter((b) => b.label !== 'Change')] };
@@ -142,7 +151,7 @@ function castingCard(casting, unit, stoppers, foes) {
 }
 
 /** O cartão de uma ação. */
-function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, marks, age }) {
+function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, marks, age, callHits }) {
   const { from } = item;
   const act = age ? { ...item.act, economy: null } : item.act;
   const mine = !!item.member;
@@ -160,7 +169,7 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   const drops = !!act.melee && !mine && actions.previewPlayer(unit, logOf(draft, targets)).some((l) => /, down\b/.test(l));
   const log = { ...logOf(draft, targets), mercy: drops && marks.mercy };
   const who = { name: unit.name, art: unit.art, side: mine ? unit.side : 'ally' };
-  const change = () => actions.logPlayerAction(unit, act.economy, draft, item);
+  const change = act.shares ? () => splitTargets(item) : () => actions.logPlayerAction(unit, act.economy, draft, item);
   const card = {
     title: `${unit.name}: ${act.name}${names ? `, on ${names}` : ''}`,
     faces: [who, ...chosen],
@@ -185,22 +194,25 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
     const known = chosen.filter((t) => t.member || t.ac != null);
     const hits = known.length > 0 && known.every((t) => hitOf(draft, t) !== 'miss');
     const crit = act.critical || act.near;
-    const rule = (hit) => () => {
+    const missed = Object.fromEntries(draft.chosen.map((k) => [k, 'miss']));
+    const rule = (hit, auto = false) => () => {
       if (hit) {
-        ruleAct(item, 'hit');
+        ruleAct(item, 'hit', auto);
         const said = resultText(act.name, logOf({ ...draft, hits: act.critical ? draft.hits : Object.fromEntries(draft.chosen.map((k) => [k, crit ? 'crit' : 'hit'])) }, targets)) ?? `${act.name}: hit`;
         sayResult(from, said, hitOfAct(act, crit ? 'crit' : 'hit', chosen), 'Roll the damage');
         return;
       }
-      if (creatures.length) run(() => actions.applyPlayer(unit, logOf({ ...draft, hits: Object.fromEntries(draft.chosen.map((k) => [k, 'miss'])) }, targets), item));
+      if (creatures.length) run(() => actions.applyPlayer(unit, logOf({ ...draft, hits: missed }, targets), auto ? { ...item, held: true } : item));
       else {
         takeAct(item);
         sayResult(from, `${act.name}: missed`, hitOfAct(act, 'miss', chosen));
       }
     };
     const react = hits && !crit ? reactions('hit', { reach: act.reach }) : [];
+    const sure = !callHits && !age && !item.held && act.cover !== 'total' && chosen.length > 0 && known.length === chosen.length && !react.length;
     return lately({
       ...card,
+      ...(sure ? { auto: rule(hits, true) } : {}),
       ...(react.length ? { chips: react, chipsLabel: 'Reactions' } : {}),
       word: act.critical ? 'Critical hit' : `${act.total} to hit`,
       tone: act.critical ? 'good' : null,
@@ -220,12 +232,18 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   const rolling = draft.mode === 'save' && creatures.length > 0 && !outcomes;
   const save = effect && act.save && actText({ lines: [], save: act.save });
   if (!chosen.length) return lately({ ...card, word, lines: [save, draft.source?.zone ? 'Who is in the area now?' : 'No target chosen. Who is it?'], buttons: [...(draft.source?.zone ? [{ label: 'Nobody yet', busy, onClick: () => run(() => actions.applyPlayer(unit, log, item)) }] : []), { label: aims.length ? 'More' : 'Choose targets', primary: !aims.length, onClick: change }] });
+  /** O golpe que a CA decidiu sozinha: o mestre lê o ataque com o dano, e ainda pode dizer que errou. */
+  const judged = act.kind === 'damage' && act.hit?.auto && creatures.length === chosen.length ? act.hit : null;
+  const swung = judged && `${judged.critical ? 'Critical hit: ' : ''}${judged.total} to hit against AC ${chosen.map((t) => t.ac + (draft.cover?.[t.key] ?? 0)).join(', ')}`;
+  const undoHit = judged && { label: 'It misses instead', onClick: () => run(() => actions.applyPlayer(unit, logOf({ ...draft, hits: Object.fromEntries(draft.chosen.map((k) => [k, 'miss'])), damage: [], riders: [] }, targets), item)) };
   const hurt = act.kind === 'damage' ? reactions('damage', { types: act.lines.map((l) => l.type) }) : [];
   return lately({
     ...card,
     ...(hurt.length ? { chips: [...card.chips, ...hurt] } : {}),
     word,
-    lines: rolling ? [save] : [...actions.previewPlayer(unit, log).filter((l) => !/^(Also|On): /.test(l)), ...log.riders.map((r) => `Then a ${riderText(r)}`), ...chosen.filter((t) => t.linked).map((t) => `${t.name}: ${log.save ? 'rolls on their own device' : 'goes to their sheet'}`)],
+    ...(act.shares ? { strike: 'hit' } : {}),
+    ...(judged ? { strike: judged.critical ? 'crit' : 'hit', extra: [undoHit, card.extra] } : {}),
+    lines: rolling ? [save] : [swung, ...actions.previewPlayer(unit, log).filter((l) => !/^(Also|On): /.test(l)), ...log.riders.map((r) => `Then a ${riderText(r)}`), ...chosen.filter((t) => t.linked).map((t) => `${t.name}: ${log.save ? 'rolls on their own device' : 'goes to their sheet'}`)],
     buttons: [
       { label: 'Change', onClick: change },
       rolling
@@ -235,7 +253,21 @@ function actCard({ item, unit, actions, db, outcomes, setOutcomes, busy, run, ma
   });
 }
 
+/** Um golpe que a CA decide: responde uma vez, assim que chega. */
+function Swing({ swing }) {
+  const said = useRef(false);
+  const answer = useEffectEvent(() => {
+    if (!said.current) swing.auto();
+    said.current = true;
+  });
+  useEffect(() => {
+    answer();
+  }, []);
+  return null;
+}
+
 export default function PlayerActs({ actions, sceneId }) {
+  const callHits = useSettingsStore((s) => s.callHits);
   const host = useSessionStore((s) => s.host);
   const { db } = useData();
   const [saves, setSaves] = useState({});
@@ -279,13 +311,18 @@ export default function PlayerActs({ actions, sceneId }) {
       chips: [...conditionsIn(action), ...(startsFire(action) ? ['Burning'] : [])].map((n) => ({ label: n, on: on.includes(n), onClick: () => flip(n) })),
     };
   };
-  const cards = [...acts.filter((a) => !a.act.ruled), ...actions.strikes.strikes].flatMap((item) => {
+  const swings = acts.filter((a) => a.act.kind === 'attack' && !a.act.ruled).flatMap((item) => {
+    const unit = actions.playerOf(item.from);
+    const auto = unit && actCard({ item, unit, actions, db, busy, run, age: ageOf(item, host.stage), callHits, outcomes: null, setOutcomes: null, marks: marksOf(item.act.id, item.act, null, null) }).auto;
+    return auto ? [{ id: `${item.act.id}|${item.act.edit ?? 0}|${item.act.total}`, act: item.act.id, auto }] : [];
+  });
+  const cards = [...acts.filter((a) => !a.act.ruled && !swings.some((x) => x.act === a.act.id)), ...actions.strikes.strikes].flatMap((item) => {
     const { act, member } = item;
     const unit = member ? actions.strikes.unitOf(member) : actions.playerOf(item.from);
     const age = member ? null : ageOf(item, host.stage);
     const id = `${act.id}|${act.hit?.id ?? act.ruled ?? ''}`;
     if (!unit) return [];
-    const more = { outcomes: saves[id] ?? null, setOutcomes: (o) => setSaves((all) => ({ ...all, [id]: o })) };
+    const more = { callHits, outcomes: saves[id] ?? null, setOutcomes: (o) => setSaves((all) => ({ ...all, [id]: o })) };
     return [{ id, title: `${unit.name}: ${act.name}`, waits: member || age === 'late' ? null : { id: act.id, to: item.from }, build: () => actCard({ item, unit, actions, db, busy, run, age, ...more, marks: marksOf(id, act, member, member ? baseOf(unit.name) : null) }) }];
   });
   const waiting = away.flatMap((s) => {
@@ -296,5 +333,10 @@ export default function PlayerActs({ actions, sceneId }) {
     const unit = actions.playerOf(c.from);
     return unit ? [{ id: `casting|${c.id}`, title: `${unit.name} casts ${c.name}`, build: () => castingCard(c, unit, stoppers, actions.foes) }] : [];
   }) : [];
-  return <CardStage cards={[...casting, ...cards, ...waiting]} watches={watches} hidden={!!actions.effectPick || !!host?.asks.length} />;
+  return (
+    <>
+      {swings.length > 0 && <Swing key={swings[0].id} swing={swings[0]} />}
+      <CardStage cards={[...casting, ...cards, ...waiting]} watches={watches} hidden={!!actions.effectPick || !!host?.asks.length} />
+    </>
+  );
 }

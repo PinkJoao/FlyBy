@@ -15,7 +15,7 @@
 import { describe, it, expect } from 'vitest';
 import { sequenceRng } from './dice';
 import { emptyPlayState, applyOp, hpView } from './playState';
-import { castWays, castEvent, slotPoolsFor, slotPools, canCastNow, spellAttackOf, healParts, spellHealEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, timesFormula, rollsOnCast, moveMarkEvent } from './playCast';
+import { castWays, castEvent, slotPoolsFor, slotPools, canCastNow, spellAttackOf, healParts, spellHealEvent, isZoneSpell, activeZone, endZoneEvent, zoneUsedOps, spellTempFormula, projectileCount, fitShots, shotShares, splitShots, timesFormula, rollsOnCast, moveMarkEvent } from './playCast';
 import { spellCosts } from './playBasicActions';
 import { canCrit, lastAttackCritical, rollDamageEvent, rollAttackEvent } from './playActions';
 import { spellMechanics } from './playCatalog';
@@ -270,6 +270,11 @@ describe('projéteis', () => {
     expect(projectileCount({ name: 'Scorching Ray' }, 2).count).toBe(3);
     expect(projectileCount({ name: 'Scorching Ray' }, 3).count).toBe(4);
     expect(projectileCount({ name: 'Fireball' }, 3)).toBeNull();
+    expect(fitShots(['a', 'a', 'a'], 4)).toEqual(['a', 'a', 'a', 'a']);
+    expect(fitShots(['a', 'b', 'c', 'c'], 3)).toEqual(['a', 'b', 'c']);
+    expect(fitShots(['a', 'a'], 3, false)).toEqual(['a', 'a']);
+    const shares = shotShares(['a', 'b', 'a'], [{ key: 'a', name: 'Ogre 1' }, { key: 'b', name: 'Ogre 2' }]);
+    expect(splitShots({ damage: { dice: '1d4 + 1', types: ['force'] } }, shares, 'dart').damage.split.map((s) => [s.label, s.formula])).toEqual([['2 darts on Ogre 1 (force)', '2d4 + 2'], ['1 dart on Ogre 2 (force)', '1d4 + 1']]);
   });
 
   it('a fórmula de k projéteis iguais', () => {

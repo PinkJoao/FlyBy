@@ -26,9 +26,9 @@ export default function useTableAsks({ characterId, ready, catalog, record, roll
   useEffect(() => {
     const next = ready && asks.find((a) => a.go && !a.done && !a.back && isRolled(a.ask));
     if (!next) return;
-    const { id, ask } = next;
+    const { id, ask, go } = next;
     setAsk(id, { go: false });
-    rollAsked(ask).then(async (total) => {
+    rollAsked(ask, go === 'quick').then(async (total) => {
       await diceEnd();
       if (total != null) fulfil({ ask, characterId, catalog, record, total });
     });

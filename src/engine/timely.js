@@ -11,6 +11,8 @@
 //   hitSpells({ catalog, state, conditionOf, melee }): as magias que se lançam logo depois de acertar (Divine Smite), com espaço e ação bônus livres.
 //   sneakOn({ attack, mode, doc }): o Sneak Attack já vem ligado? sneakEffects(effects, on): os efeitos com ele ligado.
 //   struckLast(doc): as chaves de quem recebeu o último ataque deste turno. ridesHit(entries): a feature vem de um golpe que acertou.
+//   hitRiders({ catalog, state, doc, event, attack }): o que mais este golpe permite, com uma salvaguarda (Stunning Strike, Open Hand Technique): [{ name, cost, feature }] ou
+//     [{ name, action, activity }]. Só o que ainda dá para pagar, e que não saiu neste golpe (ou neste turno, se o texto diz uma vez por turno).
 //   letdown({ state, event, clock, you }): o evento que acaba com o Haste deixa Incapacitated e parado até o fim da próxima vez.
 //   passiveNote(players, vitalsOf, skill, dc): quem da mesa ligada tem a passiva que basta, numa frase, ou ''; com `dim` (surroundings.dimmed), o lugar que tirou 5.
 //
@@ -21,8 +23,10 @@
 //     lado do alvo a ficha não vê, e ali o jogador liga.
 // -----------------------------------------------------------------------------
 
+import { left as leftOf } from './playUse';
 import { castWays } from './playCast';
 import { makeModifier } from './playEffects';
+import { featureUseOf } from './playFeatureRolls';
 import { plainText } from './playFeatures';
 import { skillCode } from './sessionAsk';
 import { untilOf } from './until';
@@ -60,6 +64,34 @@ export const sneakEffects = (effects, on) => (on ? effects.map((e) => (e.label =
 export const struckLast = (doc) => (turnEvents(doc).find((e) => e.kind === 'attack')?.payload?.at ?? []).map((t) => t.key);
 
 export const ridesHit = (entries) => RIDES.test(plainText(entries ?? []));
+
+/** O que o golpe `event` ainda permite. */
+export function hitRiders({ catalog, state, doc, event, attack }) {
+  if (!['weapon', 'unarmed'].includes(attack?.kind)) return [];
+  const turn = turnEvents(doc);
+  const after = turn.slice(0, turn.findIndex((e) => e.id === event.id));
+  const fits = (f, name) => {
+    const text = plainText(f?.entries ?? []);
+    if (!ridesHit(f?.entries)) return false;
+    const by = /granted by your ([A-Z][\w']*(?: (?:of|[A-Z][\w']*))*)/.exec(text)?.[1];
+    if (by && !turn.some((e) => String(e.label).startsWith(by))) return false;
+    if (/hit \w+ \w+ with (?:a Monk weapon or )?an Unarmed Strike/i.test(text) && !(attack.martialArts || attack.kind === 'unarmed')) return false;
+    return !(/once per turn/i.test(text) ? turn : after).some((e) => e.kind === 'use' && String(e.label).startsWith(name));
+  };
+  const pays = (key, n) => !key || n <= 0 || leftOf(catalog, state, key) >= n;
+  const list = catalog.featureList ?? [];
+  const features = list.flatMap((feature) => {
+    const use = fits(feature, feature.name) ? featureUseOf(feature, catalog) : null;
+    if (!use?.save || use.options?.length > 1 || (use.amount && typeof use.amount === 'object') || !pays(use.spend, use.spent ?? 1)) return [];
+    const pool = use.spend && (catalog.resources ?? []).find((r) => r.key === use.spend);
+    return [{ name: feature.name, cost: pool ? `${use.spent ?? 1} ${pool.name}` : null, feature }];
+  });
+  const actions = (catalog.actions ?? []).flatMap((action) => (fits(list.find((f) => f.name === action.name), action.name)
+    ? action.activities.filter((a) => a.save && !a.attack && !(a.damage ?? []).length && !(a.consumes ?? []).length && ['none', 'special'].includes(a.activation?.type ?? 'none'))
+      .map((activity) => ({ name: activity.name || action.name, cost: null, action, activity }))
+    : []));
+  return [...features, ...actions];
+}
 
 export function passiveNote(players, vitalsOf, skill, dc) {
   const code = skillCode(skill);

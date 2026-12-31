@@ -18,6 +18,8 @@
 //   formEffect(act): a forma que uma magia dá a um monstro, como efeito.
 //   nearCrits(hit, chosen): os alvos que um golpe de perto, sem julgamento do mestre, acerta em cheio (Unconscious, Paralyzed).
 //   draftOf(base, act, targets): o rascunho do turno (composerDraft) preenchido, na última etapa.
+//   splitLog(log): uma conta por alvo, quando cada um leva um número (`shares`, os dardos do Magic Missile); splitAct(act): uma ação por alvo.
+//     Por dentro: sharesOf(event), quanto cada um leva; whole(id), a ação de que um pedaço saiu; sentOne, o sentOf de uma conta só.
 //   dropAct(doc, from, id): a cena sem o evento já aplicado, com ele em `dropped`, ou null.
 //   resultText(name, log): o que o jogador ouve de volta ("Longsword: Ogre 1 hit"), ou null.
 //   hitOfAct(act, outcome, targets), readHit(raw): o resultado de um ataque para a ficha ('hit', 'crit' ou 'miss'), e a leitura dele.
@@ -34,6 +36,7 @@
 //   - Sem alvo escolhido a mensagem vai assim mesmo, e o mestre escolhe; a cura só vai com alvo, porque a própria ficha já aplica a dela.
 //   - Uma marca (Hex, Hunter's Mark) vai como magia sem salvaguarda, com o alvo e a escolha: o mestre a põe na criatura.
 //   - Nada aqui muda um PV: o mestre toca em Apply. A cobertura, uma reação ou uma regra da casa cabem no "Change" do cartão.
+//   - `after` é o ataque de onde o dano saiu: dois raios da mesma magia têm a mesma `key`, e sem ele o dano de um levaria o do outro.
 //   - `hit` (o ataque já juntado) só nasce em mergeAct: o que vier de fora com esse nome é ignorado.
 //   - O jogador ouve só acertou, errou, salvou ou falhou: nunca a CA, os PV nem a resistência.
 //   - Num dano de tipos misturados com salvaguarda, o pedido a outro jogador leva o total sem tipo: é uma salvaguarda só.
@@ -59,6 +62,8 @@ const word = (v, max = 60) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').tr
 
 /** A lista com outra ação num lugar. */
 const swap = (acts, at, act) => acts.map((a, i) => (i === at ? { ...a, act } : a));
+/** A id da ação de que um pedaço (splitAct) saiu. */
+const whole = (id) => String(id).split('|')[0];
 /** O nome sem o que a ficha pendura nele. */
 const baseName = (name) => String(name).replace(/( \((reroll|raised|again)\))+$/, '');
 
@@ -74,6 +79,15 @@ export function damageLines(event) {
   return [...by].filter(([, amount]) => amount > 0).map(([type, amount]) => ({ amount, type }));
 }
 
+/** Quanto cada alvo leva de uma rolagem com uma parte por alvo; o que não é de nenhum vai no primeiro. */
+function sharesOf(event) {
+  const { shares } = event.payload;
+  const { parts, total } = event.rolls;
+  const own = shares.map((_, i) => parts[i]?.total ?? 0);
+  const rest = total - own.reduce((a, b) => a + b, 0);
+  return shares.map(({ key }, i) => ({ key, amount: Math.max(0, own[i] + (i ? 0 : rest)) }));
+}
+
 /** O que o mestre recebe de um evento da ficha, ou null. */
 export function actOf(event, { targets = [], economy = null } = {}) {
   const p = event.payload ?? {};
@@ -82,7 +96,7 @@ export function actOf(event, { targets = [], economy = null } = {}) {
   if (event.kind === 'attack') return { ...base, kind: 'attack', total: event.rolls.total, critical: !!p.critical, fumble: !!event.rolls.isFumble, near: !!p.near, cover: p.cover ?? null, mode: p.mode ?? null, mastery: p.mastery ?? null, ...(p.reach ? { reach: p.reach } : {}), ...(p.smite ? { smite: true } : {}) };
   if (event.kind === 'damageRoll') {
     const save = p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: p.save.onSave ?? 'half' } : null;
-    return { ...base, kind: 'damage', lines: damageLines(event), critical: !!p.critical, save, mastery: p.mastery ?? null, ...(p.melee ? { melee: true } : {}) };
+    return { ...base, kind: 'damage', ...(p.after ? { after: p.after } : {}), lines: damageLines(event), ...(p.shares ? { shares: sharesOf(event) } : {}), critical: !!p.critical, save, mastery: p.mastery ?? null, ...(p.melee ? { melee: true } : {}) };
   }
   if (p.marked && targets.length) {
     const save = p.save?.dc ? { ability: p.save.ability, dc: p.save.dc, onSave: 'none' } : null;
@@ -128,6 +142,7 @@ export function readAct(raw) {
     mode: ['advantage', 'disadvantage'].includes(raw.mode) ? raw.mode : null,
     cover: COVER.some((c) => c.value === raw.cover && c.value !== 'none') ? raw.cover : null,
     of: word(raw.of, 64) || null,
+    ...(word(raw.after, 64) ? { after: word(raw.after, 64) } : {}),
     ...(Number.isSafeInteger(raw.edit) && raw.edit > 0 ? { edit: raw.edit } : {}),
     ...(int(raw.was, -99, 9999) !== null ? { was: int(raw.was, -99, 9999) } : {}),
     level: int(raw.level, 0, 9),
@@ -136,6 +151,7 @@ export function readAct(raw) {
     mastery: readMastery(raw.mastery),
     ...(word(raw.form?.name, 120) ? { form: { name: word(raw.form.name, 120), source: word(raw.form.source, 40) || null, temp: int(raw.form.temp, 0, 9999) ?? 0 } } : {}),
     lines: (Array.isArray(raw.lines) ? raw.lines : []).slice(0, 13).map((l) => ({ amount: int(l?.amount, 0, 9999) ?? 0, type: DAMAGE_TYPES.includes(l?.type) ? l.type : '' })).filter((l) => l.amount > 0),
+    ...(Array.isArray(raw.shares) && raw.shares.length > 1 ? { shares: raw.shares.slice(0, 40).map((s) => ({ key: word(s?.key, 200), amount: int(s?.amount, 0, 9999) ?? 0 })).filter((s) => s.key) } : {}),
     save: dc && Object.hasOwn(ABILITY_NAME, raw.save.ability) ? { ability: raw.save.ability, dc, onSave: raw.save.onSave === 'none' ? 'none' : 'half' } : null,
   };
 }
@@ -154,9 +170,27 @@ export function actText(act) {
 /** O que o jogador mudou à mão, para o mestre ver. */
 export const handLines = (act) => [act.hit?.was != null && `To hit changed by hand, rolled ${act.hit.was}`, act.was != null && `Changed by hand, rolled ${act.was}`].filter(Boolean);
 
+/** A ação de vários alvos em um pedaço por alvo, para o mestre mudar um só. */
+export function splitAct(act) {
+  return act.targets.map((key, i) => {
+    const { shares, ...one } = act;
+    return { ...one, id: `${act.id}|${i}`, targets: [key], lines: [{ amount: shares.find((s) => s.key === key)?.amount ?? 0, type: act.lines[0]?.type ?? '' }] };
+  });
+}
+
+/** O turno de um jogador com quanto cada alvo leva, uma conta por alvo; sem `shares`, ele mesmo. */
+export function splitLog(log) {
+  if (!log.shares) return [log];
+  return log.targets.map((t) => {
+    const amount = log.shares.find((s) => s.key === t.key)?.amount ?? 0;
+    return { ...log, shares: null, targets: [t], damage: amount ? [{ amount, type: log.damage[0]?.type ?? '' }] : [] };
+  });
+}
+
 /** Os cartões do mestre com mais um. */
-export function mergeAct(acts, item) {
+export function mergeAct(before, item) {
   const { from, act } = item;
+  const acts = before.filter((a) => a.from !== from || a.act.id === act.id || whole(a.act.id) !== act.id);
   const mine = (a) => a.from === from && a.fight === item.fight;
   const known = acts.findIndex((a) => a.from === from && (a.act.id === act.id || a.act.hit?.id === act.id));
   if (known !== -1) {
@@ -171,7 +205,9 @@ export function mergeAct(acts, item) {
     const next = was.id === act.of ? { ...act, ...(was.hit ? { hit: was.hit } : {}) } : { ...was, hit: act };
     return swap(acts, old, next);
   }
-  const at = act.kind === 'damage' ? acts.findLastIndex((a) => mine(a) && a.act.kind === 'attack' && a.act.key === act.key) : -1;
+  const blow = (a) => mine(a) && a.act.kind === 'attack' && a.act.key === act.key;
+  const own = act.after ? acts.findIndex((a) => blow(a) && a.act.id === act.after) : -1;
+  const at = own !== -1 || act.kind !== 'damage' ? own : acts.findLastIndex(blow);
   if (at === -1) return [...acts, item];
   const hit = acts[at].act;
   return swap(acts, at, { ...act, hit, targets: act.targets.length ? act.targets : hit.targets, economy: act.economy ?? hit.economy });
@@ -186,7 +222,7 @@ export function ageOf({ fight, round }, stage) {
 /** Os cartões sem o que o jogador desfez, ou null. */
 export function unact(acts, from, id) {
   const at = acts.findIndex((a) => a.from === from && (a.act.id === id || a.act.hit?.id === id));
-  if (at === -1) return null;
+  if (at === -1) return acts.some((a) => a.from === from && whole(a.act.id) === id) ? acts.filter((a) => a.from !== from || whole(a.act.id) !== id) : null;
   const { hit, ...act } = acts[at].act;
   if (act.id !== id) return swap(acts, at, act);
   return hit ? swap(acts, at, hit) : acts.filter((_, i) => i !== at);
@@ -222,6 +258,7 @@ export function draftOf(base, act, targets) {
     ...(hit?.cover ? { cover: Object.fromEntries(chosen.map((k) => [k, coverBonus(hit.cover)])) } : {}),
     total: hit ? String(hit.total) : '',
     ...(act.save ? { ability: act.save.ability, dc: String(act.save.dc), onSave: base.source ? base.onSave : act.save.onSave } : {}),
+    ...(act.shares ? { shares: act.shares } : {}),
     damage: act.lines.length ? act.lines.map((l) => ({ amount: String(l.amount), type: l.type })) : [{ amount: '', type: '' }],
     step: mode === 'save' ? 'saves' : chosen.length ? 'details' : 'targets',
     trail: mode !== 'save' && !chosen.length ? [] : [back],
@@ -264,7 +301,10 @@ export function readHit(raw) {
 }
 
 /** O que um turno manda às fichas dos outros jogadores. */
-export function sentOf(player, log, clock = null) {
+export const sentOf = (player, log, clock = null) => splitLog(log).flatMap((one) => sentOne(player, one, clock));
+
+/** O mesmo, de uma conta só. */
+function sentOne(player, log, clock) {
   const from = player.name;
   return log.targets.filter((t) => t.linked && log.outcomes?.[t.key]?.hit !== 'miss').flatMap((t) => {
     const who = { target: { key: t.key, name: t.name }, source: player.id ? { key: player.id, name: player.name } : null, clock };

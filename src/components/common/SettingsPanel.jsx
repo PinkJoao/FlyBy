@@ -200,6 +200,7 @@ function Subject({ id }) {
           <Switch name="askFirst" label="Ask me first" hint="Damage, healing and conditions from the DM wait for your OK" />
           <Switch name="shareRolls" label="Share my rolls" hint="The table sees what your character rolls. The DM always sees Death Saving Throws" />
           <Switch name="dmRolls" label="Show the DM rolls" hint="When you are the DM, the players see what you roll" />
+          <Switch name="callHits" label="I call each hit" hint="When you are the DM, every attack of the players waits for you. Off, the AC decides, and you see the damage with the hit" />
           <Switch name="secretDeath" label="Secret death saves" hint="When you are the DM, only you and the player see them" />
           <Action label="Check my network" sub="See if people in other places can connect to this device" onClick={openNetworkCheck} />
           <Action label="Relay for hard networks" sub={s.relay ? 'Set up on this device' : 'Optional: a server of your own, for players who cannot connect'} onClick={openRelay} />

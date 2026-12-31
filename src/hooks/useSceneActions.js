@@ -37,6 +37,9 @@
 //     trialOfPlayer(player, lembrete) (à ficha dele, ou dito à mesa), marksOfPlayer(unit) (as condições, de onde ele estiver),
 //     flightOfPlayer(unit) (se voa, e quando perdeu o voo; só de quem está ligado).
 //   hurtOf(vitals): se faltam PV a um jogador ligado.
+//   hurtPlan(attackKey, { critical, strike }): o que a rolagem de dano põe na janela; damageStep(strike): a conta dela no botão que já rola, ou null.
+//   putCondition(who, name): uma condição com o prazo dela, em um ou em vários. Por dentro, o "Also to": alsoOf(key), em quem mais; pickedOf(keys), os
+//     marcados; changeHp(list, r), o dano, a cura e os PV temporários de todos num evento só (engine/sceneState, togetherEvent).
 //   damagePartsOf(damage): as partes de um dano, para a janela de rolar.
 //
 // DECISÕES E ARMADILHAS
@@ -96,11 +99,13 @@ import {
   turnMemberOf, turnSlotIndex, turnSlots,
   memberOf, placesOf, TELL,
   lastPlayerDc, memberEffective, playerResultEvent, playerSaves, offTurnReminders, reactionOp, repeatSaveEvent, combatSummary,
-  clockOf, concentrationEvent, hazardTriggerEvent, joinEvents, tableCheckEvent, markEvent, sideOf, spendEvent,
+  clockOf, concentrationEvent, hazardTriggerEvent, joinEvents, joinTargets, togetherEvent, tableCheckEvent, markEvent, sideOf, spendEvent,
 } from '../engine/sceneState';
 import { conditionalDamage, parseAction } from '../engine/creature';
 import { cleanName } from '../engine/creaturePatch';
 import { canEditRoll, editedRoll, shownTotal } from '../engine/rollEdit';
+import { mustAsk } from '../engine/rollAsk';
+import { rollLabel } from '../engine/rollText';
 import { targetEffectsOf } from '../engine/targetEffects';
 import sourceEntity, { sourceOf } from '../selector/entities/source';
 import { useData } from '../data/dataContext';
@@ -113,7 +118,8 @@ import { conditionId, makeModifier, sourceModifier, spellEffectChoice } from '..
 import { roundsOf, withRounds } from '../engine/playCombat';
 import { askHeal, askHp, askHurt, askModifier, askRollChange, askUntil } from '../components/play/playDialogs';
 import { vitalsView } from '../engine/session';
-import { draftOf, hitOfAct, healActEvent, resultText, sentOf } from '../engine/sessionAct';
+import { untilFor } from '../engine/until';
+import { draftOf, hitOfAct, healActEvent, resultText, sentOf, splitLog } from '../engine/sessionAct';
 import { stoppedCast } from '../engine/counter';
 import { askNoteEvent, askText, newAsk } from '../engine/sessionAsk';
 import { isObject } from '../engine/objects';
@@ -131,6 +137,7 @@ import useFoeReactions from './useFoeReactions';
 import useStrikes from './useStrikes';
 import { guardsOf, landed, rangeEdges, targetEdges } from '../engine/situation';
 import { sureDamage, traitEdges } from '../engine/strikes';
+import useSettingsStore from '../store/settingsStore';
 import useSessionStore, { callInitiative, sayResult, setCall, takeAct, useSeats } from '../store/sessionStore';
 import { CUSTOM_SOURCE_ID } from '../selector/entities/source';
 import { settled } from './usePageTravel';
@@ -175,6 +182,7 @@ export default function useSceneActions({ play, cast }) {
   const state = play.state;
   const seats = useSeats();
   const { db } = useData();
+  const physicalDice = useSettingsStore((x) => x.physicalDice);
   const desk = useRollDesk({
     undo: play.undo,
     redo: play.redo,
@@ -298,26 +306,25 @@ export default function useSceneActions({ play, cast }) {
   };
 
   /** O que acontece a um jogador, pela ficha dele ou só na cena: 'damage', 'heal', 'condition', 'effect', 'save' ou 'check'. */
-  const sendTo = async (group, what, { ability } = {}) => {
+  const sendTo = async (group, what, { ability, also = [] } = {}) => {
     const linked = !!seats[group.characterId];
     const seat = seats[group.characterId]?.vitals;
     const vitals = seat ? vitalsView(seat) : null;
     let ask;
     if (what === 'check') return askCheckOf([group]);
-    if (what === 'damage') {
-      const r = await askHurt({ title: `Damage to ${group.name}`, vitals, defenses: {} });
-      ask = r && newAsk('damage', { amount: r.amount, type: r.type, save: r.save, max: r.affectMax, ...(r.fell ? { fell: r.fell } : {}) });
-    } else if (what === 'heal') {
-      const r = await askHeal({ title: `Heal ${group.name}`, vitals });
-      ask = r && newAsk(r.kind, { amount: r.amount });
-    } else if (what === 'save') {
-      const r = await askSave({ name: group.name, linked, ability });
-      ask = r && newAsk('save', r);
-    } else if (what === 'condition') {
+    if (what === 'damage' || what === 'heal') {
+      const more = { vitals, also: alsoOf(group.id), alsoAt: also };
+      const r = what === 'damage' ? await askHurt({ title: `Damage to ${group.name}`, defenses: {}, ...more }) : await askHeal({ title: `Heal ${group.name}`, ...more });
+      return r ? changeHp([{ key: group.id, group }, ...pickedOf(r.also)], { kind: 'hurt', ...r }) : null;
+    }
+    if (what === 'condition') {
       const name = await pickCondition(`A condition for ${group.name}`);
       if (name && conditionId(name) === 'concentration') return concentrateOn(group);
-      const time = name && await askUntil({ name, target: { key: group.id, name: group.name }, source: turnMember ? { key: turnMember, name: nameOf(turnMember) } : null, clock });
-      ask = time && newAsk('condition', { condition: conditionId(name), level: 1, ...(time.until ? { until: time.until } : {}) });
+      return name ? putCondition({ key: group.id, name: group.name, group }, name) : null;
+    }
+    if (what === 'save') {
+      const r = await askSave({ name: group.name, linked, ability });
+      ask = r && newAsk('save', r);
     } else {
       const source = await pickEffectSource(`An effect for ${group.name}`);
       const modifier = source ? await effectModifier(source) : null;
@@ -327,10 +334,41 @@ export default function useSceneActions({ play, cast }) {
   };
   /** Manda um pedido à ficha dele, ou o anota na cena de quem está no papel. */
   const sendAsk = async (group, ask) => {
-    const linked = !!seats[group.characterId];
-    if (linked) return play.record(askNoteEvent({ player: group, asks: [ask] }));
-    const saved = ask.what === 'save' ? await toldSave(group, ask) : null;
-    return saved === undefined ? null : play.record(paperEvent({ state, player: group, ask, saved }));
+    const saved = ask.what === 'save' && !seats[group.characterId] ? await toldSave(group, ask) : null;
+    return saved === undefined ? null : play.record(askEvent(group, ask, saved));
+  };
+  const askEvent = (group, ask, saved = null) => (seats[group.characterId] ? askNoteEvent({ player: group, asks: [ask] }) : paperEvent({ state, player: group, ask, saved }));
+
+  /** Quem mais está na cena, para levar a mesma coisa: os do mesmo grupo e do mesmo lado antes. */
+  const alsoOf = (key) => {
+    const own = cast.groups.find((g) => g.id === key || g.members?.includes(key));
+    const side = own ? (own.kind === 'player' ? 'ally' : sideOf(state, own)) : null;
+    const near = (t) => (own?.members?.includes(t.key) ? 0 : t.side === side ? 1 : 2);
+    return targets.filter((t) => t.key !== key).sort((a, b) => near(a) - near(b));
+  };
+  const pickedOf = (keys = []) => targets.filter((t) => keys.includes(t.key)).map((t) => (t.member ? t : { ...t, group: cast.groups.find((g) => g.id === t.key) }));
+
+  /** O mesmo dano ou a mesma cura a cada um da lista, num cartão só. */
+  const changeHp = (list, r) => {
+    const hurt = r.kind === 'hurt';
+    const foes = list.filter((t) => t.member);
+    const ofFoes = !foes.length ? [] : hurt
+      ? [hurtEvent({ state, targets: foes, amount: r.amount, type: r.type, save: r.save, affectMax: r.affectMax, fell: r.fell ?? 0, mercy: !!r.mercy })]
+      : foes.map((t) => healEvent({ state, member: t.member, name: t.name, max: t.max, kind: r.kind, amount: r.amount, replace: r.replace }));
+    const asked = hurt ? newAsk('damage', { amount: r.amount, type: r.type, save: r.save, max: r.affectMax, ...(r.fell ? { fell: r.fell } : {}) }) : newAsk(r.kind, { amount: r.amount });
+    const ofPlayers = list.filter((t) => !t.member).map((t) => askEvent(t.group, { ...asked, id: newAsk('damage', {}).id }));
+    return play.record(togetherEvent([...ofFoes, ...ofPlayers], `${hurt ? 'Damage to' : r.kind === 'temp' ? 'Temporary hit points for' : r.kind === 'max' ? 'Hit point maximum of' : 'Healing for'} ${list.length} creatures`));
+  };
+
+  /** Uma condição em alguém, com o prazo dela num combate, e em quem mais o mestre marcar; `mark`: como ela se grava num monstro. */
+  const putCondition = async (who, name) => {
+    const time = await askUntil({ name, target: who, source: turnMember ? { key: turnMember, name: nameOf(turnMember) } : null, clock, also: alsoOf(who.key) });
+    if (!time) return null;
+    const list = [who, ...pickedOf(time.also)];
+    return play.record(togetherEvent(list.map((t) => {
+      const until = untilFor(time.until, who, t, clock);
+      return t.group ? askEvent(t.group, newAsk('condition', { condition: conditionId(name), level: 1, ...(until ? { until } : {}) })) : markEvent({ state, member: t.member, name: t.name, what: 'condition', mark: name, on: true, until });
+    }), `${name} on ${list.length} creatures`));
   };
   /** Os PV de quem quer que seja, pela mesma janela: um número num toque, ou o Hurt e o Heal inteiros. */
   const openHp = async (group, member = null, { top = false } = {}) => {
@@ -342,19 +380,18 @@ export default function useSceneActions({ play, cast }) {
     const hp = player ? (vitals ? vitalsView(vitals) : null) : view;
     const conc = player ? vitals?.concentration : view.concentration?.name;
     const status = [...(conc ? [`concentration on ${conc}`] : []), ...(view?.exhaustion ? ['Exhaustion'] : []), ...((player ? vitals : view)?.conditions ?? [])];
-    const r = await askHp({ vitals: hp, defenses: eff?.defenses, dice: false, status, ac: player ? vitals?.ac ?? null : eff?.ac ?? stats?.ac?.value ?? null, top });
+    const r = await askHp({ vitals: hp, defenses: eff?.defenses, dice: false, status, ac: player ? vitals?.ac ?? null : eff?.ac ?? stats?.ac?.value ?? null, top, also: alsoOf(player ? group.id : member) });
     if (!r) return null;
     if (r.open === 'top') return pageTop();
-    if (player) return r.open ? sendTo(group, r.open === 'hurt' ? 'damage' : 'heal') : sendAsk(group, newAsk(r.kind === 'hurt' ? 'damage' : 'heal', { amount: r.amount }));
+    if (player) return r.open ? sendTo(group, r.open === 'hurt' ? 'damage' : 'heal', { also: r.also }) : changeHp([{ key: group.id, group }, ...pickedOf(r.also)], r);
     const who = nameOf(member);
     const target = { member, name: who, max: group.max, defenses: group.defenses };
+    const more = { also: alsoOf(member), alsoAt: r.also };
     const res = !r.open ? r : r.open === 'hurt'
-      ? await askHurt({ title: `Hurt ${who}`, vitals: view, defenses: eff?.defenses, mercy: true })
-      : await askHeal({ title: `Heal ${who}`, vitals: view, maxNote: 'Raises the maximum for this scene.' });
+      ? await askHurt({ title: `Hurt ${who}`, vitals: view, defenses: eff?.defenses, mercy: true, ...more })
+      : await askHeal({ title: `Heal ${who}`, vitals: view, maxNote: 'Raises the maximum for this scene.', ...more });
     if (!res) return null;
-    return play.record((r.kind ?? r.open) === 'hurt'
-      ? hurtEvent({ state, targets: [target], amount: res.amount, type: res.type, save: res.save, affectMax: res.affectMax, fell: res.fell ?? 0, mercy: !!res.mercy })
-      : healEvent({ state, member, name: who, max: group.max, kind: res.kind, amount: res.amount, replace: res.replace }));
+    return changeHp([target, ...pickedOf(res.also)], { kind: 'hurt', ...res });
   };
   /** O que a mesa disse da salvaguarda de quem não está ligado; undefined se o mestre desistir. */
   const toldSave = async (group, a) => {
@@ -480,21 +517,37 @@ export default function useSceneActions({ play, cast }) {
     if (rolled.length > 1 && !rolled.some((e) => e.payload?.aims?.length)) setVolley({ label: `${name}: Multiattack`, events: rolled, done: [], open: true });
   };
 
-  const onDamage = async (attackKey, { critical: crit = false, quick = false, strike = null, spend = [] } = {}) => {
+  /** O que a rolagem de dano de uma ação põe na janela, ou null se ela não dá dano. */
+  const hurtPlan = (attackKey, { critical: crit = false, strike = null } = {}) => {
     const k = splitKey(attackKey);
     const group = groupOf(k.member);
     const action = strikes.actionOf(attackKey);
     const hit = strike ?? strikes.pendingOf(attackKey);
-    if (!action?.damage?.length) return;
+    if (!action?.damage?.length) return null;
     const name = `${cast.memberName(group, k.member)}: ${cleanName(action.name)} damage`;
     const ruled = hit?.act.ruled;
     const critical = ['crit', 'hit'].includes(ruled) ? landed(ruled, hit.act.near) === 'crit' : !!(crit || hit?.act.critical || hit?.act.near);
     const view = memberView(state, k.member, group.max);
     const { modifiers } = view;
-    const aim = strikes.aimAt(k.member, { many: !action.attack, fixed: hit?.act.targets ?? null });
     const sure = sureDamage(action.damage);
     const types = sure.map((d) => d.type).filter(Boolean);
     const effects = [...memberRollEffects([], { kind: 'damage', types }, { modifiers }), ...conditionalDamage(action.damage, { advantage: hit?.act.mode === 'advantage', view })];
+    return { k, action, hit, name, view, modifiers, sure, effects, dialog: { title: name, kind: 'damage', parts: damagePartsOf(sure), rollData: {}, defaultCritical: critical, canCrit: !!action.attack } };
+  };
+
+  /** A conta do dano de um golpe, para o botão que já rola; null se há o que escolher. */
+  const damageStep = (strike) => {
+    const plan = hurtPlan(strike.act.key, { strike });
+    if (!plan || mustAsk({ dialog: plan.dialog, effects: plan.effects, physicalDice })) return null;
+    const { text, faces } = rollLabel(plan);
+    return { label: `Roll ${text}`, die: faces };
+  };
+
+  const onDamage = async (attackKey, { critical = false, quick = false, strike = null, spend = [] } = {}) => {
+    const plan = hurtPlan(attackKey, { critical, strike });
+    if (!plan) return;
+    const { k, action, hit, name, view, modifiers, sure, effects, dialog } = plan;
+    const aim = strikes.aimAt(k.member, { many: !action.attack, fixed: hit?.act.targets ?? null });
     const usable = action.recharge ? `recharge:${k.section}:${k.index}` : action.perDay ? `day:${k.section}:${k.index}` : null;
     const uses = [
       ...(usable && !action.attack && (action.perDay || !view.spent[usable]) ? [{ op: 'spend', member: k.member, key: usable }] : []),
@@ -502,7 +555,7 @@ export default function useSceneActions({ play, cast }) {
       ...spend,
     ];
     await rollWith(
-      { dialog: { title: name, kind: 'damage', parts: damagePartsOf(sure), rollData: {}, defaultCritical: critical, canCrit: !!action.attack }, effects, aim, quick },
+      { dialog, effects, aim, quick },
       (options, how) => {
         const event = damageRollEvent({
           label: name,
@@ -726,7 +779,9 @@ export default function useSceneActions({ play, cast }) {
     }
     return out;
   };
-  const resultOf = (player, log, effects) => playerResultEvent({
+  /** O turno do jogador; com quanto cada alvo leva, uma conta por alvo no mesmo cartão. */
+  const resultOf = (player, log, effects) => splitLog(log).map((one) => oneResult(player, one, effects)).reduce(joinTargets);
+  const oneResult = (player, log, effects) => playerResultEvent({
     state, player: player.name, playerId: player.id, what: log.what, mode: log.mode, targets: log.targets,
     damage: log.damage, save: log.save, outcomes: log.outcomes, effects,
     concentration: log.source?.concentration ? { name: log.source.name } : null,
@@ -968,6 +1023,6 @@ export default function useSceneActions({ play, cast }) {
     onClose: desk.hush,
   } : volleyCard || null;
 
-  const api = { strikes, foes, castStopped, clock, blockOf: groupOf, catchInZone, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, askCheckOf, pickSource, prepOf, rollRepeatSave, reminders, answerTrial, passTime, openPlace, places, logPlayerAction, sendTo, openHp, endMark, endCondition, triggerHazard };
+  const api = { putCondition, strikes, foes, castStopped, clock, blockOf: groupOf, catchInZone, playerOf, rollForPlayer, callSaves, order, current, turnMember, targets, startCombat, joinCombat, leaveCombat, nextTurn, previousTurn, canPreviousTurn, endCombat, openPlayer, rollTest, rollMultiattack, onDamage, damageStep, concentrationSave, nameOf, actionsOf, rollShow: desk.rollShow, closeRoll: desk.closeRoll, result, effectPick, closeEffectPick, split, rejoin, pickEffectSource, pickCondition, playerTargets, lastDc, rollPlayerSaves, previewPlayer, applyPlayer, applyHeal, askCheckOf, pickSource, prepOf, rollRepeatSave, reminders, answerTrial, passTime, openPlace, places, logPlayerAction, sendTo, openHp, endMark, endCondition, triggerHazard };
   return api;
 }

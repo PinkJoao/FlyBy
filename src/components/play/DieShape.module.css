@@ -1,0 +1,51 @@
+/* =============================================================================
+ * DieShape.module.css: o dado na silhueta da forma dele
+ * =============================================================================
+ * CLASSES
+ *   .die, .d4 a .d20, .other: o tamanho (30 px, que quem usa pode mudar) e a cor de cada tipo.
+ *   .base, .face, .shade: o contorno, a face da frente e a faceta de baixo.
+ * -------------------------------------------------------------------------- */
+
+:where(.die) {
+  width: 30px;
+  height: 30px;
+}
+
+.die {
+  flex: none;
+  --die: var(--die-other);
+}
+
+.d4 { --die: var(--die-d4); }
+.d6 { --die: var(--die-d6); }
+.d8 { --die: var(--die-d8); }
+.d10 { --die: var(--die-d10); }
+.d12 { --die: var(--die-d12); }
+.d20 { --die: var(--die-d20); }
+.other { --die: var(--die-other); }
+
+.base {
+  fill: var(--die);
+  stroke: color-mix(in srgb, var(--die) 70%, black);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+
+.face {
+  fill: color-mix(in srgb, var(--die) 72%, white);
+}
+
+.shade {
+  fill: color-mix(in srgb, var(--die) 70%, black);
+}
+
+.die text {
+  fill: var(--die-text);
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--die) 60%, black);
+  stroke-width: 1.2px;
+}

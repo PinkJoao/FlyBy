@@ -1,0 +1,66 @@
+/* =============================================================================
+ * DieButton.module.css: o dado no botão que já rola
+ * =============================================================================
+ * CLASSES
+ *   .dice, .die: o par de dados e um deles, que cai no botão quando o cartão abre e balança sob o ponteiro.
+ *   .text, .note: o nome e, menor, embaixo, o que custa.
+ *
+ * DECISÕES E ARMADILHAS
+ *   - Com a ficha quieta (`data-motion='calm'`) ou movimento reduzido, o dado já está lá.
+ * -------------------------------------------------------------------------- */
+
+.dice {
+  display: inline-flex;
+}
+
+.die {
+  width: 24px;
+  height: 24px;
+  animation: die-drop var(--dur-big) var(--ease) calc(var(--dur-tap) / 2) backwards;
+  transition: rotate var(--dur-enter) var(--ease);
+}
+
+.die + .die {
+  margin-left: -7px;
+  animation-delay: var(--dur-tap);
+}
+
+button:hover .die {
+  rotate: 24deg;
+}
+
+button:hover .die + .die {
+  rotate: -24deg;
+}
+
+.text {
+  display: grid;
+  line-height: 1.15;
+}
+
+.note {
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  color: var(--text);
+}
+
+@keyframes die-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) rotate(-260deg) scale(1.3);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(2px) rotate(24deg);
+  }
+}
+
+:global([data-motion='calm']) .die {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die {
+    animation: none;
+  }
+}

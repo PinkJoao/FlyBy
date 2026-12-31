@@ -26,7 +26,8 @@
 //     emptySceneState(), emptyMember(): o estado e o membro descansados.
 //     placeKeys(order), clockOf(state, order, maxOf): os lugares e o relógio dos prazos (engine/until). endEffectOps(state, member, label): o fim
 //       de um efeito e das condições que só ele trazia. overOps(state, groups, clock): o que o relógio acabou. brokenOps(state, member, temp): o que um
-//       dano desfaz, com a forma que fica sem PV temporários. formOver(view, toTemp): a forma que acabou, em texto. joinEvents(event, more): dois cartões num só.
+//       dano desfaz, com a forma que fica sem PV temporários. formOver(view, toTemp): a forma que acabou, em texto. joinEvents(event, more): dois cartões num só; joinTargets(a, b): o mesmo, de alvos diferentes;
+//       togetherEvent(events, label): o mesmo feito a vários, com uma linha cada (oneLine), num Undo só.
 //     applySceneOp(state, op), applySceneEvent(state, event): o redutor puro.
 //     createSceneDoc(sceneId), normalizeSceneDoc(raw, sceneId), currentSceneState(doc).
 //   Leitura
@@ -1845,6 +1846,40 @@ export function playerResultEvent({ state, player, playerId = null, what = '', t
   }, now);
 }
 
+/** O que aconteceu a um, numa linha do cartão de vários. */
+function oneLine({ kind, label, payload: p }) {
+  if (kind === 'damage') return p.lines;
+  if (kind === 'heal') return [`${label.replace(/ heals$/, '')}: ${p.healed} healed, ${p.from} to ${p.to} HP`];
+  if (kind === 'tempHp') return [`${label.replace(/: .*$/, '')}: ${p.to} temporary hit points${p.kept ? ' (kept the higher)' : ''}`];
+  if (kind === 'maxHp') return [`${label.replace(/: .*$/, '')}: maximum ${p.from} to ${p.to}`];
+  const rest = (p.lines ?? []).filter((l) => !['Condition added', 'Effect added'].includes(l)).map((l) => l.replace(/^Condition added, /, ''));
+  return [rest.length ? `${label} (${rest.join('; ')})` : label];
+}
+
+/** A mesma coisa feita à mão a vários, num cartão com um Undo só; um sozinho fica como é. */
+export function togetherEvent(events, label) {
+  const [first] = events;
+  if (events.length < 2) return first ?? null;
+  const all = (k) => events.flatMap((e) => e.payload[k] ?? []);
+  const { taken, type } = events.find((e) => e.kind === 'damage')?.payload ?? {};
+  const targets = events.flatMap((e) => e.payload.targets ?? e.ops.map((o) => o.member)).filter(Boolean);
+  const [players, sent, concentration] = [events.flatMap((e) => e.payload.playerId ?? []), all('sent'), all('concentration')];
+  return {
+    ...first,
+    kind: events.find((e) => e.kind !== 'note')?.kind ?? 'note',
+    label,
+    ops: events.flatMap((e) => e.ops ?? []),
+    payload: { ...(taken != null ? { taken, type } : {}), lines: events.flatMap(oneLine), targets: [...new Set(targets)], ...(players.length ? { players } : {}), ...(sent.length ? { sent } : {}), ...(concentration.length ? { concentration } : {}) },
+  };
+}
+
+/** Duas contas do mesmo turno, de alvos diferentes, num cartão. */
+export function joinTargets(a, b) {
+  const both = Object.fromEntries(['targets', 'players', 'concentration'].map((k) => [k, [...(a.payload[k] ?? []), ...(b.payload[k] ?? [])]]).filter(([, list]) => list.length));
+  const joined = joinEvents(a, b);
+  return { ...joined, payload: { ...joined.payload, ...both } };
+}
+
 /** O mesmo cartão com o que uma segunda conta fez (a salvaguarda que segue o golpe). */
 export function joinEvents(event, more) {
   if (!more) return event;
@@ -1972,7 +2007,7 @@ export function offTurnReminders({ state, doc, order, statsOf, maxOf, marksOf = 
   };
   const felled = new Set(sinceTurn.flatMap((e) => (e.ops ?? []).filter((o) => o.op === 'condition' && o.on && o.member && FALLS.includes(conditionId(o.name)) && !e.payload?.fell).map((o) => o.member)));
   const turnAt = lastTurn === -1 ? 0 : Date.parse(events[lastTurn].at) || 0;
-  const landed = (u) => sinceTurn.some((e) => e.payload?.playerId === u.id && e.payload.sent?.some((x) => x.ask.fell));
+  const landed = (u) => sinceTurn.some((e) => (e.payload?.playerId === u.id || e.payload?.players?.includes(u.id)) && e.payload.sent?.some((x) => x.ask.fell));
   const dropped = (s) => s.unit.kind === 'player' && (flightOf(s.unit)?.dropped ?? 0) > turnAt && !landed(s.unit);
   out.push(...placeReminders({
     places: placesOf(state),

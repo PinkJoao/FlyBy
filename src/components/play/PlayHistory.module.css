@@ -11,9 +11,7 @@
  *     acerto em success e a falha em danger).
  *   .lines: o resumo de um evento de vida ou descanso.
  *   .parts, .part, .partLabel, .partFormula, .partTotal: as partes da rolagem.
- *   .dice, .die, .d4 a .d20, .other, .base, .face, .shade, .dropped, .adjusted,
- *     .nat20, .nat1: os dados, cada um na silhueta SVG colorida da forma dele
- *     (DieShape), com a cor do token do tipo.
+ *   .dice, .dropped, .adjusted, .nat20, .nat1: os dados (cada um, o DieShape) e o que marca um: descartado, mudado por piso, 20 e 1 naturais.
  *   .action, .actionRow: o lugar dos botões do cartão (rolar o dano, o ataque da
  *     magia), que são o Button do app.
  * -------------------------------------------------------------------------- */
@@ -197,48 +195,7 @@
   gap: 3px;
 }
 
-.die {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  --die: var(--die-other);
-}
-
-.d4 { --die: var(--die-d4); }
-.d6 { --die: var(--die-d6); }
-.d8 { --die: var(--die-d8); }
-.d10 { --die: var(--die-d10); }
-.d12 { --die: var(--die-d12); }
-.d20 { --die: var(--die-d20); }
-.other { --die: var(--die-other); }
-
-.base {
-  fill: var(--die);
-  stroke: color-mix(in srgb, var(--die) 70%, black);
-  stroke-width: 0.8;
-  stroke-linejoin: round;
-}
-
-.face {
-  fill: color-mix(in srgb, var(--die) 72%, white);
-}
-
-.shade {
-  fill: color-mix(in srgb, var(--die) 70%, black);
-}
-
-.die text {
-  fill: var(--die-text);
-  font-weight: 800;
-  text-anchor: middle;
-  dominant-baseline: middle;
-  font-variant-numeric: tabular-nums;
-  paint-order: stroke;
-  stroke: color-mix(in srgb, var(--die) 60%, black);
-  stroke-width: 1.2px;
-}
-
-.adjusted .base {
+.adjusted [data-base] {
   stroke: var(--die-text);
   stroke-width: 1.4;
   stroke-dasharray: 3 2;

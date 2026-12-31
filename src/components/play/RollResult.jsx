@@ -30,6 +30,7 @@ import { READ_MS } from '../../session/beats';
 import Button from '../common/Button';
 import CloseButton from '../common/CloseButton';
 import Tag from '../common/Tag';
+import StepButton from './DieButton';
 import { Countdown } from '../session/CardStage';
 import styles from './RollResult.module.css';
 
@@ -100,7 +101,7 @@ export default function RollResult({ event, steps = [], onAdjust = null, onChang
         <span className={styles.title}>{event.label}</span>
         {event.rows ? <AttackRows rows={event.rows} run={run} /> : (
           <>
-            <strong className={d20 ? `${styles.total} ${styles[d20]}` : styles.total}>{shownTotal(event)}</strong>
+            <strong className={`${styles.total} ${d20 ? styles[d20] : kind === 'damageRoll' ? styles.slam : ''}`}>{shownTotal(event)}</strong>
             <span className={styles.dice}>{diceOf(event)}</span>
             {payload?.edited && <span className={styles.note}>{changeText(event)}</span>}
           </>
@@ -115,10 +116,10 @@ export default function RollResult({ event, steps = [], onAdjust = null, onChang
         {payload?.at?.length > 0 && <span className={styles.note}>{`At ${namesOf(payload.at.map((t) => t.name))}`}</span>}
         {payload?.act && <span className={styles.note}>Sent to the DM</span>}
         {!waits && <Countdown ms={READ_MS} />}
-        {first && <Button variant={first.soft ? 'default' : 'primary'} block onClick={run(first.onClick)}>{first.label}</Button>}
+        {first && <StepButton step={{ ...first, primary: !first.soft, onClick: run(first.onClick) }} block />}
         {(rest.length > 0 || onAdjust || onChange || onUndo) && (
           <span className={styles.more}>
-            {rest.map((s) => <Button key={s.label} size="sm" onClick={run(s.onClick)}>{s.label}</Button>)}
+            {rest.map((s) => <StepButton key={s.label} step={{ ...s, onClick: run(s.onClick) }} size="sm" />)}
             {onAdjust && <Button size="sm" onClick={run(onAdjust)} title="Advantage, a bonus or an effect, with the same dice">Adjust</Button>}
             {onChange && <Button size="sm" onClick={run(onChange)} title="Type another result; it stays marked as changed">Change</Button>}
             {onUndo && <Button size="sm" onClick={run(onUndo)}>Undo</Button>}

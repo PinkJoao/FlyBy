@@ -116,9 +116,9 @@ export function askCast(props) {
 }
 
 /** Até quando a condição dura: { until }, ou null. */
-export async function askUntil({ name, target, source = null, clock, you = null }) {
+export async function askUntil({ name, target, source = null, clock, you = null, also = null }) {
   if (!clock || ['prone', 'exhaustion'].includes(conditionId(name))) return { until: null };
-  return openPanel(`${name}: how long?`, <UntilPanel choices={untilChoices({ target, source, clock })} you={you} />, 420);
+  return openPanel(`${name}: how long?`, <UntilPanel choices={untilChoices({ target, source, clock })} you={you} whose={target.key} also={also} />, 420);
 }
 
 /** O diálogo do Arcane Recovery e do Natural Recovery; resolve com { picks }. */

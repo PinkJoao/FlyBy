@@ -44,6 +44,7 @@ import HpBar from '../common/HpBar';
 import Icon from '../common/Icon';
 import { PreviewFrame } from '../common/PreviewLayer';
 import Token from '../common/Token';
+import StepButton from '../play/DieButton';
 import styles from './CardStage.module.css';
 
 const NBSP = String.fromCharCode(160);
@@ -142,14 +143,14 @@ function Drop({ hp }) {
 }
 
 /** Quem fez e em quem. */
-function Faces({ faces }) {
+function Faces({ faces, strike = null }) {
   const [by, ...on] = faces;
   const shown = on.slice(0, 3);
   return (
-    <div className={styles.faces}>
-      <Token art={by.art} side={by.side} size={72} />
+    <div className={styles.faces} data-strike={(on.length > 0 && strike) || undefined}>
+      <Token art={by.art} side={by.side} size={72} className={styles.by} />
       {on.length > 0 && <Icon name="chevronRight" className={styles.arrow} />}
-      {shown.map((f, i) => <Token key={f.name + i} art={f.art} side={f.side} size={on.length > 1 ? 52 : 72} />)}
+      {shown.map((f, i) => <span key={f.name + i} className={styles.on}><Token art={f.art} side={f.side} size={on.length > 1 ? 52 : 72} /></span>)}
       {on.length > shown.length && <span className={styles.more}>{`+${on.length - shown.length}`}</span>}
     </div>
   );
@@ -159,8 +160,8 @@ function Faces({ faces }) {
 export function CardFace({ card }) {
   return (
     <>
-      {card.faces?.length > 0 && <Faces faces={card.faces} />}
-      {card.word && <strong className={`${styles.word} ${card.tone ? styles[card.tone] : ''}`}>{card.word}</strong>}
+      {card.faces?.length > 0 && <Faces faces={card.faces} strike={card.strike} />}
+      {card.word && <strong className={`${styles.word} ${card.tone ? styles[card.tone] : ''} ${card.strike ? styles.landed : ''}`}>{card.word}</strong>}
       {(card.lines ?? []).filter(Boolean).map((l) => <span key={l} className={styles.line}>{l}</span>)}
     </>
   );
@@ -183,8 +184,9 @@ function Table({ card, place, onLater, watch }) {
   const away = card.pass ?? onLater;
   useBackLayer(true, away, { card: true });
   const buttons = [...(card.later ? [{ label: 'Later', onClick: onLater }] : []), ...(card.buttons ?? [])];
+  const extras = [card.extra ?? []].flat();
   const footer = buttons.length > 0 && buttons.map((b) => (
-    <Button key={b.label} variant={b.primary ? 'primary' : 'default'} onClick={b.onClick} disabled={b.busy}>{b.label}</Button>
+    <StepButton key={b.label} step={b} />
   ));
   return (
     <PreviewFrame z={1000} fit maxWidth={400} role="alertdialog" title={card.title.replace(/ (?=\d)/g, NBSP)} titleId="table-card" kicker={[card.note, place].filter(Boolean).join(' · ') || undefined} onDismiss={away} footer={footer}>
@@ -203,9 +205,9 @@ function Table({ card, place, onLater, watch }) {
         )}
         {watch && <Watch w={watch} />}
         {ms != null && <Countdown ms={ms} />}
-        {(card.extra || ms != null) && (
+        {(extras.length > 0 || ms != null) && (
           <div className={styles.small}>
-            {card.extra && <Button variant="link" onClick={card.extra.onClick}>{card.extra.label}</Button>}
+            {extras.map((x) => <Button key={x.label} variant="link" onClick={x.onClick}>{x.label}</Button>)}
             {ms != null && <Button variant="link" onClick={() => setHeld(true)}>Keep open</Button>}
           </div>
         )}

@@ -19,6 +19,8 @@
 //   slotPools(catalog, state): todos os espaços, para a faixa do alto. canCastNow(catalog, state, spell): há espaço ou uso para ela agora?
 //   slotPoolsFor(catalog, state, level): os espaços que o cabeçalho de um círculo
 //     mostra (o do círculo e o pacto, se ele cabe), com o que sobra.
+//   fitShots(at, count, full): os alvos dos projéteis que cabem quando o círculo muda. shotShares(at, targets): quantos em cada alvo; splitShots(attack, shares, noun): o dano
+//     com uma parte por alvo, numa rolagem só.
 //   projectileCount(spell, level, characterLevel), timesFormula(formula, k): quantos projéteis a magia
 //     dispara (`PROJECTILES`: o Eldritch Blast pelo nível do personagem, "two beams at level 5, three
 //     beams at level 11, and four beams at level 17"; o Magic Missile, "three glowing darts" e "one more
@@ -259,6 +261,24 @@ export function timesFormula(formula, k) {
     if (d) return `${(Number(d[1] || 1)) * k}d${d[2]}`;
     return /^\d+$/.test(t) ? String(Number(t) * k) : `${k} * (${t})`;
   }).join(' + ');
+}
+
+/** Os alvos que cabem quando o círculo muda: com todos já mandados (`full`), um alvo só fica com todos os projéteis. */
+export function fitShots(at, count, full = true) {
+  return full && at.length && at.every((k) => k === at[0]) ? Array(count).fill(at[0]) : at.slice(0, count);
+}
+
+/** Os projéteis por alvo, na ordem do primeiro toque: `at`, um alvo por projétil. */
+export function shotShares(at, targets) {
+  return [...new Set(at)].map((key) => ({ key, name: targets.find((t) => t.key === key)?.name ?? '', count: at.filter((k) => k === key).length }));
+}
+
+/** O ataque de dano dos projéteis numa rolagem só: uma parte por alvo ("2 darts on Ogre 1 (force)"). */
+export function splitShots(attack, shares, noun) {
+  const { dice, bonus = 0, types = [] } = attack.damage;
+  const type = types[0] ? ` (${types[0]})` : '';
+  const split = shares.map(({ key, name, count }) => ({ key, count, label: `${count} ${noun}${count > 1 ? 's' : ''} on ${name}${type}`, formula: `${timesFormula(dice, count)}${bonus ? ` + ${bonus * count}` : ''}` }));
+  return { ...attack, damage: { ...attack.damage, split } };
 }
 
 /** A magia de área cujo dano vem depois e não tem outro caminho para rolar (Hunger of Hadar, Web, Cordon of Arrows): fica ativa e o Cast vira "Use". */

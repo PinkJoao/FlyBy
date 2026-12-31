@@ -12,7 +12,7 @@
 // -----------------------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest';
-import { endsOnDamage, isOver, later, minuteOf, readTime, readUntil, soloClock, timeOf, untilChoices, untilOf, untilText } from './until';
+import { endsOnDamage, isOver, later, minuteOf, readTime, readUntil, soloClock, timeOf, untilChoices, untilFor, untilOf, untilText } from './until';
 
 const clock = (turn, round = 2) => ({ keys: ['a', 'b', 'c'], turn, round });
 const B = { key: 'b', name: 'Ghoul 1' };
@@ -22,6 +22,15 @@ describe('until: o prazo pela vez', () => {
     expect(untilOf(B, 'end', clock('a')).round).toBe(2);
     expect(untilOf(B, 'end', clock('b')).round).toBe(3);
     expect(untilOf(B, 'start', clock('c')).round).toBe(3);
+  });
+
+  it('o prazo pela vez do alvo passa a ser o de cada um; o da fonte fica', () => {
+    const c = { key: 'c', name: 'Aria' };
+    expect(untilFor(untilOf(B, 'end', clock('a')), B, c, clock('a'))).toEqual(untilOf(c, 'end', clock('a')));
+    const source = untilOf({ key: 'a', name: 'Mage' }, 'start', clock('a'));
+    expect(untilFor(source, B, c, clock('a'))).toBe(source);
+    expect(untilFor(minuteOf(B, clock('a')), B, c, clock('a'))).toEqual(minuteOf(B, clock('a')));
+    expect(untilFor(null, B, c, clock('a'))).toBeNull();
   });
 
   it('o começo acaba quando a vez chega, o fim quando ela passa', () => {

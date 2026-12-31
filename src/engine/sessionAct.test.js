@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { actionDraft, logOf } from '../components/adventures/composerDraft';
-import { actOf, actText, damageLines, draftOf, dropAct, handLines, healActEvent, hitOfAct, mergeAct, readAct, readHit, resultText, sentOf, unact } from './sessionAct';
+import { actOf, actText, damageLines, draftOf, dropAct, handLines, healActEvent, hitOfAct, mergeAct, readAct, readHit, resultText, sentOf, splitAct, splitLog, unact } from './sessionAct';
 import { createSceneDoc, currentSceneState } from './sceneState';
 import { recordEvent } from './playState';
 
@@ -82,6 +82,8 @@ describe('o que o jogador fez', () => {
     expect(unact(both, 'aria', 'd1')).toEqual([hit]);
     expect(unact([hit], 'aria', 'a1')).toEqual([]);
     expect(unact(both, 'bram', 'd1')).toBeNull();
+    const two = mergeAct([hit, item({ ...sent(attack), id: 'beam-2' })], item({ ...sent(damage), after: hit.act.id }));
+    expect(two.map((a) => [a.act.kind, a.act.hit?.id ?? null, a.act.id === 'beam-2'])).toEqual([['damage', hit.act.id, false], ['attack', null, true]]);
     expect(mergeAct([hit], { from: 'bram', act: sent(damage) })).toHaveLength(2);
     expect(mergeAct([hit], item(sent(fireball)))).toHaveLength(2);
   });
@@ -152,6 +154,20 @@ describe('o que o jogador fez', () => {
     expect(mergeAct([one], first)).toEqual([one]);
     const [hurt] = mergeAct([one], item(sent(damage)));
     expect(handLines(hurt.act)).toEqual(['To hit changed by hand, rolled 18']);
+  });
+
+  it('os dardos numa rolagem só: cada alvo com o seu, e o que não é de nenhum no primeiro', () => {
+    const volley = { id: 'm1', kind: 'damageRoll', label: 'Magic Missile', payload: { attackKey: 'mm', types: ['force'], shares: [{ key: 'ogre#1', count: 2 }, { key: 'p2', count: 1 }] }, rolls: { total: 14, parts: [{ label: '2 darts on Ogre 1 (force)', total: 7 }, { label: '1 dart on Bram (force)', total: 4 }, { label: 'Empowered', total: 3 }] } };
+    const act = sent(volley, { targets: ['ogre#1', 'p2'] });
+    expect(act.shares).toEqual([{ key: 'ogre#1', amount: 10 }, { key: 'p2', amount: 4 }]);
+    const log = logOf(draftOf(actionDraft('action'), act, TARGETS), TARGETS);
+    expect(splitLog(log).map((l) => [l.targets[0].name, l.damage])).toEqual([['Ogre 1', [{ amount: 10, type: 'force' }]], ['Bram', [{ amount: 4, type: 'force' }]]]);
+    expect(sentOf({ name: 'Aria' }, log).map((x) => [x.to, x.ask.amount])).toEqual([['bram', 4]]);
+    const pieces = splitAct(act);
+    expect(pieces.map((p) => [p.id, p.targets, p.lines[0].amount])).toEqual([['m1|0', ['ogre#1'], 10], ['m1|1', ['p2'], 4]]);
+    const acts = pieces.map(item);
+    expect(unact(acts, 'aria', 'm1')).toEqual([]);
+    expect(mergeAct(acts, item({ ...act, edit: 1 }))).toHaveLength(1);
   });
 
   it('a forma do Polymorph vem com a magia e vira efeito do monstro', () => {

@@ -218,6 +218,7 @@ export function lastAttackCritical(doc) {
 export function damageParts(attack, options = {}) {
   const d = attack.damage;
   if (!d) return [];
+  if (d.split) return d.split.map((s) => ({ label: s.label, formula: s.formula }));
   const picked = options.applied?.dice ?? (options.versatile && attack.versatile ? attack.versatile : d.dice);
   const floor = options.applied?.diceMin;
   const dice = picked && floor ? withDiceMin(picked, floor, options.data) : picked;
@@ -233,7 +234,7 @@ export function damageParts(attack, options = {}) {
  * O evento do dano de um ataque, com crítico e versátil.
  * @param {{ catalog: object, attack: object, options?: object, rng?: Function, now?: Date }} args
  */
-export function rollDamageEvent({ catalog, attack, options = {}, rng, now = new Date() }) {
+export function rollDamageEvent({ catalog, attack, options = {}, after = null, rng, now = new Date() }) {
   const forgo = options.applied?.forgo ?? 0;
   const floor = options.applied?.forgoableMin ?? null;
   const riders = (options.applied?.parts ?? [])
@@ -249,11 +250,13 @@ export function rollDamageEvent({ catalog, attack, options = {}, rng, now = new 
     label: attack.name,
     payload: {
       attackKey: attack.key,
+      ...(after ? { after } : {}),
       types: options.damageType ? [options.damageType] : attack.damage?.types ?? [],
       critical,
       versatile: !!(options.versatile && attack.versatile),
       save: attack.save ?? null,
       ...(attack.range === 'melee' ? { melee: true } : {}),
+      ...(attack.damage?.split ? { shares: attack.damage.split.map(({ key, count }) => ({ key, count })) } : {}),
       effects: options.applied?.labels ?? [],
       ...masteryPayload(attack, catalog, false),
     },

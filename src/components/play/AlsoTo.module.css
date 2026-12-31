@@ -1,0 +1,86 @@
+/* =============================================================================
+ * AlsoTo.module.css: quem mais leva a mesma coisa
+ * =============================================================================
+ * CLASSES
+ *   .list: as fichas, em duas ou três linhas à vista. .chip: uma delas; .face, .name: o rosto e o nome.
+ *   .badge: o que ele leva, que salta a cada número novo; .hurt e .heal, a cor.
+ * -------------------------------------------------------------------------- */
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 146px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chip {
+  composes: press from '../common/Press.module.css';
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+  transition: border-color var(--dur-tap) ease, background var(--dur-tap) ease, scale var(--dur-tap) ease;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.face {
+  display: grid;
+  flex: none;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  --tone: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, var(--border));
+  background: color-mix(in srgb, var(--tone) 16%, var(--bg-soft));
+  color: var(--text-h);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  animation: also-badge var(--dur-enter) var(--ease);
+}
+
+.hurt {
+  --tone: var(--danger);
+}
+
+.heal {
+  --tone: var(--success);
+}
+
+@keyframes also-badge {
+  from { transform: scale(0.4) rotate(-12deg); }
+  60% { transform: scale(1.2) rotate(4deg); }
+}
+
+:global([data-motion='calm']) .badge {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge {
+    animation: none;
+  }
+}

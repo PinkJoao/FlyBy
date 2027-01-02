@@ -11,7 +11,7 @@
 //   emblemCredit(classIds): a frase do crédito, ou '' sem emblema.
 //
 // DECISÕES E ARMADILHAS
-//   - SLUG repete os nomes de scripts/gen-icons.js, porque o arquivo gerado guarda o autor pelo nome do desenho e não pelo da classe.
+//   - SLUG repete os nomes dos desenhos de origem, porque o arquivo gerado guarda o autor pelo nome do desenho e não pelo da classe.
 //     classEmblem.test.js acusa a classe sem desenho ou sem autor.
 // -----------------------------------------------------------------------------
 
